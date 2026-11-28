@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { principleQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
-import { outcomeText } from "../lib/result.ts";
+import { gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -75,18 +75,13 @@ function GameLessons({
 }) {
   const locale = getLocale();
   const headingId = useId();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-  const facts = [
-    game.userColour === "w" ? m.games_as_white() : m.games_as_black(),
-    game.outcome ? outcomeText(game.outcome) : null,
-  ].filter((f) => f !== null);
   // The game's review opens on the lesson open here, or else on its first lesson on this.
   const target = lessons.find((l) => open === keyOf(game.id, l.lesson.id)) ?? lessons[0];
   return (
     <section className="mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 id={headingId} className="m-0 text-base font-semibold">
-          {game.finished ? date.format(new Date(game.updatedAt)) : m.principle_current_game()}
+          {game.finished ? gameDate(game, locale) : m.principle_current_game()}
         </h2>
         {/* Only one game is ever unfinished: the one being played, which has no review yet. */}
         <Link
@@ -101,7 +96,7 @@ function GameLessons({
           {game.finished ? m.principle_whole_game() : m.principle_go_to_game()}
         </Link>
       </div>
-      <p className="mt-0 mb-2 text-sm text-fg-muted">{facts.join(" · ")}</p>
+      <p className="mt-0 mb-2 text-sm text-fg-muted">{gameFacts(game).join(" · ")}</p>
       <ol className="m-0 list-none border-t border-border p-0">
         {lessons.map(({ lesson, played, onGameLine }) => {
           const key = keyOf(game.id, lesson.id);
