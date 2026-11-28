@@ -55,6 +55,10 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** none
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, while tracing "concept" through the API.
+  Still true on ea03d9c, 2026-11-28, unchanged by ARCH-001. Re-read on origin/main c0a6cb6,
+  2026-11-29: the route now writes `String(lesson.concept)` at `apps/api/src/app.ts:336`; the
+  field is `lessons.ts:179`, and `principleOf` (`apps/api/src/progress.ts:39` to `:44`) still
+  skips these lessons for progress.
 
 ## ARCH-003: The coach's explanation parts: one schema in the contract, used to parse the LLM's output
 
@@ -514,7 +518,12 @@ skill's `references/tiers.md`).
 - **Tier:** T1 (smoke test only)
 - **Status:** proposed
 - **Needs:** none for pure moves; the smoke test and a look in light and dark for each PR
-- **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12.
+- **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On ea03d9c, 2026-11-28,
+  `App.tsx` is 544 lines and everything below the imports sits 2 lines lower, the moves panel
+  now with two `IconButton`s (5d6b186). Re-read on origin/main c0a6cb6, 2026-11-29: `App.tsx`
+  still 544 lines (`Shell` :63, focus and page titles :104 to :127, undo shortcuts :43 to :61
+  and :228 to :239, the account menu :297 to :328, the drawer :250 to :255, the moves panel from
+  :501); `useGame.ts` is 389 lines, the find-the-cause rules gone to the core with ARCH-019.
 
 ## ARCH-024: Small helpers written twice in the web app
 
@@ -575,6 +584,72 @@ skill's `references/tiers.md`).
   Re-read on origin/main b853252, 2026-11-29: still no caller; `marked` is at `Board.tsx:39`,
   `:86` and `:180`, and `board_mark_lesson` is read only by `Board.tsx:49`. Shipped on
   `claude/gardener-arch-26-board-marked`, PR #38.
+
+## ARCH-027: Stepping a board through a line is written twice: the futures and the line popover
+
+- **Concept:** engine line
+- **Kind:** refactor
+- **Files:** `apps/web/src/components/Futures.tsx:24` to `:35` (`view`), `:83` to `:90`;
+  `apps/web/src/components/MoveButton.tsx:88` to `:121` (`LineSteps`)
+- **Why it matters:** Both work out the board at step n of a line the same way: the position
+  before the first move with its arrow at step 0, then the position after move n with it as the
+  last move. e617b12 copied the rule into `LineSteps` rather than sharing it, so a change to how a
+  line is shown (say, an arrow for the next move at every step) reaches one stepper and not the
+  other, though UX-58 asks for every line to step alike (`Stepper.tsx:10`).
+- **Proposed move:** One plain-TS helper in `apps/web/src/lib/moves.ts` (for example
+  `boardAtStep(fenBefore, line, step)` returning `fen`, `lastMove` and the first move for the
+  arrow), with a test in `apps/web/test/moves.test.ts`; `Futures` and `LineSteps` call it and keep
+  their own arrow colours and labels. Same boards at every step.
+- **Tier:** T1 (web components; the smoke test already steps both, the futures and the line
+  popover's "Before the move" and "Move 1 of n" (`apps/web/scripts/smoke.ts:311`, `:313`), so it
+  needs no separate tests-first item; the lift brings its own unit test)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** both read on origin/main ea03d9c, 2026-11-28, while following e617b12. Re-read on
+  origin/main c0a6cb6, 2026-11-29: still two copies; `LineSteps` moved to `MoveButton.tsx:88`
+  after ARCH-024 and ARCH-038, and ARCH-038 put the line helpers in `lib/moves.ts` beside where
+  this one would go.
+
+## ARCH-028: The line popover borrows the futures' messages for where it is
+
+- **Concept:** engine line
+- **Kind:** refactor
+- **Files:** `apps/web/src/components/MoveButton.tsx:114`, `apps/web/src/components/Futures.tsx:87`;
+  `futures_before`, `futures_step` in `apps/web/messages/en-GB.json:244`, `:245` and `en-US.json`
+- **Why it matters:** Every `Stepper` shows its position as "Before the move" or "Move n of m",
+  but the keys are named for the futures. Someone rewording `futures_before` for the futures
+  ("Before your move") also changes the coach's line popover without knowing it, and a
+  translator can't tell the key is shared.
+- **Proposed move:** Rename the two keys to `stepper_before` and `stepper_step`, beside
+  `stepper_start` and the other stepper keys (`en-GB.json:240` to `:243`), in every locale and at
+  both call sites. Same text; keys only.
+- **Tier:** T0 (`apps/web/test/messages.test.ts` checks keys and placeholders; typecheck finds
+  every `m.` call)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep futures_before` on origin/main ea03d9c, 2026-11-28: the two call sites
+  above, nowhere else. Same result on origin/main c0a6cb6, 2026-11-29, with the line numbers
+  above.
+
+## ARCH-029: The checkbox's tick is hand-drawn SVG, where the icon guidance says Lucide
+
+- **Concept:** (controls)
+- **Kind:** refactor
+- **Files:** `apps/web/src/ui/Checkbox.tsx:36` to `:41`; `docs/design/components.md:50` to `:52`
+  (Icons)
+- **Why it matters:** ea03d9c says icons come from Lucide, with no hand-drawn SVG, and 5d6b186
+  replaced the drawer's hand-drawn chevron (`ChevronUp`, `apps/web/src/ui/Drawer.tsx:87`). The
+  checkbox's tick is the one hand-drawn icon left in `ui/` (the balance graph's SVG at
+  `BalanceGraph.tsx:113` is a chart, not an icon), so the next person can't tell which rule holds.
+- **Proposed move:** For William first: whether a primitive's own mark counts as an icon. If it
+  does, draw it with Lucide's `Check` at the same size and in `on-primary`, shown only when
+  selected, and look at it in light and dark. If not, reject this item.
+- **Tier:** T1 (`ui/` is covered only by the smoke test; a visual check in light and dark)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep '<svg' apps/web/src` on origin/main ea03d9c, 2026-11-28 lists
+  `Checkbox.tsx:36` and `BalanceGraph.tsx:93` only. Same two on origin/main c0a6cb6, 2026-11-29,
+  the graph's now at `:113`.
 
 ## ARCH-030: Text after a wrapped line of moves drops to a line of its own
 
