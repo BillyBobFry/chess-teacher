@@ -115,8 +115,9 @@ Each step ends with its check; do not go on until it holds.
 
 1. **Approved.** The item's status in `BACKLOG.md` is `approved`, or William approved it in this
    session (then set it to `approved` in this PR, noting the date). Its kind is `refactor` or
-   `tests-first`, and a T1 `refactor` has its tests-first item shipped. Check: none of
-   `finding`, `guidance`, `decision`, `bug`, and nothing that changes frozen logic.
+   `tests-first`. A T1 `refactor` either has its tests-first item shipped, or ships its tests
+   as this PR's first commit (step 6). Check: none of `finding`, `guidance`, `decision`, `bug`,
+   and nothing that changes frozen logic.
 2. **Branch.** `git fetch origin`, then `git switch -c claude/gardener-arch-<n>-<slug> origin/main`.
    Check: `git merge-base HEAD origin/main` equals `git rev-parse origin/main`. If the item
    needs an unmerged PR, stop and tell William.
@@ -126,15 +127,20 @@ Each step ends with its check; do not go on until it holds.
    what the item claims; if not, stop and report (the next survey updates the item).
 5. **Baseline.** `pnpm check 2>&1 | tee /tmp/gardener-baseline.log`. Check: it passes. If it
    fails on `main`, stop and report; do not fix it inside the refactor.
-6. **Change.** Make the move the item proposes, one concept only, following `AGENTS.md`. Keep it
-   to about 300 changed non-test lines, counting pure file moves and renames separately (see
-   `references/tiers.md`, "Counting lines"). Check: `git diff --stat origin/main` shows only
-   files the item names, plus `docs/gardener/`.
+6. **Change.** For a T1 `refactor` whose tests-first item has not shipped, first commit the
+   tests-first item's tests only, pinning current behaviour. Check: on that commit, before
+   touching the code, `pnpm check` and `pnpm exec prettier --check .` pass, and the new tests
+   pass against the unrefactored code. Then, as the second commit, make the move the item
+   proposes, one concept only, following `AGENTS.md`. Keep it to about 300 changed non-test
+   lines, counting pure file moves and renames separately (see `references/tiers.md`,
+   "Counting lines"). Check: `git diff --stat origin/main` shows only files the item names,
+   the new tests, plus `docs/gardener/`.
 7. **Verify.** `pnpm check`; `pnpm exec prettier --check .`; when `apps/api/src/db/schema.ts`
    or `apps/api/drizzle/` changed, `pnpm --filter @chess-teacher/api db:check`. For `apps/web`
    changes only, `pnpm smoke <dir>` and a look in a browser in light and dark, as `AGENTS.md`
    says; if Playwright or Chromium is missing, say so plainly, never claim it passed. Check: all
-   pass, and no test was skipped that passed in the baseline.
+   pass on the final commit, including the first commit's tests unchanged, and no test was
+   skipped that passed in the baseline.
 8. **Prove frozen code unchanged** if any frozen file was touched (`references/frozen-code.md`,
    "Proving nothing changed"). Check: the declaration diff is empty for frozen names, and
    `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
@@ -145,8 +151,10 @@ Each step ends with its check; do not go on until it holds.
 10. **PR.** Commit (ending with the session's attribution lines), push, and open one PR against
     `main`. The description says: the item and tier; what moved; non-test lines changed, with
     moves and renames counted apart; what was proven (commands and results); what was
-    deliberately left. A tests-first PR is titled and labelled as one; never pass a tests-only
-    PR off as the refactor. Never merge. Check: the PR exists and targets `main`.
+    deliberately left. In a two-commit PR (step 6), it also says which commit is the tests and
+    which the refactor, with the check results for each. A tests-first PR is titled and
+    labelled as one; never pass a tests-only PR off as the refactor. Never merge. Check: the PR
+    exists and targets `main`.
 11. **Read it back.** `gh pr view <n>` and `gh pr diff <n> --name-only` (or
     `git diff --stat origin/main...HEAD` without `gh`). Check: files and description match what
     you did. Then report to William: PR link, what moved, what was proven, what was left.
