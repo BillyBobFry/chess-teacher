@@ -1,0 +1,86 @@
+import { Game } from "@chess-teacher/core";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { LineButton, MoveButton } from "../src/components/MoveButton.tsx";
+import { MoveList, type MoveListReplay } from "../src/components/MoveList.tsx";
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+// 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. O-O
+const GAME = ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5c6", "d7c6", "e1g1"];
+// Black to move, after 1. e4.
+const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+
+/** The text of some markup, as the page shows it. */
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const SPOKEN = /<span class="sr-only">([^<]*)<\/span>/g;
+
+/** What a screen reader hears after each move's visible text. */
+const spoken = (html: string) => [...html.matchAll(SPOKEN)].map(([, words = ""]) => text(words));
+
+/** Each row of the list as it reads on screen: "1. e4 e5". */
+const rows = (html: string) =>
+  [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, row = ""]) => text(row.replace(SPOKEN, "")));
+
+const list = (startFen: string, moves: string[], replay: MoveListReplay | null) =>
+  renderToStaticMarkup(createElement(MoveList, { startFen, moves, orientation: "white", replay }));
+
+const review: MoveListReplay = { step: 0, onStep: () => {}, lessons: new Map() };
+
+describe("MoveList", () => {
+  it("names each move with its number and colour, in play and in the review", () => {
+    const expected = [
+      "(White's move 1: pawn to e4)",
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+      "(Black's move 2: knight to c6)",
+      "(White's move 3: bishop to b5)",
+      "(Black's move 3: pawn to a6)",
+      "(White's move 4: bishop takes knight on c6)",
+      "(Black's move 4: pawn takes bishop on c6)",
+      "(White's move 5: castles kingside)",
+    ];
+    expect(spoken(list(START, GAME, null))).toEqual(expected);
+    expect(spoken(list(START, GAME, review))).toEqual(expected);
+  });
+
+  it("pairs the moves by number, with a gap for White when Black moved first", () => {
+    expect(rows(list(START, GAME.slice(0, 3), null))).toEqual(["1. e4 e5", "2. Nf3"]);
+    expect(rows(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual(["1. … e5", "2. Nf3"]);
+    expect(spoken(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual([
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+    ]);
+  });
+});
+
+describe("MoveButton and LineButton", () => {
+  const game = new Game(START);
+  const [e4, e5, nf3] = GAME.slice(0, 3).map((uci) => game.push(uci));
+
+  it("names a move with its number and colour", () => {
+    if (!e5) throw new Error("no move");
+    const html = renderToStaticMarkup(
+      createElement(MoveButton, { move: e5, orientation: "white", children: "e5" }),
+    );
+    expect(spoken(html)).toEqual(["(Black's move 1: pawn to e5)"]);
+  });
+
+  it("names every move of a line", () => {
+    if (!e4 || !e5 || !nf3) throw new Error("no move");
+    const html = renderToStaticMarkup(
+      createElement(LineButton, { moves: [e4, e5, nf3], orientation: "white", children: "1. e4 e5 2. Nf3" }),
+    );
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4) (Black's move 1: pawn to e5) (White's move 2: knight to f3)",
+    ]);
+  });
+});
