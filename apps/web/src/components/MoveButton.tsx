@@ -2,7 +2,7 @@ import { fullmoveOf } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
 import type { Move } from "chess.js";
 import { useId, useState, type ReactNode } from "react";
-import { spokenMove } from "../lib/moves.ts";
+import { spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Board, type Orientation } from "./Board.tsx";
@@ -38,10 +38,7 @@ export function MoveButton({
   const boardId = id.replace(/[^\w-]/g, "");
   const title = moveTitle(move);
   // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
-  const spoken = (move.color === "w" ? m.moves_spoken_white : m.moves_spoken_black)({
-    moveNumber: fullmoveOf(move.before),
-    move: spokenMove(move),
-  });
+  const spoken = spokenNumberedMove(move);
   return (
     <PopoverTrigger>
       <Button variant="inline" className={className}>
@@ -80,14 +77,7 @@ export function LineButton({
   const first = moves[0];
   const last = moves.at(-1) ?? first;
   // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
-  const spoken = moves
-    .map((mv) =>
-      (mv.color === "w" ? m.moves_spoken_white : m.moves_spoken_black)({
-        moveNumber: fullmoveOf(mv.before),
-        move: spokenMove(mv),
-      }),
-    )
-    .join(" ");
+  const spoken = moves.map(spokenNumberedMove).join(" ");
   return (
     <PopoverTrigger>
       {/* One flex item, so a long line wraps inside the button rather than overflowing it. */}

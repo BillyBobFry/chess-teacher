@@ -1,6 +1,6 @@
-import { Game, fullmoveOf, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
+import { MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { spokenMove } from "../lib/moves.ts";
+import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import type { Orientation } from "./Board.tsx";
@@ -30,10 +30,7 @@ export function MoveList({
   orientation: Orientation;
   replay: MoveListReplay | null;
 }) {
-  const played = useMemo(() => {
-    const game = new Game(startFen);
-    return moves.map((uci) => game.push(uci));
-  }, [startFen, moves]);
+  const played = useMemo(() => lineMoves(startFen, moves), [startFen, moves]);
   const black = turnOf(startFen) === "b";
   const rows: [number, number | null, number | null][] = [];
   const all: (number | null)[] = black ? [null, ...played.keys()] : [...played.keys()];
@@ -76,10 +73,7 @@ export function MoveList({
     }
     const lesson = replay.lessons.get(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
-    const spoken = (move.color === "w" ? m.moves_spoken_white : m.moves_spoken_black)({
-      moveNumber: fullmoveOf(move.before),
-      move: spokenMove(move),
-    });
+    const spoken = spokenNumberedMove(move);
     return (
       <span className="flex items-center gap-1">
         <Button

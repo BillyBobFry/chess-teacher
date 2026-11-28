@@ -495,9 +495,18 @@ skill's `references/tiers.md`).
 - **Proposed move:** One helper each in `apps/web/src/lib/`, with a test in `apps/web/test/` where
   it is plain TypeScript (the spoken label, the game line).
 - **Tier:** T1
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-28; tests first as the PR's first
+  commit; the "is focus in a text field" pair left alone, see **Evidence**)
 - **Needs:** none
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, in a read-only pass over `apps/web/src`.
+  Re-read on origin/main 78c4793, 2026-11-28. Correction: the "is focus in a text field" pair
+  is not a duplicate. `App.tsx:50` to `:53` keeps undo and redo out of text fields and dialogs
+  (`input, textarea, select, dialog`); `ReplayBoard.tsx:20` and `:65` keep the arrow keys, Home
+  and End out of those and of every widget where they already mean something (`KEEPS_KEYS`
+  adds grid, slider, menu, listbox, radio group, tab list and toolbar roles). Different
+  selectors for different keys, so it stays as it is. The spoken label had a third copy, in
+  `LineButton` (`MoveButton.tsx:83` to `:89`). Shipped on
+  `claude/gardener-arch-24-web-helpers`.
 
 ## ARCH-025: The progress page offers no retry when it fails to load
 

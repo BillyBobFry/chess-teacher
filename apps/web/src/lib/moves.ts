@@ -79,6 +79,13 @@ export function spokenMove(move: Move): string {
   return words;
 }
 
+/** A move in words with its number and colour, after its notation: "(White's move 12: knight to f3)". */
+export const spokenNumberedMove = (move: Move): string =>
+  (move.color === "w" ? m.moves_spoken_white : m.moves_spoken_black)({
+    moveNumber: fullmoveOf(move.before),
+    move: spokenMove(move),
+  });
+
 /** A line of UCI moves played out from a position. */
 export function lineMoves(fen: string, line: string[]): Move[] {
   const game = new Game(fen);

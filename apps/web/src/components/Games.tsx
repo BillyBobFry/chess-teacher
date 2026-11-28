@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { finishedGamesQuery } from "../api/queries.ts";
-import { outcomeText } from "../lib/result.ts";
+import { gameDate, gameFacts } from "../lib/result.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -23,7 +23,6 @@ export function Games({
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const locale = getLocale();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const list = new Intl.ListFormat(locale, { style: "narrow", type: "unit" });
 
   const retry = () => void refetch();
@@ -52,12 +51,8 @@ export function Games({
       {games && games.length > 0 && (
         <ActionList label={m.games_list()} className="mb-4">
           {games.map((g) => {
-            const when = date.format(new Date(g.updatedAt));
-            const facts = [
-              g.userColour === "w" ? m.games_as_white() : m.games_as_black(),
-              g.outcome ? outcomeText(g.outcome) : null,
-              m.games_lessons({ count: g.lessons }),
-            ].filter((f) => f !== null);
+            const when = gameDate(g, locale);
+            const facts = [...gameFacts(g), m.games_lessons({ count: g.lessons })];
             return (
               <ActionListItem
                 key={g.id}

@@ -298,3 +298,40 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   `package.json` and the lockfile, outside this item. The recordings' `engineCalls.weak` key
   stays, as ARCH-009 left it.
 - **Bugs seen:** none.
+
+## 2026-11-28: tend ARCH-024
+
+- **Base:** origin/main 78c4793; branch `claude/gardener-arch-24-web-helpers`
+- **Frozen list:** unchanged from ARCH-009's entry; no commits to `packages/core/src` or
+  `packages/engine/src/eval-trace.ts` since it. This item touches only `apps/web`, no frozen
+  file.
+- **Skipped (open PRs):** the guidance PR "Gardener skill: a T1 refactor may ship tests-first as
+  its first commit" touches `.claude/skills/` only. William authorised following its rule here
+  before it merges.
+- **Did:** William approved ARCH-024 in session. A T1 item with no tests-first item, so it ships
+  as one PR of two commits. Commit 1 adds tests only, against the code as it was:
+  `apps/web/test/move-list.test.ts` renders `MoveList` (in play and in the review),
+  `MoveButton` and `LineButton` and pins what a screen reader hears for each move and how the
+  list pairs moves by number; `apps/web/test/game-line.test.ts` renders `Games` and `Principle`
+  with their data loaded and pins the date, colour, result and lesson count line. Commit 2 is
+  the refactor: `spokenNumberedMove` in `lib/moves.ts` replaces the spoken label written out in
+  `MoveList`, `MoveButton` and `LineButton` (a third copy the survey missed); `MoveList` builds
+  its moves with `lineMoves`; `gameDate` and `gameFacts` in `lib/result.ts` replace the date
+  formatter and the colour and result facts in `Games` and `Principle`, and `outcomeText`, used
+  only there, goes. Non-test lines: 32 added and 42 removed, no moves; test code: 154 added.
+- **Corrected:** the survey's "is focus in a text field" pair (`App.tsx:50` to `:53`,
+  `ReplayBoard.tsx:65`) is not a duplicate: undo and redo stay out of text fields and dialogs,
+  while the replay's arrow keys also stay out of every widget that uses them (`KEEPS_KEYS`).
+  Different selectors for different keys; left as they are. The item's evidence says so.
+- **Proven:** `pnpm check` passes on origin/main (153 passed, 1 skipped), on commit 1 (159
+  passed, 1 skipped: the 6 new tests pass against the unrefactored code) and on commit 2 (159
+  passed, 1 skipped, the first commit's tests unchanged). The skip is
+  `packages/engine/test/node.test.ts`, which needs a native Stockfish. Prettier's check passes
+  on both commits. `pnpm smoke` against a fresh production build passes all 25 steps with no
+  console errors; the same run with the browser in dark mode passes too, and the games list,
+  a principle's page and the review's move list look as before in light and dark. Recordings
+  untouched (`git diff --name-only` over `tools/sim/fixtures`, `tools/sim/games` and
+  `packages/engine/test/fixtures` prints nothing).
+- **Left deliberately:** the focus pair above. The `" · "` that joins a game's facts stays in
+  each component, as `Games` also needs the facts as a list for its `textValue`.
+- **Bugs seen:** none.

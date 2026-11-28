@@ -1,4 +1,4 @@
-import type { GameOutcome } from "@chess-teacher/contract";
+import type { GameOutcome, GameSummary } from "@chess-teacher/contract";
 import { gameOutcome, type Game, type SessionState } from "@chess-teacher/core";
 import { m } from "../paraglide/messages.js";
 
@@ -9,8 +9,17 @@ const OUTCOME: Record<GameOutcome, () => string> = {
   ended: m.games_ended,
 };
 
-/** How a game ended, as a fact in a list of games ("Won"). */
-export const outcomeText = (outcome: GameOutcome): string => OUTCOME[outcome]();
+/** When a game was last played, as a list of games heads it ("15 Nov 2026, 12:00"). */
+export const gameDate = (game: Pick<GameSummary, "updatedAt">, locale: string): string =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(game.updatedAt),
+  );
+
+/** The facts a list of games gives about each one: the player's colour and how it ended ("As White", "Won"). */
+export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome">): string[] => [
+  game.userColour === "w" ? m.games_as_white() : m.games_as_black(),
+  ...(game.outcome ? [OUTCOME[game.outcome]()] : []),
+];
 
 /** How a finished game ended, in a sentence. */
 export function resultText(game: Game, state: SessionState): string {
