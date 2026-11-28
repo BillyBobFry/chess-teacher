@@ -48,6 +48,8 @@ Field rules:
   `docs/architecture.md` or `docs/concept.md`. `decision` would reopen or settle a §2 decision.
   `bug` is a defect seen while surveying or tending; it is never fixed inside a refactor PR.
 - **Tier:** a T1 refactor gets a `tests-first` item of its own, and lists it under **Needs**.
+  The tests may ship as that item's own PR or as the first commit of the refactor's PR
+  (`tiers.md`).
 - **Status:** `proposed` when filed. `approved` only by William. `shipped` once its PR is open,
   with the branch or PR number added to **Evidence**. `rejected` and `deferred` carry William's
   reason in one line. A later survey updates **Evidence** instead of filing a duplicate.

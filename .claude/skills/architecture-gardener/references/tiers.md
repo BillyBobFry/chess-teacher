@@ -6,11 +6,17 @@ over `packages/*/test`, `tools/*/test` and `apps/*/test`; see `vitest.config.ts`
 behaviour changes. CI also runs `prettier --check .`, `db:check`, `pnpm build` and the smoke
 test (`.github/workflows/ci.yml`); the smoke test is not part of `pnpm check`.
 
-| Tier       | Meaning                                                                                                                                                           | How it ships                                                                              |
-| :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| **T0**     | The behaviour is pinned by tests in `pnpm check`, or the change is mechanical: a rename, a move, dead code, a duplicated helper, import clean-up, a platform leak | One PR                                                                                    |
-| **T1**     | Open to change but thinly tested                                                                                                                                  | Two items: a `tests-first` PR adding tests of observable outcomes, then the `refactor` PR |
-| **FROZEN** | Logic in `frozen-code.md`                                                                                                                                         | Moves and renames only, proven unchanged; anything else is a `finding` for William        |
+| Tier       | Meaning                                                                                                                                                           | How it ships                                                                                                             |
+| :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------- |
+| **T0**     | The behaviour is pinned by tests in `pnpm check`, or the change is mechanical: a rename, a move, dead code, a duplicated helper, import clean-up, a platform leak | One PR                                                                                                                   |
+| **T1**     | Open to change but thinly tested                                                                                                                                  | A `tests-first` item adding tests of observable outcomes, then the `refactor`: two PRs, or one PR of two commits (below) |
+| **FROZEN** | Logic in `frozen-code.md`                                                                                                                                         | Moves and renames only, proven unchanged; anything else is a `finding` for William                                       |
+
+A T1 `refactor` may ship as one PR of two commits. Commit 1 adds the tests-first item's tests
+only, pinning current behaviour, and must pass `pnpm check` and `prettier --check` on its own
+before commit 2 is made. Commit 2 is the refactor, and `pnpm check` must pass again. The PR
+description says which commit is which, with the check result for each. A separate
+tests-first PR, shipped before the refactor, is still allowed.
 
 ## Extra guards (not frozen, never mechanical)
 
