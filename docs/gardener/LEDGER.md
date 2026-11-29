@@ -511,3 +511,46 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   - Drift check 10's list is the one ARCH-006 left (types other exports' signatures use), plus
     the contract's own schemas, which are its public API.
 - **Bugs seen:** ARCH-033; PR #27's lost heading, above (not a code bug, so not filed).
+
+## 2026-11-29: tend ARCH-033, ARCH-034, ARCH-035
+
+- **Base:** origin/main 4419a85, stacked on the survey commit 353b4eb (the items are not on
+  main yet); branch `claude/gardener-arch-33-35-missed-mate`; PR not opened. William approved
+  all three in session on 2026-11-29 and waived one item per PR for them.
+- **Frozen list:** as the 2026-11-29 survey entry re-derived it (ARCH-037): `keepsMate` and the
+  `missedMate` rule are frozen but not yet listed, and the `session.ts` anchors are about 30
+  lines out. No commits to `packages/core/src` since 4419a85. Only ARCH-035 touches a file with
+  frozen symbols (`session.ts`), and none of them.
+- **Skipped (open PRs):** none: without `gh`, `git branch -r --no-merged origin/main` lists
+  branches touching these files, but the recent ones (`gardener-arch-6-unused-exports`,
+  `feat/mate-line-popover`, `feat/missed-mate-lesson`) are already on main as squash merges.
+- **Did:** five commits.
+  1. ARCH-033 test, red on purpose: `tools/sim/test/bench.test.ts` fails because
+     `missed_mate` is in neither `vocabulary.json` nor `concept-map.json`.
+  2. ARCH-033 fix: `concept-map.json` maps `missed_mate` to `mate_threat` (the vocabulary's
+     "missed or allowed a mating attack"), what misses_mate items were scored as before
+     4419a85; `score.ts` warns about a teacher concept it can't place. 9 lines.
+  3. ARCH-034: `playableMoves` is `lineMoves(fen, cleanLine(fen, line, line.length))`. 10
+     lines; `cleanLine` untouched.
+  4. ARCH-035: `lineOf(s, line): Branch` replaces `movesOfLine`, `scoresOfLine` and
+     `mateLinesOfLine`; `playedLine`, `useReplay` and `Review` read the record. `backTo`
+     keeps the current line with `currentLine` and cuts every record with `firstMoves`.
+     `upgradeSession` and the saved shape are unchanged. 72 lines (`session.ts` 49,
+     `useReplay.ts` 19, `Review.tsx` 4); the core test changes only the renamed lookup.
+  5. These records.
+- **Proven:** baseline `pnpm check` passed (173 passed, 1 skipped). Commit 1: `pnpm check`
+  fails on the new test only (173 passed, 1 failed, 1 skipped), as intended; prettier passes.
+  Commits 2 to 4: `pnpm check` passes (174 passed, 1 skipped) and `prettier --check .` passes.
+  `pnpm smoke` passed after commits 3 and 4 (headless Chromium, 29 checks); screenshots of the
+  missed-mate lesson, the forced-mate line (light and dark) and a review with a branch looked
+  right. Declaration diff for ARCH-035 (`references/frozen-code.md`, step 1) against commit 3:
+  only `backTo` and `playedLine` differ (not frozen), plus `lineOf`, `currentLine`,
+  `firstMoves` and `LineRecords` added and the three lookups removed. No recorded data changed:
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing. `db:check` not needed: no schema change.
+- **Left deliberately:** the benchmark was not re-run, so the new concept numbers for
+  misses_mate items are not measured; mapping to `family:king` instead, or adding
+  `missed_mate` to the vocabulary, is William's to choose if `mate_threat` is wrong. Holding
+  the current line as a `Branch` in `SessionState` (a saved-shape change, T1) is not done.
+  The frozen `chanceStillOpen` keeps its own legal-prefix loop (ARCH-034's evidence).
+- **Bugs seen:** none.
