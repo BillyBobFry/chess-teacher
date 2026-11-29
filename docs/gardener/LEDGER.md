@@ -338,7 +338,7 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 
 ## 2026-11-29: tend ARCH-003
 
-- **Base:** origin/main c8ca4c1; branch `claude/gardener-arch-3-explanation-parts`
+- **Base:** origin/main c8ca4c1; branch `claude/gardener-arch-3-explanation-parts`; PR #36
 - **Frozen list:** unchanged from ARCH-024's entry, apart from `activeLesson`
   (`packages/core/src/session.ts:170`), which is now a function, so the reference's
   `const activeLesson` grep misses it; same place, same body. This item touches no frozen file.

@@ -75,7 +75,7 @@ skill's `references/tiers.md`).
 - **Needs:** none
 - **Evidence:** both declarations and `parseParts` read on origin/main 7f729e3, 2026-11-27;
   drift checks 8 and 13. Re-read on origin/main c8ca4c1, 2026-11-29: unchanged, at the same
-  lines. Shipped on `claude/gardener-arch-3-explanation-parts`.
+  lines. Shipped on `claude/gardener-arch-3-explanation-parts`, PR #36.
 
 ## ARCH-004: Tests for reading the server's environment
 
