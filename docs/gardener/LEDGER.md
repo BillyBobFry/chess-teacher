@@ -412,3 +412,30 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   module with `export *`; whether it should list its public API is William's question, as the
   item says.
 - **Bugs seen:** none.
+
+## 2026-11-29: tend ARCH-026
+
+- **Base:** origin/main b853252; branch `claude/gardener-arch-26-board-marked`; PR not opened yet
+- **Frozen list:** unchanged from ARCH-006's entry. Since it, `packages/core/src` changed only by
+  ARCH-006 itself (8865a67, `export` keywords). This item touches no frozen file: `Board.tsx` and
+  the two catalogues hold no frozen symbol.
+- **Skipped (open PRs):** PR #27 (survey 2026-11-28) touches `docs/gardener/` only and leaves
+  ARCH-026 as it was, so this item does not need it. Its edits to `BACKLOG.md` and `LEDGER.md`
+  may need a rebase, whichever merges second; it files ARCH-027 to ARCH-029, so the new items
+  here start at ARCH-031.
+- **Did:** William approved ARCH-026 in session. Removed the board's `marked` prop, which no
+  caller passed, its `lesson` mark kind and mark text, and the `board_mark_lesson` message from
+  `en-GB.json` and `en-US.json`. Non-test lines: 1 added and 8 removed; no moves or renames.
+- **Proven:** `pnpm check` passes on origin/main and on the branch (159 passed, 1 skipped both
+  times: `packages/engine/test/node.test.ts`, which needs a native Stockfish).
+  `pnpm exec prettier --check .` passes. `pnpm smoke` passes every step with no console errors,
+  and a throwaway copy with the browser in dark mode passes too; the board's last-move,
+  selection, target and arrow marks look as before in light and dark. No test file changed.
+  Recordings untouched (`git diff --name-only` over `tools/sim/fixtures`, `tools/sim/games` and
+  `packages/engine/test/fixtures` prints nothing). No frozen file touched, so no declaration
+  diff was needed.
+- **Left deliberately:** the `.sq-lesson` rule and `--sq-marked` colour in
+  `apps/web/src/styles.css`, now dead: the item names `Board.tsx` and the catalogues only. Filed
+  as ARCH-032. UX-101 still lists lesson squares among the board's marks: guidance, filed as
+  ARCH-031.
+- **Bugs seen:** none.

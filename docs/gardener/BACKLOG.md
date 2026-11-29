@@ -538,9 +538,13 @@ skill's `references/tiers.md`).
 - **Proposed move:** Remove the prop, its mark and the message; or, if William wants lesson
   squares marked, file that as a feature instead.
 - **Tier:** T0 (typecheck; `apps/web/test/messages.test.ts` checks keys)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29; the `.sq-lesson` style is
+  left, see ARCH-032)
 - **Needs:** none
 - **Evidence:** `git grep 'marked='` on origin/main 7f729e3, 2026-11-27 finds no caller.
+  Re-read on origin/main b853252, 2026-11-29: still no caller; `marked` is at `Board.tsx:39`,
+  `:86` and `:180`, and `board_mark_lesson` is read only by `Board.tsx:49`. Shipped on
+  `claude/gardener-arch-26-board-marked`.
 
 ## ARCH-030: Text after a wrapped line of moves drops to a line of its own
 
@@ -559,3 +563,34 @@ skill's `references/tiers.md`).
 - **Evidence:** smoke screenshot `4-reveal-explain.png`, light and dark, on
   `claude/gardener-arch-10-reveal-state` (type-only change on origin/main 4c373f8), 2026-11-28.
   Numbered ARCH-030 because open PR #27 adds ARCH-027 to ARCH-029.
+
+## ARCH-031: UX-101 lists lesson squares, a board mark that no longer exists
+
+- **Concept:** (structure)
+- **Kind:** guidance
+- **Files:** `docs/design/ux-principles.md:307`
+- **Why it matters:** UX-101 names "lesson squares" among the board's marks. ARCH-026 removed
+  that mark, which nothing drew, so the rule describes a mark the board cannot show and the next
+  person may add it back to satisfy the rule.
+- **Proposed move:** for William: drop "lesson squares" from UX-101, or keep it if marking a
+  lesson's squares is a feature he wants (then file the feature).
+- **Tier:** T0 (docs only)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** UX-101 read on origin/main b853252, 2026-11-29, while tending ARCH-026.
+
+## ARCH-032: The lesson-square style outlived its mark
+
+- **Concept:** (structure)
+- **Kind:** refactor
+- **Files:** `apps/web/src/styles.css:11`, `:97` to `:100`
+- **Why it matters:** After ARCH-026 nothing renders `sq-lesson`, so the `.sq-lesson` rule and
+  the `--sq-marked` colour are dead CSS that reads as if the board still marks lesson squares.
+- **Proposed move:** remove `--sq-marked` and the `.sq-lesson` rule with its comment. Wait for
+  William's answer to ARCH-031: if he wants lesson squares marked, keep them for that feature.
+- **Tier:** T1 (only the smoke test covers `apps/web` styles)
+- **Status:** proposed
+- **Needs:** ARCH-031
+- **Evidence:** `git grep 'sq-lesson\|sq-marked'` on `claude/gardener-arch-26-board-marked`,
+  2026-11-29, finds only `styles.css`; the class came from `Board.tsx`'s `lesson` mark. Left out
+  of ARCH-026 because the item names `Board.tsx` and the catalogues only.

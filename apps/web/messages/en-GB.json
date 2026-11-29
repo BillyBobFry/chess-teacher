@@ -414,7 +414,6 @@
   "board_mark_last_move": "last move",
   "board_mark_target": "you can move here",
   "board_mark_capture": "you can capture here",
-  "board_mark_lesson": "part of the lesson",
   "board_last_move_white": "White's last move: {move}",
   "board_last_move_black": "Black's last move: {move}",
   "board_selected": "Picked up {piece} on {square}. It can move to {targets}.",
