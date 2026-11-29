@@ -120,8 +120,13 @@ export async function diagnose(
   const afterScore = over ? 0 : -(deepAfter[0]?.score ?? 0);
   const winBefore = winChance(deepBest.score);
   const winAfter = winChance(afterScore);
-  if (winBefore < cfg.decidedBelow || winBefore > cfg.decidedAbove) return null;
-  if (winBefore - winAfter < cfg.minDrop) return null;
+  // A forced mate let go is worth teaching however far ahead the player stays. A slower mate
+  // isn't: the game is still won the same way.
+  const missedMate = isMate(deepBest.score) && deepBest.score > 0 && !(isMate(afterScore) && afterScore > 0);
+  if (!missedMate) {
+    if (winBefore < cfg.decidedBelow || winBefore > cfg.decidedAbove) return null;
+    if (winBefore - winAfter < cfg.minDrop) return null;
+  }
 
   // The material the user starts from. Mid-exchange (the opponent just captured), taking back
   // is owed, not won, so the exchange is settled first.
@@ -139,15 +144,18 @@ export async function diagnose(
   const lost = s0 + punish.balanceEnd;
   const gained = bestLine.balanceEnd + punish.balanceEnd;
 
-  const kind: MistakeKind = punish.mates
-    ? "mated"
-    : lost >= 1
-      ? "loses_material"
-      : bestLine.mates
-        ? "misses_mate"
-        : gained >= 1 && bestLine.balanceEnd >= s0 + 1
-          ? "misses_material"
-          : "positional";
+  // Past the decided cutoff only for the mate: whatever else the move did, that is the lesson.
+  const kind: MistakeKind = missedMate
+    ? "misses_mate"
+    : punish.mates
+      ? "mated"
+      : lost >= 1
+        ? "loses_material"
+        : bestLine.mates
+          ? "misses_mate"
+          : gained >= 1 && bestLine.balanceEnd >= s0 + 1
+            ? "misses_material"
+            : "positional";
 
   const claims: Claim[] = [{ kind: "punishment", outcome: punish, lost }];
   if (kind === "misses_mate" || kind === "misses_material")

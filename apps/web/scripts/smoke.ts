@@ -21,7 +21,19 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Game, MATE_SCORE, fullmoveOf, lessonMove, newSession, type SessionState } from "@chess-teacher/core";
+import {
+  Game,
+  MATE_SCORE,
+  fullmoveOf,
+  lessonMove,
+  newSession,
+  opponentMove,
+  startUserTurn,
+  userMove,
+  type Candidate,
+  type Engines,
+  type SessionState,
+} from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
@@ -576,6 +588,42 @@ try {
     await shot("6f-mate-line-dark", true);
     await page.emulateMedia({ colorScheme: null });
     if ((await board.textContent()) !== before) throw new Error("the review's board moved with the line");
+    await page.keyboard.press("Escape");
+  });
+
+  await step("a missed mate is taught as it happens, with the mate a press away", async () => {
+    // White mates with 1. Ra8+ Rd8 2. Rxd8#, plays 1. h3 instead, and Black covers with 1... Rd8.
+    const start = "6k1/5ppp/8/8/8/8/3r1PPP/R5K1 w - - 0 1";
+    const at = (moves: string[]) => new Game(start, moves).fen;
+    const lines: Record<string, Candidate[]> = {
+      [start]: [{ move: "a1a8", score: MATE_SCORE - 3, pv: ["a1a8", "d2d8", "a8d8"] }],
+      [at(["h2h3"])]: [{ move: "d2d8", score: 0, pv: ["d2d8"] }],
+    };
+    const engine = {
+      analyse: (fen: string) => Promise.resolve(lines[fen] ?? []),
+      play: () => Promise.resolve("d2d8"),
+    };
+    const engines: Engines = { analyst: engine, opponent: engine };
+    let state = newSession({ userColour: "w", startFen: start });
+    state = (await userMove(state, "h2h3", engines)).state;
+    state = (await opponentMove(state, engines)).state;
+    state = (await startUserTurn(state, engines)).state;
+    await postGame(page, gameBody(state, { lessonId: 1, step: "explain", attempts: 1, wrong: [] }));
+    await page.goto(`${BASE}/app/`);
+    await page.getByRole("heading", { name: "Your last move missed a forced checkmate." }).waitFor();
+    await page.getByText("Your coach", { exact: true }).waitFor({ timeout: 30_000 });
+    await page
+      .getByRole("button", { name: /^1\.\sRa8\+ Rd8 2\.\sRxd8# would have forced checkmate\./ })
+      .click();
+    const popover = page.getByRole("dialog", { name: "Moves 1. Ra8+ to 2. Rxd8#" });
+    await popover.getByRole("grid", { name: "Board before 1. Ra8+" }).waitFor();
+    for (let i = 0; i < 3; i++) await popover.getByRole("button", { name: "Forward" }).click();
+    await popover.getByRole("grid", { name: "Board after 2. Rxd8#" }).waitFor();
+    await shot("6g-missed-mate", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("6g-missed-mate-dark", true);
+    await page.emulateMedia({ colorScheme: null });
     await page.keyboard.press("Escape");
   });
 

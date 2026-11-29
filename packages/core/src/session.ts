@@ -183,7 +183,10 @@ function backTo(s: SessionState, moves: number): void {
   s.analysis = null;
 }
 
-/** The lesson the opponent is currently trying to demonstrate (the biggest pending one). */
+/**
+ * The lesson the opponent is currently trying to demonstrate (the biggest pending one). Only
+ * consequences: a missed chance (a missed mate among them) never levels the opponent up.
+ */
 function activeLesson(s: SessionState): Lesson | null {
   let best: Lesson | null = null;
   for (const l of pending(s, CONSEQUENCE)) if (!best || lessonGap(l) > lessonGap(best)) best = l;
@@ -258,6 +261,17 @@ export async function startUserTurn(state: SessionState, engines: Engines): Prom
   return { state: s, events };
 }
 
+/** A missed mate is taken by any move that still forces mate, not only the engine's first. */
+const keepsMate = (lesson: Lesson, userScore: number): boolean => {
+  const balance = balanceOf(userScore);
+  return (
+    lesson.source === "diagnosis" &&
+    lesson.mistake === "misses_mate" &&
+    balance.kind === "mate" &&
+    balance.winning
+  );
+};
+
 export async function userMove(state: SessionState, move: string, engines: Engines): Promise<StepResult> {
   const s = clone(state);
   const game = gameOf(s);
@@ -280,7 +294,10 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     if (lesson.kind === CONSEQUENCE && userScore >= lesson.bestScore - Math.floor(s.config.threshold / 2)) {
       resolve(lesson, "fixed", game);
       events.push(event("fixed", lesson));
-    } else if (lesson.kind === MISSED_CHANCE && lesson.chanceMove === move) {
+    } else if (
+      lesson.kind === MISSED_CHANCE &&
+      (lesson.chanceMove === move || keepsMate(lesson, userScore))
+    ) {
       resolve(lesson, "fixed", game);
       events.push(event("fixed", lesson));
     }

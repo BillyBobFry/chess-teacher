@@ -1,5 +1,4 @@
 import { MISSED_CHANCE, STANDARD_START, plyOf, type SessionState } from "@chess-teacher/core";
-import type { Move } from "chess.js";
 import { useMemo } from "react";
 import type { Replay } from "../game/useReplay.ts";
 import { balanceHeight, balanceText } from "../lib/balance.ts";
@@ -9,19 +8,7 @@ import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Scrubber } from "../ui/Scrubber.tsx";
 import { orientationOf } from "./Board.tsx";
-import { LineButton, moveTitle } from "./MoveButton.tsx";
-
-/** Plies of a mating line written out beside the balance; the popover steps through all of it. */
-const SHOWN_PLIES = 6;
-
-/**
- * "1. Qh5+ Kg8 2. Qxf7#": numbered where a line writes the number, through the one formatter.
- * It wraps between moves, never inside one ("1." on one line, "Qh5+" on the next).
- */
-const lineText = (moves: Move[]): string =>
-  moves
-    .map((mv, i) => (i === 0 || mv.color === "w" ? moveTitle(mv) : mv.san).replace(/\s/g, "\u00a0"))
-    .join(" ");
+import { LineButton, moveTitle, shortLineText } from "./MoveButton.tsx";
 
 /**
  * The engine's evaluation after every move of the line on the board, as a graph the replay can be
@@ -100,10 +87,7 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
             <LineButton moves={[firstMating, ...restMating]} orientation={orientationOf(state.userColour)}>
               {m.balance_mate_line({
                 balance: here,
-                line:
-                  mating.length > SHOWN_PLIES
-                    ? m.balance_mate_line_more({ line: lineText(mating.slice(0, SHOWN_PLIES)) })
-                    : lineText(mating),
+                line: shortLineText(mating),
               })}
             </LineButton>
           </span>

@@ -17,6 +17,22 @@ export const MOVE_ARROW = "#3f6fb0";
 export const moveTitle = (move: Move): string =>
   moveText({ moveNumber: fullmoveOf(move.before), colour: move.color, san: move.san }, getLocale());
 
+/** Plies of a line written out in running text; its popover steps through all of it. */
+const SHOWN_PLIES = 6;
+
+/**
+ * "1. Qh5+ Kg8 2. Qxf7#", up to `SHOWN_PLIES` and then "…": numbered where a line writes the
+ * number, through the one formatter. It wraps between moves, never inside one ("1." on one
+ * line, "Qh5+" on the next).
+ */
+export function shortLineText(moves: Move[]): string {
+  const text = moves
+    .slice(0, SHOWN_PLIES)
+    .map((mv, i) => (i === 0 || mv.color === "w" ? moveTitle(mv) : mv.san).replace(/\s/g, "\u00a0"))
+    .join(" ");
+  return moves.length > SHOWN_PLIES ? m.moves_line_more({ line: text }) : text;
+}
+
 /**
  * A move that opens a popover with the board before it and the move as an arrow, like a
  * lesson's futures. The title's notation covers what an arrow can't show (castling's rook,
