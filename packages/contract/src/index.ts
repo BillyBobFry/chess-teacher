@@ -23,7 +23,15 @@ export const SessionStateSchema = z.looseObject({
   userColour: z.enum(["w", "b"]),
   config: z.looseObject({}),
   // `line`: optional, as saves from version 3 and earlier have none.
-  lessons: z.array(z.looseObject({ id: z.number().int(), line: z.number().int().optional() })).max(400),
+  lessons: z
+    .array(
+      z.looseObject({
+        id: z.number().int(),
+        line: z.number().int().optional(),
+        fenBefore: z.string().max(120),
+      }),
+    )
+    .max(400),
   opponentModes: z.array(z.enum(["normal", "levelled"])).max(1200),
   analysis: z.looseObject({ fen: z.string() }).nullable(),
   // Optional: saves from version 2 and earlier have neither.
