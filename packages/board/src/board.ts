@@ -121,6 +121,8 @@ export class Position {
   readonly fullmoveNumber: number;
   /** En passant target square, if the FEN gives one. */
   readonly epSquare: number | null;
+  /** The FEN's castling field: "-" or a subsequence of "KQkq". */
+  private readonly castlingField: string;
 
   constructor(readonly fen: string) {
     const fields = fen.split(" ");
@@ -135,7 +137,17 @@ export class Position {
     if (!/^\d+$/.test(halfmove)) throw invalid(fen, "bad halfmove clock");
     if (!/^[1-9]\d*$/.test(fullmove)) throw invalid(fen, "fullmove number must be a positive integer");
     this.fullmoveNumber = Number(fullmove);
+    this.castlingField = castling;
     this.epSquare = ep === "-" ? null : parseSquare(ep);
+  }
+
+  /**
+   * `color`'s castling rights as the FEN states them, king side ("k") first. Rights, not
+   * legality: a piece in the way or a king in check doesn't remove one.
+   */
+  castling(color: Colour): ("k" | "q")[] {
+    const sides = ["k", "q"] as const;
+    return sides.filter((side) => this.castlingField.includes(color === "w" ? side.toUpperCase() : side));
   }
 
   pieceAt(s: number): Piece | null {

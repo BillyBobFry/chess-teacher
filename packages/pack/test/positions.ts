@@ -18,14 +18,16 @@ function random(seed: number): () => number {
 }
 
 /**
- * Positions from random games that prefer captures and always promote when they can (to a
- * random piece), to reach the endgames, extra bishops and extra rooks recorded games rarely do.
+ * Random games that prefer captures and always promote when they can (to a random piece), to
+ * reach the endgames, extra bishops and extra rooks recorded games rarely do. Each game is its
+ * moves in UCI, from the standard start, with the position after each.
  */
-function randomGameFens(games: number, plies: number): string[] {
+export function randomGames(games: number, plies: number): { moves: string[]; fens: string[] }[] {
   const next = random(20261129);
-  const fens: string[] = [];
+  const out: { moves: string[]; fens: string[] }[] = [];
   for (let g = 0; g < games; g++) {
     const chess = new Chess();
+    const game = { moves: [] as string[], fens: [] as string[] };
     for (let i = 0; i < plies && !chess.isGameOver(); i++) {
       const moves = chess.moves({ verbose: true });
       const promotions = moves.filter((m) => m.promotion);
@@ -34,13 +36,18 @@ function randomGameFens(games: number, plies: number): string[] {
       const move = pool[Math.floor(next() * pool.length)];
       if (!move) break;
       chess.move(move);
-      fens.push(chess.fen());
+      game.moves.push(move.lan);
+      game.fens.push(chess.fen());
     }
+    out.push(game);
   }
-  return fens;
+  return out;
 }
+
+/** The seeded random games the sweeps use. */
+export const RANDOM_GAMES = randomGames(40, 120);
 
 export const POSITION_SETS: { name: string; fens: string[] }[] = [
   { name: `the recorded positions (${recordedFens.length})`, fens: recordedFens },
-  { name: "positions from seeded random games", fens: randomGameFens(40, 120) },
+  { name: "positions from seeded random games", fens: RANDOM_GAMES.flatMap((g) => g.fens) },
 ];
