@@ -35,18 +35,15 @@ interface Props {
   /** The move that led to `fen`, marked on the board and read out to screen readers. */
   lastMove?: Move | null;
   arrows?: BoardArrow[];
-  /** Extra square highlights, e.g. the pieces a lesson is about. */
-  marked?: string[];
   showNotation?: boolean;
   /** Pieces slide to a new position. Off for a jump of several moves, which reads as noise. */
   animate?: boolean;
 }
 
-type Mark = "last" | "lesson" | "selected" | "target" | "capture";
+type Mark = "last" | "selected" | "target" | "capture";
 
 const MARK_TEXT: Partial<Record<Mark, () => string>> = {
   last: m.board_mark_last_move,
-  lesson: m.board_mark_lesson,
   target: m.board_mark_target,
   capture: m.board_mark_capture,
 };
@@ -83,7 +80,6 @@ export function Board({
   onMove,
   lastMove,
   arrows,
-  marked,
   showNotation = true,
   animate = true,
 }: Props) {
@@ -177,7 +173,6 @@ export function Board({
   const marks = new Map<string, Mark[]>();
   const mark = (square: string, kind: Mark) => marks.set(square, [...(marks.get(square) ?? []), kind]);
   if (lastMove) for (const s of [lastMove.from, lastMove.to]) mark(s, "last");
-  for (const s of marked ?? []) mark(s, "lesson");
   if (selected) mark(selected, "selected");
   // A promotion is four moves to the same square: mark it once.
   for (const to of new Set(targets.map((mv) => mv.to))) {
