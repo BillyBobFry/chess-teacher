@@ -82,7 +82,8 @@ Done:
   (`benchmark.md`).
 - A golden test proves that moving the core onto the shared board changed nothing on those
   4,678 positions: every primitive, exactly as the core gets it, and every feature output.
-  A second one proves the same for moving the settled balance into the board, both sides.
+  It covers the settled balance too, which moved into the board unchanged; a second test
+  pins that balance's values, both sides, so a change to it says which value moved.
 
 **Tier-2 evidence.** Expressing the hard features needed new primitives but no feature-specific
 helper. Each addition is general chess or list vocabulary, not one feature's logic

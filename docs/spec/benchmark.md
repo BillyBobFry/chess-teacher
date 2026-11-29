@@ -73,9 +73,9 @@ measured upper figure.
 ## Verdict
 
 **Fast enough on a desktop; not yet on a slow phone.** All 17 measurements run in one
-synchronous task. On this CPU that task is 3.5 ms with the core's features and up to 8.5 ms
+synchronous task. On this CPU that task is 3.5 ms with the core's features and 7.4 to 8.5 ms
 with packs. A slow phone is perhaps 5 to 10 times slower (an estimate, not measured): 18 to
-35 ms for the core, up to 43 to 85 ms for packs. The core's task stays under the 50 ms that makes a long
+35 ms for the core, 37 to 85 ms for packs. The core's task stays under the 50 ms that makes a long
 task; the packs' reaches or passes it on the slowest devices. So before packs replace the
 core's features:
 
