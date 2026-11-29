@@ -594,3 +594,26 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 - **Left deliberately:** `MOVE_ARROW` stays in `MoveButton.tsx` (a colour for its boards, not
   move text). `shortLineText` and the core's `variationSan` stay side by side (ARCH-036).
 - **Bugs seen:** none.
+
+## 2026-11-29: tend ARCH-004
+
+- **Base:** origin/main 54281c0; branch `claude/gardener-arch-4-env-tests`; PR not opened
+- **Frozen list:** unchanged; this item adds an API test only, nothing frozen
+- **Skipped (open PRs):** none
+- **Did:** ARCH-004, T1 tests-first, approved by William in session 2026-11-29. Two commits:
+  1. Tests only: `apps/api/test/env.test.ts`, eight tests of `readEnv` with fake environments:
+     defaults with nothing set (local, embedded Postgres, model `claude-opus-5-5`, allowance
+     30, no Google, no key, no origins); empty `DATABASE_URL` and `LLM_MODEL` read as unset;
+     database, model and allowance taken when set; production (`NODE_ENV` or `VERCEL_ENV`)
+     throwing without `BETTER_AUTH_SECRET`, and using it when set; a Vercel preview starting
+     on the dev secret, not local; trusted origins and `authUrl` from the Vercel URLs and
+     `BETTER_AUTH_URL`; Google only with both id and secret. No source change.
+  2. These records.
+- **Proven:** baseline `pnpm check` passed (177 passed, 1 skipped). Commit 1: `pnpm check`
+  passes (185 passed, 1 skipped) and `prettier --check .` passes. No recorded data changed.
+  `db:check` and smoke not needed: no schema or web change.
+- **Left deliberately:** a non-numeric `FREE_COACHED_GAMES_PER_MONTH` (today `NaN`) is not
+  pinned: whether it should fail at start-up is William's call in ARCH-005. Trusted origins
+  are compared as a set, so the duplicate `VERCEL_URL` entry today's list holds is not pinned.
+  ARCH-005 is now unblocked (its `Needs` is met) but still `proposed`.
+- **Bugs seen:** none.
