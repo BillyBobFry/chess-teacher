@@ -226,6 +226,24 @@ describe("loading a rule", () => {
     );
   });
 
+  it("rejects a fact called move, which the text already uses for the move", () => {
+    const facts = { move: { type: "square", value: "move.to" } };
+    expect(errorOf(() => loadPack(rulePack({ facts })))?.message).toMatch(/a fact can't be called move/);
+  });
+
+  it("points at nothing when a rule gives no squares", () => {
+    const source = JSON.parse(
+      rulePack({
+        examples: [
+          { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires", squares: [] },
+          { moves: ["e2e4"], expect: "quiet" },
+        ],
+      }),
+    );
+    delete source.rules[0].squares;
+    expect(loadPack(JSON.stringify(source)).rules).toHaveLength(1);
+  });
+
   it("rejects a parameter called pos unless it is a position", () => {
     const defs = `\n  d: { params: [{ name: pos, type: int }], returns: int, body: "pos" }`;
     expect(errorOf(() => loadPack(pack("d(1)", defs)))?.message).toMatch(/def d: parameters/);
