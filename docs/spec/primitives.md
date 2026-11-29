@@ -139,19 +139,30 @@ core's values, from the prototype. Board: `VALUES`.
 
 ## List functions
 
-CEL counts (`size`, `filter`) but has no fold, so it can't add up, deduplicate or iterate a
-range. These are spec functions, not board primitives: they don't read the position.
+CEL counts (`size`, `filter`) but has no fold, so it can't add up a list whose length depends
+on the position; deduplicating or iterating a range takes a literal list written out by hand.
+These are spec functions, not board primitives: they don't read the position.
 
 | Function                                                    | Returns                                                                                          |
 | :---------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| `sum(list<int>) -> int`, `sum(list<double>) -> double`      | The total; 0 for an empty list.                                                                  |
+| `sum(list<int>) -> int`, `sum(list<double>) -> double`      | The total; 0 for an empty list. An int total outside 64 bits is an error, as CEL's `+` is.       |
 | `distinct(list<int>) -> list<int>`, also for `list<string>` | The list without repeats, each value where it **first** occurs: `distinct([3, 1, 3]) == [3, 1]`. |
 | `range(from: int, to: int) -> list<int>`                    | `from`, `from + 1` … `to - 1`; empty when `to <= from`. More than 64 numbers is an error.        |
 | `max(list<int>) -> int`, `min(list<int>) -> int`            | The largest, the smallest. An empty list is an evaluation error: there is no right default.      |
 
-`range` is capped so that no expression can build a list larger than the board: a pack can't
-make evaluation slow by asking for `range(0, 1000000000)`. There is no `abs`: the packs write
+`range` is capped so that one call can't build a list larger than the board
+(`range(0, 1000000000)` is an error, not a stall). That bounds a call, not an expression:
+comprehensions nest, so `range(0, 64).map(a, range(0, 64).map(b, range(0, 64)))` builds
+262,144 numbers. Evaluation still always ends, since CEL has no unbounded loop, but there is
+no cost limit yet; CEL's runtimes offer one (cel-go's cost estimate), and an evaluator that
+runs packs from strangers should set it. There is no `abs`: the packs write
 `file(a) - file(b) in [-1, 0, 1]` for "on the same or an adjacent file", which says more.
+
+The names are plain global functions. CEL's optional extensions name similar functions
+differently (`lists.range(n)`, `list.distinct()`, `math.greatest`, `math.least`; no `sum`), and
+are not in every runtime, so this spec defines its own, and an evaluator registers them as
+custom functions like the primitives. Whether a pack may also use CEL's extensions (such as
+`cel.bind`, which our evaluator accepts) is not yet specified; the packs here don't.
 
 ## The attack model
 

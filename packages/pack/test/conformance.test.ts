@@ -8,13 +8,17 @@ import { describe, expect, it } from "vitest";
 import { CORE, KNOWN_FINDINGS, packs } from "./packs.ts";
 import { POSITION_SETS } from "./positions.ts";
 
-/** The code of the error `run` throws: the pack's PackError and the board's BoardError have one. */
+/**
+ * The code of the error `run` throws: the pack's PackError and the board's BoardError have one.
+ * The board's `several_kings` is what a pack sees as `eval_error`, as the evaluator maps it.
+ */
 function errorCode(run: () => unknown): string | null {
   try {
     run();
     return null;
   } catch (err) {
-    if (err instanceof Error && "code" in err && typeof err.code === "string") return err.code;
+    if (err instanceof Error && "code" in err && typeof err.code === "string")
+      return err.code === "several_kings" ? "eval_error" : err.code;
     throw err;
   }
 }

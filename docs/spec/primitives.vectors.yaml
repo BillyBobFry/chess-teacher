@@ -49,6 +49,9 @@ vectors:
     note: the sum of no numbers is 0
   - expr: sum(pieces(pos, 'w', 'p').map(s, rank(s))) == 8
     note: eight white pawns on the second rank (rank 1)
+  - expr: sum([9223372036854775807, 1]) > 0
+    error: eval_error
+    note: a total outside CEL's 64-bit int is an error, as `+` would be
 
   # distinct
   - expr: distinct([3, 1, 3, 2, 1]) == [3, 1, 2]
@@ -64,7 +67,7 @@ vectors:
   - expr: size(range(-64, 0)) == 64
   - expr: size(range(0, 65)) == 65
     error: eval_error
-    note: more than 64 numbers is an error, so no expression can build a huge list
+    note: more than 64 numbers in one call is an error
 
   # max and min
   - expr: max([3, -1, 7]) == 7 && min([3, -1, 7]) == -1 && max([4]) == 4

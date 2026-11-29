@@ -69,11 +69,12 @@ Done:
 - **Ten of the core's eleven features are packs**, written from the primitives and defs
   only: `own_pawns` (isolated, doubled and backward), `their_pawns`, `passed_pawns`,
   `outposts`, `open_files`, `mobility`, `centre`, `king_safety`, `king_activity` and
-  `development`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core agree on all 90
+  `development`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core agree on all 92
   hand-worked examples they share and on 4,678 positions, both sides (`findings.md`).
 - The eleventh, `material`, is a capture search and can't be a pack (C1): it is tier 3.
 - Packs evaluate at about 3× the cost of the core's TypeScript: 7.6 ms instead of 3.5 ms of
-  feature work per move. Fast enough (`benchmark.md`).
+  feature work per move. Fast enough on a desktop; on a slow phone it would need memoising or
+  a worker first (`benchmark.md`).
 - A golden test proves that moving the core onto the shared board changed nothing on those
   4,678 positions: every primitive, exactly as the core gets it, and every feature output.
 
@@ -92,18 +93,21 @@ helper. Each addition is general chess or list vocabulary, not one feature's log
 
 Of the core's eleven features:
 
-- **Tier 1, version 1 as it was:** `open_files`.
-- **Tier 1 in principle, but written with version 2:** `passed_pawns`, `outposts`, `centre`,
-  `king_activity`, `development`. Version 1 could say them with a ternary on the side for
-  every "ahead", literal square lists per side and the four centre squares unrolled; version
-  2 says them plainly.
-- **Tier 2, no form without version 2:** `own_pawns` and `their_pawns` (doubled pawns need
-  `distinct`; a backward pawn's stop square needs `square`), `mobility` and `king_safety`
-  (each adds up over a list whose length depends on the position, which needs `sum`).
+- **Written with version 1 as it was:** `open_files`.
+- **Possible in version 1, written plainly with version 2:** every other feature but
+  `material`. Version 1 can say "ahead" with a ternary on the side, a square with literal
+  square lists, doubled pawns with a filter over the literal files, and a backward pawn's
+  attacked stop square by looking for an enemy pawn two ranks up on an adjacent file. Even
+  `king_safety` and `mobility`, which add up over lists whose length depends on the position,
+  could be unrolled (at most nine zone squares; 64 target squares), though no one would
+  review such a pack.
 - **Tier 3:** `material` (C1).
 
-The stop condition ("needs lots of core helpers") was not hit: ten general functions and
-no feature-specific one.
+So the honest tier-2 result is that version 2 added **vocabulary, not power**: no feature
+needed something version 1 could not compute in principle, but four (`own_pawns`,
+`their_pawns`, `mobility`, `king_safety`) were not readable without it, and readability is
+what makes a pack reviewable. The stop condition ("needs lots of core helpers") was not hit:
+ten general functions and no feature-specific one. The one wall is a search (C1).
 
 Not done, or not known:
 

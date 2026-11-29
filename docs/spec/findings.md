@@ -6,29 +6,30 @@ the pack evaluator and the core give different answers; while open, each is pinn
 either side shows up. A **decision** (S) is a case where both agree, but writing the exact
 semantics exposed a choice the core makes without saying so.
 
-F1 and F2 are resolved: the core now runs on `packages/board`, the one implementation of
+F1, F2 and F3 are resolved: the core now runs on `packages/board`, the one implementation of
 `primitives.md`, and no finding is open.
 
 Writing the core's harder features as packs (`own_pawns` with its backward pawns,
 `their_pawns`, `passed_pawns`, `outposts`, `mobility`, `centre`, `king_safety`,
-`king_activity`, `development`) found **no new disagreement**: each pack gives the core's value
-on every hand-worked example and on every swept position. What it did find is below: choices
-the exact definitions exposed (S6 to S9), and the one feature packs can't express (C1).
+`king_activity`, `development`) found one disagreement, a bug in a pack (F3, fixed). Each pack
+now gives the core's value on every hand-worked example and on every swept position. The rest
+is below: choices the exact definitions exposed (S6 to S9), and the one feature packs can't
+express (C1).
 
 ## Coverage
 
-- 101 hand-worked examples in `packs/*.yaml`; 90 of them are also checked against the core.
+- 103 hand-worked examples in `packs/*.yaml`; 92 of them are also checked against the core.
   `bishop_pair` has no core equivalent.
 - Ten of the core's eleven features (all but `material`, C1) and `isolated_pawns`, both sides,
   on the 268 positions recorded from the Python prototype and on 4,410 positions from 40
   seeded random games that prefer captures and always promote (to a random piece) when they
   can. Of those 9,356 position-sides, 318 have a backward pawn, 1,213 doubled pawns, 86 a
-  knight on an outpost, 1,351 an attack on the king's zone and 3,128 an endgame with both
-  kings, so the hard branches are exercised, not just the zeros.
+  knight on an outpost, 1,351 an attack on the king's zone and 3,128 a non-zero
+  `king_activity`, so the hard branches are exercised, not just the zeros.
 - Every primitive (`piece_at` and `attacks` on all 64 squares, `attackers` for both sides,
   `pieces` for all 12 piece kinds, `king`, `fullmove`) on the same 4,678 positions.
 - The version 2 functions (`square`, `rel_rank`, `opponent`, `turn`, `value`, `sum`,
-  `distinct`, `range`, `max`, `min`): 29 vectors in `primitives.vectors.yaml`, edge cases
+  `distinct`, `range`, `max`, `min`): 30 vectors in `primitives.vectors.yaml`, edge cases
   included (off the board, empty lists, a range too long).
 
 **On valid FENs the pack and the core agreed everywhere.** Every disagreement was on input
@@ -95,6 +96,24 @@ the pack**.
 `eval_error` (`load.test.ts`, `packages/board/test/board.test.ts`). No real path reaches it:
 in play every position comes from chess.js, which refuses a FEN with two kings of a side,
 and the server refuses a saved lesson position with two.
+
+## F3. Two kings in `king_activity` (resolved: the pack was wrong)
+
+Found in review. The pack first wrote its measure as
+`is_endgame() && king(pos, me) != null && king(pos, opp) != null ? … : 0`. In an endgame where
+one side has two kings and the other none, `king` raises an error for the first, but CEL's `&&`
+is false as soon as any operand is false, so the error was absorbed and the pack gave 0:
+
+| Feature         | Side | FEN                           | Pack (first) | Core            |
+| :-------------- | :--- | :---------------------------- | :----------- | :-------------- |
+| `king_activity` | w    | `8/8/8/8/8/8/8/K6K w - - 0 1` | 0            | `several_kings` |
+| `king_activity` | w    | `8/8/8/8/8/8/8/k6k w - - 0 1` | 0            | `several_kings` |
+
+**Right: the core.** `primitives.md` makes `king` an evaluation error for two kings (F2). The
+pack now reads both kings in a list literal, which keeps the error, and both rows are examples
+(`eval_error`, which is the board's `several_kings` as a pack sees it). The sweep couldn't have
+caught it: it only holds legal positions. The lesson is about CEL, not chess: `&&` and `||` can
+hide an error a pack author meant to surface (`packs.md`, Where CEL is awkward).
 
 ## S1. `open_files` counts files without your own pawns, not open files
 

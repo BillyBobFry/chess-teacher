@@ -93,10 +93,11 @@ features:
     unit: 1
     doc: >-
       In the endgame, how much nearer the centre your king is than theirs. Zero outside the
-      endgame, or if either side has no king.
+      endgame, or if either side has no king. Both kings are read in a list, not with `&&`,
+      so that a side with two kings is an error rather than absorbed (findings.md, F3).
     measure: >-
-      is_endgame() && king(pos, me) != null && king(pos, opp) != null
-        ? centre_steps(king(pos, opp)) - centre_steps(king(pos, me)) : 0
+      !is_endgame() || null in [king(pos, me), king(pos, opp)]
+        ? 0 : centre_steps(king(pos, opp)) - centre_steps(king(pos, me))
     examples:
       - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
         side: w
@@ -125,3 +126,11 @@ features:
         side: w
         expect: 0
         note: black has no king
+      - fen: "8/8/8/8/8/8/8/K6K w - - 0 1"
+        side: w
+        expect: { error: eval_error }
+        note: "an endgame where white has two kings: which is the king is an error (F2)"
+      - fen: "8/8/8/8/8/8/8/k6k w - - 0 1"
+        side: w
+        expect: { error: eval_error }
+        note: the same when it is the other side that has two, even though white has none
