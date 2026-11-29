@@ -89,9 +89,12 @@ skill's `references/tiers.md`).
 - **Proposed move:** Add those cases to `apps/api/test/` with fake environment objects. No source
   change.
 - **Tier:** T1
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29)
 - **Needs:** none
 - **Evidence:** test file read on origin/main 7f729e3, 2026-11-27.
+  Re-read on origin/main 54281c0, 2026-11-29: still true; `env.ts` unchanged, the test lines
+  moved (`setup` calls `readEnv` at `api.test.ts:111`, trusted origins `:459` to `:492`).
+  Shipped on `claude/gardener-arch-4-env-tests` as `apps/api/test/env.test.ts`.
 
 ## ARCH-005: Environment variables through a Zod schema
 
