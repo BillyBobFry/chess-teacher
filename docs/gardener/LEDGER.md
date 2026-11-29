@@ -415,7 +415,7 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 
 ## 2026-11-29: tend ARCH-026
 
-- **Base:** origin/main b853252; branch `claude/gardener-arch-26-board-marked`; PR not opened yet
+- **Base:** origin/main b853252; branch `claude/gardener-arch-26-board-marked`; PR #38
 - **Frozen list:** unchanged from ARCH-006's entry. Since it, `packages/core/src` changed only by
   ARCH-006 itself (8865a67, `export` keywords). This item touches no frozen file: `Board.tsx` and
   the two catalogues hold no frozen symbol.

@@ -544,7 +544,7 @@ skill's `references/tiers.md`).
 - **Evidence:** `git grep 'marked='` on origin/main 7f729e3, 2026-11-27 finds no caller.
   Re-read on origin/main b853252, 2026-11-29: still no caller; `marked` is at `Board.tsx:39`,
   `:86` and `:180`, and `board_mark_lesson` is read only by `Board.tsx:49`. Shipped on
-  `claude/gardener-arch-26-board-marked`.
+  `claude/gardener-arch-26-board-marked`, PR #38.
 
 ## ARCH-030: Text after a wrapped line of moves drops to a line of its own
 
