@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMove, lineMoves, placeMoves, splitMoves } from "../src/lib/moves.ts";
+import { findMove, lineMoves, placeMoves, playableMoves, splitMoves } from "../src/lib/moves.ts";
 
 const moves = (text: string) =>
   splitMoves(text)
@@ -106,5 +106,22 @@ describe("placeMoves", () => {
       { text: " " },
       { unplaced: "Qh5" },
     ]);
+  });
+});
+
+describe("playableMoves", () => {
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const sans = (line: string[]) => playableMoves(start, line).map((mv) => mv.san);
+
+  it("plays a line out up to its first move that can't be played", () => {
+    expect(sans(["e2e4", "e7e5", "g1f3"])).toEqual(["e4", "e5", "Nf3"]);
+    // White's second move is played twice: the line stops before it, and the rest goes with it.
+    expect(sans(["e2e4", "e7e5", "e2e4", "b8c6"])).toEqual(["e4", "e5"]);
+    expect(sans(["e2e4", "not a move", "g1f3"])).toEqual(["e4"]);
+  });
+
+  it("is empty when the line's first move can't be played", () => {
+    expect(sans(["e7e5", "g1f3"])).toEqual([]);
+    expect(sans(["e1e8q"])).toEqual([]);
   });
 });
