@@ -4,7 +4,7 @@
 
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@2
+primitives: chess-teacher/primitives@3
 
 defs:
   holds:

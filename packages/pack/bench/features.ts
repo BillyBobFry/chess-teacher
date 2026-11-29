@@ -2,10 +2,10 @@
  * Times the packs' features against the core's on the positions the conformance sweep uses
  * (docs/spec/benchmark.md). Run: `pnpm --filter @chess-teacher/pack bench`.
  *
- * Both sides of every position, every feature that exists in both (all but `material`, which
- * no pack can express). The core parses a FEN once per side; a pack feature parses it
- * once per feature, since that is what `Feature.measure(fen, side)` offers, so the parse is
- * timed on its own too.
+ * Both sides of every position, every feature that exists in both (all eleven of the core's).
+ * The core parses a FEN once per side; a pack feature parses it once per feature, since that
+ * is what `Feature.measure(fen, side)` offers, and both parse it once more inside `material`'s
+ * search (`settledBalance` takes a FEN), so the parse is timed on its own too.
  */
 
 import { performance } from "node:perf_hooks";
@@ -71,10 +71,10 @@ console.log(`${fens.length} positions, both sides, ${features.length} features: 
 console.log(`FEN parse (Position)   ${fmt(parse)} ms per position`);
 console.log(`core, same features    ${fmt(core)} ms per position`);
 console.log(`pack, same features    ${fmt(pack)} ms per position (${(pack / core).toFixed(1)}x the core)`);
-console.log(`core measureAll        ${fmt(coreAll)} ms per position (with material's capture search)`);
+console.log(`core measureAll        ${fmt(coreAll)} ms per position`);
 console.log(
   `per user move (17 positions, one side): core ${fmt(LINE_POSITIONS * perSide(coreAll))} ms, ` +
-    `packs + core material ${fmt(LINE_POSITIONS * (perSide(pack) + perSide(coreAll - core)))} ms`,
+    `packs ${fmt(LINE_POSITIONS * perSide(pack))} ms`,
 );
 console.table(
   perFeature.map((r) => ({

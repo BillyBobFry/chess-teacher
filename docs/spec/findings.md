@@ -7,36 +7,45 @@ either side shows up. A **decision** (S) is a case where both agree, but writing
 semantics exposed a choice the core makes without saying so.
 
 F1 and F2 were resolved by moving the core onto `packages/board`, the one implementation of
-`primitives.md`, and F3 by fixing the pack. No finding is open.
+`primitives.md`, and F3 by fixing the pack. F4 (two kings in the settled balance) is open, on
+illegal input only.
 
 Writing the core's harder features as packs (`own_pawns` with its backward pawns,
 `their_pawns`, `passed_pawns`, `outposts`, `mobility`, `centre`, `king_safety`,
 `king_activity`, `development`) found one disagreement, a bug in a pack (F3, fixed). Each pack
 now gives the core's value on every hand-worked example and on every swept position. The rest
-is below: choices the exact definitions exposed (S6 to S9), and the one feature packs can't
-express (C1).
+is below: choices the exact definitions exposed (S6 to S9), and the one feature packs couldn't
+express (C1), which is now a pack over a search the spec defines (`settled_balance`), with
+what defining it found (F4, S10, S11).
 
 ## Coverage
 
-- 103 hand-worked examples in `packs/*.yaml`; 92 of them are also checked against the core.
+- 112 hand-worked examples in `packs/*.yaml`; 101 of them are also checked against the core.
   `bishop_pair` has no core equivalent.
-- Ten of the core's eleven features (all but `material`, C1) and `isolated_pawns`, both sides,
+- All eleven of the core's features and `isolated_pawns`, both sides,
   on the 268 positions recorded from the Python prototype and on 4,410 positions from 40
   seeded random games that prefer captures and always promote (to a random piece) when they
   can. Of those 9,356 position-sides, 318 have a backward pawn, 1,213 doubled pawns, 86 a
   knight on an outpost, 1,351 an attack on the king's zone and 3,128 a non-zero
-  `king_activity`, so the hard branches are exercised, not just the zeros.
+  `king_activity`, and 2,544 a settled balance different from the material on the board, so
+  the hard branches are exercised, not just the zeros.
 - Every primitive (`piece_at` and `attacks` on all 64 squares, `attackers` for both sides,
   `pieces` for all 12 piece kinds, `king`, `fullmove`) on the same 4,678 positions.
 - The version 2 functions (`square`, `rel_rank`, `opponent`, `turn`, `value`, `sum`,
   `distinct`, `range`, `max`, `min`): 30 vectors in `primitives.vectors.yaml`, edge cases
   included (off the board, empty lists, a range too long).
+- `settled_balance` (version 3): 16 vectors, 13 worked by hand (an equal trade, a hanging piece
+  with either side to move, a defended pawn, a capture-promotion, en passant with and without
+  the square, a pin, no king, a king in check, two kings) and 3 recorded from the core.
 
 **On valid FENs the pack and the core agreed everywhere.** Every disagreement was on input
 the core never produces itself. Since the core and the pack share one board, the primitive
 sweep is a regression test instead: `packages/pack/test/regression.test.ts` checks every
 primitive and every feature output on the same positions against digests recorded from the
-core before the switch (`golden.json`).
+core before the switch (`golden.json`), and `settled.test.ts` checks the core's
+`settledBalance`, both sides, against values recorded before the search moved from the core
+into the board (`settled.json`). `material` is the same code on both sides, so its sweep tests
+the evaluator's wiring (the side, the sign, the int), not a second implementation.
 
 ## F1. The core measured invalid FENs instead of rejecting them (resolved)
 
@@ -114,6 +123,20 @@ pack now reads both kings in a list literal, which keeps the error, and both row
 (`eval_error`, which is the board's `several_kings` as a pack sees it). The sweep couldn't have
 caught it: it only holds legal positions. The lesson is about CEL, not chess: `&&` and `||` can
 hide an error a pack author meant to surface (`packs.md`, Where CEL is awkward).
+
+## F4. Two kings in the settled balance (open)
+
+| Feature    | Side | FEN                              | Pack         | Core |
+| :--------- | :--- | :------------------------------- | :----------- | :--- |
+| `material` | w    | `8/8/4k3/8/8/8/8/K3K3 w - - 0 1` | `eval_error` | 0    |
+
+`settled_balance` makes two kings an error, like `king` (F2). The core's `settledBalance`
+never asks for a king through `Position.king`: its legality test takes the first king of the
+side to move in board order and ignores the other. The pack evaluator reads both kings first
+and raises the error; the core gives a number. **Right: the pack**, on the same reasoning as
+F2. Not fixed here, because this change was to move the search without changing the core's
+output; making `settledBalance` read the kings first is a one-line follow-up. No real path
+reaches it (F2 says why). Pinned in `KNOWN_FINDINGS`.
 
 ## S1. `open_files` counts files without your own pawns, not open files
 
@@ -214,38 +237,57 @@ reach counts twice in `mobility`. `mobility` excludes squares held by its own si
 counts squares the enemy's pawns cover. Writing them as packs only made this visible; any
 change is a new primitive, not a reinterpretation.
 
-## C1. The settled material balance can't be a pack
+## S10. What the settled balance leaves out
 
-The core's `material` is `settledBalance`: a capture-only search (alpha-beta, six plies,
-stand-pat), so that a position in the middle of an exchange isn't read as a piece up. A pack
-can't express it, and shouldn't try:
+Writing `settled_balance` down (`primitives.md`) made these choices of the core's search
+explicit. None is a bug for what `material` is used for, which is "who is ahead once the
+exchange on the board is over"; each would matter to a pack that read it as more than that.
 
-- **It needs positions the pack isn't given.** Each capture makes a new position; no
-  primitive returns the position after a move, and a pack can only ask about `pos`.
-- **It needs chess rules the spec doesn't have.** `legalCaptures` excludes captures that
-  leave the king in check, includes en passant and promotions, and plays them for the side to
-  move. `primitives.md` deliberately has pseudo-attacks only: no legality, no side to move
-  in the attack model.
-- **It is recursive.** Defs can't recurse, by design, so that evaluation always terminates.
-  Unrolling six plies by hand would be exponential and unreadable.
+- **Standing pat in check.** The side to move may always stop capturing, even in check, and
+  checkmate and stalemate don't exist: a mated side's material counts. In
+  `4k3/8/8/8/8/4p3/3p4/4K3 w` white is in check, its only capture (Kxd2) is illegal, and the
+  value is the -2 on the board.
+- **Only the side to move captures first.** A piece hanging to the side not to move counts as
+  safe: `4k3/8/8/3n4/8/8/8/3RK3` is +5 for white with white to move and +2 with black to move.
+  Read on the position after a move, that is what "pending" should mean; read on any position,
+  it hides a threat. The core's `hanging` covers threats separately.
+- **Captures only.** A pawn about to promote by a push, a fork, a mate threat: none is seen.
+- **Six plies.** On 16 of the 4,678 swept positions a ten-ply search gives another value.
+- **The king is never captured.** Only a position with the side not to move in check offers
+  it, and the king is worth 0, so it could only change the value through the captures after.
+- **Every promotion is tried**, rook, bishop and knight as well as queen. It can't lower the
+  value (the maximum includes the queen), and it costs search time on the rare positions with
+  a capture-promotion.
 
-The plain material count (no search) is a one-line pack:
-`sum(['p', 'n', 'b', 'r', 'q'].map(t, value(t) * (count(pos, me, t) - count(pos, opp, t))))`.
-It differs from the core's `material` exactly when an exchange is pending, which is when it
-matters.
+## S11. En passant takes whichever pawn is behind the square
 
-**What it would take.** A host capability, declared by the pack, with semantics written in
-the spec:
+The core takes the pawn on the square behind the en passant square without checking its
+colour, and counts it as the opponent's. Only a FEN whose en passant square doesn't fit the
+position reaches this: in `4k3/8/8/3PP3/8/8/8/4K3 w - e6 0 1` white "captures" its own e5 pawn
+and is +3 instead of +2. The spec says what the code does, flagged, rather than calling it
+right. Two fixes are possible, both changing the core only on such FENs: check the pawn's
+colour in `legalCaptures`, or have the FEN parser refuse an en passant square with no enemy
+pawn in front of it (the spec's FEN rules check syntax, not chess, today). Not done here.
 
-```yaml
-requires: [settled_material] # the pack runs only where the host provides it
-measure: settled_material(pos, me)
-```
+## C1. The settled material balance couldn't be a pack (resolved: a spec function)
 
-`settled_material(pos, side)` would be specified like a primitive (the minimax value of the
-capture-only tree to six plies, where the side to move may stand pat, with what counts as a
-legal capture), with conformance vectors, but implemented by the host with its own move
-generator. Making it a plain primitive instead would make every evaluator, including a coach's
-editor checking a pack, carry legal move generation. That is tier 3 in `README.md`, the only
-case of it among the core's features. Not built: no pack needs it yet, and `requires` should
-come with the first pack that does.
+**Resolved** in version 3 of the primitives. The search became a built-in spec function,
+`settled_balance(pos, side)`, defined exactly in `primitives.md` with conformance vectors, and
+implemented once in `packages/board` (`settledBalance`, moved there from the core with its
+capture generator, unchanged). `material` is now a one-line pack:
+`measure: settled_balance(pos, me)` (`packs/material.yaml`). Packs still can't search: the
+function is the host's, like the board. `requires` was not needed, since the function needs
+no engine and every evaluator can carry it: what it takes is capture generation, a "king
+attacked" test (`attackers`) and a short recursion, about 120 lines in TypeScript, not legal
+move generation. `requires` stays the way to declare what depends on the environment, such as
+an engine evaluation.
+
+What was written when this was open, and what changed: a pack couldn't express the search
+(no primitive returns the position after a move, defs can't recurse, and the attack model has
+no legality), so the plan was a host capability declared with `requires: [settled_material]`.
+The objection to a plain function was that every evaluator, a coach's editor included, would
+have to carry legal move generation. Reading the code showed it doesn't: the search needs only
+captures, which come straight from the attack model, and the legality of a capture is one
+`attackers` test on the king afterwards. The plain material count, with no search, is still a
+one-line pack over `value` and `count` if a pack wants it; it differs from `material` exactly
+when an exchange is pending.

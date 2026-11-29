@@ -11,7 +11,7 @@ const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const pack = (measure: string, defs = "{}") => `
 pack: test/pack
 version: 1
-primitives: chess-teacher/primitives@2
+primitives: chess-teacher/primitives@3
 defs: ${defs}
 features:
   - id: f

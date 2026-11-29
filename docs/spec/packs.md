@@ -5,7 +5,7 @@ board primitives (`primitives.md`), with examples that pin down what each featur
 depends on no code in this repo: anything that implements `primitives.md` and CEL can
 evaluate it. Packs live in `packs/`; the evaluator is `packages/pack`.
 
-Status: a spike. Every feature of the core but `material` is written as a pack, plus
+Status: a spike. Every feature of the core is written as a pack, plus
 `bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`); the core still measures
 everything itself and doesn't load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
 what is left to do.
@@ -18,7 +18,7 @@ The schema is `pack.schema.json` (JSON Schema, generated from the Zod schema in
 ```yaml
 pack: chess-teacher/pawns # id: lower-case words separated by "/"
 version: 1 # the pack's own version
-primitives: chess-teacher/primitives@2 # the primitives.md version it is written against
+primitives: chess-teacher/primitives@3 # the primitives.md version it is written against
 defs: # optional, in order (see Defs)
   isolated_pawns:
     doc: … # optional
@@ -59,8 +59,9 @@ must take the side as a parameter, so `weak(me)` and `weak(opp)` are the same de
 
 The evaluator uses [`@marcbachmann/cel-js`](https://github.com/marcbachmann/cel-js) 8.0.0.
 
-**Why CEL.** It was the first choice to evaluate, and it held up for every feature
-but `material`, which no expression language could carry (`findings.md`, C1):
+**Why CEL.** It was the first choice to evaluate, and it held up for every feature. The one
+that needed a search, `material`, calls a spec function for it (`settled_balance`), since no
+expression language without recursion could carry it (`findings.md`, C1):
 
 - It is a published spec with independent implementations (Go, Java, C++, Python, Rust, JS),
   which is the point of a portable pack. Custom functions are CEL's standard extension

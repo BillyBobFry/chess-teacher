@@ -4,7 +4,7 @@
 
 pack: chess-teacher/pieces
 version: 1
-primitives: chess-teacher/primitives@2
+primitives: chess-teacher/primitives@3
 
 defs:
   dark_square:
