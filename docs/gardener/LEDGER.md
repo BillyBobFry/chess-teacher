@@ -567,3 +567,30 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 - **Proven:** `pnpm exec prettier --check .` passes.
 - **Left deliberately:** no ADR: the decision keeps the code as it is and the backlog records it.
 - **Bugs seen:** none.
+
+## 2026-11-29: tend ARCH-038
+
+- **Base:** origin/main 03a2d00; branch `claude/gardener-arch-38-move-text-helpers` (after the
+  ARCH-036 decision commit); PR not opened
+- **Frozen list:** unchanged; this item touches `apps/web` only, none of it frozen
+- **Skipped (open PRs):** none
+- **Did:** ARCH-038, T1, approved by William in session 2026-11-29. Two commits:
+  1. Tests only: `moveTitle` and `shortLineText` in `apps/web/test/moves.test.ts`, imported
+     from `MoveButton.tsx` (a move's number and colour style; numbering the first move and
+     White's; six plies in full, the cut after them; no break inside a move).
+  2. The move: `moveTitle`, `SHOWN_PLIES` and `shortLineText` move unchanged from
+     `components/MoveButton.tsx` to `lib/moves.ts`; `BalanceGraph`, `Explanation`, `Reveal`,
+     `ReplayBoard` and `MoveButton` import them from there. The tests change only their import.
+     21 non-test lines changed (imports), plus 20 moved unchanged between the two files.
+  3. These records.
+- **Proven:** baseline `pnpm check` passed (177 passed, 1 skipped; it picked up the new test
+  file, written while it ran). Commit 1: `pnpm check` passes (177 passed, 1 skipped) and
+  `prettier --check .` passes, the new tests passing against the unmoved code. Commit 2: the
+  same. `pnpm smoke` passed after commit 2 (headless Chromium, 27 checks); the forced-mate
+  line and missed-mate screenshots (light and dark) and the replay write moves as before
+  ("4. Qxf7#", "1. Ra8+ Rd8 2. Rxd8#", "21… Rxh4"). No recorded data or core file changed:
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures packages/core`
+  prints nothing. `db:check` not needed: no schema change.
+- **Left deliberately:** `MOVE_ARROW` stays in `MoveButton.tsx` (a colour for its boards, not
+  move text). `shortLineText` and the core's `variationSan` stay side by side (ARCH-036).
+- **Bugs seen:** none.

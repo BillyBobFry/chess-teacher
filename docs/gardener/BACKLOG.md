@@ -758,7 +758,7 @@ skill's `references/tiers.md`).
   `shortLineText` stays: ARCH-036 was rejected as by design, so the web keeps writing the
   missed-mate line.
 - **Tier:** T1 (no test pins `shortLineText` today; the item brings its own unit test)
-- **Status:** proposed (no longer waits on ARCH-036, rejected 2026-11-29)
+- **Status:** shipped (approved by William in session 2026-11-29)
 - **Needs:** none
 - **Evidence:** `git grep -n 'shortLineText\|moveTitle' apps/web` on origin/main 4419a85,
-  2026-11-29.
+  2026-11-29. Shipped on branch `claude/gardener-arch-38-move-text-helpers`.
