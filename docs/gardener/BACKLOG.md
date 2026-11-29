@@ -707,7 +707,11 @@ skill's `references/tiers.md`).
   the popover steps through the full mate. Either changes what a lesson shows, so not a
   refactor.
 - **Tier:** FROZEN (`claimFact` decides the facts a lesson shows); the web side is T1
-- **Status:** proposed
+- **Status:** rejected (William, in session, 2026-11-29): by design. The web's `shortLineText`
+  follows UX-106 (one move formatter, the locale's move numbers, "12… Qd4", non-breaking spaces
+  so a line never wraps inside a move, "…" when cut); the core's `variationSan` stays plain
+  "12...Qd4" because the coach is sent it. The missed-mate line written by the web, beside other
+  claims' lines written by the core, is accepted.
 - **Needs:** none
 - **Evidence:** read on origin/main 4419a85, 2026-11-29, following 4419a85 and d519d76;
   `claimText` (`packages/lesson-text/src/index.ts:548`) puts `c.line` into the sentence as
@@ -751,10 +755,10 @@ skill's `references/tiers.md`).
 - **Proposed move:** Move `moveTitle`, `SHOWN_PLIES` and `shortLineText`, unchanged, to
   `lib/moves.ts`, with a test of `shortLineText` in `apps/web/test/moves.test.ts` (numbering,
   the cut at six plies, no break inside a move); the four components import them from there.
-  Leave the result of ARCH-036 to decide whether `shortLineText` stays at all: if William
-  picks the core's writer, this item shrinks to `moveTitle`.
+  `shortLineText` stays: ARCH-036 was rejected as by design, so the web keeps writing the
+  missed-mate line.
 - **Tier:** T1 (no test pins `shortLineText` today; the item brings its own unit test)
-- **Status:** proposed
-- **Needs:** ARCH-036 answered (not shipped)
+- **Status:** proposed (no longer waits on ARCH-036, rejected 2026-11-29)
+- **Needs:** none
 - **Evidence:** `git grep -n 'shortLineText\|moveTitle' apps/web` on origin/main 4419a85,
   2026-11-29.
