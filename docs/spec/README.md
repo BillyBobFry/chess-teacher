@@ -52,8 +52,9 @@ by both the core and the pack evaluator, so that the core doesn't depend on the 
   1. **Composable** from the existing primitives: only a pack is needed.
   2. **Needs a new primitive**: the primitive is added to `primitives.md` (a new spec
      version), implemented in `packages/board`, then used by packs.
-  3. **Needs an engine capability** (a search, an evaluation): the pack declares it with a
-     `requires` field and runs only where the host provides it.
+  3. **Needs the environment** (an engine evaluation): the pack declares it with a
+     `requires` field and runs only where the host provides it. A search every evaluator can
+     carry is tier 2 instead: `settled_balance` (C1).
 - The lesson machinery (detection, triggers, explanations) is driven by the loaded packs
   rather than by lists in the core.
 
@@ -61,27 +62,34 @@ by both the core and the pack evaluator, so that the core doesn't depend on the 
 
 Done:
 
-- `primitives.md` (version 2) specifies the primitives, FEN parsing and the attack model, with
-  conformance vectors for the version 2 functions.
+- `primitives.md` (version 3) specifies the primitives, FEN parsing and the attack model, with
+  conformance vectors for every function added since version 1.
 - `packages/board` implements them, and is the board the core measures with. FENs are
   parsed strictly and two kings are an error (F1 and F2 resolved).
 - `packages/pack` loads and type-checks packs and evaluates them.
-- **Ten of the core's eleven features are packs**, written from the primitives and defs
+- **All eleven of the core's features are packs**, written from the primitives and defs
   only: `own_pawns` (isolated, doubled and backward), `their_pawns`, `passed_pawns`,
-  `outposts`, `open_files`, `mobility`, `centre`, `king_safety`, `king_activity` and
-  `development`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core agree on all 92
-  hand-worked examples they share and on 4,678 positions, both sides (`findings.md`).
-- The eleventh, `material`, is a capture search and can't be a pack (C1): it is tier 3.
-- Packs evaluate the ten features at 2.9× the cost of the core's TypeScript. Per move, with
-  the core's `material` in both, that is 7.6 ms of feature work instead of 3.5 ms (2.2×). Fast enough on a desktop; on a slow phone it would need memoising or
-  a worker first (`benchmark.md`).
+  `outposts`, `open_files`, `mobility`, `centre`, `king_safety`, `king_activity`,
+  `development` and `material`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core
+  agree on 100 of the 101 hand-worked examples they share (the other is two kings, F4) and on
+  4,678 positions, both sides (`findings.md`).
+- `material` is one line, `settled_balance(pos, me)`: the capture search is a spec function
+  (version 3), implemented once in `packages/board` and called by the core and the evaluator
+  alike (C1, resolved). Packs still can't search: no pack can write a search of its own.
+- Packs evaluate the eleven features at 2.4× the cost of the core's TypeScript (`material`
+  at 1.0×, being the same code). Per move that is 8.5 ms of feature work instead of 3.5 ms.
+  Fast enough on a desktop; on a slow phone it would need memoising or a worker first
+  (`benchmark.md`).
 - A golden test proves that moving the core onto the shared board changed nothing on those
   4,678 positions: every primitive, exactly as the core gets it, and every feature output.
+  A second one proves the same for moving the settled balance into the board, both sides.
 
 **Tier-2 evidence.** Expressing the hard features needed new primitives but no feature-specific
-helper. Each addition is general chess or list vocabulary, not one feature's logic:
+helper. Each addition is general chess or list vocabulary, not one feature's logic
+(`settled_balance` is used by one feature, but "who is ahead once the captures are over" is
+general chess too):
 
-| Added in version 2     | Used by                                                                         |
+| Added since version 1  | Used by                                                                         |
 | :--------------------- | :------------------------------------------------------------------------------ |
 | `rel_rank`, `opponent` | Passed and backward pawns, outposts, king shield                                |
 | `square`               | Backward pawns (the stop square), development (home squares)                    |
@@ -89,6 +97,7 @@ helper. Each addition is general chess or list vocabulary, not one feature's log
 | `distinct`             | Doubled pawns                                                                   |
 | `max`                  | `king_activity` (distance from the centre)                                      |
 | `value`                | Endgame material in `king_activity` (and C1's plain-material sketch)            |
+| `settled_balance` (v3) | `material`                                                                      |
 | `turn`, `range`, `min` | No pack yet. `turn` and `min` are what a capture count and `hanging` would need |
 
 Of the core's eleven features:
@@ -101,13 +110,14 @@ Of the core's eleven features:
   `king_safety` and `mobility`, which add up over lists whose length depends on the position,
   could be unrolled (at most nine zone squares; 64 target squares), though no one would
   review such a pack.
-- **Tier 3:** `material` (C1).
+- **Needed version 3:** `material`, which no version 2 pack could compute (C1).
 
 So the honest tier-2 result is that version 2 added **vocabulary, not power**: no feature
 needed something version 1 could not compute in principle, but four (`own_pawns`,
 `their_pawns`, `mobility`, `king_safety`) were not readable without it, and readability is
 what makes a pack reviewable. The stop condition ("needs lots of core helpers") was not hit:
-ten general functions and no feature-specific one. The one wall is a search (C1).
+ten general functions and no feature-specific one. The one wall was a search, and version 3
+moved it into the spec as one function rather than giving packs the power to search (C1).
 
 Not done, or not known:
 
@@ -122,13 +132,23 @@ Not done, or not known:
 - **Closed unions.** `PrincipleId`, `FeatureName`, the saved-game JSON and the message
   catalogue (each principle's copy) are closed sets in code. A pack-defined principle needs
   them opened, with a story for its copy and its translations.
+- **Material lessons are still filed in code.** `material` the measure is a pack, but which
+  lesson a material change becomes (`free_material`, `forcing_moves`, `hanging` or `safety`)
+  is an if/else in `detectMistake` (`lessons.ts`). It reads facts about the lesson and the
+  engine's lines (did the user's line lose anything, was the capture on offer before the
+  move, did the reply land on a hanging piece), not about one position, so a pack can't say
+  it until packs have a hook into lessons (above).
+- **Packs can't search.** `settled_balance` is the one search, written by the spec. A pack
+  author with a search idea of their own (a different depth, checks as well as captures, a
+  threat search) can't write it; it would be another spec function.
 - **Nothing loads packs in the app.** The core still measures every feature itself.
-- **`requires` doesn't exist.** C1 says what a host capability would look like; it should
-  come with the first pack that needs one.
+- **`requires` doesn't exist.** C1 needed no capability after all; `requires` should come
+  with the first pack that needs the environment, such as an engine evaluation.
 - **Primitive gaps still open:** `pos` as an explicit parameter (for a feature that
   compares two positions; none of the core's does, since the lesson code compares), x-ray and
-  legal attacks (S4; nothing needs them yet), castling rights and en passant (parsed, never
-  read).
+  legal attacks (S4; nothing needs them yet), castling rights (parsed, never read).
+- **Open findings:** two kings in the settled balance (F4) and its en passant capture (S11),
+  both on input no real game produces.
 
 ## Next steps
 
@@ -138,5 +158,4 @@ Not done, or not known:
    in the core behind a flag and run the recorded games (`tools/sim`) both ways.
 3. Before packs replace the core's features: memoise primitive calls within a measure, or
    measure in a worker (`benchmark.md`).
-4. Add `requires` and the `settled_material` capability (C1) with the first pack that needs
-   it.
+4. Fix F4 and S11 in the board, as one small change to the core's output on illegal FENs.

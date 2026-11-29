@@ -16,3 +16,5 @@ packages/lesson-text/src/paraglide/
 .claude/skills/modern-web-guidance/
 # Digests recorded by packages/pack/test/record-golden.ts
 packages/pack/test/golden.json
+# Values recorded by packages/pack/test/record-settled.ts
+packages/pack/test/settled.json

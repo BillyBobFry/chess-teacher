@@ -5,7 +5,7 @@
  * the pack evaluator both call this one implementation.
  *
  * Captures only: no quiet moves, no castling, no checkmate. What counts as a capture is in
- * `legalCaptures`; findings S6 to S9 in docs/spec/findings.md say where that is a choice.
+ * `legalCaptures`; S10, S11 and F4 in docs/spec/findings.md say where that is a choice.
  */
 
 import {

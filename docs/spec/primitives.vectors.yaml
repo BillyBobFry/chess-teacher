@@ -1,9 +1,10 @@
-# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@2.
+# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@3.
 #
 # Each vector is a CEL expression of type bool over `pos` (the FEN, or the start position if
 # none is given), `me` and `opp` (`side`, or "w"). An evaluator conforms when every vector
 # without `error` evaluates to true, and every vector with `error` raises that error.
-# Written by hand from primitives.md, not recorded from an implementation.
+# Written by hand from primitives.md, not recorded from an implementation, except the
+# settled_balance vectors whose note says "recorded".
 # packages/pack/test/vectors.test.ts runs them.
 
 vectors:
@@ -76,3 +77,52 @@ vectors:
     note: the largest of no numbers is an error, not a default
   - expr: min(range(0, 0)) == 0
     error: eval_error
+
+  # settled_balance(pos, side)
+  - expr: settled_balance(pos, 'w') == 0 && settled_balance(pos, 'b') == 0
+    note: the start position has no captures
+  - fen: "4k3/2p5/3n4/8/4N3/8/P7/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == 0 && settled_balance(pos, 'b') == 0
+    note: an equal trade (Nxd6+ cxd6) leaves the balance where it was
+  - fen: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == 5 && settled_balance(pos, 'b') == -5
+    note: Rxd5 takes a hanging knight (on the board white is 2 up)
+  - fen: "4k3/8/8/3n4/8/8/8/3RK3 b - - 0 1"
+    expr: settled_balance(pos, 'w') == 2
+    note: the same knight, black to move; black stands pat, and only the side to move captures
+  - fen: "4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == 7
+    note: Qxd5 cxd5 would lose the queen for a pawn, so white stands pat
+  - fen: "1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == 9 && settled_balance(pos, 'b') == -9
+    note: axb8=Q takes a knight (3) and turns a pawn into a queen (+8), from -2 on the board
+  - fen: "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1"
+    expr: settled_balance(pos, 'w') == 1
+    note: dxe6 en passant
+  - fen: "4k3/8/8/3Pp3/8/8/8/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == 0
+    note: the same pawns without the en passant square
+  - fen: "4k3/4r3/8/8/3p4/8/4N3/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == -3
+    note: the knight is pinned to its king, so Nxd4 is not a legal capture
+  - fen: "4k3/4r3/8/8/3p4/8/4N3/8 w - - 0 1"
+    expr: settled_balance(pos, 'w') == -2
+    note: with no white king every white capture is legal, so Nxd4
+  - fen: "4k3/8/8/8/8/4p3/3p4/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == -2
+    note: in check from d2, whose pawn is defended, so Kxd2 is illegal; white stands pat even in check
+  - fen: "4k3/8/8/8/8/8/8/K3K3 w - - 0 1"
+    expr: settled_balance(pos, 'w') == 0
+    error: eval_error
+    note: two kings
+  - expr: settled_balance(pos, 'white') == 0
+    error: eval_error
+  - fen: "7k/6b1/6r1/p2N2pP/8/8/2Q2P2/5K2 w - - 5 52"
+    expr: settled_balance(pos, 'w') == 9 && settled_balance(pos, 'b') == -9
+    note: recorded from the core (plain count 4)
+  - fen: "2Q5/7k/1r6/p2N2pP/5r2/8/1b3P2/5K2 w - - 0 49"
+    expr: settled_balance(pos, 'w') == 4
+    note: recorded from the core (plain count -1)
+  - fen: "r4rk1/3nBpb1/q1p1p1p1/1p5p/P2PpN1P/1BP2P2/1P3P2/R2Q2KR w - - 0 21"
+    expr: settled_balance(pos, 'w') == 5
+    note: recorded from the core; searched to ten plies instead of six it is 6, so the limit matters

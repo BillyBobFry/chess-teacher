@@ -1,15 +1,17 @@
 # Board primitives
 
-Version `chess-teacher/primitives@2`. A principle pack (`packs.md`) sees a position only
+Version `chess-teacher/primitives@3`. A principle pack (`packs.md`) sees a position only
 through these functions, so this page is the whole contract between a pack and whatever
 evaluates it. It was written from what the core's board did; where that behaviour looked
 accidental, the last section says so and says what this spec chose instead.
 
 Version 2 adds `square`, `rel_rank`, `opponent`, `turn`, `value` and the list functions
 (`sum`, `distinct`, `range`, `max`, `min`), which writing the core's harder features as packs
-needed. It only adds: a pack written against version 1 means the same under version 2.
-`primitives.vectors.yaml` holds conformance vectors for the version 2 functions, one CEL
-assertion each, for any evaluator to run (`packages/pack/test/vectors.test.ts` runs ours).
+needed. Version 3 adds `settled_balance`, a capture search, so that `material` can be a pack
+(finding C1). Each version only adds: a pack written against an earlier version means the
+same under a later one. `primitives.vectors.yaml` holds conformance vectors for the functions
+added since version 1, one CEL assertion each, for any evaluator to run
+(`packages/pack/test/vectors.test.ts` runs ours).
 
 `packages/board` implements this page, and both the core and the pack evaluator use it
 (`Position` there names the primitives in TypeScript, on square indices a1 = 0 … h8 = 63).
@@ -58,8 +60,8 @@ corrupted or hand-typed input, which the core used to read as a different positi
 analysed one with chess.js (one king a side, no pawns on the first or eighth rank), and
 replays every move from the start position.
 
-Castling rights, the en passant square and the halfmove clock are parsed and validated but no
-primitive reads them in this version.
+Castling rights and the halfmove clock are parsed and validated but no primitive reads them.
+The en passant square is read only by `settled_balance`.
 
 ## Primitives
 
@@ -137,6 +139,69 @@ The other side. A measure has `opp`; a def taking a side uses this. Board: `oppo
 The material value: `p` 1, `n` 3, `b` 3, `r` 5, `q` 9, `k` 0 (a king can't be traded). The
 core's values, from the prototype. Board: `VALUES`.
 
+### `settled_balance(pos: Position, side: side) -> int`
+
+`side`'s material minus the other side's, in pawns (`value`), once the captures pending in
+`pos` are resolved: a position in the middle of an exchange is not read as a piece up. It is
+the one function here that searches, so it is specified as a definition rather than as a
+lookup. Board: `settledBalance` (with its default depth, 6), which the core's own `material`
+feature calls too.
+
+**Definition.** For a position `P` with side to move `s`, let `M(P)` be `s`'s material minus
+the other side's, and let `V(P, d)` be:
+
+- `M(P)` if `d == 0`;
+- otherwise the largest of `M(P)` ("standing pat") and, for every capture `c` that `s` may
+  play in `P` (below), `-V(P after c, d - 1)`.
+
+`settled_balance(pos, side)` is `V(pos, 6)` if `side` is to move in `pos`, and `-V(pos, 6)`
+if not. So:
+
+- **The side to move may always stand pat**, at every ply, even in check: no side is ever
+  forced to capture, and the value never falls below the material on the board for the side
+  to move. Only the side to move captures first: a piece hanging to the side not to move
+  counts as still on the board (finding S10).
+- **Six plies** (three captures a side) at most. The seventh capture of a sequence is not
+  seen; the position after the sixth is counted as it stands. Searching to ten plies instead
+  changes the value on 16 of the 4,678 swept positions (one is a recorded vector).
+- **Captures only.** No quiet moves, no castling, no pawn pushes (so a push to promote is not
+  seen), and no checkmate or stalemate: a mated side's material counts like anyone's. A
+  position with no captures is its material on the board.
+- **The order captures are tried in doesn't matter.** `V` is a maximum over a set; an
+  implementation may prune (ours is alpha-beta, trying the most valuable victim first) but
+  must return exactly `V`.
+- It is an `int` (the material values are), and 0 is 0: no negative zero.
+
+**Which captures `s` may play in `P`.** Every capture a chess player would call legal, with
+the pseudo-attacks of the attack model below doing the work:
+
+1. A piece of `s` on square `a` may capture an enemy piece on `t` when `t` is in
+   `attacks(a)`. **The enemy king is never captured** (only an illegal position has the side
+   not to move in check; such a position is searched as if the king weren't attacked).
+2. **Promotion.** A pawn capturing onto the last rank (rank 7 for white, 0 for black)
+   promotes, and each of queen, rook, bishop and knight is a separate capture. The promoted
+   piece's value replaces the pawn's (a capture-promotion to a queen gains the victim plus 8).
+3. **En passant**, in `pos` only (the first ply): when the FEN names an en passant square
+   `t`, `t` is empty and a pawn of `s` attacks it, the pawn may move to `t` and take the pawn
+   on the square behind `t` (one rank down for white, up for black). After any capture there
+   is no en passant square: a capture is never a double pawn push. Our implementation takes
+   the pawn behind `t` whatever its colour and counts it as the opponent's; only a FEN whose
+   en passant square doesn't fit the position can have an own pawn there (finding S11).
+4. **Legality.** A capture is played only if, after it, `s`'s king is not attacked by any of
+   the other side's pieces (`attackers`). So a pinned piece can't capture off the pin, the
+   king can't take a defended piece, a side in check can only capture to get out of it, and
+   an en passant capture that opens a rank onto the king is refused. A side **without a
+   king** may play every capture.
+
+**Errors.** A side other than `"w"` or `"b"`, or a position where either side has two kings
+(as for `king`): evaluation error. Our core's `settledBalance` doesn't check the kings, and
+takes the first one in board order (finding F4).
+
+**Why a function and not a pack.** A pack can't express this: it needs the position after a
+move, which no primitive returns, and recursion, which defs forbid on purpose (C1). The
+search is the host's; a pack only names it. An evaluator implementing version 3 needs capture
+generation and an "is the king attacked" test, not full legal move generation.
+
 ## List functions
 
 CEL counts (`size`, `filter`) but has no fold, so it can't add up a list whose length depends
@@ -208,7 +273,8 @@ changed a feature value on a legal position. Items 1 and 2 are fixed: the core n
 2. **Several kings** (finding F2, resolved): `king()` returned the one nearest a1 and
    ignored the rest. Only illegal positions have two kings, so the spec makes it an error
    instead of a choice. (`legalCaptures` still takes the first king it finds; it only runs
-   on positions the core reached by legal moves.)
+   on positions the core reached by legal moves. `settled_balance` makes two kings an
+   error like `king`, and the core's `settledBalance` differs there: F4.)
 3. **No king** is allowed and `king()` returns `null`; every feature that uses it checks for
    `null` and falls back (`kingShield` → 0, `king_activity` → 0, captures always "legal").
    The spec keeps `null`, since a pack may want to say what happens.
