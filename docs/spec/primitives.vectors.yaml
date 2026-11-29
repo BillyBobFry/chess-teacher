@@ -1,0 +1,75 @@
+# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@2.
+#
+# Each vector is a CEL expression of type bool over `pos` (the FEN, or the start position if
+# none is given), `me` and `opp` (`side`, or "w"). An evaluator conforms when every vector
+# without `error` evaluates to true, and every vector with `error` raises that error.
+# Written by hand from primitives.md, not recorded from an implementation.
+# packages/pack/test/vectors.test.ts runs them.
+
+vectors:
+  # square(file, rank)
+  - expr: square(0, 0) == 'a1' && square(4, 3) == 'e4' && square(7, 7) == 'h8'
+  - expr: square(file('c6'), rank('c6')) == 'c6'
+  - expr: square(8, 0) == 'a1'
+    error: eval_error
+    note: off the board is an error, never a wrap onto the next rank
+  - expr: square(0, -1) == 'a1'
+    error: eval_error
+  - expr: size(range(0, 64).map(i, square(i % 8, i / 8))) == 64 && range(0, 64).map(i, square(i % 8, i / 8))[9] == 'b2'
+    note: every square, in board order
+
+  # rel_rank(sq, side)
+  - expr: rel_rank('e2', 'w') == 1 && rel_rank('e2', 'b') == 6
+  - expr: rel_rank('a1', 'w') == 0 && rel_rank('a1', 'b') == 7 && rel_rank('h8', 'b') == 0
+  - expr: rel_rank('e2', 'white') == 1
+    error: eval_error
+
+  # opponent(side)
+  - expr: opponent('w') == 'b' && opponent('b') == 'w'
+  - expr: opponent('x') == 'w'
+    error: eval_error
+
+  # turn(pos)
+  - expr: turn(pos) == 'w'
+  - fen: "4k3/8/8/8/8/8/8/4K3 b - - 0 1"
+    expr: turn(pos) == 'b'
+
+  # value(type)
+  - expr: >-
+      value('p') == 1 && value('n') == 3 && value('b') == 3 && value('r') == 5 &&
+      value('q') == 9 && value('k') == 0
+  - expr: value('P') == 1
+    error: eval_error
+    note: piece types are lower case for both sides
+
+  # sum
+  - expr: sum([1, 2, 3]) == 6 && sum([-2, 2]) == 0
+  - expr: sum([0.5, 0.25]) == 0.75
+  - expr: sum(range(0, 0)) == 0
+    note: the sum of no numbers is 0
+  - expr: sum(pieces(pos, 'w', 'p').map(s, rank(s))) == 8
+    note: eight white pawns on the second rank (rank 1)
+
+  # distinct
+  - expr: distinct([3, 1, 3, 2, 1]) == [3, 1, 2]
+    note: first occurrences, in the order they come
+  - expr: distinct(['e4', 'd4', 'e4']) == ['e4', 'd4']
+  - expr: size(distinct(pieces(pos, 'w', 'p').map(s, file(s)))) == 8
+  - expr: distinct(range(0, 0)) == range(0, 0)
+
+  # range(from, to)
+  - expr: range(0, 3) == [0, 1, 2] && range(-1, 1) == [-1, 0]
+  - expr: range(3, 3) == range(0, 0) && range(5, 2) == range(0, 0)
+    note: empty when `to` is not above `from`
+  - expr: size(range(-64, 0)) == 64
+  - expr: size(range(0, 65)) == 65
+    error: eval_error
+    note: more than 64 numbers is an error, so no expression can build a huge list
+
+  # max and min
+  - expr: max([3, -1, 7]) == 7 && min([3, -1, 7]) == -1 && max([4]) == 4
+  - expr: max(range(0, 0)) == 0
+    error: eval_error
+    note: the largest of no numbers is an error, not a default
+  - expr: min(range(0, 0)) == 0
+    error: eval_error

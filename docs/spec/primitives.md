@@ -1,9 +1,15 @@
 # Board primitives
 
-Version `chess-teacher/primitives@1`. A principle pack (`packs.md`) sees a position only
+Version `chess-teacher/primitives@2`. A principle pack (`packs.md`) sees a position only
 through these functions, so this page is the whole contract between a pack and whatever
 evaluates it. It was written from what the core's board did; where that behaviour looked
 accidental, the last section says so and says what this spec chose instead.
+
+Version 2 adds `square`, `rel_rank`, `opponent`, `turn`, `value` and the list functions
+(`sum`, `distinct`, `range`, `max`, `min`), which writing the core's harder features as packs
+needed. It only adds: a pack written against version 1 means the same under version 2.
+`primitives.vectors.yaml` holds conformance vectors for the version 2 functions, one CEL
+assertion each, for any evaluator to run (`packages/pack/test/vectors.test.ts` runs ours).
 
 `packages/board` implements this page, and both the core and the pack evaluator use it
 (`Position` there names the primitives in TypeScript, on square indices a1 = 0 … h8 = 63).
@@ -98,6 +104,54 @@ gives its **defenders**. Board: `Position.attackers(color, target)` (argument or
 ### `fullmove(pos: Position) -> int`
 
 The FEN's fullmove number (1 if left out). Board: `Position.fullmoveNumber`.
+
+### `turn(pos: Position) -> side`
+
+The side to move. Board: `Position.turn`.
+
+### `square(file: int, rank: int) -> square`
+
+The square on `file` and `rank`, both counted from 0 like `file` and `rank`:
+`square(4, 3) == "e4"`, and `square(file(s), rank(s)) == s` for every square. A file or rank
+outside 0–7 is an evaluation error, never a wrap onto the next rank (which is how the core's
+old board misread a long rank, finding F1). Guard a step off the edge with a range check
+first: `rank(s) < 7 && … square(file(s), rank(s) + 1) …` (CEL's `&&` is false if either
+side is false, even if the other is an error). Board: `square`, then `squareName`.
+
+Iterating squares: there is no "all squares" primitive.
+`range(0, 64).map(i, square(i % 8, i / 8))` is every square in board order.
+
+### `rel_rank(sq: square, side: side) -> int`
+
+The rank of `sq` counted from `side`'s own first rank, 0–7: `rank(sq)` for white,
+`7 - rank(sq)` for black. A pawn on its starting square is on 1, about to promote on 6.
+"`a` is ahead of `b` for `side`" is `rel_rank(a, side) > rel_rank(b, side)`, and that is how
+the packs say it. Board: `relRank`.
+
+### `opponent(side: side) -> side`
+
+The other side. A measure has `opp`; a def taking a side uses this. Board: `opposite`.
+
+### `value(type: piece_type) -> int`
+
+The material value: `p` 1, `n` 3, `b` 3, `r` 5, `q` 9, `k` 0 (a king can't be traded). The
+core's values, from the prototype. Board: `VALUES`.
+
+## List functions
+
+CEL counts (`size`, `filter`) but has no fold, so it can't add up, deduplicate or iterate a
+range. These are spec functions, not board primitives: they don't read the position.
+
+| Function                                                    | Returns                                                                                          |
+| :---------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `sum(list<int>) -> int`, `sum(list<double>) -> double`      | The total; 0 for an empty list.                                                                  |
+| `distinct(list<int>) -> list<int>`, also for `list<string>` | The list without repeats, each value where it **first** occurs: `distinct([3, 1, 3]) == [3, 1]`. |
+| `range(from: int, to: int) -> list<int>`                    | `from`, `from + 1` … `to - 1`; empty when `to <= from`. More than 64 numbers is an error.        |
+| `max(list<int>) -> int`, `min(list<int>) -> int`            | The largest, the smallest. An empty list is an evaluation error: there is no right default.      |
+
+`range` is capped so that no expression can build a list larger than the board: a pack can't
+make evaluation slow by asking for `range(0, 1000000000)`. There is no `abs`: the packs write
+`file(a) - file(b) in [-1, 0, 1]` for "on the same or an adjacent file", which says more.
 
 ## The attack model
 

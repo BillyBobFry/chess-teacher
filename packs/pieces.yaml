@@ -4,7 +4,7 @@
 
 pack: chess-teacher/pieces
 version: 1
-primitives: chess-teacher/primitives@1
+primitives: chess-teacher/primitives@2
 
 defs:
   dark_square:
@@ -33,6 +33,47 @@ defs:
     body: >-
       size(pieces(pos, side, 'r').filter(r,
         !pieces(pos, side, 'p').exists(p, file(p) == file(r))))
+
+  is_outpost:
+    doc: >-
+      A square on `side`'s fourth to sixth rank, defended by one of its pawns, that no enemy
+      pawn can ever attack: none on an adjacent file further up the board. An enemy pawn on
+      the same file doesn't matter.
+    params: [{ name: sq, type: square }, { name: side, type: side }]
+    returns: bool
+    body: >-
+      rel_rank(sq, side) in [3, 4, 5] &&
+      attackers(pos, sq, side).exists(a, piece_at(pos, a).type == 'p') &&
+      !pieces(pos, opponent(side), 'p').exists(o,
+        file(o) - file(sq) in [-1, 1] && rel_rank(o, side) > rel_rank(sq, side))
+
+  knights_on_outposts:
+    params: [{ name: side, type: side }]
+    returns: int
+    body: size(pieces(pos, side, 'n').filter(s, is_outpost(s, side)))
+
+  mobility:
+    doc: >-
+      The squares the knights, bishops, rooks and queens attack that aren't held by their
+      own side: empty squares and enemy pieces. Pawns and the king don't count. A square
+      two pieces reach counts twice.
+    params: [{ name: side, type: side }]
+    returns: int
+    body: >-
+      sum((pieces(pos, side, 'n') + pieces(pos, side, 'b') + pieces(pos, side, 'r') +
+        pieces(pos, side, 'q')).map(s, size(attacks(pos, s).filter(t,
+          piece_at(pos, t) == null || piece_at(pos, t).side != side))))
+
+  centre_control:
+    doc: >-
+      For each of d4, e4, d5 and e5: one for each of `side`'s pieces attacking it, plus two if
+      `side` has a pawn on it, or one for any other piece.
+    params: [{ name: side, type: side }]
+    returns: int
+    body: >-
+      sum(['d4', 'e4', 'd5', 'e5'].map(s, size(attackers(pos, s, side)) +
+        (piece_at(pos, s) != null && piece_at(pos, s).side == side
+          ? (piece_at(pos, s).type == 'p' ? 2 : 1) : 0)))
 
 features:
   - id: bishop_pair
@@ -144,3 +185,91 @@ features:
         side: w
         expect: { error: invalid_fen }
         note: two fields
+
+  - id: outposts
+    principle: outposts
+    unit: 1
+    measure: knights_on_outposts(me) - knights_on_outposts(opp)
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+      - fen: "4k3/8/8/3N4/4P3/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: d5, defended by e4, no black pawns
+      - fen: "4k3/2p5/8/3N4/4P3/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: c7 can come to c6 and attack it
+      - fen: "4k3/3p4/8/3N4/4P3/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: a pawn on the knight's own file can never attack it
+      - fen: "4k3/8/8/3N4/2p1P3/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: c4 is behind the knight
+      - fen: "4k3/3N4/4P3/8/8/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: the seventh rank is too far up
+      - fen: "4k3/8/8/3N4/8/8/8/3RK3 w - - 0 1"
+        side: w
+        expect: 0
+        note: defended by a rook, not a pawn
+      - fen: "4k3/8/8/3p4/4n3/8/8/4K3 b - - 0 1"
+        side: b
+        expect: 1
+        note: "e4 is black's fifth rank, defended by d5"
+      - fen: "4k3/8/8/3p4/4n3/8/8/4K3 b - - 0 1"
+        side: w
+        expect: -1
+
+  - id: mobility
+    principle: activity
+    unit: 1.5
+    measure: double(mobility(me) - mobility(opp)) / 5.0
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+        note: four knight moves each
+      - fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+        side: w
+        expect: 2
+        note: "a2 to a8 and b1 to d1: ten; e1 is its own king"
+      - fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+        side: b
+        expect: -2
+      - fen: "4k3/8/8/8/8/8/8/Rn2K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: "the rook has eight (b1 is a capture), the knight three: (8 - 3) / 5"
+      - fen: "4k3/8/8/8/8/8/8/1N2K3 w - - 0 1"
+        side: w
+        expect: 0.6
+
+  - id: centre
+    principle: centre
+    unit: 3
+    measure: centre_control(me) - centre_control(opp)
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+      - fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        side: w
+        expect: 3
+        note: "after 1.e4: the pawn on e4 (two) and its attack on d5 (one)"
+      - fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        side: b
+        expect: -3
+      - fen: "4k3/8/8/8/3N4/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: a piece other than a pawn on a centre square is one; the knight attacks none
+      - fen: "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: each pawn stands in the centre and attacks the other

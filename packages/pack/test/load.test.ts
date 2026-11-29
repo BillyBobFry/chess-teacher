@@ -11,7 +11,7 @@ const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const pack = (measure: string, defs = "{}") => `
 pack: test/pack
 version: 1
-primitives: chess-teacher/primitives@1
+primitives: chess-teacher/primitives@2
 defs: ${defs}
 features:
   - id: f
@@ -62,6 +62,13 @@ describe("loading a pack", () => {
   it("rejects a def named after a primitive", () => {
     const defs = `\n  king: { params: [], returns: int, body: "1" }`;
     expect(errorOf(() => loadPack(pack("1", defs)))?.message).toMatch(/shadows/);
+  });
+
+  it("rejects a parameter named after a CEL built-in or a primitive", () => {
+    for (const name of ["type", "size", "king"]) {
+      const defs = `\n  d: { params: [{ name: ${name}, type: int }], returns: int, body: "1" }`;
+      expect(errorOf(() => loadPack(pack("d(1)", defs)))?.message).toMatch(/def d: parameters/);
+    }
   });
 
   it("publishes its schema as docs/spec/pack.schema.json", () => {

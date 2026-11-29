@@ -43,6 +43,11 @@ export const rankOf = (s: number): number => s >> 3;
 export const square = (file: number, rank: number): number => file + 8 * rank;
 export const squareName = (s: number): string => `${FILE_NAMES[fileOf(s)]}${rankOf(s) + 1}`;
 export const parseSquare = (name: string): number => name.charCodeAt(0) - 97 + 8 * (Number(name[1]) - 1);
+/** The rank counted from `color`'s own first rank: 0–7, so a pawn on its starting square is on 1. */
+export const relRank = (s: number, color: Colour): number => (color === "w" ? rankOf(s) : 7 - rankOf(s));
+
+/** Material values: the king has none, since it can't be traded. */
+export const VALUES: Record<PieceType, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 const KNIGHT_STEPS = [
   [1, 2],

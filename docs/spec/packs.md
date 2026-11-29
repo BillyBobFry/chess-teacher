@@ -5,9 +5,9 @@ board primitives (`primitives.md`), with examples that pin down what each featur
 depends on no code in this repo: anything that implements `primitives.md` and CEL can
 evaluate it. Packs live in `packs/`; the evaluator is `packages/pack`.
 
-Status: a spike. Three features are written as packs (`bishop_pair`, `open_files` and the
-isolated-pawn part of `own_pawns`); the core still measures everything itself and doesn't
-load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
+Status: a spike. Every feature of the core but `material` is written as a pack, plus
+`bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`); the core still measures
+everything itself and doesn't load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
 what is left to do.
 
 ## Format
@@ -18,7 +18,7 @@ The schema is `pack.schema.json` (JSON Schema, generated from the Zod schema in
 ```yaml
 pack: chess-teacher/pawns # id: lower-case words separated by "/"
 version: 1 # the pack's own version
-primitives: chess-teacher/primitives@1 # the primitives.md version it is written against
+primitives: chess-teacher/primitives@2 # the primitives.md version it is written against
 defs: # optional, in order (see Defs)
   isolated_pawns:
     doc: … # optional
@@ -59,7 +59,7 @@ must take the side as a parameter, so `weak(me)` and `weak(opp)` are the same de
 
 The evaluator uses [`@marcbachmann/cel-js`](https://github.com/marcbachmann/cel-js) 8.0.0.
 
-**Why CEL.** It was the first choice to evaluate, and it held up for the three features:
+**Why CEL.** It was the first choice to evaluate, and it held up for all eleven features:
 
 - It is a published spec with independent implementations (Go, Java, C++, Python, Rust, JS),
   which is the point of a portable pack. Custom functions are CEL's standard extension
@@ -70,22 +70,30 @@ The evaluator uses [`@marcbachmann/cel-js`](https://github.com/marcbachmann/cel-
   primitives' signatures when the pack loads, so a misspelt primitive, a `bool` measure or a
   def returning the wrong type fails before any position is seen.
 - The comprehension macros `filter`, `exists`, `all` and `map`, with `size`, express "count
-  the pieces such that…", which is what all three features are.
+  the pieces such that…", which is what most features are. With `sum` (`primitives.md`, List
+  functions) they also express "add up over the pieces", which is the rest.
 
 `@marcbachmann/cel-js` was chosen over `cel-js` 0.8 (which depends on chevrotain and ramda)
 because it has no dependencies, runs in the browser and exposes type-checking with custom
 types and functions. The older package was not probed beyond that.
 
-**Where CEL is awkward.** Found writing these three features or the draft's others:
+**Where CEL is awkward.** Found writing the features:
 
 - `int` and `double` don't mix (`1 - 1.0` is a type error) and `int / int` truncates. The
   core's `mobility` is `(mine - theirs) / 5`; in CEL that silently becomes integer division
-  unless written `double(mine - theirs) / 5.0`.
-- No `sum`, fold or `distinct` in the standard library. Counting works (`size(filter)`);
-  summing does not, so `centre` (attackers summed over four squares) has to be unrolled by
-  hand, and `own_pawns`' doubled-pawn part (pawns minus distinct files) has no direct form.
-- No ranges: iterating files needs the literal `[0, 1, 2, 3, 4, 5, 6, 7]`, and there is no
-  primitive yet to turn a file and rank back into a square.
+  unless written `double(mine - theirs) / 5.0`, which is how the pack writes it. A ternary's
+  two branches must agree too: `king_safety` returns `3.0`, not `3`.
+- No fold, `sum`, `distinct`, ranges, `max` or `min` in the standard library, and no way to
+  turn a file and rank back into a square. Version 2 of the primitives adds them
+  (`primitives.md`); before that, `centre` had to be unrolled by hand and the doubled-pawn
+  count had no form at all.
+- `||` and `&&` absorb errors (`false && error` is `false`). That is what lets
+  `rel_rank(s, side) < 7 && … square(file(s), rank(s) + 1) …` guard a step off the board, but
+  it also means an error can hide in a branch that turned out not to matter.
+- Repeated work is invisible. `own_pawns` asks for the same side's pawns inside a filter over
+  those pawns, and `their_pawns` recomputes what `own_pawns` measured for the other side; CEL
+  has no `let`, and defs are not memoised. That is most of why those two are the slowest
+  features (`benchmark.md`).
 - No user-defined functions, hence Defs below.
 
 An upside: CEL integers have no `-0`, so the core's `neg` helper (which exists to keep `-0`
@@ -108,7 +116,9 @@ expressions into the body) or registering each def as a CEL function. **Defs are
   argument that is never needed could fail without failing the call.
 - `pos` is implicit: a def sees the position its caller is measuring. Packs that compare two
   positions (before and after a move) will need it as an explicit parameter.
-- A def can't be named after a primitive or a CEL built-in, and a parameter can't be `pos`.
+- A def can't be named after a primitive or a CEL built-in, and nor can a parameter, which
+  also can't be `pos`. (A parameter called `type` used to crash the evaluator with CEL's own
+  error rather than `invalid_pack`; found writing `development`.)
 
 Functions were chosen over expansion because the type-checker sees each def once with its
 declared types (so errors point at the def, not at every call site), and because every CEL

@@ -4,18 +4,66 @@
 
 pack: chess-teacher/pawns
 version: 1
-primitives: chess-teacher/primitives@1
+primitives: chess-teacher/primitives@2
 
 defs:
-  isolated_pawns:
+  is_isolated:
     doc: >-
-      Pawns with none of their own side's pawns on an adjacent file, at any rank. Counted
-      per pawn: a doubled isolated pawn is two isolated pawns. Enemy pawns don't matter.
+      No pawn of its own side stands on an adjacent file, at any rank. Enemy pawns don't
+      matter.
+    params: [{ name: sq, type: square }, { name: side, type: side }]
+    returns: bool
+    body: "!pieces(pos, side, 'p').exists(p, file(p) - file(sq) in [-1, 1])"
+
+  isolated_pawns:
+    doc: Counted per pawn, so a doubled isolated pawn is two isolated pawns.
+    params: [{ name: side, type: side }]
+    returns: int
+    body: size(pieces(pos, side, 'p').filter(s, is_isolated(s, side)))
+
+  doubled_pawns:
+    doc: The pawns beyond the first on each file. Three pawns on one file are two doubled pawns.
+    params: [{ name: side, type: side }]
+    returns: int
+    body: size(pieces(pos, side, 'p')) - size(distinct(pieces(pos, side, 'p').map(s, file(s))))
+
+  is_passed:
+    doc: >-
+      No enemy pawn on its file or an adjacent one is further up the board, as `side` sees
+      it. An enemy pawn level with it or behind it doesn't stop it.
+    params: [{ name: sq, type: square }, { name: side, type: side }]
+    returns: bool
+    body: >-
+      !pieces(pos, opponent(side), 'p').exists(o,
+        file(o) - file(sq) in [-1, 0, 1] && rel_rank(o, side) > rel_rank(sq, side))
+
+  passed_pawns:
+    params: [{ name: side, type: side }]
+    returns: int
+    body: size(pieces(pos, side, 'p').filter(s, is_passed(s, side)))
+
+  is_backward:
+    doc: >-
+      Neither passed nor isolated (an isolated pawn counts once, as isolated), with no pawn of
+      its own on an adjacent file level with it or behind it (none that could come up to
+      defend it), and an enemy pawn attacking the square in front of it. A pawn on its last
+      rank has no square in front and is never backward.
+    params: [{ name: sq, type: square }, { name: side, type: side }]
+    returns: bool
+    body: >-
+      !is_passed(sq, side) && !is_isolated(sq, side) && rel_rank(sq, side) < 7 &&
+      !pieces(pos, side, 'p').exists(p,
+        file(p) - file(sq) in [-1, 1] && rel_rank(p, side) <= rel_rank(sq, side)) &&
+      attackers(pos, square(file(sq), rank(sq) + (side == 'w' ? 1 : -1)), opponent(side))
+        .exists(a, piece_at(pos, a).type == 'p')
+
+  pawn_weaknesses:
+    doc: Isolated, doubled and backward pawns, added up.
     params: [{ name: side, type: side }]
     returns: int
     body: >-
-      size(pieces(pos, side, 'p').filter(s,
-        !pieces(pos, side, 'p').exists(p, file(p) == file(s) - 1 || file(p) == file(s) + 1)))
+      isolated_pawns(side) + doubled_pawns(side) +
+      size(pieces(pos, side, 'p').filter(s, is_backward(s, side)))
 
 features:
   # The isolated-pawn part of the core's own_pawns (which also counts doubled and backward
@@ -82,3 +130,96 @@ features:
         side: w
         expect: { error: invalid_fen }
         note: side to move is neither w nor b
+
+  - id: own_pawns
+    principle: pawn_weaknesses
+    unit: 1
+    measure: -pawn_weaknesses(me)
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+      - fen: "4k3/8/8/4p3/4P3/3P4/8/4K3 w - - 0 1"
+        side: w
+        expect: -1
+        note: "d3 is backward: e5 hits d4 and e4 is ahead of it. e4 is fine, d3 can defend it"
+      - fen: "4k3/8/8/4p3/4P3/3P4/8/4K3 w - - 0 1"
+        side: b
+        expect: -1
+        note: e5 is isolated
+      - fen: "4k3/8/3p4/4p3/4P3/8/8/4K3 b - - 0 1"
+        side: b
+        expect: -1
+        note: "the same from black's side: d6 is backward (e4 hits d5, e5 is ahead of it)"
+      - fen: "4k3/8/8/4p3/8/3P4/8/4K3 w - - 0 1"
+        side: w
+        expect: -1
+        note: "d3 would be backward, but it is isolated, and counts once"
+      - fen: "4k3/8/8/8/8/2P5/2P5/4K3 w - - 0 1"
+        side: w
+        expect: -3
+        note: two isolated pawns, one of them doubled
+      - fen: "4k3/8/8/8/2P5/2P5/2PP4/4K3 w - - 0 1"
+        side: w
+        expect: -2
+        note: tripled on the c-file is two doubled pawns; d2 keeps them from being isolated
+      - fen: "1r4k1/1p3pp1/1p2p2p/r7/1n1P3P/4P1P1/1P2KPB1/1R1R4 b - - 1 23"
+        side: b
+        expect: -3
+        note: "reports/near-miss: b7 and b6 isolated, and doubled"
+      - fen: "1r4k1/1p3pp1/1p2p2p/r7/1n1P3P/4P1P1/1P2KPB1/1R1R4 b - - 1 23"
+        side: w
+        expect: -1
+        note: "b2 isolated; f2 has no support but nothing attacks f3"
+      - fen: "8/1p3pk1/1p5p/8/1P6/6P1/2r3B1/1R5K b - - 6 36"
+        side: b
+        expect: -5
+        note: "reports/near-miss: four isolated, the b-pawns doubled"
+
+  - id: their_pawns
+    principle: target_weaknesses
+    unit: 1
+    measure: pawn_weaknesses(opp)
+    examples:
+      - fen: "4k3/8/8/4p3/4P3/3P4/8/4K3 w - - 0 1"
+        side: b
+        expect: 1
+        note: white's backward d3
+      - fen: "8/1p3pk1/1p5p/8/1P6/6P1/2r3B1/1R5K b - - 6 36"
+        side: w
+        expect: 5
+      - fen: "8/1p3pk1/1p5p/8/1P6/6P1/2r3B1/1R5K b - - 6 36"
+        side: b
+        expect: 2
+        note: "b4 and g3, both isolated"
+
+  - id: passed_pawns
+    principle: passed_pawns
+    unit: 1
+    measure: passed_pawns(me) - passed_pawns(opp)
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+      - fen: "4k3/8/8/8/8/2P5/2P5/4K3 w - - 0 1"
+        side: w
+        expect: 2
+        note: doubled pawns with nothing in front are both passed
+      - fen: "4k3/8/8/P7/1p6/8/2P5/4K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: "a5 is passed (b4 is behind it); b4 is not, c2 is ahead of it from black's side"
+      - fen: "4k3/8/8/P7/1p6/8/2P5/4K3 w - - 0 1"
+        side: b
+        expect: -1
+      - fen: "4k3/8/8/3Pp3/8/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: "pawns level on adjacent files don't stop each other: both passed"
+      - fen: "4k3/8/8/4p3/4P3/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: blocked on the same file, neither is passed
+      - fen: "1r4k1/1p3pp1/1p2p2p/r7/1n1P3P/4P1P1/1P2KPB1/1R1R4 b - - 1 23"
+        side: w
+        expect: 0

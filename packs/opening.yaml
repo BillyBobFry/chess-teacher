@@ -1,0 +1,58 @@
+# Opening principles, written against docs/spec/primitives.md only.
+# Format: docs/spec/packs.md. Expected values were worked out by hand from the definitions,
+# not recorded from any implementation.
+
+pack: chess-teacher/opening
+version: 1
+primitives: chess-teacher/primitives@2
+
+defs:
+  holds:
+    doc: Whether `sq` holds a `piece` of `side`.
+    params: [{ name: sq, type: square }, { name: side, type: side }, { name: piece, type: piece_type }]
+    returns: bool
+    body: piece_at(pos, sq) != null && piece_at(pos, sq).side == side && piece_at(pos, sq).type == piece
+
+  undeveloped:
+    doc: >-
+      `side`'s knights and bishops still on their starting squares (b, g; c, f). A piece
+      that went out and came back counts as undeveloped.
+    params: [{ name: side, type: side }]
+    returns: int
+    body: >-
+      size([1, 6].filter(f, holds(square(f, side == 'w' ? 0 : 7), side, 'n'))) +
+      size([2, 5].filter(f, holds(square(f, side == 'w' ? 0 : 7), side, 'b')))
+
+features:
+  - id: development
+    principle: develop
+    unit: 1
+    doc: Zero after move 20, when the opening is over.
+    measure: "fullmove(pos) > 20 ? 0 : -undeveloped(me)"
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: -4
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: b
+        expect: -4
+      - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 2"
+        side: w
+        expect: -3
+        note: the g1 knight is out
+      - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 20"
+        side: b
+        expect: -3
+        note: move 20 is still the opening
+      - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 21"
+        side: w
+        expect: 0
+        note: move 21 is not
+      - fen: "4k3/8/8/8/8/8/8/1n2K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: a black knight on b1 isn't white's
+      - fen: "4k3/8/8/8/8/8/8/1BN1K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: a bishop on b1 and a knight on c1 are on each other's squares

@@ -1,0 +1,127 @@
+# King principles, written against docs/spec/primitives.md only.
+# Format: docs/spec/packs.md. Expected values were worked out by hand from the definitions,
+# not recorded from any implementation.
+
+pack: chess-teacher/king
+version: 1
+primitives: chess-teacher/primitives@2
+
+defs:
+  king_shield:
+    doc: >-
+      `side`'s pawns on the king's file or an adjacent one, one or two ranks in front of it.
+      No king, no shield.
+    params: [{ name: side, type: side }]
+    returns: int
+    body: >-
+      king(pos, side) == null ? 0 : size(pieces(pos, side, 'p').filter(p,
+        file(p) - file(king(pos, side)) in [-1, 0, 1] &&
+        rel_rank(p, side) - rel_rank(king(pos, side), side) in [1, 2]))
+
+  attacks_on_zone:
+    doc: >-
+      The attacks of `by`'s pieces on the king's square and the squares around it: one for
+      each piece and each square it attacks, so a queen hitting three of them is three.
+    params: [{ name: sq, type: square }, { name: by, type: side }]
+    returns: int
+    body: sum((attacks(pos, sq) + [sq]).map(s, size(attackers(pos, s, by))))
+
+  king_zone_attacks:
+    params: [{ name: side, type: side }]
+    returns: int
+    body: "king(pos, side) == null ? 0 : attacks_on_zone(king(pos, side), opponent(side))"
+
+  is_endgame:
+    doc: >-
+      No queens, and at most 26 points of pieces other than pawns on the board, both sides
+      together (a rook and a bishop each is 16; two rooks and a bishop each is 26).
+    params: []
+    returns: bool
+    body: >-
+      count(pos, 'w', 'q') + count(pos, 'b', 'q') == 0 &&
+      sum(['n', 'b', 'r'].map(t, value(t) * (count(pos, 'w', t) + count(pos, 'b', t)))) <= 26
+
+  centre_steps:
+    doc: >-
+      King steps from the nearest of the four centre squares: 0 on d4, e4, d5 and e5, 3 in
+      a corner.
+    params: [{ name: sq, type: square }]
+    returns: int
+    body: max([2 * file(sq) - 7, 7 - 2 * file(sq), 2 * rank(sq) - 7, 7 - 2 * rank(sq)]) / 2
+
+features:
+  - id: king_safety
+    principle: king_safety
+    unit: 1.5
+    doc: >-
+      Without the enemy queen a mating attack is unlikely, so the king counts as safe (3);
+      otherwise trading queens would look like a loss of king safety.
+    measure: >-
+      count(pos, opp, 'q') == 0 ? 3.0 :
+        double(king_shield(me)) - 0.5 * double(king_zone_attacks(me))
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 3
+        note: d2, e2 and f2 shield e1; nothing black reaches it
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: b
+        expect: 3
+      - fen: "6k1/8/8/8/3q4/7P/5PP1/6K1 w - - 0 1"
+        side: w
+        expect: 2.5
+        note: "f2, g2 and h3 shield g1; the queen on d4 hits f2"
+      - fen: "4k3/8/8/q7/4P3/3P4/5P2/4K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: "d3 and f2 shield (e4 is three ranks up); the queen hits d2 and e1 itself"
+      - fen: "3qk3/8/8/8/8/8/8/4K3 w - - 0 1"
+        side: w
+        expect: -1
+        note: no shield, and the queen hits d2 and d1
+      - fen: "3qk3/8/8/8/8/8/8/4K3 w - - 0 1"
+        side: b
+        expect: 3
+        note: white has no queen
+      - fen: "3qk3/8/8/8/8/8/8/8 w - - 0 1"
+        side: w
+        expect: 0
+        note: no king, no shield and no zone
+
+  - id: king_activity
+    principle: king_activity
+    unit: 1
+    doc: >-
+      In the endgame, how much nearer the centre your king is than theirs. Zero outside the
+      endgame, or if either side has no king.
+    measure: >-
+      is_endgame() && king(pos, me) != null && king(pos, opp) != null
+        ? centre_steps(king(pos, opp)) - centre_steps(king(pos, me)) : 0
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+        note: not an endgame
+      - fen: "8/8/8/8/3K4/8/8/k7 w - - 0 1"
+        side: w
+        expect: 3
+        note: d4 is in the centre, a1 three steps out
+      - fen: "8/8/8/8/3K4/8/8/k7 w - - 0 1"
+        side: b
+        expect: -3
+      - fen: "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: a queen on the board means it isn't an endgame
+      - fen: "r1b1k2r/8/8/8/8/8/8/RNB1KB1R w - - 0 1"
+        side: w
+        expect: 0
+        note: 32 points of pieces
+      - fen: "r1b4r/6k1/8/8/8/8/8/R1B1K2R w - - 0 1"
+        side: w
+        expect: -1
+        note: "exactly 26 points is an endgame; e1 is three steps out, g7 two"
+      - fen: "8/8/8/8/3K4/8/8/8 w - - 0 1"
+        side: w
+        expect: 0
+        note: black has no king

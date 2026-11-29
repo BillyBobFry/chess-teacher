@@ -6,7 +6,7 @@
 import { z } from "zod";
 
 /** The version of docs/spec/primitives.md a pack is written against. */
-export const PRIMITIVES_VERSION = "chess-teacher/primitives@1";
+export const PRIMITIVES_VERSION = "chess-teacher/primitives@2";
 
 const identifier = z.string().regex(/^[a-z][a-z0-9_]*$/, "lower_snake_case identifier");
 
