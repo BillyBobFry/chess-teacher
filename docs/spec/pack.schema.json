@@ -13,7 +13,7 @@
     },
     "primitives": {
       "type": "string",
-      "const": "chess-teacher/primitives@1"
+      "const": "chess-teacher/primitives@2"
     },
     "doc": {
       "type": "string"

@@ -1,6 +1,6 @@
 # Findings: packs against the core
 
-What writing `primitives.md` and three packs turned up. A **finding** (F) is a case where
+What writing `primitives.md` and the packs turned up. A **finding** (F) is a case where
 the pack evaluator and the core give different answers; while open, each is pinned in
 `packages/pack/test/packs.ts` (`KNOWN_FINDINGS`) so the suite stays green and a change on
 either side shows up. A **decision** (S) is a case where both agree, but writing the exact
@@ -9,15 +9,27 @@ semantics exposed a choice the core makes without saying so.
 F1 and F2 are resolved: the core now runs on `packages/board`, the one implementation of
 `primitives.md`, and no finding is open.
 
+Writing the core's harder features as packs (`own_pawns` with its backward pawns,
+`their_pawns`, `passed_pawns`, `outposts`, `mobility`, `centre`, `king_safety`,
+`king_activity`, `development`) found **no new disagreement**: each pack gives the core's value
+on every hand-worked example and on every swept position. What it did find is below: choices
+the exact definitions exposed (S6 to S9), and the one feature packs can't express (C1).
+
 ## Coverage
 
-- 41 hand-worked examples in `packs/*.yaml`; 30 of them (`open_files`, `isolated_pawns`) are
-  also checked against the core. `bishop_pair` has no core equivalent.
-- `open_files` and `isolated_pawns`, both sides, on the 268 positions recorded from the Python
-  prototype and on 4,410 positions from 40 seeded random games that prefer captures and
-  always promote (to a random piece) when they can.
+- 101 hand-worked examples in `packs/*.yaml`; 90 of them are also checked against the core.
+  `bishop_pair` has no core equivalent.
+- Ten of the core's eleven features (all but `material`, C1) and `isolated_pawns`, both sides,
+  on the 268 positions recorded from the Python prototype and on 4,410 positions from 40
+  seeded random games that prefer captures and always promote (to a random piece) when they
+  can. Of those 9,356 position-sides, 318 have a backward pawn, 1,213 doubled pawns, 86 a
+  knight on an outpost, 1,351 an attack on the king's zone and 3,128 an endgame with both
+  kings, so the hard branches are exercised, not just the zeros.
 - Every primitive (`piece_at` and `attacks` on all 64 squares, `attackers` for both sides,
   `pieces` for all 12 piece kinds, `king`, `fullmove`) on the same 4,678 positions.
+- The version 2 functions (`square`, `rel_rank`, `opponent`, `turn`, `value`, `sum`,
+  `distinct`, `range`, `max`, `min`): 29 vectors in `primitives.vectors.yaml`, edge cases
+  included (off the board, empty lists, a range too long).
 
 **On valid FENs the pack and the core agreed everywhere.** Every disagreement was on input
 the core never produces itself. Since the core and the pack share one board, the primitive
@@ -138,3 +150,83 @@ e6 and a rook on c6, the claim names the queen by ray and the rook by board orde
 So `Position.attacks` keeps ray order and the pack evaluator sorts what it hands a pack.
 Which target a claim should name (the most valuable, say) is a teaching choice to make on
 purpose, not as a side effect of a list's order.
+
+## S6. Backward pawns: what "could be defended" and "isolated" mean
+
+The pack had to say exactly what the core's `pawnStructure` does. A pawn is backward when all
+of these hold:
+
+- it is **not passed** and **not isolated**. An isolated pawn whose stop square is attacked
+  counts once, as isolated (`4k3/8/8/4p3/8/3P4/8/4K3 w - - 0 1`: `own_pawns` −1, not −2).
+  "Not passed" changes nothing: a passed pawn's stop square can't be attacked by a pawn,
+  since that pawn would be ahead of it on an adjacent file;
+- **no pawn of its own on an adjacent file is level with it or behind it**, whether or not
+  that pawn could ever advance (it may be blocked, or pinned);
+- an **enemy pawn attacks its stop square**. A pawn on its last rank has none.
+
+So "backward" is about pawn geometry only: a stop square covered by enemy pieces doesn't
+count, and a pawn whose would-be defender is blocked is still not backward. Both are the
+prototype's choices; the pack's `is_backward` doc says them.
+
+## S7. Outposts ignore enemy pawns on the knight's own file, and only knights count
+
+A knight is on an outpost on `side`'s fourth to sixth rank, defended by a pawn, with no enemy
+pawn on an **adjacent** file further up the board. An enemy pawn on the knight's own file
+can never attack it, so it is ignored (`4k3/3p4/8/3N4/4P3/8/8/4K3 w - - 0 1` is an outpost).
+An enemy pawn that could attack it, but is blocked and never will, still spoils the outpost.
+A bishop on the same square is not counted. Each is a reasonable choice; none was written
+down before.
+
+## S8. Without the enemy queen, king safety is 3, which is not the most it can be
+
+`king_safety` is the pawn shield minus half the attacks on the king's zone, or 3 when the
+enemy has no queen, "otherwise trading queens would look like a king-safety loss". The
+shield counts up to six pawns (three files, two ranks), so a king with four shield pawns and
+no attacks scores 4, and trading queens then **lowers** it to 3: the case the rule exists to
+prevent. It happens on 6 of the 3,003 swept position-sides where the enemy has a queen, for
+example white in `6k1/B5p1/p3p2p/3n4/1q6/1P3PP1/P4P1P/RQ4K1 b - - 0 25` (4). Pack and core
+agree; whether "queen gone" should be the maximum (say `max(3, shield)`) is a teaching choice.
+
+## S9. Mobility and centre inherit the attack model
+
+Both count `attacks`/`attackers` (S4): a pinned piece's moves count, the king counts as a
+centre attacker, a queen behind a rook adds nothing to the centre, and a square two pieces
+reach counts twice in `mobility`. `mobility` excludes squares held by its own side but
+counts squares the enemy's pawns cover. Writing them as packs only made this visible; any
+change is a new primitive, not a reinterpretation.
+
+## C1. The settled material balance can't be a pack
+
+The core's `material` is `settledBalance`: a capture-only search (alpha-beta, six plies,
+stand-pat), so that a position in the middle of an exchange isn't read as a piece up. A pack
+can't express it, and shouldn't try:
+
+- **It needs positions the pack isn't given.** Each capture makes a new position; no
+  primitive returns the position after a move, and a pack can only ask about `pos`.
+- **It needs chess rules the spec doesn't have.** `legalCaptures` excludes captures that
+  leave the king in check, includes en passant and promotions, and plays them for the side to
+  move. `primitives.md` deliberately has pseudo-attacks only: no legality, no side to move
+  in the attack model.
+- **It is recursive.** Defs can't recurse, by design, so that evaluation always terminates.
+  Unrolling six plies by hand would be exponential and unreadable.
+
+The plain material count (no search) is a one-line pack:
+`sum(['p', 'n', 'b', 'r', 'q'].map(t, value(t) * (count(pos, me, t) - count(pos, opp, t))))`.
+It differs from the core's `material` exactly when an exchange is pending, which is when it
+matters.
+
+**What it would take.** A host capability, declared by the pack, with semantics written in
+the spec:
+
+```yaml
+requires: [settled_material] # the pack runs only where the host provides it
+measure: settled_material(pos, me)
+```
+
+`settled_material(pos, side)` would be specified like a primitive (the minimax value of the
+capture-only tree to six plies, where the side to move may stand pat, with what counts as a
+legal capture), with conformance vectors, but implemented by the host with its own move
+generator. Making it a plain primitive instead would make every evaluator, including a coach's
+editor checking a pack, carry legal move generation. That is tier 3 in `README.md`, the only
+case of it among the core's features. Not built: no pack needs it yet, and `requires` should
+come with the first pack that does.

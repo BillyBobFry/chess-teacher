@@ -3,12 +3,14 @@
 What this folder is for, why, where it is meant to end up and how far it has got. The detail
 is in the other pages:
 
-| Page                                   | What it holds                                                             |
-| :------------------------------------- | :------------------------------------------------------------------------ |
-| [`primitives.md`](primitives.md)       | The board primitives a pack may use, and exactly what each returns.       |
-| [`packs.md`](packs.md)                 | The pack format, its expressions (CEL), defs and errors.                  |
-| [`pack.schema.json`](pack.schema.json) | The format as JSON Schema, for editors and tools that don't run our code. |
-| [`findings.md`](findings.md)           | What writing the spec found in the core, and the decisions it forced.     |
+| Page                                                 | What it holds                                                             |
+| :--------------------------------------------------- | :------------------------------------------------------------------------ |
+| [`primitives.md`](primitives.md)                     | The board primitives a pack may use, and exactly what each returns.       |
+| [`primitives.vectors.yaml`](primitives.vectors.yaml) | Conformance vectors for the primitives, for any evaluator to run.         |
+| [`packs.md`](packs.md)                               | The pack format, its expressions (CEL), defs and errors.                  |
+| [`pack.schema.json`](pack.schema.json)               | The format as JSON Schema, for editors and tools that don't run our code. |
+| [`findings.md`](findings.md)                         | What writing the spec found in the core, and the decisions it forced.     |
+| [`benchmark.md`](benchmark.md)                       | How fast packs evaluate against the core's features.                      |
 
 ## What we are doing
 
@@ -59,23 +61,57 @@ by both the core and the pack evaluator, so that the core doesn't depend on the 
 
 Done:
 
-- `primitives.md` specifies the primitives, FEN parsing and the attack model.
+- `primitives.md` (version 2) specifies the primitives, FEN parsing and the attack model, with
+  conformance vectors for the version 2 functions.
 - `packages/board` implements them, and is the board the core measures with. FENs are
   parsed strictly and two kings are an error (F1 and F2 resolved).
 - `packages/pack` loads and type-checks packs and evaluates them.
-- Three features are packs: `bishop_pair` (new), `open_files`, and the isolated-pawn part of
-  `own_pawns`. Where the core measures the same feature (`open_files`, isolated pawns), the
-  pack and the core agree on every example and on 4,678 positions.
+- **Ten of the core's eleven features are packs**, written from the primitives and defs
+  only: `own_pawns` (isolated, doubled and backward), `their_pawns`, `passed_pawns`,
+  `outposts`, `open_files`, `mobility`, `centre`, `king_safety`, `king_activity` and
+  `development`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core agree on all 90
+  hand-worked examples they share and on 4,678 positions, both sides (`findings.md`).
+- The eleventh, `material`, is a capture search and can't be a pack (C1): it is tier 3.
+- Packs evaluate at about 3× the cost of the core's TypeScript: 7.6 ms instead of 3.5 ms of
+  feature work per move. Fast enough (`benchmark.md`).
 - A golden test proves that moving the core onto the shared board changed nothing on those
   4,678 positions: every primitive, exactly as the core gets it, and every feature output.
-  The rest of the core reads positions only through those primitives.
+
+**Tier-2 evidence.** Expressing the hard features needed new primitives but no feature-specific
+helper. Each addition is general chess or list vocabulary, not one feature's logic:
+
+| Added in version 2     | Used by                                                                         |
+| :--------------------- | :------------------------------------------------------------------------------ |
+| `rel_rank`, `opponent` | Passed and backward pawns, outposts, king shield                                |
+| `square`               | Backward pawns (the stop square), development (home squares)                    |
+| `sum`                  | `mobility`, `centre`, king-zone attacks, endgame material                       |
+| `distinct`             | Doubled pawns                                                                   |
+| `max`                  | `king_activity` (distance from the centre)                                      |
+| `value`                | Endgame material in `king_activity`; plain material                             |
+| `turn`, `range`, `min` | No pack yet. `turn` and `min` are what a capture count and `hanging` would need |
+
+Of the core's eleven features:
+
+- **Tier 1, version 1 as it was:** `open_files`.
+- **Tier 1 in principle, but written with version 2:** `passed_pawns`, `outposts`, `centre`,
+  `king_activity`, `development`. Version 1 could say them with a ternary on the side for
+  every "ahead", literal square lists per side and the four centre squares unrolled; version
+  2 says them plainly.
+- **Tier 2, no form without version 2:** `own_pawns` and `their_pawns` (doubled pawns need
+  `distinct`; a backward pawn's stop square needs `square`), `mobility` and `king_safety`
+  (each adds up over a list whose length depends on the position, which needs `sum`).
+- **Tier 3:** `material` (C1).
+
+The stop condition ("needs lots of core helpers") was not hit: ten general functions and
+no feature-specific one.
 
 Not done, or not known:
 
-- **Only three features are expressed.** The hard ones are untested: backward pawns,
-  outposts, mobility (int/double arithmetic) and the settled material balance (a capture
-  search, so tier 3). Until they are written, we don't know how much of the core the
-  primitives can carry.
+- **A feature is a number; a lesson needs its facts.** The core's features return a `Detail`
+  (which pawns are backward, which knight is on an outpost) that the lesson copy names. A
+  pack measure returns only the number. Packs that drive lessons need a way to name the
+  squares behind the number, for example a `detail` expression per feature returning
+  `list<square>`.
 - **The hook is an open question.** Features feed `FeatureLesson`, which the code describes
   as the path for games saved before diagnosis; new lessons come from diagnosis (claims and
   concepts). Packs may need to plug into the diagnosis path instead, or as well.
@@ -83,15 +119,20 @@ Not done, or not known:
   catalogue (each principle's copy) are closed sets in code. A pack-defined principle needs
   them opened, with a story for its copy and its translations.
 - **Nothing loads packs in the app.** The core still measures every feature itself.
-- **Performance is unmeasured.** CEL evaluation per position, against the TypeScript features
-  it would replace, has not been benchmarked.
+- **`requires` doesn't exist.** C1 says what a host capability would look like; it should
+  come with the first pack that needs one.
+- **Primitive gaps still open:** `pos` as an explicit parameter (for a feature that
+  compares two positions; none of the core's does, since the lesson code compares), x-ray and
+  legal attacks (S4; nothing needs them yet), castling rights and en passant (parsed, never
+  read).
 
 ## Next steps
 
-1. Fill the primitive gaps the spike hit (`packs.md`, "Where CEL is awkward"): a way to turn
-   a file and rank into a square, summing, distinct values, and `pos` as an explicit
-   parameter for features that compare two positions.
-2. Write the hard features as packs (backward pawns, outposts, mobility), and decide what
-   tier the settled balance belongs to.
-3. Settle the hook: features, diagnosis, or both.
-4. Benchmark pack evaluation against the core's features on the 4,678 positions.
+1. Settle the hook: features, diagnosis, or both. It decides what a pack must give besides a
+   number (the `Detail` gap above) and whether lessons can be driven by packs at all.
+2. If features stay a lesson source: add a per-feature `detail`, then load the built-in packs
+   in the core behind a flag and run the recorded games (`tools/sim`) both ways.
+3. Before packs replace the core's features: memoise primitive calls within a measure, or
+   measure in a worker (`benchmark.md`).
+4. Add `requires` and the `settled_material` capability (C1) with the first pack that needs
+   it.

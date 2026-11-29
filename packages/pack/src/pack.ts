@@ -12,12 +12,16 @@ import { z } from "zod";
 import {
   BoardError,
   Position,
+  VALUES,
   fileOf,
   isColour,
   isPieceType,
   isSquareName,
   parseSquare,
+  opposite,
   rankOf,
+  relRank,
+  square,
   squareName,
   type Colour,
   type PieceType,
@@ -50,6 +54,16 @@ export const PRIMITIVES = [
   "file",
   "rank",
   "fullmove",
+  "square",
+  "rel_rank",
+  "opponent",
+  "turn",
+  "value",
+  "sum",
+  "distinct",
+  "range",
+  "max",
+  "min",
 ] as const;
 
 /** CEL's own functions and macros, which a def would shadow. */
@@ -77,6 +91,9 @@ const CEL_BUILTINS = [
   "timestamp",
   "cel",
 ];
+
+const reserved = (name: string): boolean =>
+  (PRIMITIVES as readonly string[]).includes(name) || CEL_BUILTINS.includes(name);
 
 const CEL_TYPE: Record<DefType, string> = {
   int: "int",
@@ -110,6 +127,20 @@ const names = (squares: number[]): string[] => [...squares].sort((a, b) => a - b
 function asPieceType(x: unknown): PieceType {
   if (isPieceType(x)) return x;
   throw evalError(`not a piece type: ${JSON.stringify(x)}`);
+}
+/** A file or rank from a pack (a CEL int), checked to be on the board. */
+function asCoordinate(x: unknown): number {
+  if (typeof x === "bigint" && x >= 0n && x <= 7n) return Number(x);
+  throw evalError(`not a file or rank (0 to 7): ${String(x)}`);
+}
+
+/** No list a pack builds with `range` is longer than the board (primitives.md). */
+const MAX_RANGE = 64n;
+
+function extreme(list: bigint[], larger: boolean, name: string): bigint {
+  const [first, ...rest] = list;
+  if (first === undefined) throw evalError(`${name} of an empty list`);
+  return rest.reduce((a, b) => ((larger ? b > a : b < a) ? b : a), first);
 }
 
 /** Checks a def's argument against the value set its declared type promises. */
@@ -158,6 +189,28 @@ function primitivesEnvironment(): Environment {
       .registerFunction("file(string): int", (sq: unknown) => BigInt(fileOf(asSquare(sq))))
       .registerFunction("rank(string): int", (sq: unknown) => BigInt(rankOf(asSquare(sq))))
       .registerFunction("fullmove(Position): int", (pos: unknown) => BigInt(asPosition(pos).fullmoveNumber))
+      // primitives@2
+      .registerFunction("square(int, int): string", (f: unknown, r: unknown) =>
+        squareName(square(asCoordinate(f), asCoordinate(r))),
+      )
+      .registerFunction("rel_rank(string, string): int", (sq: unknown, side: unknown) =>
+        BigInt(relRank(asSquare(sq), asSide(side))),
+      )
+      .registerFunction("opponent(string): string", (side: unknown) => opposite(asSide(side)))
+      .registerFunction("turn(Position): string", (pos: unknown) => asPosition(pos).turn)
+      .registerFunction("value(string): int", (t: unknown) => BigInt(VALUES[asPieceType(t)]))
+      .registerFunction("sum(list<int>): int", (l: bigint[]) => l.reduce((a, b) => a + b, 0n))
+      .registerFunction("sum(list<double>): double", (l: number[]) => l.reduce((a, b) => a + b, 0))
+      .registerFunction("distinct(list<int>): list<int>", (l: bigint[]) => [...new Set(l)])
+      .registerFunction("distinct(list<string>): list<string>", (l: string[]) => [...new Set(l)])
+      .registerFunction("range(int, int): list<int>", (from: bigint, to: bigint) => {
+        if (to - from > MAX_RANGE) throw evalError(`range of more than ${MAX_RANGE} numbers`);
+        const out: bigint[] = [];
+        for (let i = from; i < to; i++) out.push(i);
+        return out;
+      })
+      .registerFunction("max(list<int>): int", (l: bigint[]) => extreme(l, true, "max"))
+      .registerFunction("min(list<int>): int", (l: bigint[]) => extreme(l, false, "min"))
   );
 }
 
@@ -209,12 +262,15 @@ export function loadPack(yaml: string): Pack {
 
   let env = primitivesEnvironment();
   for (const [name, def] of Object.entries(source.defs)) {
-    if ((PRIMITIVES as readonly string[]).includes(name) || CEL_BUILTINS.includes(name)) {
+    if (reserved(name)) {
       throw new PackError("invalid_pack", `def ${name}: shadows a primitive or a CEL built-in`);
     }
     const names = def.params.map((p) => p.name);
-    if (names.includes("pos") || new Set(names).size !== names.length) {
-      throw new PackError("invalid_pack", `def ${name}: parameters must be distinct and not "pos"`);
+    if (names.some((n) => n === "pos" || reserved(n)) || new Set(names).size !== names.length) {
+      throw new PackError(
+        "invalid_pack",
+        `def ${name}: parameters must be distinct, and not "pos", a primitive or a CEL built-in`,
+      );
     }
     const bodyEnv = env.clone();
     for (const p of def.params) bodyEnv.registerVariable(p.name, CEL_TYPE[p.type]);

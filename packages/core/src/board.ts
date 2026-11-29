@@ -21,6 +21,7 @@ export {
   BoardError,
   FILE_NAMES,
   Position,
+  VALUES,
   fileOf,
   opposite,
   parseSquare,
@@ -32,8 +33,6 @@ export {
   type Piece,
   type PieceType,
 } from "@chess-teacher/board";
-
-export const VALUES: Record<PieceType, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /** Negate without producing −0 (which would compare unequal to 0 in deep equality). */
 export const neg = (x: number): number => (x === 0 ? 0 : -x);

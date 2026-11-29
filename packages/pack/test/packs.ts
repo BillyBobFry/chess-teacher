@@ -2,7 +2,7 @@
 
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { FEATURES_BY_NAME, Position } from "@chess-teacher/core";
+import { FEATURES_BY_NAME, Position, type FeatureName } from "@chess-teacher/core";
 import type { Colour } from "@chess-teacher/board";
 import { loadPack, type Pack } from "../src/index.ts";
 
@@ -13,9 +13,22 @@ export const packs: { file: string; pack: Pack }[] = readdirSync(PACKS)
   .sort()
   .map((file) => ({ file, pack: loadPack(readFileSync(join(PACKS, file), "utf8")) }));
 
-/** `+ 0` turns the core's −0 into 0, which `toBe` would otherwise tell apart. */
+/** The core's value of one of its features; `+ 0` turns −0 into 0, which `toBe` would tell apart. */
+const core = (name: FeatureName) => (fen: string, side: Colour) =>
+  FEATURES_BY_NAME[name].measure(new Position(fen), side)[0] + 0;
+
+/** Every core feature but `material`, whose capture search no pack can express (findings.md). */
 export const CORE: Record<string, (fen: string, side: Colour) => number> = {
-  open_files: (fen, side) => FEATURES_BY_NAME.open_files.measure(new Position(fen), side)[0] + 0,
+  open_files: core("open_files"),
+  own_pawns: core("own_pawns"),
+  their_pawns: core("their_pawns"),
+  passed_pawns: core("passed_pawns"),
+  outposts: core("outposts"),
+  centre: core("centre"),
+  mobility: core("mobility"),
+  king_safety: core("king_safety"),
+  king_activity: core("king_activity"),
+  development: core("development"),
   isolated_pawns: (fen, side) => {
     const [, detail] = FEATURES_BY_NAME.own_pawns.measure(new Position(fen), side);
     if (detail.kind !== "pawns") throw new Error(`own_pawns gave a ${detail.kind} detail`);
