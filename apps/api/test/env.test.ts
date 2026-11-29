@@ -1,0 +1,89 @@
+/** What the server makes of its environment variables, from fake environments only. */
+
+import { describe, expect, it } from "vitest";
+import { readEnv } from "../src/env.ts";
+
+const SECRET = "a-long-production-secret-for-tests-0123456789";
+
+describe("readEnv", () => {
+  it("with nothing set, runs locally on embedded Postgres with the default model and allowance", () => {
+    const env = readEnv({});
+    expect(env.local).toBe(true);
+    expect(env.databaseUrl).toBeUndefined();
+    expect(env.pgliteDir).toBeUndefined();
+    expect(env.authUrl).toBeUndefined();
+    expect(env.trustedOrigins).toEqual([]);
+    expect(env.google).toBeUndefined();
+    expect(env.anthropicApiKey).toBeUndefined();
+    expect(env.llmModel).toBe("claude-opus-5-5");
+    expect(env.coachedGamesPerMonth).toBe(30);
+    expect(env.authSecret.length).toBeGreaterThan(0);
+  });
+
+  it("treats an empty DATABASE_URL or LLM_MODEL as unset", () => {
+    const env = readEnv({ DATABASE_URL: "", LLM_MODEL: "" });
+    expect(env.databaseUrl).toBeUndefined();
+    expect(env.llmModel).toBe("claude-opus-5-5");
+  });
+
+  it("takes the database, model and allowance from the environment when set", () => {
+    const env = readEnv({
+      DATABASE_URL: "postgres://user@db.invalid/chess",
+      PGLITE_DIR: ".pglite",
+      LLM_MODEL: "claude-sonnet-5",
+      FREE_COACHED_GAMES_PER_MONTH: "5",
+    });
+    expect(env.databaseUrl).toBe("postgres://user@db.invalid/chess");
+    expect(env.pgliteDir).toBe(".pglite");
+    expect(env.llmModel).toBe("claude-sonnet-5");
+    expect(env.coachedGamesPerMonth).toBe(5);
+  });
+
+  it("in production, refuses to start without BETTER_AUTH_SECRET", () => {
+    expect(() => readEnv({ NODE_ENV: "production" })).toThrow("BETTER_AUTH_SECRET");
+    expect(() => readEnv({ VERCEL: "1", VERCEL_ENV: "production" })).toThrow("BETTER_AUTH_SECRET");
+  });
+
+  it("in production, uses the configured secret and is not local", () => {
+    const env = readEnv({ NODE_ENV: "production", BETTER_AUTH_SECRET: SECRET });
+    expect(env.authSecret).toBe(SECRET);
+    expect(env.local).toBe(false);
+  });
+
+  it("on a Vercel preview, starts without a secret but is not local", () => {
+    const env = readEnv({ VERCEL: "1", VERCEL_ENV: "preview" });
+    expect(env.local).toBe(false);
+    expect(env.authSecret).toBe(readEnv({}).authSecret);
+  });
+
+  it("on Vercel, trusts the deployment and branch URLs, and prefers BETTER_AUTH_URL as the site", () => {
+    const preview = readEnv({
+      VERCEL: "1",
+      VERCEL_URL: "app-abc.vercel.app",
+      VERCEL_BRANCH_URL: "app-git-x.vercel.app",
+    });
+    expect(preview.authUrl).toBe("https://app-abc.vercel.app");
+    expect(new Set(preview.trustedOrigins)).toEqual(
+      new Set(["https://app-abc.vercel.app", "https://app-git-x.vercel.app"]),
+    );
+
+    const configured = readEnv({
+      VERCEL: "1",
+      VERCEL_URL: "app-abc.vercel.app",
+      BETTER_AUTH_URL: "https://chess.example.com",
+    });
+    expect(configured.authUrl).toBe("https://chess.example.com");
+    expect(new Set(configured.trustedOrigins)).toEqual(
+      new Set(["https://chess.example.com", "https://app-abc.vercel.app"]),
+    );
+  });
+
+  it("offers Google sign-in only when both the client id and secret are set", () => {
+    expect(readEnv({ GOOGLE_CLIENT_ID: "id" }).google).toBeUndefined();
+    expect(readEnv({ GOOGLE_CLIENT_SECRET: "secret" }).google).toBeUndefined();
+    expect(readEnv({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" }).google).toEqual({
+      clientId: "id",
+      clientSecret: "secret",
+    });
+  });
+});
