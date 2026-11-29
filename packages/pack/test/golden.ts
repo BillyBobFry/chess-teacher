@@ -24,16 +24,15 @@ const TYPES = ["p", "n", "b", "r", "q", "k"] as const;
 const digest = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 
-/** Every primitive on every square; attacks as a set (a1 … h8), as the spec gives them. */
+/**
+ * Every primitive on every square, as the core gets it: attacks in the order returned, since
+ * the claims name the first target a piece attacks.
+ */
 function boardDump(fen: string): unknown {
   const pos = new Position(fen);
   const squares = Array.from({ length: 64 }, (_, s) => {
     const p = pos.pieceAt(s);
-    return [
-      p && [p.color, p.type],
-      [...pos.attacks(s)].sort((a, b) => a - b),
-      SIDES.map((side) => pos.attackers(side, s)),
-    ];
+    return [p && [p.color, p.type], pos.attacks(s), SIDES.map((side) => pos.attackers(side, s))];
   });
   const bySide = SIDES.map((side) => [pos.king(side), TYPES.map((t) => pos.pieces(t, side))]);
   return [pos.turn, pos.fullmoveNumber, pos.epSquare, bySide, squares];

@@ -8,8 +8,8 @@ accidental, the last section says so and says what this spec chose instead.
 `packages/board` implements this page, and both the core and the pack evaluator use it
 (`Position` there names the primitives in TypeScript, on square indices a1 = 0 … h8 = 63).
 `packages/board/test/board.test.ts` checks the FEN rules and the attack model;
-`packages/pack/test/regression.test.ts` checks every primitive against values recorded from
-the core's own board before it was replaced, on 4,678 recorded and random positions.
+`packages/pack/test/regression.test.ts` checks every primitive, exactly as the core gets it,
+against values recorded from the core's own board before it was replaced, on 4,678 recorded and random positions.
 
 ## Values
 
@@ -80,8 +80,8 @@ error. Board: `Position.king`, which throws a `BoardError` (`several_kings`) for
 ### `attacks(pos: Position, sq: square) -> list<square>`
 
 The squares the piece on `sq` attacks, in board order; empty if `sq` is empty. "Attacks"
-follows the **attack model** below. Board: `Position.attacks`. (`attacksFrom`, which the
-core's capture search uses on its own copy of the board, gives the same set in ray order.)
+follows the **attack model** below. Board: `Position.attacks`, which gives the same set by
+ray; the evaluator sorts it (decision S5 in `findings.md`).
 
 ### `attackers(pos: Position, sq: square, side: side) -> list<square>`
 
@@ -124,8 +124,8 @@ primitive, not a reinterpretation of these.
 ## Where the core's board was accidental or questionable
 
 What writing this page found in the board the core had before `packages/board`. None of it
-changed a feature value on a legal position. Items 1, 2 and 4 are fixed: the core now runs
-on `packages/board`, which follows this page.
+changed a feature value on a legal position. Items 1 and 2 are fixed: the core now runs on
+`packages/board`, which follows this page.
 
 1. **No FEN validation** (finding F1, resolved). The constructor never rejected a FEN:
    - A rank with more than 8 squares spills into the next rank up: `square(8, r)` is
@@ -145,8 +145,9 @@ on `packages/board`, which follows this page.
 3. **No king** is allowed and `king()` returns `null`; every feature that uses it checks for
    `null` and falls back (`kingShield` → 0, `king_activity` → 0, captures always "legal").
    The spec keeps `null`, since a pack may want to say what happens.
-4. **`attacks` order** was ray order, not board order. The spec fixes board order for
-   every list, and `Position.attacks` now gives it.
+4. **`attacks` order** is ray order, not board order. The spec fixes board order for every
+   list. The board keeps ray order for the core, whose claims depend on it (S5 in
+   `findings.md`), and the pack evaluator sorts.
 5. **Argument order** differs between `pieces(type, color)` and `attackers(color, target)`.
    The spec uses one order everywhere: position, square, side, piece type.
 6. **The attack model is the prototype's, not chess's**: the king "attacks" defended squares

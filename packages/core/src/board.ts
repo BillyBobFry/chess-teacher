@@ -16,6 +16,7 @@ import {
   type Position,
 } from "@chess-teacher/board";
 
+// The shared board is part of the core's public API: the apps and tools get it from here.
 export {
   BoardError,
   FILE_NAMES,

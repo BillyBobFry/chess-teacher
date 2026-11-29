@@ -60,6 +60,8 @@ Saved games are where an invalid FEN could come from, so:
   instead of failing the game, so the game, its review, the progress pages and the
   explanation's status still load. Asking for a new explanation of that lesson is refused
   with `malformed_lesson` (400), as for any lesson whose facts can't be rebuilt.
+- Such a game can be looked at but not played on: every save is checked whole, so the next
+  save of it is refused with `invalid_request` too.
 - The browser does nothing extra: its games come from the server, which now checks them. A
   game stored with a bad lesson position before the check could still fail where the app
   draws that lesson. None is known to exist: our client only ever saved FENs from chess.js.
@@ -113,6 +115,19 @@ disagree with; the example pins the choice.
 
 `attacks`/`attackers` follow the prototype: pinned pieces and the king attack, x-rays and
 batteries are invisible, en passant isn't an attack, defended squares count as attacked by
-their defenders. The core agrees with the spec on every row (`primitives.test.ts`). These
+their defenders. The board follows the spec on every row (`packages/board/test/board.test.ts`). These
 choices shape `centre`, `hanging`, `king_safety` and `outposts`, so any change belongs in a
 new primitive (for example `attackers_xray`), not in these.
+
+## S5. The claims name the first target in ray order
+
+Found while sharing the board. The spec lists `attacks` in board order, and the core's old
+board listed them by ray (rook directions, then bishop directions). Nothing in the features
+depends on the order, but the diagnosis claims do: `targetsFrom` in `claims.ts` keeps the
+order `attacks` gives, the `tempo` claim names the first target, and fork, double-attack and
+discovered-attack squares are listed in that order. With a knight on d4 attacking a queen on
+e6 and a rook on c6, the claim names the queen by ray and the rook by board order.
+
+So `Position.attacks` keeps ray order and the pack evaluator sorts what it hands a pack.
+Which target a claim should name (the most valuable, say) is a teaching choice to make on
+purpose, not as a side effect of a list's order.
