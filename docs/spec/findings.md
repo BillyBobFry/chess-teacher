@@ -37,10 +37,10 @@ core before the switch (`golden.json`).
 The first row is the telling one: the ninth square of rank 1 is written to `square(8, 0)`,
 which is a2, so the core sees a phantom rook on a2 and counts three rooks on open files
 where the FEN has two. The rest are milder: the `9` makes an empty rank, the two-field FEN is
-read with defaults, the `x` is read as white. Other cases in `primitives.md` (§ Where
-`board.ts` is accidental): an unknown piece letter becomes a piece worth `undefined`, a
-non-numeric fullmove number makes `development` measure the "opening" forever, and the empty
-string is an empty board, which `claims.ts:303` relies on (`fens[i] ?? ""`).
+read with defaults, the `x` is read as white. Other cases in `primitives.md` (§ Where the
+core's board was accidental or questionable): an unknown piece letter became a piece worth
+`undefined`, a non-numeric fullmove number made `development` measure the "opening" forever,
+and the empty string was an empty board, which `claims.ts:303` relied on (`fens[i] ?? ""`).
 
 **Right: the pack.** A FEN that isn't one should be an error, not a different position.
 

@@ -272,8 +272,14 @@ describe("games", () => {
     const cookie = await signUp("fen@example.com");
     const post = (state: object) =>
       call("/api/games", { method: "POST", cookie, json: newGameBody(state as SessionState) });
-    // Nine squares on the first rank, then two kings: positions no game can be in.
-    for (const fen of ["4k3/8/8/8/8/8/8/R3K2RR w - - 0 1", "4k3/8/8/8/8/8/8/K3K3 w - - 0 1"]) {
+    // Nine squares on the first rank, two kings, and castling rights out of order (which
+    // chess.js accepts and the board refuses): positions no game can be in.
+    const fens = [
+      "4k3/8/8/8/8/8/8/R3K2RR w - - 0 1",
+      "4k3/8/8/8/8/8/8/K3K3 w - - 0 1",
+      "r3k3/8/8/8/8/8/8/R3K3 w qK - 0 1",
+    ];
+    for (const fen of fens) {
       const lessons = [{ ...recorded.lessons[0], fenBefore: fen }];
       expect(await (await post({ ...recorded, lessons })).json()).toEqual({ error: "invalid_request" });
       const analysis = { fen, candidates: [] };

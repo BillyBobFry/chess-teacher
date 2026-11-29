@@ -21,7 +21,9 @@ expressions over a small, written set of **board primitives** (`pieces`, `attack
 `file`...), each feature with hand-worked examples that pin down what it means. A pack
 depends on no code in this repo; anything that implements `primitives.md` and CEL can
 evaluate it. `packages/board` is our implementation of the primitives, `packages/pack`
-loads and evaluates packs, and `packs/` holds ours.
+loads and evaluates packs, and `packs/` holds ours. The board is a package of its own, used
+by both the core and the pack evaluator, so that the core doesn't depend on the evaluator
+(whose tests depend on the core) or carry CEL, YAML and Zod just to read a board.
 
 ## Why
 
