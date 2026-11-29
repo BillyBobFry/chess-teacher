@@ -88,6 +88,10 @@ vectors:
     expr: "true"
     error: invalid_input
     note: not a legal move
+  - moves: [e2e4q]
+    expr: "true"
+    error: invalid_input
+    note: a promotion suffix on a move that isn't one
   - moves: []
     expr: "true"
     error: invalid_input

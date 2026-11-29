@@ -99,8 +99,8 @@ rules:
       en-GB:
         title: Keep your pieces defended
         text: >-
-          After {move}, your opponent can win {lost} points of material by capturing. Before
-          you move, check that every piece you leave attacked is defended enough.
+          After {move}, your opponent can win material by capturing. Before you move, check
+          that every piece you leave attacked is defended enough.
     examples:
       - start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1"
         moves: [g1f3]

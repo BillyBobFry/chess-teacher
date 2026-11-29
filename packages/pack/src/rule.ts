@@ -13,7 +13,7 @@ import { isSquareName } from "@chess-teacher/board";
 import { CEL_TYPE, checkArgument, compile, evalError, unwrap } from "./cel.ts";
 import { PackError } from "./errors.ts";
 import { STANDARD_START, moveFacts, type MoveFacts } from "./move.ts";
-import type { RuleExample, RuleOutcome, RuleSource } from "./schema.ts";
+import type { FactType, RuleExample, RuleOutcome, RuleSource } from "./schema.ts";
 
 export type FactValue = string | number | boolean;
 
@@ -56,12 +56,27 @@ function checkText(rule: RuleSource): void {
   }
 }
 
-/** A fact's value as the host gets it: CEL ints are bigints. */
-const plain = (v: unknown): FactValue => {
-  if (typeof v === "bigint") return Number(v);
-  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
-  throw evalError(`a fact must be a number, a string or a bool, not ${String(v)}`);
-};
+/**
+ * A fact's value, checked against its declared type (an expression typed `dyn` is only
+ * checked here), as the host gets it: CEL ints are bigints.
+ */
+function factValue(type: FactType, v: unknown): FactValue {
+  const fail = () => evalError(`a fact of type ${type} can't be ${JSON.stringify(String(v))}`);
+  if (type === "int") {
+    if (typeof v !== "bigint") throw fail();
+    return Number(v);
+  }
+  if (type === "double") {
+    if (typeof v !== "number") throw fail();
+    return v;
+  }
+  if (type === "bool") {
+    if (typeof v !== "boolean") throw fail();
+    return v;
+  }
+  if (typeof v !== "string") throw fail();
+  return type === "string" ? v : String(checkArgument(type, v));
+}
 
 function squareList(v: unknown): string[] {
   if (!Array.isArray(v)) throw evalError("squares must be a list");
@@ -117,7 +132,7 @@ export function compileRule(env: Environment, source: RuleSource): Rule {
         if (source.engine === "required" && m.eval && m.eval.drop < BigInt(source.min_drop))
           return { outcome: "vetoed" };
         const named: Record<string, FactValue> = {};
-        for (const f of facts) named[f.name] = plain(checkArgument(f.type, f.value(context)));
+        for (const f of facts) named[f.name] = factValue(f.type, f.value(context));
         return { outcome: "fires", squares: squareList(squares(context)), facts: named };
       } catch (err) {
         throw unwrap(err);

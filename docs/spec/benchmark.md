@@ -106,9 +106,9 @@ A move's cost has two parts: building its **facts** (replaying the game with che
 | :-------------------------------------------------------- | -----------: |
 | All six rules                                             | 0.31 to 0.34 |
 | Facts, the game replayed once for all its moves           | 0.29 to 0.33 |
-| Facts for move 20 alone (the game replayed up to it)      |   2.9 to 3.1 |
-| Facts for move 40 alone                                   |   5.5 to 6.2 |
-| Facts for move 80 alone                                   |  9.8 to 11.2 |
+| Facts for ply 20 (move 10) alone, the game replayed to it |   2.9 to 3.1 |
+| Facts for ply 40 (move 20) alone                          |   5.5 to 6.2 |
+| Facts for ply 80 (move 40) alone                          |  9.8 to 11.2 |
 | The feature path today, for comparison (lineValues, core) |          3.5 |
 
 By rule (ms per move; how often it fired on the random games, which blunder constantly, so
@@ -124,14 +124,16 @@ the counts say nothing about real play):
 | `missed_free_piece`    |   0.16 | 78 of 4,410    |
 
 **Per rule per move: 0.05 ms on average, from 0.0004 ms to 0.16 ms.** A rule that tests the
-move and a few squares costs a microsecond or less. The two that call the `hanging` def cost
-a hundred times more: it visits all 64 squares and asks `attackers` up to three times for
-each piece, unmemoised (as in the features above). Ten rules like those would be 1.5 ms a
+move and a few squares costs a microsecond or less. The two material rules cost a hundred
+times more. `missed_free_piece` calls the `hanging` def on every move, which visits all 64
+squares and asks `attackers` up to three times for each piece, unmemoised (as in the features
+above). `hanging_piece` runs the capture search (`settled_balance`) on every move, and
+`hanging` only for its squares when it fires. Ten rules like those would be 1.5 ms a
 move; a hundred like the opening rules, 0.1 ms.
 
 **The facts cost more than the rules, and grow with the game.** `moveFacts`, which takes a
 game and judges its last move, replays the whole game every time, so its cost grows with the
-move number: 3 ms at move 20, 10 ms at move 80, nearly all chess.js (about 0.15 ms a move:
+move number: 3 ms at move 10, 10 ms at move 40, nearly all chess.js (about 0.15 ms a move:
 it checks each move is legal and works out its SAN, with check and mate). Replayed once per game (`gameFacts`, which judges every move) it
 is 0.3 ms a move. The session already replays the game with chess.js on every move
 (`gameOf`), so the integration should hand the evaluator that replay rather than make a
@@ -154,7 +156,7 @@ The 12 `hanging_piece` fires diagnose didn't teach are all in positions already 
 (findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
 them and their risk: with `engine: ignored`, nothing checks the move was actually bad.
 
-**Loading costs more than it did.** A pack's rules run their examples when it loads (41
+**Loading costs more than it did.** A pack's rules run their examples when it loads (43
 games across the six rules). Loading all five packs takes about 120 ms once warm and 220 to
 700 ms on the first loads of a process, almost all of it chess.js playing the examples'
 moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
