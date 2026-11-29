@@ -7,7 +7,8 @@ evaluate it. Packs live in `packs/`; the evaluator is `packages/pack`.
 
 Status: a spike. Three features are written as packs (`bishop_pair`, `open_files` and the
 isolated-pawn part of `own_pawns`); the core still measures everything itself and doesn't
-load packs.
+load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
+what is left to do.
 
 ## Format
 

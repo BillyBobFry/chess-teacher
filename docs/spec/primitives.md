@@ -2,12 +2,14 @@
 
 Version `chess-teacher/primitives@1`. A principle pack (`packs.md`) sees a position only
 through these functions, so this page is the whole contract between a pack and whatever
-evaluates it. It is written from what `packages/core/src/board.ts` does today; where that
-behaviour looks accidental, the last section says so and says what this spec chose instead.
+evaluates it. It was written from what the core's board did; where that behaviour looked
+accidental, the last section says so and says what this spec chose instead.
 
-`packages/pack/src/board.ts` implements this page without importing the core, and
-`packages/pack/test/conformance.test.ts` checks it against the core's `Position` on every
-recorded position and on 4,400 positions from seeded random games.
+`packages/board` implements this page, and both the core and the pack evaluator use it
+(`Position` there names the primitives in TypeScript, on square indices a1 = 0 … h8 = 63).
+`packages/board/test/board.test.ts` checks the FEN rules and the attack model;
+`packages/pack/test/regression.test.ts` checks every primitive against values recorded from
+the core's own board before it was replaced, on 4,678 recorded and random positions.
 
 ## Values
 
@@ -45,8 +47,8 @@ Anything else is an `invalid_fen` error. **Chess legality is not checked**: a po
 no king, two kings, pawns on the first or eighth rank, or the side not to move in check is
 accepted and measured as written. Features measure positions the core reaches by playing
 legal moves, so legality checks would cost time and catch nothing; the syntax checks catch
-corrupted or hand-typed input, which the core today turns into a different position
-(finding F1).
+corrupted or hand-typed input, which the core used to read as a different position
+(finding F1). Saved games are checked for legality as well, when the server stores them.
 
 Castling rights, the en passant square and the halfmove clock are parsed and validated but no
 primitive reads them in this version.
@@ -57,12 +59,12 @@ primitive reads them in this version.
 
 The piece on `sq`, or `null` if it is empty. Reading a field of `null`
 (`piece_at(pos, "e4").side` on an empty e4) is an evaluation error, so guard with
-`piece_at(pos, s) != null && …`. Core: `Position.pieceAt`.
+`piece_at(pos, s) != null && …`. Board: `Position.pieceAt`.
 
 ### `pieces(pos: Position, side: side, type: piece_type) -> list<square>`
 
 The squares holding `side`'s pieces of `type`, in board order. Promoted pieces are ordinary
-pieces: a third bishop is just a bishop. Core: `Position.pieces(type, color)` (note the
+pieces: a third bishop is just a bishop. Board: `Position.pieces(type, color)` (note the
 argument order is reversed there).
 
 ### `count(pos: Position, side: side, type: piece_type) -> int`
@@ -72,27 +74,28 @@ argument order is reversed there).
 ### `king(pos: Position, side: side) -> square | null`
 
 The square of `side`'s king; `null` if it has none. If it has more than one, evaluation
-error. Core: `Position.king`, which returns the first king in board order (finding F2).
+error. Board: `Position.king`, which throws a `BoardError` (`several_kings`) for two
+(finding F2).
 
 ### `attacks(pos: Position, sq: square) -> list<square>`
 
 The squares the piece on `sq` attacks, in board order; empty if `sq` is empty. "Attacks"
-follows the **attack model** below. Core: `Position.attacks`, which lists the squares in
-generation order (by ray) instead; the set is the same.
+follows the **attack model** below. Board: `Position.attacks`. (`attacksFrom`, which the
+core's capture search uses on its own copy of the board, gives the same set in ray order.)
 
 ### `attackers(pos: Position, sq: square, side: side) -> list<square>`
 
 The squares of `side`'s pieces whose `attacks` include `sq`, in board order. `sq` may be
 empty or hold a piece of either side: asking for the attackers of a square held by `side`
-gives its **defenders**. Core: `Position.attackers(color, target)` (argument order reversed).
+gives its **defenders**. Board: `Position.attackers(color, target)` (argument order reversed).
 
 ### `file(sq: square) -> int`, `rank(sq: square) -> int`
 
-0–7, counted from the a-file and the first rank. Core: `fileOf`, `rankOf` (on square indices).
+0–7, counted from the a-file and the first rank. Board: `fileOf`, `rankOf` (on square indices).
 
 ### `fullmove(pos: Position) -> int`
 
-The FEN's fullmove number (1 if left out). Core: `Position.fullmoveNumber`.
+The FEN's fullmove number (1 if left out). Board: `Position.fullmoveNumber`.
 
 ## The attack model
 
@@ -118,13 +121,13 @@ the Python prototype), not necessarily what a chess player means by "attacked". 
 that needs a different answer (legal captures, x-rays through a battery) needs a new
 primitive, not a reinterpretation of these.
 
-## Where `board.ts` is accidental or questionable
+## Where the core's board was accidental or questionable
 
-None of these change a feature value on a legal position, which is why the conformance
-sweep agrees everywhere. They matter for input the core doesn't produce itself (saved games,
-hand-typed FENs, a future import) and for anyone re-implementing the core from its code.
+What writing this page found in the board the core had before `packages/board`. None of it
+changed a feature value on a legal position. Items 1, 2 and 4 are fixed: the core now runs
+on `packages/board`, which follows this page.
 
-1. **No FEN validation** (`board.ts:71`, finding F1). The constructor never rejects a FEN:
+1. **No FEN validation** (finding F1, resolved). The constructor never rejected a FEN:
    - A rank with more than 8 squares spills into the next rank up: `square(8, r)` is
      `square(0, r + 1)`. `R3K2RR` on the first rank puts a phantom rook on a2.
    - A rank with fewer than 8 squares leaves the rest empty; fewer than 8 ranks leaves the
@@ -135,14 +138,15 @@ hand-typed FENs, a future import) and for anyone re-implementing the core from i
    - A side to move other than `b` is white. A missing or non-numeric fullmove number is
      1 or `NaN`; `NaN > 20` is false, so such a game is in the opening forever.
    - The en passant field is parsed with `parseSquare`, which doesn't check its input.
-2. **Several kings** (`board.ts:106`, finding F2): `king()` returns the one nearest a1 and
-   ignores the rest; `legalCaptures` uses `findIndex`, also the first. Only illegal
-   positions have two kings, so the spec makes it an error instead of a choice.
+2. **Several kings** (finding F2, resolved): `king()` returned the one nearest a1 and
+   ignored the rest. Only illegal positions have two kings, so the spec makes it an error
+   instead of a choice. (`legalCaptures` still takes the first king it finds; it only runs
+   on positions the core reached by legal moves.)
 3. **No king** is allowed and `king()` returns `null`; every feature that uses it checks for
    `null` and falls back (`kingShield` → 0, `king_activity` → 0, captures always "legal").
    The spec keeps `null`, since a pack may want to say what happens.
-4. **`attacks` order** is ray order, not board order. Nothing in the core depends on it (all
-   callers count or test membership), so the spec fixes board order for every list.
+4. **`attacks` order** was ray order, not board order. The spec fixes board order for
+   every list, and `Position.attacks` now gives it.
 5. **Argument order** differs between `pieces(type, color)` and `attackers(color, target)`.
    The spec uses one order everywhere: position, square, side, piece type.
 6. **The attack model is the prototype's, not chess's**: the king "attacks" defended squares

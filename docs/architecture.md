@@ -69,7 +69,9 @@ A pnpm workspace monorepo.
 
 ```
 packages/
-  core/      Pure TypeScript teaching logic. Depends only on chess.js.
+  board/     The board primitives of docs/spec/primitives.md: FEN parsing, pieces, attacks.
+             No dependencies. Shared by core and pack.
+  core/      Pure TypeScript teaching logic. Depends only on board and chess.js.
              features, principles, lesson detection, triggers, opponent policy,
              session state machine (moves in → events out). Engine injected via interface.
   engine/    The Engine interface, a UCI protocol parser, and adapters:
@@ -77,6 +79,7 @@ packages/
              - worker: Stockfish WASM in a Web Worker (browser)          [MS2]
              - native module for React Native                            [later]
   api/       Zod schemas for every request/response; generated OpenAPI.  [MS3]
+  pack/      Loads and evaluates principle packs (docs/spec/README.md). [spike]
 tools/
   sim/       Simulation harness, recorded games and feature fixtures for tests.
 apps/
@@ -86,8 +89,8 @@ apps/
   mobile/    Expo app.                                                   [later]
 ```
 
-Rule enforced by lint: **`packages/core` may not import Node built-ins, DOM APIs or
-anything that does I/O.** That is what keeps offline and mobile possible.
+Rule enforced by lint: **`packages/core` (and `board` and `pack`, which it shares or will
+load) may not import Node built-ins, DOM APIs or anything that does I/O.** That is what keeps offline and mobile possible.
 
 ## 5. The teaching core
 

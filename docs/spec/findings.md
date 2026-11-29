@@ -1,10 +1,13 @@
 # Findings: packs against the core
 
 What writing `primitives.md` and three packs turned up. A **finding** (F) is a case where
-the pack evaluator and the core give different answers; each is pinned in
+the pack evaluator and the core give different answers; while open, each is pinned in
 `packages/pack/test/packs.ts` (`KNOWN_FINDINGS`) so the suite stays green and a change on
 either side shows up. A **decision** (S) is a case where both agree, but writing the exact
 semantics exposed a choice the core makes without saying so.
+
+F1 and F2 are resolved: the core now runs on `packages/board`, the one implementation of
+`primitives.md`, and no finding is open.
 
 ## Coverage
 
@@ -16,10 +19,13 @@ semantics exposed a choice the core makes without saying so.
 - Every primitive (`piece_at` and `attacks` on all 64 squares, `attackers` for both sides,
   `pieces` for all 12 piece kinds, `king`, `fullmove`) on the same 4,678 positions.
 
-**On valid FENs the pack and the core agree everywhere.** Every disagreement is on input
-the core never produces itself.
+**On valid FENs the pack and the core agreed everywhere.** Every disagreement was on input
+the core never produces itself. Since the core and the pack share one board, the primitive
+sweep is a regression test instead: `packages/pack/test/regression.test.ts` checks every
+primitive and every feature output on the same positions against digests recorded from the
+core before the switch (`golden.json`).
 
-## F1. The core measures invalid FENs instead of rejecting them
+## F1. The core measured invalid FENs instead of rejecting them (resolved)
 
 | Feature          | Side | FEN                                                         | Pack          | Core |
 | :--------------- | :--- | :---------------------------------------------------------- | :------------ | :--- |
@@ -36,18 +42,38 @@ read with defaults, the `x` is read as white. Other cases in `primitives.md` (§
 non-numeric fullmove number makes `development` measure the "opening" forever, and the empty
 string is an empty board, which `claims.ts:303` relies on (`fens[i] ?? ""`).
 
-**Arguably right: the pack.** A FEN that isn't one should be an error, not a different
-position. Severity is low: in play the core only sees FENs from chess.js. It matters for
-saved games read back from storage and for any future import. Fixing it in the core means
-validating in `Position`'s constructor and deciding what `claims.ts:303` should do instead
-of passing `""`.
+**Right: the pack.** A FEN that isn't one should be an error, not a different position.
 
-## F2. Two kings
+**Resolved.** The core's `Position` is `packages/board`'s, which refuses an invalid FEN with
+a `BoardError` (`invalid_fen`); the four vectors above are now ordinary examples on which
+the core agrees. `claims.ts` no longer passes `""`: it reads the FENs `walk` gives, which
+are always there. In play nothing changes, since the core only sees FENs from chess.js.
+
+Saved games are where an invalid FEN could come from, so:
+
+- **On save**, the server refuses a game whose lessons' `fenBefore` or whose `analysis.fen`
+  isn't a position a game can be in (`isGameFen`: the board reads it and chess.js accepts
+  it, so one king a side), with `invalid_request`. The start position and every move were
+  already checked by replaying them with chess.js.
+- **On read**, a game stored before that check is read softly. Bringing a version 1 lesson
+  up to date gives a lesson whose position can't be read no details (`{ kind: "none" }`)
+  instead of failing the game, so the game, its review, the progress pages and the
+  explanation's status still load. Asking for a new explanation of that lesson is refused
+  with `malformed_lesson` (400), as for any lesson whose facts can't be rebuilt.
+- The browser does nothing extra: its games come from the server, which now checks them. A
+  game stored with a bad lesson position before the check could still fail where the app
+  draws that lesson. None is known to exist: our client only ever saved FENs from chess.js.
+
+## F2. Two kings (resolved)
 
 `king(pos, side)` is an evaluation error in the spec when a side has two kings; the core's
-`Position.king` returns the one nearest a1. Covered by `load.test.ts`, not by a feature
-vector, because none of the three features uses `king`. Only illegal positions have two
-kings; **arguably right: the pack**, but it costs nothing either way today.
+`Position.king` returned the one nearest a1. Only illegal positions have two kings; **right:
+the pack**.
+
+**Resolved.** `Position.king` throws a `BoardError` (`several_kings`), which a pack sees as
+`eval_error` (`load.test.ts`, `packages/board/test/board.test.ts`). No real path reaches it:
+in play every position comes from chess.js, which refuses a FEN with two kings of a side,
+and the server refuses a saved lesson position with two.
 
 ## S1. `open_files` counts files without your own pawns, not open files
 
