@@ -23,11 +23,11 @@ import {
   undefendedText,
 } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { lessonMoves, playableMoves } from "../lib/moves.ts";
+import { lessonMoves, playableMoves, shortLineText } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { orientationOf } from "./Board.tsx";
-import { LineButton, moveMarkup, shortLineText } from "./MoveButton.tsx";
+import { LineButton, moveMarkup } from "./MoveButton.tsx";
 import { MoveText, knownMoves } from "./MoveText.tsx";
 
 /**

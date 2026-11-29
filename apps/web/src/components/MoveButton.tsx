@@ -1,10 +1,7 @@
-import { fullmoveOf } from "@chess-teacher/core";
-import { moveText } from "@chess-teacher/lesson-text";
 import type { Move } from "chess.js";
 import { useId, useState, type ReactNode } from "react";
-import { spokenNumberedMove } from "../lib/moves.ts";
+import { moveTitle, spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { Board, type Orientation } from "./Board.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
@@ -12,26 +9,6 @@ import { Stepper } from "./Stepper.tsx";
 
 // SVG attributes, so a literal colour rather than a CSS variable.
 export const MOVE_ARROW = "#3f6fb0";
-
-/** "12. Nf3", "12… Nf6": through the one move formatter (UX-106). */
-export const moveTitle = (move: Move): string =>
-  moveText({ moveNumber: fullmoveOf(move.before), colour: move.color, san: move.san }, getLocale());
-
-/** Plies of a line written out in running text; its popover steps through all of it. */
-const SHOWN_PLIES = 6;
-
-/**
- * "1. Qh5+ Kg8 2. Qxf7#", up to `SHOWN_PLIES` and then "…": numbered where a line writes the
- * number, through the one formatter. It wraps between moves, never inside one ("1." on one
- * line, "Qh5+" on the next).
- */
-export function shortLineText(moves: Move[]): string {
-  const text = moves
-    .slice(0, SHOWN_PLIES)
-    .map((mv, i) => (i === 0 || mv.color === "w" ? moveTitle(mv) : mv.san).replace(/\s/g, "\u00a0"))
-    .join(" ");
-  return moves.length > SHOWN_PLIES ? m.moves_line_more({ line: text }) : text;
-}
 
 /**
  * A move that opens a popover with the board before it and the move as an arrow, like a

@@ -3,6 +3,7 @@ import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useEffect, useMemo, useRef } from "react";
 import type { Replay } from "../game/useReplay.ts";
+import { moveTitle } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -10,7 +11,6 @@ import type { Key } from "../ui/Disclosure.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
 import { BalanceGraph } from "./BalanceGraph.tsx";
 import { ARROW, Board, orientationOf } from "./Board.tsx";
-import { moveTitle } from "./MoveButton.tsx";
 import { lessonRowId } from "./Review.tsx";
 import { Stepper } from "./Stepper.tsx";
 
