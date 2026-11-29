@@ -5,10 +5,9 @@
  * dossier predicted (the material falls, the threat is played, the piece is chased).
  */
 
-import { Position, opposite, parseSquare, type Colour } from "./board.ts";
+import { Position, opposite, parseSquare, settledBalance, type Colour } from "./board.ts";
 import type { Claim } from "./claims.ts";
 import type { Dossier } from "./diagnose.ts";
-import { settledBalance } from "./features.ts";
 import type { Game } from "./game.ts";
 import { fullmoveOf, plyOf, sanOf, uciParts } from "./game.ts";
 import {

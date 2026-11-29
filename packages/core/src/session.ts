@@ -6,10 +6,10 @@
  * any step and resumed later on any device (architecture decision D10).
  */
 
-import { Position, opposite, type Colour } from "./board.ts";
+import { Position, material, opposite, settledBalance, type Colour } from "./board.ts";
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
 import { balanceOf, type Candidate, type Engines } from "./engine.ts";
-import { FEATURES_BY_NAME, material, settledBalance } from "./features.ts";
+import { FEATURES_BY_NAME } from "./features.ts";
 import { Game, STANDARD_START, fullmoveOf, isLegal, plyOf, sanOf, turnOf } from "./game.ts";
 import {
   CONSEQUENCE,

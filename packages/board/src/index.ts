@@ -20,3 +20,4 @@ export {
   type Piece,
   type PieceType,
 } from "./board.ts";
+export { legalCaptures, makeCapture, material, neg, settledBalance, type Capture } from "./settled.ts";
