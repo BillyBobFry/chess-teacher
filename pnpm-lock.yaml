@@ -220,6 +220,9 @@ importers:
       '@marcbachmann/cel-js':
         specifier: 8.0.0
         version: 8.0.0
+      chess.js:
+        specifier: 1.4.0
+        version: 1.4.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -230,9 +233,6 @@ importers:
       '@chess-teacher/core':
         specifier: workspace:*
         version: link:../core
-      chess.js:
-        specifier: 1.4.0
-        version: 1.4.0
 
   tools/sim:
     dependencies:
@@ -242,6 +242,9 @@ importers:
       '@chess-teacher/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@chess-teacher/pack':
+        specifier: workspace:*
+        version: link:../../packages/pack
       chess.js:
         specifier: 1.4.0
         version: 1.4.0

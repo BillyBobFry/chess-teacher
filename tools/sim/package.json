@@ -10,6 +10,7 @@
   "dependencies": {
     "@chess-teacher/core": "workspace:*",
     "@chess-teacher/engine": "workspace:*",
+    "@chess-teacher/pack": "workspace:*",
     "chess.js": "1.4.0"
   },
   "devDependencies": {

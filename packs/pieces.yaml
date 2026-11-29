@@ -4,7 +4,7 @@
 
 pack: chess-teacher/pieces
 version: 1
-primitives: chess-teacher/primitives@3
+primitives: chess-teacher/primitives@4
 
 defs:
   dark_square:
@@ -16,12 +16,23 @@ defs:
   has_bishop_pair:
     doc: >-
       A bishop on each colour of square. Two bishops on the same colour (after an
-      underpromotion) are not a pair; three bishops covering both colours are.
-    params: [{ name: side, type: side }]
+      underpromotion) are not a pair; three bishops covering both colours are. Takes the
+      position, so the bishop_pair_given_up rule can ask it of `before`.
+    params: [{ name: pos, type: position }, { name: side, type: side }]
     returns: bool
     body: >-
       pieces(pos, side, 'b').exists(s, dark_square(s)) && pieces(pos, side, 'b').exists(s,
       !dark_square(s))
+
+  on_board:
+    doc: >-
+      `side`'s material minus the other side's as it stands, in pawns (`value`): no captures
+      are resolved. The same def as in material.yaml; packs can't share defs yet.
+    params: [{ name: pos, type: position }, { name: side, type: side }]
+    returns: int
+    body: >-
+      sum(['p', 'n', 'b', 'r', 'q'].map(t, value(t) * (count(pos, side, t) - count(pos,
+      opponent(side), t))))
 
   rooks_on_open_files:
     doc: >-
@@ -80,7 +91,7 @@ features:
     doc: New. Not in the core today.
     principle: bishop_pair
     unit: 1
-    measure: "(has_bishop_pair(me) ? 1 : 0) - (has_bishop_pair(opp) ? 1 : 0)"
+    measure: "(has_bishop_pair(pos, me) ? 1 : 0) - (has_bishop_pair(pos, opp) ? 1 : 0)"
     examples:
       - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
         side: w
@@ -273,3 +284,91 @@ features:
         side: w
         expect: 0
         note: each pawn stands in the centre and attacks the other
+
+rules:
+  - id: bishop_pair_given_up
+    doc: >-
+      The move gives a bishop for a knight while the mover has the bishop pair, without
+      compensation. A move can't take the mover's own bishop off the board, so "gives up"
+      means: a bishop takes a knight and stands where the opponent can take it back. Without
+      compensation means all of: the exchange wins no material (the settled balance after the
+      move, the opponent to move, is no better than the balance on the board before it); the
+      piece taken is a knight, not a bishop (a bishop for a bishop leaves the pairs even); and
+      it isn't a recapture (the opponent's last move didn't just capture on that square, so
+      the trade wasn't theirs to start). The engine must agree the move cost something.
+    severity: lesson
+    engine: required
+    min_drop: 30
+    when: >-
+      has_bishop_pair(before, me) && move.piece == 'b' && move.captured == 'n' &&
+      size(attackers(after, move.to, opp)) > 0 &&
+      settled_balance(after, me) <= on_board(before, me) &&
+      !(size(history) > 0 && history[size(history) - 1].to == move.to &&
+        history[size(history) - 1].captured != null)
+    squares: "[move.to]"
+    text:
+      en-GB:
+        title: Keep the bishop pair
+        text: >-
+          {move} gives a bishop for a knight. Two bishops cover squares of both colours
+          between them, which a bishop and a knight can't. Trade one only when you get
+          something for it.
+    examples:
+      - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: 0, best: c1e3 }
+        expect: fires
+        squares: [b5]
+        note: >-
+          Bxb5 axb5. On the board before: +2 (two bishops against a knight and a pawn);
+          settled after: +2 (axb5, and white has nothing to take back). No gain, and the
+          engine says it cost 40.
+      - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: 25, best: c1e3 }
+        expect: vetoed
+        note: the same move, but the engine says it cost only 15, under min_drop 30
+      - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        expect: skipped
+        note: no engine, so a rule with engine required isn't evaluated
+      - start: "7k/8/p7/1b6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 0, after: 0, best: f1b5 }
+        expect: quiet
+        note: a bishop for a bishop
+      - start: "7k/8/8/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 300, after: 300, best: f1b5 }
+        expect: quiet
+        note: the knight was free; nothing can take the bishop back
+      - start: "7k/8/p7/1n6/8/8/8/1RB1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 100, after: 50, best: f1b5 }
+        expect: quiet
+        note: >-
+          Bxb5 axb5 Rxb5 wins a pawn: on the board before +7, settled after +8. That is
+          compensation.
+      - start: "7k/8/8/8/1np5/3N4/8/2B1KB2 b - - 0 1"
+        moves: [b4d3, f1d3]
+        eval: { before: 0, after: -100, best: f1d3 }
+        expect: quiet
+        note: a recapture. Black's knight took on d3 with check; taking it back isn't giving up the pair
+      - start: "7k/8/p7/1n6/8/8/8/4KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: 0, best: f1e2 }
+        expect: quiet
+        note: one bishop is no pair
+      - start: "7k/8/p7/1n6/8/2N5/6B1/2B1K3 w - - 0 1"
+        moves: [c3b5]
+        eval: { before: 0, after: -50, best: c3b5 }
+        expect: quiet
+        note: a knight for a knight keeps the pair (the g2 bishop can't take back on b5)
+      - start: "6rk/8/8/1n6/8/8/8/2B1KBN1 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 0, after: -100, best: g1f3 }
+        expect: quiet
+        note: >-
+          the bishop is safe on b5, so it isn't given for the knight; the g1 knight falls to
+          Rxg1 instead (settled after +1, on the board before +1), which is hanging_piece's
+          lesson, not this one

@@ -1,13 +1,15 @@
 # Principle packs
 
 A principle pack is a YAML file that defines strategic features as expressions over the
-board primitives (`primitives.md`), with examples that pin down what each feature means. It
+board primitives (`primitives.md`), with examples that pin down what each feature means. A
+pack may also hold **rules**, which judge a move as it is played; they have a page of their
+own, `rules.md`. It
 depends on no code in this repo: anything that implements `primitives.md` and CEL can
 evaluate it. Packs live in `packs/`; the evaluator is `packages/pack`.
 
 Status: a spike. Every feature of the core is written as a pack, plus
-`bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`); the core still measures
-everything itself and doesn't load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
+`bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`), and six rules; the core
+still measures everything itself and doesn't load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
 what is left to do.
 
 ## Format
@@ -18,14 +20,14 @@ The schema is `pack.schema.json` (JSON Schema, generated from the Zod schema in
 ```yaml
 pack: chess-teacher/pawns # id: lower-case words separated by "/"
 version: 1 # the pack's own version
-primitives: chess-teacher/primitives@3 # the primitives.md version it is written against
+primitives: chess-teacher/primitives@4 # the primitives.md version it is written against
 defs: # optional, in order (see Defs)
   isolated_pawns:
     doc: … # optional
     params: [{ name: side, type: side }]
     returns: int
     body: <CEL expression>
-features:
+features: # optional, but a pack needs a feature or a rule
   - id: isolated_pawns
     principle: pawn_weaknesses # the lesson it is filed under
     unit: 1 # how big a change counts as one significant step
@@ -35,6 +37,7 @@ features:
         side: w # the side `me` is
         expect: -2 # or { error: invalid_fen } / { error: eval_error }
         note: … # optional
+rules: [] # optional: rules.md
 ```
 
 `expect` values are worked out by hand from the definition, never recorded from an
@@ -44,7 +47,8 @@ reproduce it (`packages/pack/test/conformance.test.ts`).
 ### Types
 
 A def's parameters and result have one of: `int`, `double`, `bool`, `string`, `list<string>`,
-`list<int>`, or the three domain types `side`, `square` and `piece_type`. The domain types are
+`list<int>`, or the three domain types `side`, `square` and `piece_type`. A parameter may
+also be a `position` (version 4; Defs, below); a result can't. The domain types are
 strings in CEL; the evaluator checks the value whenever a def is called or returns, so
 `pawns("white")` is an evaluation error rather than an empty list.
 
@@ -121,10 +125,14 @@ expressions into the body) or registering each def as a CEL function. **Defs are
   argument is an error of the call. This is the one place functions and macro expansion
   differ: CEL's `||` and `&&` absorb errors (`true || error` is `true`), so with expansion an
   argument that is never needed could fail without failing the call.
-- `pos` is implicit: a def sees the position its caller is measuring. Packs that compare two
-  positions (before and after a move) will need it as an explicit parameter.
+- `pos` is implicit: a def sees the position its caller is measuring, unless it takes a
+  `position` parameter (version 4). Then it reads only the positions it is given, and that
+  parameter may itself be named `pos`, so the body reads the same: `has_bishop_pair(pos,
+side)` is called as `has_bishop_pair(pos, me)` in a measure and `has_bishop_pair(before, me)`
+  in a rule. A def that reads the implicit `pos` can't be called from a rule (a rule has no
+  `pos`); one that reads no position at all (`dark_square(sq)`) can be called anywhere.
 - A def can't be named after a primitive or a CEL built-in, and nor can a parameter, which
-  also can't be `pos`. (A parameter called `type` used to crash the evaluator with CEL's own
+  also can't be `pos` unless it is a `position`. (A parameter called `type` used to crash the evaluator with CEL's own
   error rather than `invalid_pack`; found writing `development`.)
 
 Functions were chosen over expansion because the type-checker sees each def once with its
@@ -134,8 +142,9 @@ runtime.
 
 ## Errors
 
-| Code           | When                                                                                               |
-| :------------- | :------------------------------------------------------------------------------------------------- |
-| `invalid_pack` | The YAML, the schema, a type check or a def's name or order is wrong.                              |
-| `invalid_fen`  | An example or a measured position is not a valid FEN (`primitives.md`).                            |
-| `eval_error`   | A primitive or def got a value outside its type, a field of `null` was read, a side has two kings. |
+| Code            | When                                                                                               |
+| :-------------- | :------------------------------------------------------------------------------------------------- |
+| `invalid_pack`  | The YAML, the schema, a type check or a def's name or order is wrong.                              |
+| `invalid_fen`   | An example or a measured position is not a valid FEN (`primitives.md`).                            |
+| `invalid_input` | The game a rule judges isn't one: no move, an illegal move, a bad engine verdict (`rules.md`).     |
+| `eval_error`    | A primitive or def got a value outside its type, a field of `null` was read, a side has two kings. |

@@ -4,31 +4,36 @@
 
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@3
+primitives: chess-teacher/primitives@4
 
 defs:
   holds:
     doc: Whether `sq` holds a `piece` of `side`.
-    params: [{ name: sq, type: square }, { name: side, type: side }, { name: piece, type: piece_type }]
+    params:
+      - { name: pos, type: position }
+      - { name: sq, type: square }
+      - { name: side, type: side }
+      - { name: piece, type: piece_type }
     returns: bool
     body: piece_at(pos, sq) != null && piece_at(pos, sq).side == side && piece_at(pos, sq).type == piece
 
   undeveloped:
     doc: >-
       `side`'s knights and bishops still on their starting squares (b, g; c, f). A piece
-      that went out and came back counts as undeveloped.
-    params: [{ name: side, type: side }]
+      that went out and came back counts as undeveloped. Takes the position, so the rules
+      below can ask it of `before`.
+    params: [{ name: pos, type: position }, { name: side, type: side }]
     returns: int
     body: >-
-      size([1, 6].filter(f, holds(square(f, side == 'w' ? 0 : 7), side, 'n'))) +
-      size([2, 5].filter(f, holds(square(f, side == 'w' ? 0 : 7), side, 'b')))
+      size([1, 6].filter(f, holds(pos, square(f, side == 'w' ? 0 : 7), side, 'n'))) +
+      size([2, 5].filter(f, holds(pos, square(f, side == 'w' ? 0 : 7), side, 'b')))
 
 features:
   - id: development
     principle: develop
     unit: 1
     doc: Zero after move 20, when the opening is over.
-    measure: "fullmove(pos) > 20 ? 0 : -undeveloped(me)"
+    measure: "fullmove(pos) > 20 ? 0 : -undeveloped(pos, me)"
     examples:
       - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
         side: w
@@ -56,3 +61,134 @@ features:
         side: w
         expect: 0
         note: a bishop on b1 and a knight on c1 are on each other's squares
+
+rules:
+  - id: early_queen
+    doc: >-
+      The queen moves in the first six moves, takes nothing, and at least three of the
+      mover's knights and bishops are still at home. "The first six moves" is the FEN's move
+      number, so a game set up from a position counts from the number its FEN gives. The
+      engine isn't asked, so this fires on book moves too (the Scandinavian's 3...Qa5).
+    severity: lesson
+    engine: ignored
+    when: >-
+      move.piece == 'q' && move.captured == null && fullmove(before) <= 6 &&
+      undeveloped(before, me) >= 3
+    squares: "[move.to]"
+    text:
+      en-GB:
+        title: Develop before you bring the queen out
+        text: >-
+          {move} brings your queen out while your knights and bishops are still at home.
+          An early queen gets chased by pieces your opponent develops with tempo.
+    examples:
+      - moves: [e2e4, e7e5, d1h5]
+        expect: fires
+        squares: [h5]
+      - moves: [e2e4, d7d5, e4d5, d8d5, b1c3, d5a5]
+        expect: fires
+        squares: [a5]
+        note: a main line of the Scandinavian. With engine ignored, book moves fire too
+      - moves: [e2e4, d7d5, e4d5, d8d5]
+        expect: quiet
+        note: the queen takes back a pawn
+      - moves: [e2e4, e7e5, g1f3, b8c6, f1c4, f8c5, d1e2]
+        expect: quiet
+        note: only two of white's knights and bishops (b1, c1) are still at home
+      - start: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 7"
+        moves: [d1h5]
+        expect: quiet
+        note: the first example's position, but the FEN says move 7
+      - moves: [e2e4, e7e5, g1f3]
+        expect: quiet
+        note: a knight, not the queen
+
+  - id: same_piece_twice
+    doc: >-
+      In the first ten moves, a knight, bishop, rook or queen moves for the second time,
+      takes nothing, wasn't attacked where it stood, and another knight or bishop is still at
+      home. It has moved before when one of the mover's earlier moves in this game ended on
+      the square it leaves (`history`). Castling is a king move, so a rook that castled hasn't
+      moved. A piece driven away is excused: the lesson there is the attacker's tempo.
+    severity: lesson
+    engine: ignored
+    when: >-
+      move.piece in ['n', 'b', 'r', 'q'] && move.captured == null && fullmove(before) <= 10 &&
+      history.exists(h, h.side == me && h.to == move.from) &&
+      size(attackers(before, move.from, opp)) == 0 && undeveloped(before, me) > 0
+    squares: "[move.from, move.to]"
+    text:
+      en-GB:
+        title: Move each piece once in the opening
+        text: >-
+          {move} moves a piece for the second time while others are still at home. Each
+          move in the opening should bring a new piece into the game.
+    examples:
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        expect: fires
+        squares: [f3, g5]
+      - moves: [e2e4, g8f6, e4e5, f6d5]
+        expect: quiet
+        note: the knight was attacked by the e5 pawn
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3e5]
+        expect: quiet
+        note: a capture
+      - moves: [e2e4, e7e5, g1f3]
+        expect: quiet
+        note: the knight's first move
+      - moves: [e2e3, e7e5, e3e4]
+        expect: quiet
+        note: a pawn moving twice isn't a piece moving twice
+      - start: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 2 11"
+        moves: [g1f3, a7a6, f3g5]
+        expect: quiet
+        note: move 12, past the opening
+      - start: "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 4"
+        moves: [d2d3, a7a6, c1e3, a6a5, e3g5]
+        expect: quiet
+        note: every white knight and bishop is out, so moving one again wastes no one's turn
+      - start: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+        moves: [f3g5]
+        expect: quiet
+        note: >-
+          the first example's move, but the game starts here, so the knight hasn't moved in
+          it. History is the game's, not the position's
+
+  - id: castling_delayed
+    doc: >-
+      On move 10 the mover's king is still on its home square with a right to castle, and
+      the move doesn't castle. A right to castle means the king is on its home square (in
+      a legal position), so the rule needn't look for it. A rule sees one move and keeps nothing between moves, so "still
+      hasn't castled" is said once, on move 10, rather than on every move after it (rules.md,
+      What a rule can't do). Needs `castling` (primitives version 4).
+    severity: lesson
+    engine: ignored
+    when: fullmove(before) == 10 && !move.castle && size(castling(before, me)) > 0
+    squares: "me == 'w' ? ['e1'] : ['e8']"
+    text:
+      en-GB:
+        title: Castle early
+        text: >-
+          It's move 10 and your king is still in the centre. Castling tucks it away and
+          brings a rook towards the middle.
+    examples:
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
+        moves: [h2h3]
+        expect: fires
+        squares: [e1]
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 0 10"
+        moves: [h7h6]
+        expect: fires
+        squares: [e8]
+        note: black, on its tenth move
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
+        moves: [e1g1]
+        expect: quiet
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 9"
+        moves: [h2h3]
+        expect: quiet
+        note: move 9
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w kq - 0 10"
+        moves: [h2h3]
+        expect: quiet
+        note: white has no right to castle left, so there is nothing to delay

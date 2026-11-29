@@ -1,0 +1,103 @@
+# Conformance vectors for the inputs a rule sees (docs/spec/rules.md, Inputs).
+#
+# Each vector is a game (`start`, the standard position if left out, and `moves`, the last
+# being the move judged), optionally the engine's verdict (`eval`), and a CEL expression of
+# type bool over the rule variables (`before`, `after`, `move`, `history`, `me`, `opp`, and
+# `eval` when given). An evaluator conforms when every vector without `error` evaluates to
+# true, and every vector with `error` is refused with that error before any rule runs.
+# Written by hand from rules.md. packages/pack/test/rule-vectors.test.ts runs them.
+
+vectors:
+  # The mover and the positions
+  - moves: [e2e4]
+    expr: me == 'w' && opp == 'b' && turn(before) == 'w' && turn(after) == 'b'
+  - moves: [e2e4, e7e5]
+    expr: me == 'b' && piece_at(before, 'e7') != null && piece_at(after, 'e5').type == 'p'
+  - moves: [e2e4, e7e5, g1f3]
+    expr: fullmove(before) == 2 && fullmove(after) == 2
+    note: white's second move; the move number goes up after black moves
+  - moves: [e2e4, e7e5, g1f3, b8c6]
+    expr: fullmove(before) == 2 && fullmove(after) == 3
+
+  # The move
+  - moves: [e2e4]
+    expr: >-
+      move.uci == 'e2e4' && move.san == 'e4' && move.side == 'w' && move.from == 'e2' &&
+      move.to == 'e4' && move.piece == 'p' && move.captured == null && move.promotion == null &&
+      !move.castle
+  - moves: [e2e4, d7d5, e4d5]
+    expr: move.captured == 'p' && move.san == 'exd5'
+  - start: "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1"
+    moves: [d5e6]
+    expr: move.captured == 'p' && piece_at(before, 'e6') == null && piece_at(after, 'e5') == null
+    note: en passant. `to` was empty; `captured` says what was taken
+  - start: "4k3/1P6/8/8/8/8/8/4K3 w - - 0 1"
+    moves: [b7b8q]
+    expr: >-
+      move.piece == 'p' && move.promotion == 'q' && move.uci == 'b7b8q' &&
+      piece_at(after, 'b8').type == 'q'
+    note: the piece that moved is the pawn; what it became is `promotion`
+  - start: "4k3/8/8/8/8/8/8/4K2R w K - 0 1"
+    moves: [e1g1]
+    expr: >-
+      move.castle && move.piece == 'k' && move.to == 'g1' && piece_at(after, 'f1').type == 'r' &&
+      castling(before, me) == ['k'] && castling(after, me) == []
+    note: castling is the king's move, e1g1
+  - start: "r3k3/8/8/8/8/8/8/4K3 b q - 0 1"
+    moves: [e8c8]
+    expr: move.castle && move.side == 'b' && piece_at(after, 'd8').type == 'r'
+  - start: "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1"
+    moves: [e1f1]
+    expr: "!move.castle && castling(after, me) == []"
+    note: a king move gives up both rights
+  - moves: [g1f3]
+    expr: move.san == 'Nf3' && move.piece == 'n'
+
+  # History: the game's moves before this one, oldest first, both sides
+  - moves: [e2e4]
+    expr: history == []
+  - moves: [e2e4, e7e5, g1f3]
+    expr: >-
+      size(history) == 2 && history[0].uci == 'e2e4' && history[0].side == 'w' &&
+      history[1].uci == 'e7e5' && history[1].side == 'b'
+  - moves: [e2e4, d7d5, e4d5, d8d5]
+    expr: history[2].captured == 'p' && history[2].san == 'exd5' && move.captured == 'p'
+  - start: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+    moves: [f3g5]
+    expr: history == [] && fullmove(before) == 3
+    note: history is the game's, from its start position, not the position's past
+
+  # The engine's verdict: the mover's side, centipawns, drop = before - after
+  - moves: [e2e4, e7e5, d1h5]
+    eval: { before: 30, after: -20, best: g1f3 }
+    expr: >-
+      eval.before == 30 && eval.after == -20 && eval.drop == 50 && eval.best.uci == 'g1f3' &&
+      eval.best.piece == 'n' && eval.best.side == me
+  - moves: [e2e4, e7e5]
+    eval: { before: -30, after: -10, best: g8f6 }
+    expr: me == 'b' && eval.drop == -20
+    note: >-
+      black's view: the move scored better than the engine's best, so the drop is negative
+  - moves: [e2e4]
+    eval: { before: 9995, after: 300, best: d2d4 }
+    expr: eval.drop == 9695
+    note: a mate in five plies is 10000 - 5; the drop is plain subtraction
+
+  # Refused before any rule runs
+  - moves: [e2e5]
+    expr: "true"
+    error: invalid_input
+    note: not a legal move
+  - moves: []
+    expr: "true"
+    error: invalid_input
+    note: no move to judge
+  - moves: [e2e4]
+    eval: { before: 0, after: 0, best: e7e5 }
+    expr: "true"
+    error: invalid_input
+    note: the engine's best move must be legal in `before`
+  - start: "4k3/8/8/8/8/8/8/R3K2RR w - - 0 1"
+    moves: [a1a2]
+    expr: "true"
+    error: invalid_fen

@@ -4,7 +4,9 @@ What writing `primitives.md` and the packs turned up. A **finding** (F) is a cas
 the pack evaluator and the core give different answers; while open, each is pinned in
 `packages/pack/test/packs.ts` (`KNOWN_FINDINGS`) so the suite stays green and a change on
 either side shows up. A **decision** (S) is a case where both agree, but writing the exact
-semantics exposed a choice the core makes without saying so.
+semantics exposed a choice the core makes without saying so. An **R** is what writing the
+rule format (`rules.md`) found about the contract between a move and a rule: an ambiguity in
+what a rule is given, and how the spec settled it, or a limit of what rules can say.
 
 F1 and F2 were resolved by moving the core onto `packages/board`, the one implementation of
 `primitives.md`, and F3 by fixing the pack. F4 (two kings in the settled balance) is open, on
@@ -293,3 +295,133 @@ captures, which come straight from the attack model, and the legality of a captu
 `attackers` test on the king afterwards. The plain material count, with no search, is still a
 one-line pack over `value` and `count` if a pack wants it; it differs from `material` exactly
 when an exchange is pending.
+
+## Rules: the move contract
+
+Found writing `rules.md`, its input vectors (`rules.vectors.yaml`) and six rules from hand-worked
+examples.
+
+### R1. A rule sees the move, not the reply: "had it before, not after" is vacuous
+
+The rule the plan named first was "gives up the bishop pair: `bishop_pair(before) -
+bishop_pair(after)`". It can never fire: the mover's own move doesn't take the mover's bishop
+off the board. Bxc6 leaves white's bishop on c6; the pair is gone only after ...dxc6, which is
+the opponent's move. The same holds for every feature of the mover's that only the opponent
+can take away (material, the pawn shield, the bishop pair). **Settled:** a rule about a
+consequence predicts it from `after`: the bishop stands where it can be taken back, the
+settled balance (the opponent to move) is lower. So feature differences are ingredients that
+need care, not triggers: a feature that the move itself changes (development, the queen's
+square, castling rights) can be compared before and after; one the reply changes can't.
+Whether rules should also see the engine's expected reply (`eval.reply`, and the position
+after it) is open.
+
+### R2. Before, after, the move and the mover can't disagree
+
+The plan listed the inputs separately: the positions before and after, the move, the mover.
+Handed in separately they can contradict each other (an `after` that isn't `before` plus the
+move, a mover who isn't the side to move). **Settled:** a rule is given the game (its start
+and its moves) and everything is derived from it, so they can't. `me` is the side to move in
+`before`; any side's move can be judged, and the session would judge only the player's.
+
+### R3. History is the game's, from its start position
+
+What "the moves before this one" means for a game set up from a position, and after a
+take-back or a rewind, wasn't defined. **Settled:** the game's moves from its start, on the
+line being played (`SessionState.moves`, which is what a take-back and a rewind leave). A
+game set up from a position has no history on its first move; `same_piece_twice` has an
+example pinning that. Castling is one move, the king's, so a rook that castled has no move
+of its own and counts as not having moved. History was made an input rather than a
+capability: every host judging a player's move has the game (it is the session's state,
+D10), and a host that only has a position can pass it as the start.
+
+### R4. Move numbers come from the FEN
+
+`early_queen` and `castling_delayed` count moves with `fullmove(before)`, which is the FEN's
+move number. A position set up with "1" in that field is in the opening, wherever its pieces
+stand. The core makes the same choice (`development` is 0 after move 20, by `fullmove`).
+**Settled:** the spec says so; a host setting up positions should give their real move number.
+
+### R5. What the engine's numbers mean
+
+The session has two scores per move: the best move's score in the position before (a search
+of that position, depth 12) and the score after the move played (a separate search of the
+position after, negated). They come from different searches, so their difference is noisy
+and can be negative: the move may score better than the engine's own first choice.
+**Settled:** `eval.before` and `eval.after` are those two scores, from the mover's side, in
+centipawns; `eval.drop` is plain subtraction and may be negative; a mate is ±(10000 − plies),
+as the session records it, so a drop involving a mate is in the thousands. The search depth
+is the host's, so the same rule can be vetoed by one host's engine and not another's. An
+example states its own `eval`, so what a rule means doesn't depend on any engine.
+
+### R6. Rules keep no state, so a standing condition fires on every move
+
+"You still haven't castled" is true on every move from move 10 until the king castles; as a
+rule it would fire on every one. **Settled for now:** such a rule is written as a transition,
+true on one move (`castling_delayed`: move 10 exactly). That misses a game that starts after
+move 10. A host policy (each rule fires at most once a game, or once until it stops being
+true) would let the rule say what it means; not specified.
+
+### R7. Rules fire in positions already decided
+
+On the eight recorded games (`tools/sim/src/rule-rates.ts`), `hanging_piece` fired on 17 of
+320 player moves; 12 of those were not taught by `diagnose`, and all 12 were in positions
+already decided (the player 3 to 12 pawns up or down), which `diagnose` skips on purpose
+(`decidedBelow`, `decidedAbove`). They are real losses of material, not false alarms about the
+board, but not lessons the app would give. **Open:** a rule can guard itself
+(`requires: [engine_eval]` and a condition on `eval.before`), or the host can apply its
+decided-position policy to every rule.
+
+### R8. `engine` has no default, on purpose
+
+Decided with William: every rule says `engine: required` (with `min_drop`) or `engine:
+ignored`, and the schema has no default. How many rules want the engine's agreement isn't
+known, and it decides a rule's false positives. On the recorded games the engine vetoed
+`hanging_piece` 31 times out of the 48 its `when` held, and `missed_free_piece` 20 out of 28:
+the gate does real work there, while the opening rules fire on book moves without it
+(`early_queen` fires on the Scandinavian's 3...Qa5, an example says so). With the field
+required, a default can be chosen later without changing what any pack means.
+
+### R9. `[]` isn't a list of squares
+
+CEL types the empty literal `list<T>`, so `squares: "[]"` fails the type check for
+`list<string>`. A rule that points at nothing gives a typed list. Minor; written down because
+an LLM author will try it.
+
+### R10. `engine: required` doesn't bind `eval`
+
+Two different needs: the gate (`engine: required`) is applied by the host after `when`;
+reading the verdict in an expression needs `requires: [engine_eval]`, which binds `eval`.
+**Settled:** a rule reading `eval` without declaring it is refused at load ("Unknown
+variable: eval"), so a host without an engine never runs an expression that needs one.
+
+### R11. Packs can't share defs
+
+`on_board` (material as it stands) is in both `material.yaml` and `pieces.yaml`, word for word,
+because `bishop_pair_given_up` needs it and lives with `has_bishop_pair`. Rules make this
+commoner: a rule wants defs from more than one pack. Imports between packs, or a shared
+library pack, aren't specified.
+
+### R12. Examples didn't pin every clause
+
+A mutation check (drop one top-level `&&` clause of `when`, reload the pack, and see whether
+an example fails) found six clauses across five rules that no example pinned. Two were
+redundant and were removed (a hanging square always holds a piece, so a best move landing
+there is a capture; a right to castle means the king is home); four got an example. Now
+every clause is pinned. Examples that pass don't prove a rule means what its `doc` says; a
+loader for LLM-written rules could run this check and refuse a rule with an unpinned clause.
+Not built: splitting CEL on `&&` needs its syntax tree to be exact.
+
+### R13. En passant and promotion
+
+En passant captures a pawn that isn't on `move.to`, so `piece_at(before, move.to)` is `null`
+there; promotion changes the piece on `to`. **Settled:** `move.captured` says what was taken
+(`p` for en passant), `move.piece` is the piece as it was before the move (`p` for a
+promotion) and `move.promotion` what it became. Vectors pin both.
+
+### R14. Rules need a move generator
+
+The primitives need capture generation at most (C1). Rules need more: applying a move
+(castling's rook, en passant, promotion, the new castling rights), refusing an illegal one
+(an example from an LLM can be wrong), and SAN for the text. **Settled:** an evaluator of
+version 4 needs a chess library that knows legal moves; ours uses chess.js, which the core
+already uses. It is also most of a rule's cost (`benchmark.md`, Rules).

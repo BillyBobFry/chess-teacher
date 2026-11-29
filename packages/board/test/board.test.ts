@@ -46,6 +46,20 @@ describe("reading a FEN", () => {
   });
 });
 
+describe("castling", () => {
+  it("gives a side's castling rights as the FEN states them, king side first", () => {
+    const pos = new Position("r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1");
+    expect([pos.castling("w"), pos.castling("b")]).toEqual([["k"], ["q"]]);
+    expect(new Position("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1").castling("w")).toEqual(["k", "q"]);
+    expect(new Position("4k3/8/8/8/8/8/8/R3K2R w - - 0 1").castling("w")).toEqual([]);
+  });
+
+  it("reads rights, not whether castling is legal now", () => {
+    // The f1 bishop is in the way and the king is in check, and the right is still there.
+    expect(new Position("4k3/8/8/8/8/8/4r3/4KB1R w K - 0 1").castling("w")).toEqual(["k"]);
+  });
+});
+
 describe("king", () => {
   it("is null for a side with none, and refuses to pick one of two", () => {
     expect(new Position("4k3/8/8/8/8/8/8/8 w - - 0 1").king("w")).toBeNull();
