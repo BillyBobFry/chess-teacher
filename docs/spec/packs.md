@@ -59,7 +59,8 @@ must take the side as a parameter, so `weak(me)` and `weak(opp)` are the same de
 
 The evaluator uses [`@marcbachmann/cel-js`](https://github.com/marcbachmann/cel-js) 8.0.0.
 
-**Why CEL.** It was the first choice to evaluate, and it held up for all eleven features:
+**Why CEL.** It was the first choice to evaluate, and it held up for every feature
+but `material`, which no expression language could carry (`findings.md`, C1):
 
 - It is a published spec with independent implementations (Go, Java, C++, Python, Rust, JS),
   which is the point of a portable pack. Custom functions are CEL's standard extension
@@ -86,14 +87,19 @@ types and functions. The older package was not probed beyond that.
 - No fold, `sum`, `distinct`, ranges, `max` or `min` in the standard library, and no way to
   turn a file and rank back into a square. Version 2 of the primitives adds them
   (`primitives.md`); before that, `centre` had to be unrolled by hand and the doubled-pawn
-  count had no form at all.
+  count needed a filter over the literal files `[0, 1, 2, 3, 4, 5, 6, 7]`.
 - `||` and `&&` absorb errors (`false && error` is `false`). That is what lets
   `rel_rank(s, side) < 7 && … square(file(s), rank(s) + 1) …` guard a step off the board, but
-  it also means an error can hide in a branch that turned out not to matter.
+  it also hides errors that should surface: `king_activity` first read both kings with `&&`,
+  and gave 0 where a side has two kings instead of the error the spec requires (`findings.md`,
+  F3). Reading values in a list literal (`null in [king(pos, me), king(pos, opp)]`) or in a
+  ternary's condition keeps the error.
 - Repeated work is invisible. `own_pawns` asks for the same side's pawns inside a filter over
-  those pawns, and `their_pawns` recomputes what `own_pawns` measured for the other side; CEL
-  has no `let`, and defs are not memoised. That is most of why those two are the slowest
-  features (`benchmark.md`).
+  those pawns, and `their_pawns` recomputes what `own_pawns` measured for the other side. Defs
+  are not memoised. CEL's bindings extension (`cel.bind(ps, pieces(pos, me, 'p'), …)`) would
+  share a value within one expression, and our evaluator accepts it, but the spec doesn't yet
+  say whether packs may use CEL's extensions, so these packs don't. That is most of why those
+  two are the slowest features (`benchmark.md`).
 - No user-defined functions, hence Defs below.
 
 An upside: CEL integers have no `-0`, so the core's `neg` helper (which exists to keep `-0`

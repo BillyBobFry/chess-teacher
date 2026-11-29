@@ -36,7 +36,8 @@ Packs are **2.9× slower** than the core on the same features. By feature:
 | `their_pawns`   |   0.132 |   0.015 |   9.0 |
 
 Features dominated by `attackers` (`centre`, `king_safety`) cost about the same either way:
-the board does the work. The slow ones repeat work CEL can't share. `own_pawns` asks for the
+the board does the work. The slow ones repeat work the packs don't share (CEL's `cel.bind`
+could share some within one expression; `packs.md` says why the packs don't use it). `own_pawns` asks for the
 side's pawns inside a filter over those pawns, and asks whether each pawn is isolated twice
 (for the isolated count, and again inside `is_backward`), where the core walks the pawns
 once and keeps a file count. `mobility` calls `piece_at` twice per attacked square.
@@ -55,10 +56,12 @@ runs in the core on the page's main thread, after the engine (in a Web Worker) h
 
 ## Verdict
 
-**Fast enough.** About 4 ms more per move on a server CPU. A slow phone is perhaps 5 to 10
-times slower, so 20 to 40 ms extra once per move, next to an engine analysis that takes
-hundreds of milliseconds. That is under the 50 ms that makes a long task, but not by much on
-the slowest devices, so if packs replace the core's features:
+**Fast enough on a desktop; not yet on a slow phone.** All 17 measurements run in one
+synchronous task. On this CPU that task is 3.5 ms with the core's features and 7.6 ms with
+packs. A slow phone is perhaps 5 to 10 times slower (an estimate, not measured): 18 to 35 ms
+for the core, 38 to 76 ms for packs. The core's task stays under the 50 ms that makes a long
+task; the packs' reaches or passes it on the slowest devices. So before packs replace the
+core's features:
 
 - measure in the engine's worker, not on the main thread, or
 - remove the repeated work first. Memoising primitive calls within one measure (`pieces`

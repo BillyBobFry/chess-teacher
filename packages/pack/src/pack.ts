@@ -134,8 +134,16 @@ function asCoordinate(x: unknown): number {
   throw evalError(`not a file or rank (0 to 7): ${String(x)}`);
 }
 
-/** No list a pack builds with `range` is longer than the board (primitives.md). */
+/** No list one `range` call builds is longer than the board (primitives.md). */
 const MAX_RANGE = 64n;
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = 2n ** 63n - 1n;
+
+/** CEL ints are 64-bit and overflow is an error (primitives.md, List functions). */
+function int64(x: bigint): bigint {
+  if (x < INT64_MIN || x > INT64_MAX) throw evalError("integer overflow");
+  return x;
+}
 
 function extreme(list: bigint[], larger: boolean, name: string): bigint {
   const [first, ...rest] = list;
@@ -199,7 +207,7 @@ function primitivesEnvironment(): Environment {
       .registerFunction("opponent(string): string", (side: unknown) => opposite(asSide(side)))
       .registerFunction("turn(Position): string", (pos: unknown) => asPosition(pos).turn)
       .registerFunction("value(string): int", (t: unknown) => BigInt(VALUES[asPieceType(t)]))
-      .registerFunction("sum(list<int>): int", (l: bigint[]) => l.reduce((a, b) => a + b, 0n))
+      .registerFunction("sum(list<int>): int", (l: bigint[]) => int64(l.reduce((a, b) => a + b, 0n)))
       .registerFunction("sum(list<double>): double", (l: number[]) => l.reduce((a, b) => a + b, 0))
       .registerFunction("distinct(list<int>): list<int>", (l: bigint[]) => [...new Set(l)])
       .registerFunction("distinct(list<string>): list<string>", (l: string[]) => [...new Set(l)])
