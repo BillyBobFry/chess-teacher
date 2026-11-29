@@ -121,8 +121,8 @@ rules:
       en-GB:
         title: Move each piece once in the opening
         text: >-
-          {move} moves a piece for the second time while others are still at home. Each
-          move in the opening should bring a new piece into the game.
+          {move} moves a piece for the second time while you still have pieces at home.
+          Each move in the opening should bring a new piece into the game.
     examples:
       - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
         expect: fires
@@ -157,7 +157,9 @@ rules:
   - id: castling_delayed
     doc: >-
       On move 10 the mover's king is still on its home square with a right to castle, and
-      the move doesn't castle. A right to castle should mean the king is on its home square,
+      the move isn't the king's. Castling is a king move, and so is a king move that gives up
+      castling, which leaves the king in the centre for another reason; this rule is about
+      the king staying put. A right to castle should mean the king is on its home square,
       but a set-up position can give one with the king elsewhere (chess.js keeps it), so the
       rule checks the square too. A rule sees one move and keeps nothing between moves, so "still
       hasn't castled" is said once, on move 10, rather than on every move after it (rules.md,
@@ -165,7 +167,7 @@ rules:
     severity: lesson
     engine: ignored
     when: >-
-      fullmove(before) == 10 && !move.castle && size(castling(before, me)) > 0 &&
+      fullmove(before) == 10 && move.piece != 'k' && size(castling(before, me)) > 0 &&
       king(before, me) == (me == 'w' ? 'e1' : 'e8')
     squares: "me == 'w' ? ['e1'] : ['e8']"
     text:
@@ -195,6 +197,10 @@ rules:
         moves: [h2h3]
         expect: quiet
         note: white has no right to castle left, so there is nothing to delay
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
+        moves: [e1f1]
+        expect: quiet
+        note: a king move; it gives up castling, which is another lesson
       - start: "4k3/8/8/8/8/8/8/3K3R w K - 0 10"
         moves: [h1h2]
         expect: quiet

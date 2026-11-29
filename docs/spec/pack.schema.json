@@ -13,7 +13,7 @@
     },
     "primitives": {
       "type": "string",
-      "const": "chess-teacher/primitives@4"
+      "enum": ["chess-teacher/primitives@3", "chess-teacher/primitives@4"]
     },
     "doc": {
       "type": "string"

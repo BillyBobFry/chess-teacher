@@ -83,7 +83,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and six rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 43 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 44 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
   `missed_free_piece` (material). **Not wired into the app**: `rules.md` says where they would
@@ -91,7 +91,7 @@ Done:
 - A rule is given the game (start and moves), from which its `before`, `after`, `move`,
   `history`, `me` and `opp` are derived, so they can't disagree (R2); `eval` (the engine's
   scores and best move, from the mover's side) only if it declares `requires:
-[engine_eval]`. 24 conformance vectors pin what each input means (`rules.vectors.yaml`).
+[engine_eval]`. 25 conformance vectors pin what each input means (`rules.vectors.yaml`).
 - **`engine` has no default, on purpose.** Every rule says `required` (with `min_drop`) or
   `ignored`, so a default can be chosen later without changing what any pack means (R8).
   `severity` is required for the same reason, with one value, `lesson`.
