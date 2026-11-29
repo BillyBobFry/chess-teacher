@@ -54,7 +54,7 @@ rules:
     when: >- # CEL, bool: true when the move breaks the rule
       move.piece == 'q' && move.captured == null && fullmove(before) <= 6 &&
       undeveloped(before, me) >= 3
-    squares: "[move.to]" # CEL, list<string>: what to point at when it fires
+    squares: "[move.to]" # optional; CEL, list<string>: what to point at when it fires
     facts: # optional: named values for the text
       # piece: { type: piece_type, value: eval.best.captured }
     text: # by locale; en-GB is required
@@ -146,10 +146,10 @@ Evaluating a rule on a move gives one of:
 Only `fires` creates a lesson. `vetoed` and `skipped` exist so a host can count how often the
 engine overrules a rule, and tell "didn't apply" from "couldn't be asked".
 
-- **`squares`** must give a `list<string>` of squares; the host gets them in the
-  expression's order, without repeats. They are what the board highlights. It may be empty
-  (`hanging(after, me)` can be). A literal `[]` doesn't type-check (CEL types it `list<T>`;
-  R9); a rule pointing at nothing writes a typed list.
+- **`squares`**, if the rule has it, must give a `list<string>` of squares; the host gets
+  them in the expression's order, without repeats. They are what the board highlights. It
+  may give none (`hanging(after, me)` can be empty). A rule that never points at anything
+  leaves `squares` out; a literal `[]` doesn't type-check (CEL types it `list<T>`; R9).
 - **`facts`** are named values the text can use. Each declares its type (`int`, `double`,
   `bool`, `string`, `side`, `square` or `piece_type`), checked again when the rule fires
   (an expression typed `dyn`, such as a field of `piece_at`, is only checked then), so the
@@ -197,7 +197,7 @@ already says `lesson`, and none has to be read again to know what it meant.
 A rule carries its own title and teaching text, by locale, in the pack. `en-GB`, the app's
 source locale, is required; others are optional, and a host falls back to `en-GB` where a
 locale is missing. In the text, `{move}` is the move in SAN and `{name}` is the fact `name`;
-the loader refuses a placeholder that is neither. The loader also refuses an em dash or an
+the loader refuses a placeholder that is neither, and a fact named `move`. The loader also refuses an em dash or an
 emoji, which the app's copy rules forbid (`docs/design/ux-principles.md`, Copy).
 
 **Not in the Paraglide catalogue.** The catalogue (`apps/web/messages/`) is compiled into the
@@ -245,7 +245,8 @@ given, not the measure's implicit `pos`, and its position parameter may itself b
 so its body reads as before: `pieces(pos, side, 'b')`. A def that takes no position and
 doesn't read `pos` (`dark_square(sq)`) is usable anywhere. A def that reads the implicit `pos`
 can be called from measures only: a rule has no `pos`, and calling one from a rule is a type
-error at load. A def can't return a position.
+error at load ("unknown function"). For the same reason a def that takes a position can't
+call one that reads `pos`, even if only measures call it. A def can't return a position.
 
 So a feature and a rule share a def by giving it a position: `has_bishop_pair(pos, side)` is
 `has_bishop_pair(pos, me)` in the `bishop_pair` measure and `has_bishop_pair(before, me)` in

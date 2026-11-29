@@ -79,7 +79,7 @@ rules:
       en-GB:
         title: Develop before you bring the queen out
         text: >-
-          {move} brings your queen out while your knights and bishops are still at home.
+          {move} moves your queen while most of your knights and bishops are still at home.
           An early queen gets chased by pieces your opponent develops with tempo.
     examples:
       - moves: [e2e4, e7e5, d1h5]

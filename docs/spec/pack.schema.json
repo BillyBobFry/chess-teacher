@@ -303,7 +303,7 @@
                 "const": "ignored"
               }
             },
-            "required": ["id", "severity", "when", "squares", "text", "examples", "engine"],
+            "required": ["id", "severity", "when", "text", "examples", "engine"],
             "additionalProperties": false
           },
           {
@@ -457,7 +457,7 @@
                 "maximum": 9007199254740991
               }
             },
-            "required": ["id", "severity", "when", "squares", "text", "examples", "engine", "min_drop"],
+            "required": ["id", "severity", "when", "text", "examples", "engine", "min_drop"],
             "additionalProperties": false
           }
         ]

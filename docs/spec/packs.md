@@ -3,7 +3,7 @@
 A principle pack is a YAML file that defines strategic features as expressions over the
 board primitives (`primitives.md`), with examples that pin down what each feature means. A
 pack may also hold **rules**, which judge a move as it is played; they have a page of their
-own, `rules.md`. It
+own, `rules.md`. A pack
 depends on no code in this repo: anything that implements `primitives.md` and CEL can
 evaluate it. Packs live in `packs/`; the evaluator is `packages/pack`.
 

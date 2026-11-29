@@ -384,8 +384,9 @@ required, a default can be chosen later without changing what any pack means.
 ### R9. `[]` isn't a list of squares
 
 CEL types the empty literal `list<T>`, so `squares: "[]"` fails the type check for
-`list<string>`. A rule that points at nothing gives a typed list. Minor; written down because
-an LLM author will try it.
+`list<string>`. **Settled:** `squares` is optional, and a rule that points at nothing leaves
+it out. A conditional list types fine (`cond ? [move.to] : []`). Minor; written down because
+an LLM author will try `[]`.
 
 ### R10. `engine: required` doesn't bind `eval`
 
