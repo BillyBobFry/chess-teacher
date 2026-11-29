@@ -64,7 +64,8 @@ Done:
   parsed strictly and two kings are an error (F1 and F2 resolved).
 - `packages/pack` loads and type-checks packs and evaluates them.
 - Three features are packs: `bishop_pair` (new), `open_files`, and the isolated-pawn part of
-  `own_pawns`. The pack and the core agree on all of their examples and on 4,678 positions.
+  `own_pawns`. Where the core measures the same feature (`open_files`, isolated pawns), the
+  pack and the core agree on every example and on 4,678 positions.
 - A golden test proves that moving the core onto the shared board changed nothing on those
   4,678 positions: every primitive, exactly as the core gets it, and every feature output.
   The rest of the core reads positions only through those primitives.

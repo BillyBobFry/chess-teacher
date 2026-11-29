@@ -49,6 +49,13 @@ a `BoardError` (`invalid_fen`); the four vectors above are now ordinary examples
 the core agrees. `claims.ts` no longer passes `""`: it reads the FENs `walk` gives, which
 are always there. In play nothing changes, since the core only sees FENs from chess.js.
 
+Not done: `turnOf`, `fullmoveOf` and `plyOf` (`game.ts`) still read those FEN fields by
+splitting the string, with the old leniency (a side to move other than `b` is white). They
+are the light readers ARCH-007 gathered the app's hand-parsing into, used on every move and
+in the web app; building them on the strict board would make them throw on paths that read
+stored FENs, so it is a change of its own. Today every FEN they see comes from chess.js or
+passed the server's check.
+
 Saved games are where an invalid FEN could come from, so:
 
 - **On save**, the server refuses a game whose lessons' `fenBefore` or whose `analysis.fen`
