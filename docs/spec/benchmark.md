@@ -62,9 +62,10 @@ runs in the core on the page's main thread, after the engine (in a Web Worker) h
 | Core, all eleven features             | 3.5 |
 | Packs, all eleven features            | 8.5 |
 
-The packs' figure was 7.6 ms with the core's `material` standing in for the eleventh. By the
-by-feature table it should now be about 7.4 ms: the pack `material` costs what the core's
-does, and the other ten features' own figures are within 0.01 ms of the last measurement. But
+The packs' figure was 7.6 ms with the core's `material` standing in for the eleventh. The last
+measurement's ten-feature loop (0.73 ms per position) plus the pack `material` (0.136) gives
+about 7.4 ms: the pack `material` costs what the core's does, and the other ten features' own
+figures are within 0.01 ms of the last measurement. But
 the packs' combined loop (0.96 to 1.10 ms per position) costs more than the sum of its
 features (0.82 ms) in every run, by more than it did with ten (0.73 against 0.70), for a
 reason not yet known. So per move, packs cost **7.4 to 8.5 ms**; the table gives the
