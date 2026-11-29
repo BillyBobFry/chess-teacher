@@ -104,7 +104,16 @@ export function compileRule(env: Environment, source: RuleSource): Rule {
   if (source.requires.includes("engine_eval")) ruleEnv.registerVariable("eval", "Eval");
 
   const when = compile(ruleEnv, `${where} when`, source.when, ["bool"]);
-  const squares = compile(ruleEnv, `${where} squares`, source.squares, ["list<string>", "list<dyn>"]);
+  const squares =
+    source.squares === undefined
+      ? null
+      : compile(ruleEnv, `${where} squares`, source.squares, ["list<string>", "list<dyn>"]);
+  // `{move}` in the text is the move; a fact of that name would make it mean two things.
+  if (Object.hasOwn(source.facts, "move"))
+    throw new PackError(
+      "invalid_pack",
+      `${where}: a fact can't be called move, which the text uses for the move`,
+    );
   const facts = Object.entries(source.facts).map(([name, f]) => ({
     name,
     type: f.type,
@@ -133,7 +142,7 @@ export function compileRule(env: Environment, source: RuleSource): Rule {
           return { outcome: "vetoed" };
         const named: Record<string, FactValue> = {};
         for (const f of facts) named[f.name] = factValue(f.type, f.value(context));
-        return { outcome: "fires", squares: squareList(squares(context)), facts: named };
+        return { outcome: "fires", squares: squares ? squareList(squares(context)) : [], facts: named };
       } catch (err) {
         throw unwrap(err);
       }

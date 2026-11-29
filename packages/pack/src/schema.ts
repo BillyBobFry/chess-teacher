@@ -113,8 +113,8 @@ const RuleCommon = {
   requires: z.array(z.enum(CAPABILITIES)).default([]),
   /** CEL over before, after, move, history, me, opp (and eval): a bool, true when the move breaks the rule. */
   when: z.string().min(1),
-  /** CEL: the squares to point at when it fires (list<string>). */
-  squares: z.string().min(1),
+  /** CEL: the squares to point at when it fires (list<string>); none when left out. */
+  squares: z.string().min(1).optional(),
   /** Named values for the text, each a CEL expression of its declared type. */
   facts: z.record(identifier, z.strictObject({ type: FactType, value: z.string().min(1) })).default({}),
   /** Title and teaching text by locale; en-GB, the app's source locale, is required. */
