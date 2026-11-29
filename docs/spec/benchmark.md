@@ -8,7 +8,7 @@ both sides of each, all eleven of the core's features, each as a pack and in the
 figure is the fastest of five runs after a warm-up, in milliseconds per position (both sides).
 The core parses each FEN once per side; a pack feature parses it once per feature, because
 `Feature.measure(fen, side)` takes a FEN, and `material` parses it once more on both sides
-(`settledBalance` takes a FEN). A parse costs 0.002 ms, so the packs' 22 parses are 0.04 ms of
+(`settledBalance` takes a FEN). A parse costs 0.002 ms, so the packs' 24 parses are 0.05 ms of
 their 1.0.
 
 **Where.** Node 22.20, one core of an AMD EPYC-Rome server, 29 November 2026, shared with
@@ -62,17 +62,20 @@ runs in the core on the page's main thread, after the engine (in a Web Worker) h
 | Core, all eleven features             | 3.5 |
 | Packs, all eleven features            | 8.5 |
 
-The packs' figure was 7.6 ms with the core's `material` standing in for the eleventh. The pack
-`material` costs what the core's does, and the other ten features' own figures are within
-0.01 ms of the last measurement, so the difference is the run-to-run noise above, not the
-change.
+The packs' figure was 7.6 ms with the core's `material` standing in for the eleventh. By the
+by-feature table it should now be about 7.4 ms: the pack `material` costs what the core's
+does, and the other ten features' own figures are within 0.01 ms of the last measurement. But
+the packs' combined loop (0.96 to 1.10 ms per position) costs more than the sum of its
+features (0.82 ms) in every run, by more than it did with ten (0.73 against 0.70), for a
+reason not yet known. So per move, packs cost **7.4 to 8.5 ms**; the table gives the
+measured upper figure.
 
 ## Verdict
 
 **Fast enough on a desktop; not yet on a slow phone.** All 17 measurements run in one
-synchronous task. On this CPU that task is 3.5 ms with the core's features and 8.5 ms with
-packs. A slow phone is perhaps 5 to 10 times slower (an estimate, not measured): 18 to 35 ms
-for the core, 43 to 85 ms for packs. The core's task stays under the 50 ms that makes a long
+synchronous task. On this CPU that task is 3.5 ms with the core's features and up to 8.5 ms
+with packs. A slow phone is perhaps 5 to 10 times slower (an estimate, not measured): 18 to
+35 ms for the core, up to 43 to 85 ms for packs. The core's task stays under the 50 ms that makes a long
 task; the packs' reaches or passes it on the slowest devices. So before packs replace the
 core's features:
 

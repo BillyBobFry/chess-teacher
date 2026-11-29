@@ -77,7 +77,7 @@ Done:
   (version 3), implemented once in `packages/board` and called by the core and the evaluator
   alike (C1, resolved). Packs still can't search: no pack can write a search of its own.
 - Packs evaluate the eleven features at 2.4× the cost of the core's TypeScript (`material`
-  at 1.0×, being the same code). Per move that is 8.5 ms of feature work instead of 3.5 ms.
+  at 1.0×, being the same code). Per move that is 7.4 to 8.5 ms of feature work instead of 3.5 ms.
   Fast enough on a desktop; on a slow phone it would need memoising or a worker first
   (`benchmark.md`).
 - A golden test proves that moving the core onto the shared board changed nothing on those
