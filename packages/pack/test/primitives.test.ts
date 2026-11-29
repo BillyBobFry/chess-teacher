@@ -70,3 +70,11 @@ describe("the attack model", () => {
     });
   }
 });
+
+describe("king", () => {
+  it("refuses to pick a king when a side has two", () => {
+    const fen = "4k3/8/8/8/8/8/8/K3K3 w - - 0 1";
+    expect(() => new Position(fen).king("w")).toThrow(/2 kings/);
+    expect(() => new CorePosition(fen).king("w")).toThrow(/2 kings/);
+  });
+});

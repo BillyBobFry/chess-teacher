@@ -87,4 +87,29 @@ describe("saves from before diagnosed lessons", () => {
     const upgraded = upgradeSession(JSON.parse(JSON.stringify(saved)) as SavedSessionState);
     expect(upgraded.lessons.map(asV1)).toEqual([lesson].map(asV1));
   });
+
+  it("upgrades a version 1 lesson whose position can't be read, with no details", () => {
+    // Saved games come from storage: a lesson the board can't read loses its details, not the game.
+    const { trigger, ...rest } = withoutSource(lesson);
+    const saved: SavedSessionState = {
+      ...state,
+      version: 1,
+      lessons: [
+        {
+          ...rest,
+          fenBefore: "4k3/8/8/8/8/8/8/R3K2RR w - - 0 1",
+          baselineDetail: detailText(rest.baselineDetail),
+          userDetail: detailText(rest.userDetail),
+          bestDetail: detailText(rest.bestDetail),
+          triggerText: triggerText(trigger),
+        },
+      ],
+    };
+    const none = { kind: "none" };
+    expect(upgradeSession(saved).lessons[0]).toMatchObject({
+      baselineDetail: none,
+      userDetail: none,
+      bestDetail: none,
+    });
+  });
 });
