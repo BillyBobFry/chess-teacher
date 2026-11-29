@@ -649,3 +649,45 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   beside `SessionState`, which they describe; `saved.ts` imports them. The frozen-list
   refresh (`keepsMate`, stale anchors) stays with ARCH-037, a guidance item.
 - **Bugs seen:** none.
+
+## 2026-11-29: tend ARCH-020
+
+- **Base:** origin/main fdae9e8; branch `claude/gardener-arch-20-smoke-reveal`; PR not opened
+- **Frozen list:** re-derived; unchanged from the ARCH-018 entry, each `session.ts` symbol one
+  line earlier (`activeLesson` :204 to `sendWaitingToReview` :426). This item touches no frozen
+  file.
+- **Skipped (open PRs):** none
+- **Did:** ARCH-020, T1 tests-first, approved by William in session 2026-11-29. Two commits:
+  1. Tests only, in `apps/web/scripts/smoke.ts` (90 lines added, 8 removed; no source change):
+     - New step: a chance to win a knight missed with the last move, built in Node with a fake
+       engine as the missed-mate step is, posted before the player's turn with no reveal. The
+       app runs `startUserTurn` itself, sees the chance has gone and opens the reveal on the
+       explanation, not "find the cause", under "Your last move missed a chance to win
+       material." Light and dark screenshots (`6h-missed-material`).
+     - New step: game-07's reveal, three wrong guesses (18. Nxd7, 19. Kh1, 20. Nxg5). The
+       first two are ruled out and the search goes on; the third ends it on the explanation
+       (Rewind to before 22. Rh1) with no "Yes, that's the one." Light and dark screenshots
+       (`4c-reveal-three-wrong`).
+     - Extended step (resign after rewinding): the earlier try's note reads exactly "Your
+       earlier try from 22. Rh1", where the lines part; from the end of the earlier try,
+       "Back to the game" lands on 21... (the move before the mistake).
+     - A `lastMoveText` helper, also used by the replay step in place of its own copy.
+  2. These records.
+- **Proven:** baseline `pnpm check` passed on main (185 passed, 1 skipped). After commit 1:
+  `pnpm check` passes (185 passed, 1 skipped), `prettier --check .` passes, and `pnpm smoke`
+  passes all 29 steps (Playwright 1.65 with Chromium from `/opt/ms-playwright`). Screenshots
+  looked at in light and dark. The new checks fail when the rules break: with the web source
+  temporarily changed and then restored (`git checkout`), never skipping "find", a fourth
+  guess, "Back to the game" going to the start, no missed-material headline, and the note
+  naming the move after the parting each failed exactly the step that pins them; nothing else
+  failed. `smoke.ts` is linted but not typechecked by `pnpm check` (not in the web tsconfig);
+  typechecked by hand with Node types, it shows no errors. No recorded data changed.
+- **Left deliberately:** game-07's rewound line ends where the lines part, so the "Back to
+  the game" check cannot tell "where the lines part" from "the game's end"; ARCH-021's core
+  helper for where two lines part gets unit tests of its own. Not pinned: the "chance has
+  gone" headlines (a lesson from an earlier move), the feature-lesson branch of "missed
+  material" (`lesson.feature === "material"`, saved games only), and "Show me the answer"
+  beyond the existing reveal step. ARCH-019 and ARCH-021 are now unblocked (their `Needs` is
+  met) but still `proposed`.
+- **Bugs seen:** ARCH-030 again (text after a wrapped line of moves on its own line, in the
+  three-wrong-guess screenshots); no new item.

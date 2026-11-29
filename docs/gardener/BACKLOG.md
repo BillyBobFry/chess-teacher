@@ -443,11 +443,15 @@ skill's `references/tiers.md`).
 - **Proposed move:** Add the checks the smoke test doesn't make yet (read it first: some may be
   there), driven through the UI. No source change.
 - **Tier:** T1
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29)
 - **Needs:** none
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27. On 4419a85, 2026-11-29, the smoke test
   checks the missed-mate headline ("Your last move missed a forced checkmate.",
   `apps/web/scripts/smoke.ts:613`); the missed-material headline is still unchecked.
+  Re-read on origin/main fdae9e8, 2026-11-29: still true (`useGame.ts:151` to `:153`, `:296` to
+  `:322`; `Reveal.tsx:57`, `:58`; `useReplay.ts:81` to `:83`; `ReplayBoard.tsx:88` to `:92`).
+  The smoke test posted every reveal with its step already set, so the hook's skip to the
+  explanation never ran. Shipped on `claude/gardener-arch-20-smoke-reveal` (PR not opened).
 
 ## ARCH-021: Lesson and line facts worked out in web components
 
