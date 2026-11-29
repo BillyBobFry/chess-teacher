@@ -1,12 +1,27 @@
 import { MISSED_CHANCE, STANDARD_START, plyOf, type SessionState } from "@chess-teacher/core";
+import type { Move } from "chess.js";
 import { useMemo } from "react";
 import type { Replay } from "../game/useReplay.ts";
 import { balanceHeight, balanceText } from "../lib/balance.ts";
+import { playableMoves } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Scrubber } from "../ui/Scrubber.tsx";
-import { moveTitle } from "./MoveButton.tsx";
+import { orientationOf } from "./Board.tsx";
+import { LineButton, moveTitle } from "./MoveButton.tsx";
+
+/** Plies of a mating line written out beside the balance; the popover steps through all of it. */
+const SHOWN_PLIES = 6;
+
+/**
+ * "1. Qh5+ Kg8 2. Qxf7#": numbered where a line writes the number, through the one formatter.
+ * It wraps between moves, never inside one ("1." on one line, "Qh5+" on the next).
+ */
+const lineText = (moves: Move[]): string =>
+  moves
+    .map((mv, i) => (i === 0 || mv.color === "w" ? moveTitle(mv) : mv.san).replace(/\s/g, "\u00a0"))
+    .join(" ");
 
 /**
  * The engine's evaluation after every move of the line on the board, as a graph the replay can be
@@ -67,13 +82,34 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
   const step = replay.step;
   const last = replay.moves[step - 1];
   const here = balanceText(values[step] ?? null);
+  // How the mate the balance promises goes, if the engine said. Read-only: its own board.
+  const mateLine = last ? (replay.mateLines[step - 1] ?? null) : null;
+  const mating = useMemo(
+    () => (last && mateLine ? playableMoves(last.after, mateLine) : []),
+    [last, mateLine],
+  );
+  const [firstMating, ...restMating] = mating;
 
   return (
     <div className="grid gap-1">
       {/* The value says what the graph is (UX-48); what it means is a press away, so the board
           keeps its room. */}
       <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-        <span className="font-semibold">{here}</span>
+        {firstMating ? (
+          <span className="font-semibold">
+            <LineButton moves={[firstMating, ...restMating]} orientation={orientationOf(state.userColour)}>
+              {m.balance_mate_line({
+                balance: here,
+                line:
+                  mating.length > SHOWN_PLIES
+                    ? m.balance_mate_line_more({ line: lineText(mating.slice(0, SHOWN_PLIES)) })
+                    : lineText(mating),
+              })}
+            </LineButton>
+          </span>
+        ) : (
+          <span className="font-semibold">{here}</span>
+        )}
         <PopoverTrigger>
           <Button variant="link">{m.balance_about()}</Button>
           <Popover label={m.balance_label()}>

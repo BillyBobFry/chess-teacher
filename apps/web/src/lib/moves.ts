@@ -1,4 +1,4 @@
-import { Game, fullmoveOf, type Lesson } from "@chess-teacher/core";
+import { Game, fullmoveOf, isLegal, type Lesson } from "@chess-teacher/core";
 import type { Color, Move, PieceSymbol } from "chess.js";
 import { m } from "../paraglide/messages.js";
 
@@ -90,6 +90,21 @@ export const spokenNumberedMove = (move: Move): string =>
 export function lineMoves(fen: string, line: string[]): Move[] {
   const game = new Game(fen);
   return line.map((uci) => game.push(uci));
+}
+
+/**
+ * A line of UCI moves played out from a position as far as it is legal: it stops before the
+ * first move that can't be played, so it is empty if the first can't. For lines we didn't check
+ * (the engine's, as saved), where `lineMoves` would throw.
+ */
+export function playableMoves(fen: string, line: string[]): Move[] {
+  const game = new Game(fen);
+  const out: Move[] = [];
+  for (const uci of line) {
+    if (!isLegal(game.chess, uci)) break;
+    out.push(game.push(uci));
+  }
+  return out;
 }
 
 /** A lesson's mistake and its better move, both from the position before them. */
