@@ -42,9 +42,11 @@ what defining it found (F4, S10, S11).
 the core never produces itself. Since the core and the pack share one board, the primitive
 sweep is a regression test instead: `packages/pack/test/regression.test.ts` checks every
 primitive and every feature output on the same positions against digests recorded from the
-core before the switch (`golden.json`), and `settled.test.ts` checks the core's
-`settledBalance`, both sides, against values recorded before the search moved from the core
-into the board (`settled.json`). `material` is the same code on both sides, so its sweep tests
+core before the switch (`golden.json`). Those digests include `settledBalance`, both sides,
+so they already pinned it when the search moved from the core into the board;
+`settled.test.ts` checks it again on purpose, against the values themselves
+(`settled.json`, recorded before the move), so that a change names the balance that moved
+rather than a digest of every feature. `material` is the same code on both sides, so its sweep tests
 the evaluator's wiring (the side, the sign, the int), not a second implementation.
 
 ## F1. The core measured invalid FENs instead of rejecting them (resolved)
