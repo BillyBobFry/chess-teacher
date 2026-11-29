@@ -10,21 +10,22 @@ import {
   CONSEQUENCE,
   finish,
   gameOf,
+  guessCause,
   hints,
   isGameOver,
   isLegal,
   isUserTurn,
   lessonMove,
   newSession,
+  openReveal,
   opponentMove,
-  recordFoundCause,
   resign as resignGame,
   rewind,
+  showCause,
   startUserTurn,
   takeBack,
   canTakeBack,
   userMove,
-  userMovesAgo,
   type Colour,
   type GameEvent,
   type SessionState,
@@ -149,9 +150,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
         const lesson = g.state.lessons.find((l) => l.id === e.lessonId);
         if (!lesson) continue;
         if ((e.kind === "triggered" || e.kind === "chanceGone") && !lesson.deferred && !reveal) {
-          // Asking "which move caused it?" is pointless when it was the player's last move.
-          const obvious = userMovesAgo(g.state, lesson) === 1;
-          reveal = { lessonId: e.lessonId, step: obvious ? "explain" : "find", attempts: 0, wrong: [] };
+          reveal = openReveal(g.state, lesson);
           // Written now, not when the lesson was created, so it can say what really happened;
           // usually ready by the time the player has found the cause.
           wantExplanation.current.add(lesson.id);
@@ -297,27 +296,9 @@ export function useGame(opts: { llmEnabled: boolean }) {
   const guess = useCallback(
     (ply: number) => {
       const g = gameRef.current;
-      if (!g?.reveal || g.reveal.step !== "find") return;
-      const lesson = g.state.lessons.find((l) => l.id === g.reveal!.lessonId)!;
-      if (ply === lesson.ply) {
-        commit({
-          ...g,
-          state: recordFoundCause(g.state, lesson.id, true),
-          reveal: { ...g.reveal, step: "explain" },
-        });
-        return;
-      }
-      const attempts = g.reveal.attempts + 1;
-      const reveal = { ...g.reveal, attempts, wrong: [...g.reveal.wrong, ply] };
-      if (attempts >= 3) {
-        commit({
-          ...g,
-          state: recordFoundCause(g.state, lesson.id, false),
-          reveal: { ...reveal, step: "explain" },
-        });
-      } else {
-        commit({ ...g, reveal });
-      }
+      if (!g?.reveal) return;
+      const next = guessCause(g.state, g.reveal, ply);
+      if (next) commit({ ...g, ...next });
     },
     [commit],
   );
@@ -325,11 +306,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
   const showAnswer = useCallback(() => {
     const g = gameRef.current;
     if (!g?.reveal) return;
-    commit({
-      ...g,
-      state: recordFoundCause(g.state, g.reveal.lessonId, false),
-      reveal: { ...g.reveal, step: "explain" },
-    });
+    commit({ ...g, ...showCause(g.state, g.reveal) });
   }, [commit]);
 
   const closeReveal = useCallback(() => {

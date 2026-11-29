@@ -7,12 +7,14 @@ import {
   MATE_SCORE,
   detectMistake,
   gameOutcome,
+  guessCause,
   awaitedHappened,
   balanceOf,
   diagnosisFacts,
   judgeLine,
   lessonFromDossier,
   newSession,
+  openReveal,
   opponentMove,
   plyOf,
   pyRound,
@@ -23,6 +25,7 @@ import {
   reviewTree,
   rewind,
   settledBalance,
+  showCause,
   startUserTurn,
   takeBack,
   upgradeSession,
@@ -755,5 +758,40 @@ describe("finding the cause", () => {
     expect(recordFoundCause(s, 1, true).lessons.map((l) => l.foundCause)).toEqual([true, null]);
     expect(recordFoundCause(s, 2, false).lessons.map((l) => l.foundCause)).toEqual([null, false]);
     expect(s.lessons.map((l) => l.foundCause)).toEqual([null, null]);
+  });
+
+  const s = { ...state, lessons: [lesson(1, 0, 0)] };
+  const finding = openReveal(s, lesson(1, 0, 0));
+
+  it("asks for the cause, unless it was the player's last move", () => {
+    expect(finding).toEqual({ lessonId: 1, step: "find", attempts: 0, wrong: [] });
+    expect(openReveal(s, lesson(2, 0, 2))).toEqual({ lessonId: 2, step: "explain", attempts: 0, wrong: [] });
+  });
+
+  it("goes on to the explanation when the player finds the cause", () => {
+    const r = guessCause(s, finding, 0);
+    expect(r?.reveal).toEqual({ lessonId: 1, step: "explain", attempts: 0, wrong: [] });
+    expect(r?.state.lessons[0]?.foundCause).toBe(true);
+  });
+
+  it("rules out a wrong guess, and shows the answer after the third", () => {
+    let r = guessCause(s, finding, 2);
+    expect(r?.reveal).toEqual({ lessonId: 1, step: "find", attempts: 1, wrong: [2] });
+    expect(r?.state.lessons[0]?.foundCause).toBeNull();
+    r = r && guessCause(r.state, r.reveal, 4);
+    expect(r?.reveal.step).toBe("find");
+    r = r && guessCause(r.state, r.reveal, 6);
+    expect(r?.reveal).toEqual({ lessonId: 1, step: "explain", attempts: 3, wrong: [2, 4, 6] });
+    expect(r?.state.lessons[0]?.foundCause).toBe(false);
+  });
+
+  it("takes no guess once the search is over", () => {
+    expect(guessCause(s, { ...finding, step: "explain" }, 0)).toBeNull();
+  });
+
+  it("shows the answer when asked, with the cause not found", () => {
+    const r = showCause(s, { ...finding, attempts: 1, wrong: [2] });
+    expect(r.reveal).toEqual({ lessonId: 1, step: "explain", attempts: 1, wrong: [2] });
+    expect(r.state.lessons[0]?.foundCause).toBe(false);
   });
 });
