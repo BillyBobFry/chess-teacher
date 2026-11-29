@@ -403,11 +403,14 @@ skill's `references/tiers.md`).
   through `index.ts` as today. No frozen symbol moves.
 - **Tier:** T0 (`upgradeSession` tests in `packages/core/test/core.test.ts`; every
   recorded-game replay)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29)
 - **Needs:** none
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On 4419a85, 2026-11-29,
   `session.ts` is 685 lines and the section is `:586` to `:685`; version 7 (`mateLines`) added
   to `SavedSessionState` and `upgradeSession`, the growth the item expects.
+  Re-read on origin/main a1d8f35, 2026-11-29: still true; `session.ts` is 684 lines and the
+  section is `:585` to `:684`, no frozen symbol in it. Shipped on
+  `claude/gardener-arch-18-upgrades` (PR not opened) as `packages/core/src/saved.ts`.
 
 ## ARCH-019: The find-the-cause rules live in the web app's game hook
 

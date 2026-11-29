@@ -617,3 +617,35 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   are compared as a set, so the duplicate `VERCEL_URL` entry today's list holds is not pinned.
   ARCH-005 is now unblocked (its `Needs` is met) but still `proposed`.
 - **Bugs seen:** none.
+
+## 2026-11-29: tend ARCH-018
+
+- **Base:** origin/main a1d8f35; branch `claude/gardener-arch-18-upgrades`; PR not opened
+- **Frozen list:** re-derived; the same symbols as `references/frozen-code.md`, at new line
+  numbers, plus `keepsMate` (`session.ts:280`, already filed as ARCH-037). In `session.ts`:
+  `activeLesson` :205, `chanceStillOpen` :230, `startUserTurn` :247, `keepsMate` :280,
+  `userMove` :290, `opponentMove` :370, `hasLanded` :389, `checkConsequences` :393,
+  `sendWaitingToReview` :427. None is in the section moved.
+- **Skipped (open PRs):** none
+- **Did:** ARCH-018, T0, approved by William in session 2026-11-29. Two commits:
+  1. The move: `LessonV4`, `LessonV1`, `SavedSessionState`, `upgradeSession`,
+     `upgradedLesson` and `upgradedDetails` move unchanged from `packages/core/src/session.ts`
+     to the new `packages/core/src/saved.ts`, exported through `index.ts` as before.
+     `session.ts` drops the imports only they used (`Measurement`, `FeatureLesson`, `Detail`)
+     and its "saved games" divider. 18 non-test lines changed (12 added, 6 removed: imports,
+     the new file's header comment, the `index.ts` line, the divider and blank lines), plus 98
+     moved unchanged. Callers
+     (`apps/api`, `apps/web`, tests) import from `@chess-teacher/core` and did not change.
+  2. These records.
+- **Proven:** baseline `pnpm check` passed (185 passed, 1 skipped). After commit 1:
+  `pnpm check` passes (185 passed, 1 skipped, the same) and `prettier --check .` passes. The
+  moved lines are byte-identical to origin/main `session.ts:587` to `:684`. The declaration
+  script (`frozen-code.md`) over `packages/core/src` and `packages/engine/src` prints no
+  difference between origin/main and the branch. `git diff --color-moved` shows the 98 lines
+  as moved. No recorded data changed:
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing. `db:check` and smoke not needed: no schema or web change.
+- **Left deliberately:** `SESSION_STATE_VERSION` and its version history stay in `session.ts`
+  beside `SessionState`, which they describe; `saved.ts` imports them. The frozen-list
+  refresh (`keepsMate`, stale anchors) stays with ARCH-037, a guidance item.
+- **Bugs seen:** none.
