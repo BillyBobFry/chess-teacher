@@ -144,7 +144,7 @@ skill's `references/tiers.md`).
   Re-read on origin/main 899b47d, 2026-11-29: every name above still has no user outside its
   file, except `ClaimFact`, which `packages/lesson-text/src/index.ts` imports (it did on 7f729e3
   too) and which `DiagnosisFacts.claims` uses. 17 more are types in another export's
-  signature and stay exported. Shipped on `claude/gardener-arch-6-unused-exports`.
+  signature and stay exported. Shipped on `claude/gardener-arch-6-unused-exports`, PR #37.
 
 ## ARCH-007: FEN fields read by hand where the core has `turnOf` and `fullmoveOf`
 

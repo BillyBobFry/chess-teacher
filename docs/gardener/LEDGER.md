@@ -374,7 +374,7 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 
 ## 2026-11-29: tend ARCH-006
 
-- **Base:** origin/main 899b47d; branch `claude/gardener-arch-6-unused-exports`; PR not opened
+- **Base:** origin/main 899b47d; branch `claude/gardener-arch-6-unused-exports`; PR #37
 - **Frozen list:** unchanged from ARCH-003's entry. The only commit to `packages/core/src` since
   it is ARCH-003's, which touched none. This item drops `export` from frozen declarations in
   `board.ts` (`attacksFrom`, `attackersOf`), `claims.ts` (`netKey`, `positionBefore`),
