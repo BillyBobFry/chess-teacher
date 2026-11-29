@@ -9,7 +9,7 @@
 import { Position, opposite, type Colour } from "./board.ts";
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
 import { balanceOf, type Candidate, type Engines } from "./engine.ts";
-import { FEATURES_BY_NAME, material, settledBalance, type Measurement } from "./features.ts";
+import { FEATURES_BY_NAME, material, settledBalance } from "./features.ts";
 import { Game, STANDARD_START, fullmoveOf, isLegal, plyOf, sanOf, turnOf } from "./game.ts";
 import {
   CONSEQUENCE,
@@ -20,7 +20,6 @@ import {
   describeConsequence,
   lessonGap,
   scoreAfter,
-  type FeatureLesson,
   type Lesson,
   type LessonKind,
   type LessonStatus,
@@ -28,7 +27,7 @@ import {
 } from "./lessons.ts";
 import { chooseOpponentMove, type OpponentMode } from "./opponent.ts";
 import { awaitedHappened, chanceStillThere, describeAwaited, lessonFromDossier } from "./reveals.ts";
-import type { Detail, MoveRef } from "./text.ts";
+import type { MoveRef } from "./text.ts";
 
 /**
  * 2: lessons hold their details and trigger as data, not English text.
@@ -580,105 +579,4 @@ export function playedLine(s: SessionState, lesson: Lesson, maxPlies = 16): stri
   const start = lesson.ply - plyOf(s.startFen);
   const end = (lesson.resolvedPly ?? plyOf(s.startFen) + moves.length) - plyOf(s.startFen);
   return moves.slice(start, Math.min(end, start + maxPlies, moves.length));
-}
-
-// ------------------------------------------------------------------ saved games
-
-/**
- * A lesson as versions 2 to 4 saved it: a feature lesson that didn't say so, and before
- * version 4 had no line, because there was only one.
- */
-type LessonV4 = Omit<FeatureLesson, "source" | "line"> & { line?: number };
-
-/** A lesson as version 1 saved it: details and trigger as English text. */
-type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | "trigger"> & {
-  baselineDetail: string;
-  userDetail: string;
-  bestDetail: string;
-  triggerText: string;
-};
-
-/** A session as any version saved it. */
-export type SavedSessionState = Omit<
-  SessionState,
-  "lessons" | "scores" | "mateLines" | "resigned" | "line" | "branches"
-> & {
-  lessons: (Lesson | LessonV4 | LessonV1)[];
-  scores?: (number | null)[];
-  mateLines?: (string[] | null)[];
-  resigned?: boolean;
-  line?: number;
-  branches?: (Omit<Branch, "scores" | "mateLines"> & {
-    scores?: (number | null)[];
-    mateLines?: (string[] | null)[];
-  })[];
-};
-
-/**
- * Bring a saved session up to the current version. Details are measured again from the
- * lesson's own positions, so they come out exactly as they would have been. A version 1
- * consequence's trigger can't always be rebuilt (the game may have been rewound past it),
- * so it keeps its saved text. Version 2 and earlier recorded no evaluations or resignations.
- * Version 3 and earlier kept no lines left behind: every lesson is on the one line there is.
- * Version 4 and earlier had only feature lessons, which didn't say so. Version 5 and earlier
- * kept no evaluations for lines left behind, and version 6 and earlier no mating lines.
- */
-export function upgradeSession(saved: SavedSessionState): SessionState {
-  const line = saved.line ?? 0;
-  const lessons = (
-    saved.version >= 2
-      ? (saved.lessons as (Lesson | LessonV4)[])
-      : (saved.lessons as LessonV1[]).map(upgradedLesson)
-  ).map((l): Lesson => {
-    const lined = { ...l, line: l.line ?? line };
-    return "source" in lined ? lined : { ...lined, source: "features" };
-  });
-  return {
-    ...saved,
-    version: SESSION_STATE_VERSION,
-    lessons,
-    // A tab running an older version may have taken moves back without their scores.
-    scores: (saved.scores ?? []).slice(0, saved.moves.length),
-    mateLines: (saved.mateLines ?? []).slice(0, saved.moves.length),
-    resigned: saved.resigned ?? false,
-    line,
-    branches: (saved.branches ?? []).map((b) => ({
-      ...b,
-      scores: (b.scores ?? []).slice(0, b.moves.length),
-      mateLines: (b.mateLines ?? []).slice(0, b.moves.length),
-    })),
-  };
-}
-
-function upgradedLesson(old: LessonV1): LessonV4 {
-  const { triggerText, ...rest } = old;
-  return {
-    ...rest,
-    ...upgradedDetails(old),
-    trigger:
-      old.status !== "triggered"
-        ? null
-        : old.kind === MISSED_CHANCE
-          ? { kind: "chance_gone" }
-          : { kind: "legacy", text: triggerText },
-  };
-}
-
-function upgradedDetails(l: LessonV1): Pick<FeatureLesson, "baselineDetail" | "userDetail" | "bestDetail"> {
-  if (l.feature === MATE_FEATURE) {
-    return {
-      baselineDetail: { kind: "none" },
-      userDetail: { kind: "checkmated" },
-      bestDetail: { kind: "no_mate" },
-    };
-  }
-  const feature = FEATURES_BY_NAME[l.feature];
-  const measure = (moves: string[]): Detail => {
-    const [, detail]: Measurement = feature.measure(
-      new Position(new Game(l.fenBefore, moves).fen),
-      l.userColour,
-    );
-    return detail;
-  };
-  return { baselineDetail: measure([]), userDetail: measure(l.userLine), bestDetail: measure(l.bestLine) };
 }
