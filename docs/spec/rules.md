@@ -263,8 +263,10 @@ examples run.
 
 The `primitives` field names the version of the whole contract a pack is evaluated against.
 Version 4 adds the `castling` primitive and the rule format: its inputs, outputs, the
-`position` def type and the fields above. A pack written for version 3 has no rules and means
-the same under version 4.
+`position` def type and the fields above. A pack written for version 3 still loads and means
+the same: the loader accepts both versions, and gives a version 3 pack only what version 3
+had (no `castling`, so a def may still be named that; no rules; no position parameters).
+Each new version keeps loading the ones before it the same way.
 
 The format is built to grow by **adding**:
 

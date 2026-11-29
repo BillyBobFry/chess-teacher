@@ -5,7 +5,8 @@ board primitives (`primitives.md`), with examples that pin down what each featur
 pack may also hold **rules**, which judge a move as it is played; they have a page of their
 own, `rules.md`. A pack
 depends on no code in this repo: anything that implements `primitives.md` and CEL can
-evaluate it. Packs live in `packs/`; the evaluator is `packages/pack`.
+evaluate its features, and with `rules.md` and a chess library that knows legal moves, its
+rules. Packs live in `packs/`; the evaluator is `packages/pack`.
 
 Status: a spike. Every feature of the core is written as a pack, plus
 `bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`), and six rules; the core
