@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { moveTitle, shortLineText } from "../src/components/MoveButton.tsx";
 import { findMove, lineMoves, placeMoves, playableMoves, splitMoves } from "../src/lib/moves.ts";
 
 const moves = (text: string) =>
@@ -123,5 +124,31 @@ describe("playableMoves", () => {
   it("is empty when the line's first move can't be played", () => {
     expect(sans(["e7e5", "g1f3"])).toEqual([]);
     expect(sans(["e1e8q"])).toEqual([]);
+  });
+});
+
+describe("moveTitle", () => {
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+  it("writes a move with its number, in the style of its colour", () => {
+    expect(lineMoves(start, ["e2e4", "e7e5", "g1f3"]).map(moveTitle)).toEqual(["1. e4", "1… e5", "2. Nf3"]);
+  });
+});
+
+describe("shortLineText", () => {
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+  // Spaces inside a move are non-breaking, so the line wraps only between moves.
+  const shown = (text: string) => text.replace(/\u00a0/g, "_");
+
+  it("numbers the first move and each of White's", () => {
+    expect(shown(shortLineText(lineMoves(start, ["e2e4", "e7e5", "g1f3"])))).toBe("1._e4 e5 2._Nf3");
+    expect(shown(shortLineText(lineMoves(afterE4, ["e7e5", "g1f3", "b8c6"])))).toBe("1…_e5 2._Nf3 Nc6");
+  });
+
+  it("writes six plies in full and cuts a longer line after them", () => {
+    const six = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"];
+    expect(shown(shortLineText(lineMoves(start, six)))).toBe("1._e4 e5 2._Nf3 Nc6 3._Bc4 Nf6");
+    expect(shown(shortLineText(lineMoves(start, [...six, "d2d3"])))).toBe("1._e4 e5 2._Nf3 Nc6 3._Bc4 Nf6 …");
   });
 });
