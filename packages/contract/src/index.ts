@@ -7,6 +7,10 @@ import { z } from "zod";
 
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 
+// The engine's mating line after each move. Optional: saves from version 6 and earlier have none.
+// The server doesn't play them out: they're the client's analysis, like the lessons.
+const mateLines = z.array(z.array(uci).max(64).nullable()).max(1200).optional();
+
 /**
  * A saved game session (core's SessionState). The server checks its shape and that
  * every move is legal; lessons are kept as opaque objects with a size cap, because
@@ -24,6 +28,7 @@ export const SessionStateSchema = z.looseObject({
   analysis: z.looseObject({ fen: z.string() }).nullable(),
   // Optional: saves from version 2 and earlier have neither.
   scores: z.array(z.number().int().nullable()).max(1200).optional(),
+  mateLines,
   resigned: z.boolean().optional(),
   // Optional: saves from version 3 and earlier have neither. Each branch is made by going back
   // past a revealed lesson, which then stays on it, so there are never more branches than lessons.
@@ -35,6 +40,7 @@ export const SessionStateSchema = z.looseObject({
         moves: z.array(uci).max(1200),
         // Optional: saves from version 5 and earlier have none.
         scores: z.array(z.number().int().nullable()).max(1200).optional(),
+        mateLines,
       }),
     )
     .max(400)

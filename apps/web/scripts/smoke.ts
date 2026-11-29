@@ -9,7 +9,8 @@
  *   replay it, step by step, along the balance of power and from a lesson →
  *   a principle's lessons from the progress page, and on into a game's review →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
- *   back and forward move between pages → sign out and back in → licences → phone layout.
+ *   back and forward move between pages → sign out and back in → licences → a forced mate's
+ *   line in a review → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -20,7 +21,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Game, fullmoveOf, lessonMove, newSession, type SessionState } from "@chess-teacher/core";
+import { Game, MATE_SCORE, fullmoveOf, lessonMove, newSession, type SessionState } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
@@ -543,6 +544,39 @@ try {
     await page.getByRole("menuitem", { name: "Licences" }).click();
     await page.getByRole("heading", { name: "Licences" }).waitFor();
     await page.waitForURL(`${BASE}/app/licences`);
+  });
+
+  await step("a review shows how a forced mate goes, without moving its own board", async () => {
+    // 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6, and the engine sees 4. Qxf7#.
+    const moves = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6"];
+    const state: SessionState = {
+      ...newSession({ userColour: "w" }),
+      moves,
+      scores: [30, 30, 30, 30, 30, MATE_SCORE - 1],
+      mateLines: [null, null, null, null, null, ["h5f7"]],
+    };
+    await postGame(page, gameBody(state));
+    await page.goto(`${BASE}/app/`);
+    await page.getByRole("button", { name: "Resign" }).click();
+    await page.getByRole("button", { name: "Resign game" }).click();
+    await page.getByRole("heading", { name: "Game review" }).waitFor();
+    const board = page.getByRole("grid", { name: "Game board" });
+    const before = await board.textContent();
+    await page
+      .getByRole("button", { name: /^You can force checkmate in 1 move: the engine expects 4\.\sQxf7#/ })
+      .click();
+    const popover = page.getByRole("dialog", { name: "Moves 4. Qxf7# to 4. Qxf7#" });
+    await popover.getByRole("grid", { name: "Board before 4. Qxf7#" }).waitFor();
+    await popover.getByRole("button", { name: "Forward" }).click();
+    await popover.getByRole("grid", { name: "Board after 4. Qxf7#" }).waitFor();
+    await shot("6f-mate-line", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    // Colours ease to the new scheme: shoot once they're there.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("6f-mate-line-dark", true);
+    await page.emulateMedia({ colorScheme: null });
+    if ((await board.textContent()) !== before) throw new Error("the review's board moved with the line");
+    await page.keyboard.press("Escape");
   });
 
   // A failed sign-in is expected to log a 401 in the console; nothing else should.

@@ -8,7 +8,7 @@
 
 import { Position, opposite, type Colour } from "./board.ts";
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
-import type { Candidate, Engines } from "./engine.ts";
+import { balanceOf, type Candidate, type Engines } from "./engine.ts";
 import { FEATURES_BY_NAME, material, settledBalance, type Measurement } from "./features.ts";
 import { Game, STANDARD_START, fullmoveOf, isLegal, plyOf, sanOf, turnOf } from "./game.ts";
 import {
@@ -37,8 +37,9 @@ import type { Detail, MoveRef } from "./text.ts";
  * 5: lessons from `diagnose` (claims, concepts and the event they await) beside the older
  *    feature lessons, which say so in `source`.
  * 6: lines left behind keep their evaluations (`Branch.scores`).
+ * 7: the engine's line for each evaluation that is a forced mate (`mateLines`).
  */
-export const SESSION_STATE_VERSION = 6;
+export const SESSION_STATE_VERSION = 7;
 
 /**
  * A line of play the game left behind: the player went back to before a lesson they had been
@@ -51,6 +52,8 @@ export interface Branch {
   moves: string[];
   /** The evaluation after each of its moves, as `SessionState.scores`; empty before version 6. */
   scores: (number | null)[];
+  /** The engine's mating lines, as `SessionState.mateLines`; empty before version 7. */
+  mateLines: (string[] | null)[];
 }
 
 export interface SessionState {
@@ -73,6 +76,12 @@ export interface SessionState {
    * shorter than `moves` while a move's analysis is still to come.
    */
   scores: (number | null)[];
+  /**
+   * The engine's line (UCI) from the position after each move, where its evaluation (`scores`)
+   * is a mate still to be played; null elsewhere. Indexed like `scores`, and no longer than it.
+   * The review shows it to say how the mate goes; the engine may have stopped short of the mate.
+   */
+  mateLines: (string[] | null)[];
   /** The player ended the game before it was over by the rules. */
   resigned: boolean;
   /** The id of the line being played (`moves`), as its lessons hold it in `Lesson.line`. */
@@ -109,6 +118,7 @@ export function newSession(opts: {
     opponentModes: [],
     analysis: null,
     scores: [],
+    mateLines: [],
     resigned: false,
     line: 0,
     branches: [],
@@ -132,12 +142,18 @@ const resolve = (l: Lesson, status: LessonStatus, game: Game): void => {
 
 const event = (kind: GameEventKind, lesson: Lesson): GameEvent => ({ kind, lessonId: lesson.id });
 
-/** Record the evaluation (user's side) of the position after the latest move. */
-function recordScore(s: SessionState, score: number): void {
+/**
+ * Record the evaluation (user's side) of the position after the latest move, and the engine's
+ * line (`pv`) from there if the evaluation is a mate still to be played.
+ */
+function recordScore(s: SessionState, score: number, pv: string[]): void {
   const index = s.moves.length - 1;
   if (index < 0) return;
   while (s.scores.length < index) s.scores.push(null);
   s.scores[index] = score;
+  while (s.mateLines.length < index) s.mateLines.push(null);
+  const balance = balanceOf(score);
+  s.mateLines[index] = balance.kind === "mate" && balance.moves > 0 && pv.length ? pv : null;
 }
 
 /**
@@ -152,7 +168,7 @@ function backTo(s: SessionState, moves: number): void {
   const pastCut = (l: Lesson) => l.resolvedPly !== null && l.resolvedPly - start > moves;
   const old = s.line;
   if (s.lessons.some((l) => l.line === old && l.status === "triggered" && pastCut(l))) {
-    s.branches.push({ id: old, moves: s.moves, scores: s.scores });
+    s.branches.push({ id: old, moves: s.moves, scores: s.scores, mateLines: s.mateLines });
     s.line = Math.max(old, ...s.branches.map((b) => b.id)) + 1;
     // Lessons told entirely before the cut, and those still pending, carry on with the new line.
     for (const l of s.lessons) {
@@ -163,6 +179,7 @@ function backTo(s: SessionState, moves: number): void {
   }
   s.moves = s.moves.slice(0, moves);
   s.scores = s.scores.slice(0, moves);
+  s.mateLines = s.mateLines.slice(0, moves);
   s.analysis = null;
 }
 
@@ -185,7 +202,7 @@ async function analysis(s: SessionState, game: Game, engines: Engines): Promise<
   }
   // Only ever called on the user's turn, so the side to move's score is the user's.
   const best = s.analysis.candidates[0];
-  if (best) recordScore(s, best.score);
+  if (best) recordScore(s, best.score, best.pv);
   return s.analysis.candidates;
 }
 
@@ -256,7 +273,7 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     ? []
     : await engines.analyst.analyse(game.fen, { depth: s.config.analysisDepth, multipv: 1 });
   const userScore = scoreAfter(game, after, s.userColour);
-  recordScore(s, userScore);
+  recordScore(s, userScore, after[0]?.pv ?? []);
 
   // Did the user fix something before it was punished?
   for (const lesson of pending(s)) {
@@ -332,7 +349,7 @@ export async function opponentMove(
   s.moves.push(move);
   s.opponentModes.push(mode);
   // A game over needs no engine to score; otherwise the user's next turn analyses it.
-  if (game.isGameOver()) recordScore(s, scoreAfter(game, [], s.userColour));
+  if (game.isGameOver()) recordScore(s, scoreAfter(game, [], s.userColour), []);
   s.analysis = null;
   return { state: s, events: checkConsequences(s, game, move, fenBeforeReply), move, mode };
 }
@@ -529,6 +546,14 @@ export function scoresOfLine(s: SessionState, line: number): (number | null)[] {
   return branch.scores;
 }
 
+/** The engine's mating line after each move of a line of play (`mateLines`). */
+export function mateLinesOfLine(s: SessionState, line: number): (string[] | null)[] {
+  if (line === s.line) return s.mateLines;
+  const branch = s.branches.find((b) => b.id === line);
+  if (!branch) throw new Error(`No line ${line}`);
+  return branch.mateLines;
+}
+
 /**
  * The moves actually played from a lesson's mistake (included) up to when it was resolved
  * (revealed, fixed or expired), or up to now if it's still pending. Capped at `maxPlies`.
@@ -560,13 +585,17 @@ type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | 
 /** A session as any version saved it. */
 export type SavedSessionState = Omit<
   SessionState,
-  "lessons" | "scores" | "resigned" | "line" | "branches"
+  "lessons" | "scores" | "mateLines" | "resigned" | "line" | "branches"
 > & {
   lessons: (Lesson | LessonV4 | LessonV1)[];
   scores?: (number | null)[];
+  mateLines?: (string[] | null)[];
   resigned?: boolean;
   line?: number;
-  branches?: (Omit<Branch, "scores"> & { scores?: (number | null)[] })[];
+  branches?: (Omit<Branch, "scores" | "mateLines"> & {
+    scores?: (number | null)[];
+    mateLines?: (string[] | null)[];
+  })[];
 };
 
 /**
@@ -576,7 +605,7 @@ export type SavedSessionState = Omit<
  * so it keeps its saved text. Version 2 and earlier recorded no evaluations or resignations.
  * Version 3 and earlier kept no lines left behind: every lesson is on the one line there is.
  * Version 4 and earlier had only feature lessons, which didn't say so. Version 5 and earlier
- * kept no evaluations for lines left behind.
+ * kept no evaluations for lines left behind, and version 6 and earlier no mating lines.
  */
 export function upgradeSession(saved: SavedSessionState): SessionState {
   const line = saved.line ?? 0;
@@ -594,11 +623,13 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     lessons,
     // A tab running an older version may have taken moves back without their scores.
     scores: (saved.scores ?? []).slice(0, saved.moves.length),
+    mateLines: (saved.mateLines ?? []).slice(0, saved.moves.length),
     resigned: saved.resigned ?? false,
     line,
     branches: (saved.branches ?? []).map((b) => ({
       ...b,
       scores: (b.scores ?? []).slice(0, b.moves.length),
+      mateLines: (b.mateLines ?? []).slice(0, b.moves.length),
     })),
   };
 }

@@ -215,6 +215,8 @@
       }
     }
   ],
+  "balance_mate_line": "{balance}: the engine expects {line}",
+  "balance_mate_line_more": "{line} …",
   "balance_checkmate_won": "Checkmate: you won",
   "balance_checkmate_lost": "Checkmate: you lost",
   "balance_unknown": "Not analysed",

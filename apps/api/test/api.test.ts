@@ -595,7 +595,7 @@ describe("a principle's lessons", () => {
       moves: recorded.moves.slice(0, later.ply - plyOf(recorded.startFen)),
       lessons: recorded.lessons.map((l) => ({ ...l, line: 0 })),
       line: 1,
-      branches: [{ id: 0, moves: recorded.moves, scores: recorded.scores }],
+      branches: [{ id: 0, moves: recorded.moves, scores: recorded.scores, mateLines: recorded.mateLines }],
     };
     await call("/api/games", { method: "POST", cookie, json: newGameBody(branched) });
 
