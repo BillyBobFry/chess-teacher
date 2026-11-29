@@ -92,6 +92,11 @@ vectors:
     expr: "true"
     error: invalid_input
     note: a promotion suffix on a move that isn't one
+  - moves: [e2e4]
+    eval: { before: 0.5, after: 0, best: d2d4 }
+    expr: "true"
+    error: invalid_input
+    note: scores are whole centipawns
   - moves: []
     expr: "true"
     error: invalid_input

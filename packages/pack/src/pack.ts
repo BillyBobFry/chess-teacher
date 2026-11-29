@@ -38,7 +38,7 @@ import {
 import { PackError } from "./errors.ts";
 import { EvalFact, MoveFact } from "./move.ts";
 import { compileRule, type Rule } from "./rule.ts";
-import { PackSchema, type Example, type PackSource } from "./schema.ts";
+import { PRIMITIVES_VERSION, PackSchema, type Example, type PackSource } from "./schema.ts";
 
 export interface Feature {
   id: string;
@@ -106,8 +106,12 @@ const CEL_BUILTINS = [
   "cel",
 ];
 
-const reserved = (name: string): boolean =>
-  (PRIMITIVES as readonly string[]).includes(name) || CEL_BUILTINS.includes(name);
+/** What version 4 added: a pack written against version 3 sees none of it. */
+const ADDED_IN_4: readonly string[] = ["castling"];
+
+/** The primitives a pack written against `version` sees, and so may not name a def after. */
+const primitivesOf = (version: string): readonly string[] =>
+  version === PRIMITIVES_VERSION ? PRIMITIVES : PRIMITIVES.filter((p) => !ADDED_IN_4.includes(p));
 
 /** No list one `range` call builds is longer than the board (primitives.md). */
 const MAX_RANGE = 64n;
@@ -139,83 +143,82 @@ const MOVE_FIELDS = {
   castle: "bool",
 };
 
-/** The primitives, with no variables: defs and rules add the ones they see. */
-function primitivesEnvironment(): Environment {
-  return (
-    new Environment()
-      // No fields: a pack sees a position only through the primitives.
-      .registerType("Position", { ctor: Position, fields: {} })
-      .registerType("Move", { ctor: MoveFact, fields: MOVE_FIELDS })
-      .registerType("Eval", {
-        ctor: EvalFact,
-        fields: { before: "int", after: "int", drop: "int", best: "Move" },
-      })
-      .registerFunction("piece_at(Position, string): dyn", (pos: unknown, sq: unknown) => {
-        const p = asPosition(pos).pieceAt(asSquare(sq));
-        return p
-          ? new Map([
-              ["side", p.color],
-              ["type", p.type],
-            ])
-          : null;
-      })
-      .registerFunction(
-        "pieces(Position, string, string): list<string>",
-        (pos: unknown, side: unknown, t: unknown) =>
-          names(asPosition(pos).pieces(asPieceType(t), asSide(side))),
-      )
-      .registerFunction("count(Position, string, string): int", (pos: unknown, side: unknown, t: unknown) =>
-        BigInt(asPosition(pos).pieces(asPieceType(t), asSide(side)).length),
-      )
-      .registerFunction(
-        "attackers(Position, string, string): list<string>",
-        (pos: unknown, sq: unknown, side: unknown) =>
-          names(asPosition(pos).attackers(asSide(side), asSquare(sq))),
-      )
-      .registerFunction("attacks(Position, string): list<string>", (pos: unknown, sq: unknown) =>
-        names(asPosition(pos).attacks(asSquare(sq))),
-      )
-      .registerFunction("king(Position, string): dyn", (pos: unknown, side: unknown) => {
-        const k = asPosition(pos).king(asSide(side));
-        return k === null ? null : squareName(k);
-      })
-      .registerFunction("file(string): int", (sq: unknown) => BigInt(fileOf(asSquare(sq))))
-      .registerFunction("rank(string): int", (sq: unknown) => BigInt(rankOf(asSquare(sq))))
-      .registerFunction("fullmove(Position): int", (pos: unknown) => BigInt(asPosition(pos).fullmoveNumber))
-      // primitives@2
-      .registerFunction("square(int, int): string", (f: unknown, r: unknown) =>
-        squareName(square(asCoordinate(f), asCoordinate(r))),
-      )
-      .registerFunction("rel_rank(string, string): int", (sq: unknown, side: unknown) =>
-        BigInt(relRank(asSquare(sq), asSide(side))),
-      )
-      .registerFunction("opponent(string): string", (side: unknown) => opposite(asSide(side)))
-      .registerFunction("turn(Position): string", (pos: unknown) => asPosition(pos).turn)
-      .registerFunction("value(string): int", (t: unknown) => BigInt(VALUES[asPieceType(t)]))
-      .registerFunction("sum(list<int>): int", (l: bigint[]) => int64(l.reduce((a, b) => a + b, 0n)))
-      .registerFunction("sum(list<double>): double", (l: number[]) => l.reduce((a, b) => a + b, 0))
-      .registerFunction("distinct(list<int>): list<int>", (l: bigint[]) => [...new Set(l)])
-      .registerFunction("distinct(list<string>): list<string>", (l: string[]) => [...new Set(l)])
-      .registerFunction("range(int, int): list<int>", (from: bigint, to: bigint) => {
-        if (to - from > MAX_RANGE) throw evalError(`range of more than ${MAX_RANGE} numbers`);
-        const out: bigint[] = [];
-        for (let i = from; i < to; i++) out.push(i);
-        return out;
-      })
-      .registerFunction("max(list<int>): int", (l: bigint[]) => extreme(l, true, "max"))
-      .registerFunction("min(list<int>): int", (l: bigint[]) => extreme(l, false, "min"))
-      // primitives@3
-      .registerFunction("settled_balance(Position, string): int", (pos: unknown, side: unknown) => {
-        const p = asPosition(pos);
-        // The search takes the first king it finds; the spec makes two kings an error (F4).
-        p.king("w");
-        p.king("b");
-        return BigInt(settledBalance(p.fen, asSide(side)));
-      })
-      // primitives@4
-      .registerFunction("castling(Position, string): list<string>", (pos: unknown, side: unknown) =>
-        asPosition(pos).castling(asSide(side)),
-      )
+/** The primitives of `version`, with no variables: defs and rules add the ones they see. */
+function primitivesEnvironment(version: string): Environment {
+  const env = new Environment()
+    // No fields: a pack sees a position only through the primitives.
+    .registerType("Position", { ctor: Position, fields: {} })
+    .registerType("Move", { ctor: MoveFact, fields: MOVE_FIELDS })
+    .registerType("Eval", {
+      ctor: EvalFact,
+      fields: { before: "int", after: "int", drop: "int", best: "Move" },
+    })
+    .registerFunction("piece_at(Position, string): dyn", (pos: unknown, sq: unknown) => {
+      const p = asPosition(pos).pieceAt(asSquare(sq));
+      return p
+        ? new Map([
+            ["side", p.color],
+            ["type", p.type],
+          ])
+        : null;
+    })
+    .registerFunction(
+      "pieces(Position, string, string): list<string>",
+      (pos: unknown, side: unknown, t: unknown) =>
+        names(asPosition(pos).pieces(asPieceType(t), asSide(side))),
+    )
+    .registerFunction("count(Position, string, string): int", (pos: unknown, side: unknown, t: unknown) =>
+      BigInt(asPosition(pos).pieces(asPieceType(t), asSide(side)).length),
+    )
+    .registerFunction(
+      "attackers(Position, string, string): list<string>",
+      (pos: unknown, sq: unknown, side: unknown) =>
+        names(asPosition(pos).attackers(asSide(side), asSquare(sq))),
+    )
+    .registerFunction("attacks(Position, string): list<string>", (pos: unknown, sq: unknown) =>
+      names(asPosition(pos).attacks(asSquare(sq))),
+    )
+    .registerFunction("king(Position, string): dyn", (pos: unknown, side: unknown) => {
+      const k = asPosition(pos).king(asSide(side));
+      return k === null ? null : squareName(k);
+    })
+    .registerFunction("file(string): int", (sq: unknown) => BigInt(fileOf(asSquare(sq))))
+    .registerFunction("rank(string): int", (sq: unknown) => BigInt(rankOf(asSquare(sq))))
+    .registerFunction("fullmove(Position): int", (pos: unknown) => BigInt(asPosition(pos).fullmoveNumber))
+    // primitives@2
+    .registerFunction("square(int, int): string", (f: unknown, r: unknown) =>
+      squareName(square(asCoordinate(f), asCoordinate(r))),
+    )
+    .registerFunction("rel_rank(string, string): int", (sq: unknown, side: unknown) =>
+      BigInt(relRank(asSquare(sq), asSide(side))),
+    )
+    .registerFunction("opponent(string): string", (side: unknown) => opposite(asSide(side)))
+    .registerFunction("turn(Position): string", (pos: unknown) => asPosition(pos).turn)
+    .registerFunction("value(string): int", (t: unknown) => BigInt(VALUES[asPieceType(t)]))
+    .registerFunction("sum(list<int>): int", (l: bigint[]) => int64(l.reduce((a, b) => a + b, 0n)))
+    .registerFunction("sum(list<double>): double", (l: number[]) => l.reduce((a, b) => a + b, 0))
+    .registerFunction("distinct(list<int>): list<int>", (l: bigint[]) => [...new Set(l)])
+    .registerFunction("distinct(list<string>): list<string>", (l: string[]) => [...new Set(l)])
+    .registerFunction("range(int, int): list<int>", (from: bigint, to: bigint) => {
+      if (to - from > MAX_RANGE) throw evalError(`range of more than ${MAX_RANGE} numbers`);
+      const out: bigint[] = [];
+      for (let i = from; i < to; i++) out.push(i);
+      return out;
+    })
+    .registerFunction("max(list<int>): int", (l: bigint[]) => extreme(l, true, "max"))
+    .registerFunction("min(list<int>): int", (l: bigint[]) => extreme(l, false, "min"))
+    // primitives@3
+    .registerFunction("settled_balance(Position, string): int", (pos: unknown, side: unknown) => {
+      const p = asPosition(pos);
+      // The search takes the first king it finds; the spec makes two kings an error (F4).
+      p.king("w");
+      p.king("b");
+      return BigInt(settledBalance(p.fen, asSide(side)));
+    });
+  if (version !== PRIMITIVES_VERSION) return env;
+  // primitives@4
+  return env.registerFunction("castling(Position, string): list<string>", (pos: unknown, side: unknown) =>
+    asPosition(pos).castling(asSide(side)),
   );
 }
 
@@ -230,6 +233,12 @@ export function loadPack(yaml: string): Pack {
   const parsed = PackSchema.safeParse(raw);
   if (!parsed.success) throw new PackError("invalid_pack", z.prettifyError(parsed.error));
   const source = parsed.data;
+  const version = source.primitives;
+  const reserved = (name: string): boolean =>
+    primitivesOf(version).includes(name) || CEL_BUILTINS.includes(name);
+  const positionParams = Object.values(source.defs).some((d) => d.params.some((p) => p.type === "position"));
+  if (version !== PRIMITIVES_VERSION && (source.rules.length > 0 || positionParams))
+    throw new PackError("invalid_pack", `rules and position parameters need ${PRIMITIVES_VERSION}`);
 
   // Set only while a measure runs: defs read the position they were called in from here.
   let current: Position | null = null;
@@ -237,8 +246,8 @@ export function loadPack(yaml: string): Pack {
   // Two environments, each with the defs above the one being read. `implicit` has the
   // measure's `pos` and every def; `explicit` has no `pos`, and only the defs that don't read
   // it (those taking a position, and those that need none), so rules can call them.
-  let implicit = primitivesEnvironment().registerVariable("pos", "Position");
-  let explicit = primitivesEnvironment();
+  let implicit = primitivesEnvironment(version).registerVariable("pos", "Position");
+  let explicit = primitivesEnvironment(version);
   for (const [name, def] of Object.entries(source.defs)) {
     if (reserved(name)) {
       throw new PackError("invalid_pack", `def ${name}: shadows a primitive or a CEL built-in`);

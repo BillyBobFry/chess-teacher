@@ -244,8 +244,38 @@ describe("loading a rule", () => {
     expect(loadPack(JSON.stringify(source)).rules).toHaveLength(1);
   });
 
+  it("gives the squares in order without repeats, and refuses one that isn't a square", () => {
+    const examples = [
+      { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires", squares: ["h5", "d1"] },
+      { moves: ["e2e4"], expect: "quiet" },
+    ];
+    expect(loadPack(rulePack({ squares: "[move.to, move.from, move.to]", examples })).rules).toHaveLength(1);
+    expect(errorOf(() => loadPack(rulePack({ squares: "[move.san]" })))?.message).toMatch(
+      /eval_error: not a square: "Qh5"/,
+    );
+  });
+
   it("rejects a parameter called pos unless it is a position", () => {
     const defs = `\n  d: { params: [{ name: pos, type: int }], returns: int, body: "pos" }`;
     expect(errorOf(() => loadPack(pack("d(1)", defs)))?.message).toMatch(/def d: parameters/);
+  });
+});
+
+describe("a pack written against version 3", () => {
+  const v3 = (measure: string, defs = "{}") => pack(measure, defs).replace("primitives@4", "primitives@3");
+
+  it("still loads and measures what it did", () => {
+    expect(measure(v3("count(pos, me, 'p')"))).toBe(8);
+  });
+
+  it("doesn't see castling, so it may name a def after it", () => {
+    expect(errorOf(() => loadPack(v3("size(castling(pos, me))")))?.code).toBe("invalid_pack");
+    const defs = `\n  castling: { params: [], returns: int, body: "1" }`;
+    expect(measure(v3("castling()", defs))).toBe(1);
+  });
+
+  it("can't have rules", () => {
+    const yaml = rulePack().replace("primitives@4", "primitives@3");
+    expect(errorOf(() => loadPack(yaml))?.message).toMatch(/rules and position parameters need/);
   });
 });

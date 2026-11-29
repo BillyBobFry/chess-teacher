@@ -8,6 +8,11 @@ import { z } from "zod";
 
 /** The version of docs/spec/primitives.md a pack is written against. */
 export const PRIMITIVES_VERSION = "chess-teacher/primitives@4";
+/**
+ * The versions a pack may be written against. Each only adds, so an older pack still loads
+ * and means what it did (docs/spec/rules.md, Versioning and reversibility).
+ */
+export const PRIMITIVES_VERSIONS = ["chess-teacher/primitives@3", PRIMITIVES_VERSION] as const;
 
 const identifier = z.string().regex(/^[a-z][a-z0-9_]*$/, "lower_snake_case identifier");
 
@@ -142,7 +147,7 @@ export const PackSchema = z
   .strictObject({
     pack: z.string().regex(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/),
     version: z.number().int().positive(),
-    primitives: z.literal(PRIMITIVES_VERSION),
+    primitives: z.enum(PRIMITIVES_VERSIONS),
     doc: z.string().optional(),
     /** Parameterised helper expressions. A def may call only the defs written above it. */
     defs: z.record(identifier, Def).default({}),

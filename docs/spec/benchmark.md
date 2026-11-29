@@ -156,7 +156,7 @@ The 12 `hanging_piece` fires diagnose didn't teach are all in positions already 
 (findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
 them and their risk: with `engine: ignored`, nothing checks the move was actually bad.
 
-**Loading costs more than it did.** A pack's rules run their examples when it loads (43
+**Loading costs more than it did.** A pack's rules run their examples when it loads (44
 games across the six rules). Loading all five packs takes about 120 ms once warm and 220 to
 700 ms on the first loads of a process, almost all of it chess.js playing the examples'
 moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
