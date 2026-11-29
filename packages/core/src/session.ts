@@ -168,7 +168,7 @@ function backTo(s: SessionState, moves: number): void {
   const pastCut = (l: Lesson) => l.resolvedPly !== null && l.resolvedPly - start > moves;
   const old = s.line;
   if (s.lessons.some((l) => l.line === old && l.status === "triggered" && pastCut(l))) {
-    s.branches.push({ id: old, moves: s.moves, scores: s.scores, mateLines: s.mateLines });
+    s.branches.push(currentLine(s));
     s.line = Math.max(old, ...s.branches.map((b) => b.id)) + 1;
     // Lessons told entirely before the cut, and those still pending, carry on with the new line.
     for (const l of s.lessons) {
@@ -177,10 +177,25 @@ function backTo(s: SessionState, moves: number): void {
       }
     }
   }
-  s.moves = s.moves.slice(0, moves);
-  s.scores = s.scores.slice(0, moves);
-  s.mateLines = s.mateLines.slice(0, moves);
+  Object.assign(s, firstMoves(s, moves));
   s.analysis = null;
+}
+
+/** A line of play's per-move records: each is indexed like its moves. */
+type LineRecords = Omit<Branch, "id">;
+
+/** A line's first `moves` moves, with the records that go with them. */
+function firstMoves(line: LineRecords, moves: number): LineRecords {
+  return {
+    moves: line.moves.slice(0, moves),
+    scores: line.scores.slice(0, moves),
+    mateLines: line.mateLines.slice(0, moves),
+  };
+}
+
+/** The line being played, as a branch holds it. */
+function currentLine(s: SessionState): Branch {
+  return { id: s.line, moves: s.moves, scores: s.scores, mateLines: s.mateLines };
 }
 
 /**
@@ -547,28 +562,12 @@ export function userMovesAgo(s: SessionState, lesson: Lesson): number {
   return Math.max(1, Math.ceil((gameOf(s).ply - lesson.ply) / 2));
 }
 
-/** All the moves of a line of play, from the start position: the current line or a branch. */
-export function movesOfLine(s: SessionState, line: number): string[] {
-  if (line === s.line) return s.moves;
+/** A line of play and its records, from the start position: the current line or a branch. */
+export function lineOf(s: SessionState, line: number): Branch {
+  if (line === s.line) return currentLine(s);
   const branch = s.branches.find((b) => b.id === line);
   if (!branch) throw new Error(`No line ${line}`);
-  return branch.moves;
-}
-
-/** The evaluation after each move of a line of play (`scores`): the current line or a branch. */
-export function scoresOfLine(s: SessionState, line: number): (number | null)[] {
-  if (line === s.line) return s.scores;
-  const branch = s.branches.find((b) => b.id === line);
-  if (!branch) throw new Error(`No line ${line}`);
-  return branch.scores;
-}
-
-/** The engine's mating line after each move of a line of play (`mateLines`). */
-export function mateLinesOfLine(s: SessionState, line: number): (string[] | null)[] {
-  if (line === s.line) return s.mateLines;
-  const branch = s.branches.find((b) => b.id === line);
-  if (!branch) throw new Error(`No line ${line}`);
-  return branch.mateLines;
+  return branch;
 }
 
 /**
@@ -577,7 +576,7 @@ export function mateLinesOfLine(s: SessionState, line: number): (string[] | null
  * A lesson on a line the game has left behind reads that line's moves.
  */
 export function playedLine(s: SessionState, lesson: Lesson, maxPlies = 16): string[] {
-  const moves = movesOfLine(s, lesson.line);
+  const { moves } = lineOf(s, lesson.line);
   const start = lesson.ply - plyOf(s.startFen);
   const end = (lesson.resolvedPly ?? plyOf(s.startFen) + moves.length) - plyOf(s.startFen);
   return moves.slice(start, Math.min(end, start + maxPlies, moves.length));

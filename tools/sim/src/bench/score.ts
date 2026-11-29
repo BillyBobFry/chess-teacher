@@ -193,6 +193,14 @@ async function main() {
     });
   }
   await teacher.close();
+  // mainConcept skips an id it can't place, so the concept rate would quietly score the next.
+  const unplaced = new Set(
+    results.flatMap((r) =>
+      r.out.concepts.filter((id) => !family.has(id) && !id.startsWith("family:") && !map[id]?.length),
+    ),
+  );
+  if (unplaced.size)
+    console.warn(`Concepts neither the vocabulary nor concept-map.json places: ${[...unplaced].join(", ")}`);
 
   const rate = (rs: Result[], key: string): string => {
     const vals = rs.map((r) => r.checks[key]).filter((v): v is boolean => typeof v === "boolean");

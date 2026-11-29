@@ -629,11 +629,15 @@ skill's `references/tiers.md`).
   benchmark's nearest idea, or to `family:king`), or add it to the vocabulary. Either changes
   benchmark numbers, so it is his call; `score.ts` could also warn on a concept it can't place.
 - **Tier:** T1 (`tools/sim/src` is typecheck only; its output is reports)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29)
 - **Needs:** none
 - **Evidence:** on origin/main 4419a85, 2026-11-29: `grep missed_mate tools/sim/bench/*.json`
   finds nothing; `teacher-next.ts:162` passes the dossier's `concept` through; `score.ts:120`
   keeps an id only if the vocabulary or the map knows it.
+  Shipped on `claude/gardener-arch-33-35-missed-mate` (PR not opened): `missed_mate` maps to
+  `mate_threat` in `concept-map.json`, what misses_mate items scored as before 4419a85;
+  `score.ts` warns about a concept it can't place; `tools/sim/test/bench.test.ts` fails if a
+  `CONCEPT_IDS` entry has no place.
 
 ## ARCH-034: The web app's `playableMoves` rewrites the core's `cleanLine`
 
@@ -649,11 +653,12 @@ skill's `references/tiers.md`).
   itself is untouched (detection calls it, `lessons.ts:248`). Same moves for every input.
 - **Tier:** T0 (`apps/web/test/moves.test.ts:112` pins `playableMoves`, including the stop at
   an illegal move)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29)
 - **Needs:** none
 - **Evidence:** both read on origin/main 4419a85, 2026-11-29, following d519d76. The frozen
   `chanceStillOpen` (`packages/core/src/session.ts:221` to `:224`) writes the same loop inline:
   leave it.
+  Shipped on `claude/gardener-arch-33-35-missed-mate` (PR not opened).
 
 ## ARCH-035: A line of play's per-move records are looked up and copied field by field
 
@@ -675,10 +680,12 @@ skill's `references/tiers.md`).
   a branch, and the `upgradeSession` tests; `tools/sim/test/rewind.test.ts:55`,
   `takeback.test.ts:132` pin branches with their scores). No frozen symbol is touched: `backTo`
   and the lookups are outside the frozen list
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-29)
 - **Needs:** none; ship after ARCH-018 or before it, not in the same PR
 - **Evidence:** `git diff 424a5af 4419a85 -- packages/core/src/session.ts` (d519d76), read on
   origin/main 4419a85, 2026-11-29.
+  Shipped on `claude/gardener-arch-33-35-missed-mate` (PR not opened): `lineOf` replaces the
+  three lookups; no saved shape changes.
 
 ## ARCH-036: A missed mate's line is written by the web app, every other claim's by the core
 

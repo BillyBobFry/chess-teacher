@@ -1,6 +1,6 @@
 import {
   gameOutcome,
-  movesOfLine,
+  lineOf,
   playedLine,
   reviewLessons,
   reviewTree,
@@ -59,7 +59,7 @@ export function Review({
   // Praise for a clean game is only earned by finishing it without losing (UX-30).
   const earned = ["won", "drawn"].includes(gameOutcome(state));
   const { open, openLesson: setOpen } = replay;
-  const lineMoves = useMemo(() => movesOfLine(state, replay.line), [state, replay.line]);
+  const lineMoves = useMemo(() => lineOf(state, replay.line).moves, [state, replay.line]);
   const lessonAt = useMemo(
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
     [replay.lessons],

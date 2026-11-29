@@ -18,7 +18,7 @@ import {
   pyRound,
   resign,
   lessonsOnLine,
-  mateLinesOfLine,
+  lineOf,
   reviewTree,
   rewind,
   settledBalance,
@@ -245,7 +245,7 @@ describe("mating lines", () => {
   it("keeps the engine's line after the move that let the player force checkmate", async () => {
     const { state } = await played();
     expect(state.mateLines).toEqual([null, null, null, null, ["g8f6", "h5f7"]]);
-    expect(mateLinesOfLine(state, state.line)).toEqual(state.mateLines);
+    expect(lineOf(state, state.line).mateLines).toEqual(state.mateLines);
   });
 
   it("keeps the line on the player's turn, and none for an evaluation in pawns", async () => {
@@ -276,7 +276,7 @@ describe("mating lines", () => {
     };
     const r = rewind(state, 1);
     expect(r.mateLines).toEqual([null, null]);
-    expect(mateLinesOfLine(r, 0)).toEqual(state.mateLines);
+    expect(lineOf(r, 0).mateLines).toEqual(state.mateLines);
   });
 });
 
