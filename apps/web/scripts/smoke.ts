@@ -5,12 +5,14 @@
  *   landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   the new-game dialog → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
- *   rewind) → resign and see the earlier try in the review → resign a game and review it →
+ *   rewind) → resign and see the earlier try in the review, and go back to the game from its
+ *   end → resign a game and review it →
  *   replay it, step by step, along the balance of power and from a lesson →
  *   a principle's lessons from the progress page, and on into a game's review →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
  *   back and forward move between pages → sign out and back in → licences → a forced mate's
- *   line in a review → phone layout.
+ *   line in a review → a missed mate, and a chance to win material missed with the last move,
+ *   revealed as they happen → three wrong guesses at a cause → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -28,6 +30,8 @@ import {
   lessonMove,
   newSession,
   opponentMove,
+  plyOf,
+  recentUserMoves,
   startUserTurn,
   userMove,
   type Candidate,
@@ -99,6 +103,13 @@ const opponentReplied = (page: Page, row = 1) =>
       timeout: 60_000,
     },
   );
+
+/** The last of `moves` from `startFen`, as the replay names where it is. */
+const lastMoveText = (startFen: string, moves: string[]) => {
+  const last = new Game(startFen, moves).chess.history({ verbose: true }).at(-1);
+  if (!last) throw new Error("no moves to name");
+  return moveText({ moveNumber: fullmoveOf(last.before), colour: last.color, san: last.san }, "en-GB");
+};
 
 // Exact: "Getting ready for your move…" also contains "your move" (hasText ignores case).
 const YOUR_MOVE = /^Your move$/;
@@ -339,9 +350,20 @@ try {
       .getByRole("button")
       .filter({ hasText: moveText(lessonMove(lesson), "en-GB") })
       .click();
-    await boardSide.getByText(/^Your earlier try from /).waitFor();
+    // The lines part at the mistake: the rewind cut the game back to just before it.
+    await boardSide
+      .getByText(`Your earlier try from ${moveText(lessonMove(lesson), "en-GB")}`, { exact: true })
+      .waitFor();
+    // From the end of the earlier try, back to the game lands where the two lines part.
+    const replay = page.getByRole("group", { name: "Step through the game" });
+    await replay.getByRole("button", { name: "End" }).click();
+    await replay
+      .getByText(lastMoveText(atTrigger.state.startFen, atTrigger.state.moves), { exact: true })
+      .waitFor();
     await boardSide.getByRole("button", { name: "Back to the game" }).click();
     await boardSide.getByText(/^Your earlier try from /).waitFor({ state: "detached" });
+    const parted = atTrigger.state.moves.slice(0, lesson.ply - plyOf(atTrigger.state.startFen));
+    await replay.getByText(lastMoveText(atTrigger.state.startFen, parted), { exact: true }).waitFor();
   });
 
   await step("resign a game with no lessons: no praise (UX-30)", async () => {
@@ -372,11 +394,7 @@ try {
       const boardSide = page.locator("main > div").first();
       const mistake = moveText(lessonMove(lesson), "en-GB");
       const played = new Game(end.startFen, end.moves).chess.history({ verbose: true });
-      const last = played.at(-1)!;
-      const finalMove = moveText(
-        { moveNumber: fullmoveOf(last.before), colour: last.color, san: last.san },
-        "en-GB",
-      );
+      const finalMove = lastMoveText(end.startFen, end.moves);
       await replay.getByRole("button", { name: "Start" }).click();
       await replay.getByText("Start", { exact: true }).waitFor();
       // Focus is on the stepper, not the board or a field, so the keys step the replay.
@@ -625,6 +643,70 @@ try {
     await shot("6g-missed-mate-dark", true);
     await page.emulateMedia({ colorScheme: null });
     await page.keyboard.press("Escape");
+  });
+
+  await step("a chance missed with the last move opens on its explanation, not the search", async () => {
+    // White wins the knight with 1. Rxe5, plays 1. h3 instead, and Black's knight gets away.
+    // The app sees the chance has gone when White's turn starts, and reveals it itself.
+    const start = "r5k1/5ppp/8/4n3/8/8/5PPP/4R1K1 w - - 0 1";
+    const lines: Record<string, Candidate[]> = {
+      [start]: [{ move: "e1e5", score: 0, pv: ["e1e5"] }],
+      [new Game(start, ["h2h3"]).fen]: [{ move: "e5c6", score: 300, pv: ["e5c6"] }],
+    };
+    const engine = {
+      analyse: (fen: string) => Promise.resolve(lines[fen] ?? []),
+      play: () => Promise.resolve("e5c6"),
+    };
+    const engines: Engines = { analyst: engine, opponent: engine };
+    let state = newSession({ userColour: "w", startFen: start });
+    state = (await userMove(state, "h2h3", engines)).state;
+    state = (await opponentMove(state, engines)).state;
+    await postGame(page, gameBody(state));
+    await page.goto(`${BASE}/app/`);
+    await page
+      .getByRole("heading", { name: "Your last move missed a chance to win material." })
+      .waitFor({ timeout: 60_000 });
+    await page.getByText("Your coach", { exact: true }).waitFor({ timeout: 30_000 });
+    if (await page.getByText("Can you find the move that caused it?").count())
+      throw new Error("asked for the cause of the last move");
+    await shot("6h-missed-material", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("6h-missed-material-dark", true);
+    await page.emulateMedia({ colorScheme: null });
+  });
+
+  await step("reveal: three wrong guesses show the answer", async () => {
+    const mistake = moveText(lessonMove(lesson), "en-GB");
+    const wrong = recentUserMoves(atTrigger.state, lesson)
+      .filter(([ply]) => ply !== lesson.ply)
+      .map(([, ref]) => moveText(ref, "en-GB"));
+    if (wrong.length < 3) throw new Error(`only ${wrong.length} wrong moves to guess`);
+    await postGame(
+      page,
+      gameBody(atTrigger.state, { lessonId: lesson.id, step: "find", attempts: 0, wrong: [] }),
+    );
+    await page.goto(`${BASE}/app/`);
+    const find = page.getByText("Can you find the move that caused it?");
+    await find.waitFor({ timeout: 30_000 });
+    const choices = page.getByRole("radiogroup", { name: "Your recent moves" });
+    for (const [i, guess] of wrong.slice(0, 3).entries()) {
+      await choices.getByRole("radio", { name: guess, exact: true }).check({ force: true });
+      await page.getByRole("button", { name: "This move caused it" }).click();
+      // The first two are ruled out and the search goes on.
+      if (i < 2) {
+        await choices.getByRole("radio", { name: guess, exact: true, disabled: true }).waitFor();
+        await page.getByText("Not that one.").waitFor();
+      }
+    }
+    await find.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: `Rewind to before ${mistake}` }).waitFor();
+    if (await page.getByText("Yes, that's the one.").count()) throw new Error("credited a wrong guess");
+    await shot("4c-reveal-three-wrong", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("4c-reveal-three-wrong-dark", true);
+    await page.emulateMedia({ colorScheme: null });
   });
 
   // A failed sign-in is expected to log a 401 in the console; nothing else should.
