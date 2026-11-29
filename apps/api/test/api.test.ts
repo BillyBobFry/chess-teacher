@@ -232,6 +232,23 @@ describe("games", () => {
     }
   });
 
+  it("rejects malformed mating lines, and accepts a save that has none", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("ezra@example.com");
+    const post = (state: object) =>
+      call("/api/games", { method: "POST", cookie, json: newGameBody(state as SessionState) });
+    const base = { ...newSession({ userColour: "w" }), moves: ["e2e4"] };
+    const tooLong = Array.from({ length: 65 }, () => "e2e4");
+    for (const mateLines of [[["Qxf7#"]], [tooLong], ["e2e4"]]) {
+      expect((await post({ ...base, mateLines })).status).toBe(400);
+    }
+    const branches = [{ id: 0, moves: ["d2d4"], mateLines: [["not a move"]] }];
+    expect((await post({ ...base, line: 1, branches })).status).toBe(400);
+    const older: Partial<SessionState> = { ...base, version: 6 };
+    delete older.mateLines;
+    expect((await post(older)).status).toBe(201);
+  });
+
   it("checks the moves of every line left behind, and that each lesson is on a line", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("fay@example.com");

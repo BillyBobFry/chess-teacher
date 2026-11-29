@@ -18,10 +18,12 @@ import {
   pyRound,
   resign,
   lessonsOnLine,
+  mateLinesOfLine,
   reviewTree,
   rewind,
   settledBalance,
   startUserTurn,
+  takeBack,
   upgradeSession,
   userMove,
   variationSan,
@@ -197,7 +199,84 @@ describe("upgradeSession", () => {
       line: 1,
       branches: [{ id: 0, moves: ["e2e4"] }],
     };
-    expect(upgradeSession(saved).branches).toEqual([{ id: 0, moves: ["e2e4"], scores: [] }]);
+    expect(upgradeSession(saved).branches).toEqual([{ id: 0, moves: ["e2e4"], scores: [], mateLines: [] }]);
+  });
+
+  it("gives a version 6 save no mating lines", () => {
+    const saved: SavedSessionState = {
+      ...newSession({ userColour: "w" }),
+      version: 6,
+      moves: ["e2e4"],
+      scores: [20],
+      line: 1,
+      branches: [{ id: 0, moves: ["d2d4"], scores: [10] }],
+    };
+    delete saved.mateLines;
+    const upgraded = upgradeSession(saved);
+    expect(upgraded.mateLines).toEqual([]);
+    expect(upgraded.branches).toEqual([{ id: 0, moves: ["d2d4"], scores: [10], mateLines: [] }]);
+  });
+});
+
+describe("mating lines", () => {
+  /** An engine that sees `lines[fen]` in a position, and a quiet position anywhere else. */
+  const engineSeeing = (lines: Record<string, Candidate>): Engines => {
+    const engine: Engine = {
+      analyse: (fen) => {
+        const line = lines[fen];
+        return Promise.resolve(line ? [line] : [{ move: "a2a3", score: 20, pv: ["a2a3"] }]);
+      },
+      play: () => Promise.resolve("a7a6"),
+    };
+    return { analyst: engine, opponent: engine };
+  };
+  // 1. e4 e5 2. Bc4 Nc6, and White plays 3. Qh5.
+  const italian = ["e2e4", "e7e5", "f1c4", "b8c6"];
+  const afterQh5 = new Game(STANDARD_START, [...italian, "d1h5"]).fen;
+  // Black to move, mated in two plies: from the side to move's view.
+  const mateInOne: Candidate = { move: "g8f6", score: -(MATE_SCORE - 2), pv: ["g8f6", "h5f7"] };
+  const played = () =>
+    userMove(
+      { ...newSession({ userColour: "w" }), moves: italian },
+      "d1h5",
+      engineSeeing({ [afterQh5]: mateInOne }),
+    );
+
+  it("keeps the engine's line after the move that let the player force checkmate", async () => {
+    const { state } = await played();
+    expect(state.mateLines).toEqual([null, null, null, null, ["g8f6", "h5f7"]]);
+    expect(mateLinesOfLine(state, state.line)).toEqual(state.mateLines);
+  });
+
+  it("keeps the line on the player's turn, and none for an evaluation in pawns", async () => {
+    // 1. f3 e5 2. g4, and Black to play Qh4#.
+    const fools = { ...newSession({ userColour: "b" }), moves: FOOLS_MATE.slice(0, 3) };
+    const fen = new Game(STANDARD_START, fools.moves).fen;
+    const mate = { move: "d8h4", score: MATE_SCORE - 1, pv: ["d8h4"] };
+    const seen = await startUserTurn(fools, engineSeeing({ [fen]: mate }));
+    expect(seen.state.mateLines).toEqual([null, null, ["d8h4"]]);
+    const quiet = await startUserTurn(fools, engineSeeing({}));
+    expect(quiet.state.mateLines).toEqual([null, null, null]);
+  });
+
+  it("goes with the move taken back", async () => {
+    const { state } = await played();
+    const back = takeBack(state);
+    expect(back?.moves).toEqual(italian);
+    expect(back?.mateLines).toEqual([null, null, null, null]);
+  });
+
+  it("stays with the line left behind by a rewind", () => {
+    const line = ["g8f6", "h5f7"];
+    const state = {
+      ...newSession({ userColour: "w" }),
+      moves: [...italian, "d1h5", "a7a6"],
+      mateLines: [null, null, null, null, line, null],
+      lessons: [{ ...lesson(1, 0, 2), resolvedPly: 5 }],
+    };
+    const r = rewind(state, 1);
+    expect(r.mateLines).toEqual([null, null]);
+    expect(mateLinesOfLine(r, 0)).toEqual(state.mateLines);
   });
 });
 
@@ -336,9 +415,9 @@ describe("reviewTree", () => {
       line: 3,
       moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"],
       branches: [
-        { id: 0, moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"], scores: [] },
-        { id: 1, moves: ["e2e4", "e7e5", "d2d4"], scores: [] },
-        { id: 2, moves: ["e2e4", "c7c5"], scores: [] },
+        { id: 0, moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"], scores: [], mateLines: [] },
+        { id: 1, moves: ["e2e4", "e7e5", "d2d4"], scores: [], mateLines: [] },
+        { id: 2, moves: ["e2e4", "c7c5"], scores: [], mateLines: [] },
       ],
       lessons: [
         lesson(1, 0, 0), // on line 0, but on the moves it shares with the game's line
@@ -363,8 +442,8 @@ describe("reviewTree", () => {
       line: 2,
       moves: ["e2e4", "e7e5", "f1c4"],
       branches: [
-        { id: 0, moves: ["e2e4", "e7e5", "f1b5"], scores: [] },
-        { id: 1, moves: ["e2e4", "e7e5", "d1h5"], scores: [] },
+        { id: 0, moves: ["e2e4", "e7e5", "f1b5"], scores: [], mateLines: [] },
+        { id: 1, moves: ["e2e4", "e7e5", "d1h5"], scores: [], mateLines: [] },
       ],
       lessons: [lesson(1, 0, 2), lesson(2, 1, 2)],
     };
@@ -396,7 +475,7 @@ describe("lessonsOnLine", () => {
     ...newSession({ userColour: "w" }),
     line: 1,
     moves: ["e2e4", "e7e5", "f1c4", "g8f6"],
-    branches: [{ id: 0, moves: ["e2e4", "e7e5", "f1b5", "a7a6"], scores: [] }],
+    branches: [{ id: 0, moves: ["e2e4", "e7e5", "f1b5", "a7a6"], scores: [], mateLines: [] }],
     lessons: [
       lesson(1, 0, 0), // on the moves both lines share
       lesson(2, 0, 2), // 2. Bb5: only line 0's
@@ -485,7 +564,9 @@ describe("rewind", () => {
     };
     const r = rewind(state, 2);
     const byId = (id: number) => r.lessons.find((l) => l.id === id);
-    expect(r.branches).toEqual([{ id: 0, moves: state.moves, scores: state.scores }]);
+    expect(r.branches).toEqual([
+      { id: 0, moves: state.moves, scores: state.scores, mateLines: state.mateLines },
+    ]);
     expect(byId(1)).toMatchObject({ status: "pending", resolvedPly: null, line: r.line });
     expect(byId(2)).toMatchObject({ status: "triggered", line: 0 });
     expect(byId(3)).toMatchObject({ status: "fixed", line: 0 });
