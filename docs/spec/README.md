@@ -83,7 +83,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and six rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 41 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 43 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
   `missed_free_piece` (material). **Not wired into the app**: `rules.md` says where they would
@@ -91,13 +91,13 @@ Done:
 - A rule is given the game (start and moves), from which its `before`, `after`, `move`,
   `history`, `me` and `opp` are derived, so they can't disagree (R2); `eval` (the engine's
   scores and best move, from the mover's side) only if it declares `requires:
-[engine_eval]`. 23 conformance vectors pin what each input means (`rules.vectors.yaml`).
+[engine_eval]`. 24 conformance vectors pin what each input means (`rules.vectors.yaml`).
 - **`engine` has no default, on purpose.** Every rule says `required` (with `min_drop`) or
   `ignored`, so a default can be chosen later without changing what any pack means (R8).
   `severity` is required for the same reason, with one value, `lesson`.
 - Judging a move costs **0.31 ms for all six rules** (0.0004 to 0.16 ms a rule), against
   3.5 ms for the feature path. Rebuilding the facts by replaying the game costs more (3 ms
-  at move 20), and should reuse the session's own replay (`benchmark.md`, Rules).
+  at move 10, 10 ms at move 40), and should reuse the session's own replay (`benchmark.md`, Rules).
 - `primitives.md` (version 4) specifies the primitives, FEN parsing and the attack model, with
   conformance vectors for every function added since version 1. Version 4 adds `castling`.
 - `packages/board` implements them, and is the board the core measures with. FENs are

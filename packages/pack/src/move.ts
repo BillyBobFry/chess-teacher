@@ -92,11 +92,18 @@ function play(chess: Chess, uci: string): MoveFact {
   const parts = UCI.exec(uci);
   if (!parts) throw new PackError("invalid_input", `not a move in UCI: ${JSON.stringify(uci)}`);
   const [, from = "", to = "", promotion] = parts;
+  let move: Move;
   try {
-    return fact(chess.move({ from, to, promotion }));
+    move = chess.move({ from, to, promotion });
   } catch {
     throw new PackError("invalid_input", `${uci} is not legal in ${chess.fen()}`);
   }
+  // chess.js plays e2e4q as e2e4; a promotion that didn't happen means the move was misread.
+  if (promotion !== undefined && move.promotion === undefined) {
+    chess.undo();
+    throw new PackError("invalid_input", `${uci} promotes, and the move isn't a promotion`);
+  }
+  return fact(move);
 }
 
 /** The facts about the last move of a game. Throws `invalid_fen` or `invalid_input`. */

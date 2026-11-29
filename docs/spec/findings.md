@@ -404,10 +404,11 @@ library pack, aren't specified.
 ### R12. Examples didn't pin every clause
 
 A mutation check (drop one top-level `&&` clause of `when`, reload the pack, and see whether
-an example fails) found six clauses across five rules that no example pinned. Two were
-redundant and were removed (a hanging square always holds a piece, so a best move landing
-there is a capture; a right to castle means the king is home); four got an example. Now
-every clause is pinned. Examples that pass don't prove a rule means what its `doc` says; a
+an example fails) found six clauses across five rules that no example pinned. One was
+redundant and was removed (a hanging square always holds a piece, so a best move landing
+there is a capture); five got an example. One of those looked redundant too (a right to
+castle means the king is home) until review found that chess.js keeps a right a set-up FEN
+gives with the king elsewhere; an example now pins it. Every clause is pinned. Examples that pass don't prove a rule means what its `doc` says; a
 loader for LLM-written rules could run this check and refuse a rule with an unpinned clause.
 Not built: splitting CEL on `&&` needs its syntax tree to be exact.
 

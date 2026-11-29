@@ -206,6 +206,26 @@ describe("loading a rule", () => {
     expect(errorOf(() => loadPack(usOnly))?.code).toBe("invalid_pack");
   });
 
+  it("skips a rule that reads eval when the host has no engine, even with engine: ignored", () => {
+    const reads = rulePack({
+      requires: ["engine_eval"],
+      when: "move.piece == 'q' && eval.drop > 0",
+      examples: [
+        { moves: ["e2e4", "e7e5", "d1h5"], eval: { before: 0, after: -10, best: "g1f3" }, expect: "fires" },
+        { moves: ["e2e4"], eval: { before: 0, after: -10, best: "g1f3" }, expect: "quiet" },
+        { moves: ["e2e4", "e7e5", "d1h5"], expect: "skipped" },
+      ],
+    });
+    expect(loadPack(reads).rules[0]?.needsEngine).toBe(true);
+  });
+
+  it("refuses a fact whose value isn't its declared type when the rule fires", () => {
+    const facts = { piece: { type: "int", value: "piece_at(after, move.to).type" } };
+    expect(errorOf(() => loadPack(rulePack({ facts })))?.message).toMatch(
+      /example 1 .*eval_error: a fact of type int can't be "q"/,
+    );
+  });
+
   it("rejects a parameter called pos unless it is a position", () => {
     const defs = `\n  d: { params: [{ name: pos, type: int }], returns: int, body: "pos" }`;
     expect(errorOf(() => loadPack(pack("d(1)", defs)))?.message).toMatch(/def d: parameters/);
