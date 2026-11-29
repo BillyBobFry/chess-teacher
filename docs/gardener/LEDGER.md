@@ -691,3 +691,45 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   met) but still `proposed`.
 - **Bugs seen:** ARCH-030 again (text after a wrapped line of moves on its own line, in the
   three-wrong-guess screenshots); no new item.
+
+## 2026-11-29: tend ARCH-019
+
+- **Base:** origin/main 91c692c; branch `claude/gardener-arch-19-find-cause-rules`; PR not
+  opened
+- **Frozen list:** re-derived; the same symbols as the ARCH-020 entry, with `session.ts`
+  moved on since (`chanceStillOpen` :229, `startUserTurn` :246, `userMove` :289,
+  `opponentMove` :369, `hasLanded` :388, `checkConsequences` :392, `sendWaitingToReview`
+  :426). This item touches no frozen file.
+- **Skipped (open PRs):** none
+- **Did:** ARCH-019, T1 refactor, approved by William in session 2026-11-29; its tests-first
+  item ARCH-020 has shipped. Three commits:
+  1. Tests only, in `packages/core/test/core.test.ts`: `userMovesAgo` (a lesson on the
+     player's last move is one move ago) and `recordFoundCause` (records found or not, leaves
+     the state it was given alone), the core functions the hook's rules use. They pass on the
+     unchanged code. No source change.
+  2. The refactor. New `packages/core/src/find-cause.ts`: `RevealState`, shaped like the
+     contract's; `openReveal` (skip "find" when the mistake was the player's last move);
+     `guessCause` (a right guess goes to the explanation, credited; a wrong one is ruled out;
+     the third wrong one ends the search, not credited; null once the search is over); and
+     `showCause` ("Show me the answer"). `useGame`'s `handle`, `guess` and `showAnswer` call
+     them. Unit tests of each in `core.test.ts`. 96 non-test lines changed (65 added, 31
+     removed: 56 in the new file, 1 in `index.ts`, 39 in `useGame.ts`); nothing moved
+     verbatim, as the hook's code became functions.
+  3. These records.
+- **Proven:** baseline `pnpm check` passed (187 passed, 1 skipped: main's 185 and commit 1's
+  2 tests, added before Vitest started); with commit 1, `prettier --check .` passes. On
+  commit 2: `pnpm check` passes (192 passed, 1 skipped), `prettier --check .` passes, and
+  `pnpm smoke` passes all 29 steps (Playwright with Chromium), including ARCH-020's "a chance
+  missed with the last move opens on its explanation" and "three wrong guesses show the
+  answer"; their screenshots looked at in light and dark. Commit 1's tests are unchanged. The
+  declaration script over `packages/core/src` and `packages/engine/src` shows only the five
+  new names (`RevealState`, `CAUSE_GUESSES`, `openReveal`, `guessCause`, `showCause`) and no
+  other difference. No recorded data changed. `db:check` not needed: no schema change.
+- **Left deliberately:** the contract keeps `RevealSchema` and `RevealState` (it doesn't
+  depend on the core); the web still types the saved reveal with the contract's, and the two
+  are kept in step by the typecheck where `useGame` saves the core's result. When a reveal
+  opens (a `triggered` or `chanceGone` event, not deferred, none open) stays in the hook's
+  event loop beside the toasts and explanations. The hint after each wrong guess
+  (`currentHint`, `hints(lesson)[attempts - 1]`) and `recordFoundCause` in `session.ts` stay
+  where they are.
+- **Bugs seen:** none.
