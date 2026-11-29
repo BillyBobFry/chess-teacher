@@ -1,0 +1,146 @@
+# Piece placement principles, written against docs/spec/primitives.md only.
+# Format: docs/spec/packs.md. Expected values were worked out by hand from the definitions,
+# not recorded from any implementation.
+
+pack: chess-teacher/pieces
+version: 1
+primitives: chess-teacher/primitives@1
+
+defs:
+  dark_square:
+    doc: a1 is dark, so a square is dark when its file and rank (both from 0) add up to an even number.
+    params: [{ name: sq, type: square }]
+    returns: bool
+    body: (file(sq) + rank(sq)) % 2 == 0
+
+  has_bishop_pair:
+    doc: >-
+      A bishop on each colour of square. Two bishops on the same colour (after an
+      underpromotion) are not a pair; three bishops covering both colours are.
+    params: [{ name: side, type: side }]
+    returns: bool
+    body: >-
+      pieces(pos, side, 'b').exists(s, dark_square(s)) && pieces(pos, side, 'b').exists(s,
+      !dark_square(s))
+
+  rooks_on_open_files:
+    doc: >-
+      Rooks on a file with none of their own side's pawns, wherever on the file the pawn
+      would stand. Enemy pawns don't matter, so half-open files count (docs/concept.md:
+      "Rooks on open / half-open files").
+    params: [{ name: side, type: side }]
+    returns: int
+    body: >-
+      size(pieces(pos, side, 'r').filter(r,
+        !pieces(pos, side, 'p').exists(p, file(p) == file(r))))
+
+features:
+  - id: bishop_pair
+    doc: New. Not in the core today.
+    principle: bishop_pair
+    unit: 1
+    measure: "(has_bishop_pair(me) ? 1 : 0) - (has_bishop_pair(opp) ? 1 : 0)"
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+        note: both sides have the pair
+      - fen: "rn1qkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 1
+        note: black lost the c8 bishop
+      - fen: "rn1qkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: b
+        expect: -1
+      - fen: "4k3/8/8/8/8/4B3/8/2B1K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: "two dark-squared bishops (c1, e3), as after an underpromotion: not a pair"
+      - fen: "4k3/8/8/8/8/4B3/8/2B1KB2 w - - 0 1"
+        side: w
+        expect: 1
+        note: three bishops covering both colours
+      - fen: "4k3/8/8/8/8/4B3/8/2B1KB2 w - - 0 1"
+        side: b
+        expect: -1
+      - fen: "2b1kb2/8/8/8/8/8/8/2B1K3 b - - 0 1"
+        side: b
+        expect: 1
+        note: "c8 light, f8 dark; white has only c1"
+      - fen: "2b1k3/8/8/8/8/8/8/2B1K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: one bishop each
+      - fen: "4k3/8/8/8/8/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: bare kings
+      - fen: "4k3/8/8/8/8/8/8/4K3 w - -"
+        side: w
+        expect: 0
+        note: four-field FEN; the clocks are optional
+      - fen: "8/8/8 w - - 0 1"
+        side: w
+        expect: { error: invalid_fen }
+
+  - id: open_files
+    principle: open_files
+    unit: 1
+    measure: rooks_on_open_files(me) - rooks_on_open_files(opp)
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+      - fen: "4k3/8/8/8/8/8/P7/R3K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: rook behind its own pawn
+      - fen: "4k3/R7/8/8/8/8/P7/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: rook in front of its own pawn still shares the file
+      - fen: "4k3/p7/8/8/8/8/8/R3K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: half-open (only an enemy pawn) counts
+      - fen: "4k3/p7/8/8/8/8/8/R3K3 w - - 0 1"
+        side: b
+        expect: -1
+      - fen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+        side: w
+        expect: 1
+        note: fully open
+      - fen: "3rk3/3p4/8/8/8/8/3R4/3RK3 w - - 0 1"
+        side: w
+        expect: 2
+        note: doubled rooks both count; black's d8 rook is behind its d7 pawn
+      - fen: "3rk3/3p4/8/8/8/8/3R4/3RK3 w - - 0 1"
+        side: b
+        expect: -2
+      - fen: "4k2R/8/8/8/8/8/7P/R3K2R w - - 0 1"
+        side: w
+        expect: 1
+        note: "three rooks (one promoted): a1 counts, h1 and h8 share the h-file with h2"
+      - fen: "1r2k2r/R3ppbp/1Nb3p1/5q2/4p3/1P2B1P1/2P2P1P/3Q1RK1 b - - 4 24"
+        side: b
+        expect: 0
+        note: "reports/near-miss: a7 against b8"
+      - fen: "1r4k1/1p3pp1/1p2p2p/r7/1n1P3P/4P1P1/1P2KPB1/1R1R4 b - - 1 23"
+        side: b
+        expect: 1
+        note: "reports/near-miss: a5 only"
+      - fen: "1r4k1/1p3pp1/1p2p2p/r7/1n1P3P/4P1P1/1P2KPB1/1R1R4 b - - 1 23"
+        side: w
+        expect: -1
+      - fen: "1rr4k/np2qpp1/4p2p/2Pp4/bP1Nn3/1N2P2P/1Q3PP1/R2R1BK1 b - - 6 25"
+        side: w
+        expect: 1
+        note: "reports/near-miss: a1 and d1 against c8"
+      - fen: "4k3/8/8/8/8/8/8/R3K2RR w - - 0 1"
+        side: w
+        expect: { error: invalid_fen }
+        note: nine squares on the first rank
+      - fen: "4k3/8/8/8/8/8/8/R3K3 w"
+        side: w
+        expect: { error: invalid_fen }
+        note: two fields

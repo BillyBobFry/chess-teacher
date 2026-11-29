@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+(\\/[a-z0-9-]+)*$"
+    },
+    "version": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "primitives": {
+      "type": "string",
+      "const": "chess-teacher/primitives@1"
+    },
+    "doc": {
+      "type": "string"
+    },
+    "defs": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "doc": {
+            "type": "string"
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "int",
+                    "double",
+                    "bool",
+                    "string",
+                    "side",
+                    "square",
+                    "piece_type",
+                    "list<string>",
+                    "list<int>"
+                  ]
+                }
+              },
+              "required": ["name", "type"],
+              "additionalProperties": false
+            }
+          },
+          "returns": {
+            "type": "string",
+            "enum": [
+              "int",
+              "double",
+              "bool",
+              "string",
+              "side",
+              "square",
+              "piece_type",
+              "list<string>",
+              "list<int>"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["params", "returns", "body"],
+        "additionalProperties": false
+      }
+    },
+    "features": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "doc": {
+            "type": "string"
+          },
+          "principle": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "unit": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "measure": {
+            "type": "string",
+            "minLength": 1
+          },
+          "examples": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fen": {
+                  "type": "string"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": ["w", "b"]
+                },
+                "expect": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "enum": ["invalid_fen", "eval_error"]
+                        }
+                      },
+                      "required": ["error"],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": ["fen", "side", "expect"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "principle", "unit", "measure", "examples"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["pack", "version", "primitives", "features"],
+  "additionalProperties": false
+}

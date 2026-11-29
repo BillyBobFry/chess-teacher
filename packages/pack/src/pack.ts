@@ -1,0 +1,246 @@
+/**
+ * Loads a principle pack and evaluates its features (docs/spec/packs.md).
+ *
+ * Expressions are CEL. Defs become CEL functions, registered in the order they are written:
+ * a def's body is type-checked in an environment holding only the defs above it, so defs
+ * cannot recurse and every expression is checked before any position is seen.
+ */
+
+import { Environment, type ParseResult } from "@marcbachmann/cel-js";
+import { parse as parseYaml } from "yaml";
+import { z } from "zod";
+import {
+  Position,
+  fileOf,
+  isPieceType,
+  isSide,
+  isSquare,
+  rankOf,
+  type PieceType,
+  type Side,
+} from "./board.ts";
+import { PackError } from "./errors.ts";
+import { PackSchema, type DefType, type Example, type PackSource } from "./schema.ts";
+
+export interface Feature {
+  id: string;
+  principle: string;
+  unit: number;
+  examples: Example[];
+  /** The feature's value for `side` in the position: higher is better for `side`. */
+  measure(fen: string, side: Side): number;
+}
+
+export interface Pack {
+  source: PackSource;
+  features: Feature[];
+}
+
+/** Names the primitives take; a def may not reuse one. */
+export const PRIMITIVES = [
+  "piece_at",
+  "pieces",
+  "count",
+  "attackers",
+  "attacks",
+  "king",
+  "file",
+  "rank",
+  "fullmove",
+] as const;
+
+/** CEL's own functions and macros, which a def would shadow. */
+const CEL_BUILTINS = [
+  "size",
+  "int",
+  "uint",
+  "double",
+  "string",
+  "bool",
+  "bytes",
+  "dyn",
+  "type",
+  "has",
+  "all",
+  "exists",
+  "exists_one",
+  "map",
+  "filter",
+  "matches",
+  "contains",
+  "startsWith",
+  "endsWith",
+  "duration",
+  "timestamp",
+  "cel",
+];
+
+const CEL_TYPE: Record<DefType, string> = {
+  int: "int",
+  double: "double",
+  bool: "bool",
+  string: "string",
+  side: "string",
+  square: "string",
+  piece_type: "string",
+  "list<string>": "list<string>",
+  "list<int>": "list<int>",
+};
+
+const evalError = (message: string) => new PackError("eval_error", message);
+
+function asPosition(x: unknown): Position {
+  if (x instanceof Position) return x;
+  throw evalError("expected a position");
+}
+function asSide(x: unknown): Side {
+  if (isSide(x)) return x;
+  throw evalError(`not a side: ${JSON.stringify(x)}`);
+}
+function asSquare(x: unknown): string {
+  if (isSquare(x)) return x;
+  throw evalError(`not a square: ${JSON.stringify(x)}`);
+}
+function asPieceType(x: unknown): PieceType {
+  if (isPieceType(x)) return x;
+  throw evalError(`not a piece type: ${JSON.stringify(x)}`);
+}
+
+/** Checks a def's argument against the value set its declared type promises. */
+function checkArgument(type: DefType, value: unknown): unknown {
+  if (type === "side") return asSide(value);
+  if (type === "square") return asSquare(value);
+  if (type === "piece_type") return asPieceType(value);
+  return value;
+}
+
+function primitivesEnvironment(): Environment {
+  return (
+    new Environment()
+      // No fields: a pack sees a position only through the primitives.
+      .registerType("Position", { ctor: Position, fields: {} })
+      .registerVariable("pos", "Position")
+      .registerFunction("piece_at(Position, string): dyn", (pos: unknown, sq: unknown) => {
+        const p = asPosition(pos).pieceAt(asSquare(sq));
+        return p
+          ? new Map([
+              ["side", p.side],
+              ["type", p.type],
+            ])
+          : null;
+      })
+      .registerFunction(
+        "pieces(Position, string, string): list<string>",
+        (pos: unknown, side: unknown, t: unknown) => asPosition(pos).pieces(asSide(side), asPieceType(t)),
+      )
+      .registerFunction("count(Position, string, string): int", (pos: unknown, side: unknown, t: unknown) =>
+        BigInt(asPosition(pos).pieces(asSide(side), asPieceType(t)).length),
+      )
+      .registerFunction(
+        "attackers(Position, string, string): list<string>",
+        (pos: unknown, sq: unknown, side: unknown) => asPosition(pos).attackers(asSquare(sq), asSide(side)),
+      )
+      .registerFunction("attacks(Position, string): list<string>", (pos: unknown, sq: unknown) =>
+        asPosition(pos).attacks(asSquare(sq)),
+      )
+      .registerFunction("king(Position, string): dyn", (pos: unknown, side: unknown) =>
+        asPosition(pos).king(asSide(side)),
+      )
+      .registerFunction("file(string): int", (sq: unknown) => BigInt(fileOf(asSquare(sq))))
+      .registerFunction("rank(string): int", (sq: unknown) => BigInt(rankOf(asSquare(sq))))
+      .registerFunction("fullmove(Position): int", (pos: unknown) => BigInt(asPosition(pos).fullmove))
+  );
+}
+
+/** A PackError thrown inside a CEL function reaches us wrapped; find it again. */
+function unwrap(err: unknown): PackError {
+  for (let e: unknown = err; e instanceof Error; e = e.cause) if (e instanceof PackError) return e;
+  return evalError(err instanceof Error ? err.message : String(err));
+}
+
+function compile(
+  env: Environment,
+  where: string,
+  expression: string,
+  expected: readonly string[],
+): ParseResult {
+  const checked = env.check(expression);
+  if (!checked.valid) throw new PackError("invalid_pack", `${where}: ${checked.error?.message ?? "invalid"}`);
+  if (!checked.type || !expected.includes(checked.type)) {
+    throw new PackError(
+      "invalid_pack",
+      `${where}: has type ${checked.type}, expected ${expected.join(" or ")}`,
+    );
+  }
+  return env.parse(expression);
+}
+
+/** Parses, validates and type-checks a pack written in YAML. */
+export function loadPack(yaml: string): Pack {
+  let raw: unknown;
+  try {
+    raw = parseYaml(yaml);
+  } catch (err) {
+    throw new PackError("invalid_pack", `not YAML: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const parsed = PackSchema.safeParse(raw);
+  if (!parsed.success) throw new PackError("invalid_pack", z.prettifyError(parsed.error));
+  const source = parsed.data;
+
+  // Set only while a measure runs: defs read the position they were called in from here.
+  let current: Position | null = null;
+
+  let env = primitivesEnvironment();
+  for (const [name, def] of Object.entries(source.defs)) {
+    if ((PRIMITIVES as readonly string[]).includes(name) || CEL_BUILTINS.includes(name)) {
+      throw new PackError("invalid_pack", `def ${name}: shadows a primitive or a CEL built-in`);
+    }
+    const names = def.params.map((p) => p.name);
+    if (names.includes("pos") || new Set(names).size !== names.length) {
+      throw new PackError("invalid_pack", `def ${name}: parameters must be distinct and not "pos"`);
+    }
+    const bodyEnv = env.clone();
+    for (const p of def.params) bodyEnv.registerVariable(p.name, CEL_TYPE[p.type]);
+    const body = compile(bodyEnv, `def ${name}`, def.body, [CEL_TYPE[def.returns]]);
+    env = env.clone();
+    const signature = `${name}(${def.params.map((p) => CEL_TYPE[p.type]).join(", ")}): ${CEL_TYPE[def.returns]}`;
+    env.registerFunction(signature, (...args: unknown[]) => {
+      if (!current) throw evalError(`def ${name} called outside a measure`);
+      const context: Record<string, unknown> = { pos: current };
+      def.params.forEach((p, i) => (context[p.name] = checkArgument(p.type, args[i])));
+      return checkArgument(def.returns, body(context));
+    });
+  }
+
+  const measureEnv = env.clone().registerVariable("me", "string").registerVariable("opp", "string");
+  const ids = new Set<string>();
+  const features = source.features.map((f): Feature => {
+    if (ids.has(f.id)) throw new PackError("invalid_pack", `feature ${f.id} is defined twice`);
+    ids.add(f.id);
+    const measure = compile(measureEnv, `feature ${f.id}`, f.measure, ["int", "double"]);
+    return {
+      id: f.id,
+      principle: f.principle,
+      unit: f.unit,
+      examples: f.examples,
+      measure(fen, side) {
+        const pos = new Position(fen);
+        current = pos;
+        try {
+          const value: unknown = measure({ pos, me: side, opp: side === "w" ? "b" : "w" });
+          if (typeof value !== "bigint" && typeof value !== "number")
+            throw evalError(`${f.id} gave ${String(value)}`);
+          return Number(value);
+        } catch (err) {
+          throw unwrap(err);
+        } finally {
+          current = null;
+        }
+      },
+    };
+  });
+  return { source, features };
+}
+
+/** The pack format as JSON Schema, for tools that don't run this package. */
+export const packJsonSchema = (): unknown => z.toJSONSchema(PackSchema, { io: "input" });
