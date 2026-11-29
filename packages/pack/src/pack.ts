@@ -105,7 +105,8 @@ function asSquare(x: unknown): number {
   if (isSquareName(x)) return parseSquare(x);
   throw evalError(`not a square: ${JSON.stringify(x)}`);
 }
-const names = (squares: number[]): string[] => squares.map(squareName);
+/** Square lists go to a pack in board order, a1 … h8 (primitives.md). */
+const names = (squares: number[]): string[] => [...squares].sort((a, b) => a - b).map(squareName);
 function asPieceType(x: unknown): PieceType {
   if (isPieceType(x)) return x;
   throw evalError(`not a piece type: ${JSON.stringify(x)}`);

@@ -155,9 +155,13 @@ export class Position {
     return kings[0] ?? null;
   }
 
-  /** Squares attacked by the piece on `s`, ascending (empty if no piece). */
+  /**
+   * Squares attacked by the piece on `s` (empty if no piece), by ray: the spec's set, not in
+   * its board order, because the core's claims name the first target found (S5 in
+   * docs/spec/findings.md). The pack evaluator sorts them.
+   */
   attacks(s: number): number[] {
-    return attacksFrom(this.squares, s).sort((a, b) => a - b);
+    return attacksFrom(this.squares, s);
   }
 
   /** Squares of `color`'s pieces that attack `target`, ascending. */
@@ -167,8 +171,8 @@ export class Position {
 }
 
 /**
- * Squares attacked by the piece on `s` of a board, in ray order (empty if no piece). For code
- * that plays moves on its own copy of `Position.squares`; `Position.attacks` is the primitive.
+ * Squares attacked by the piece on `s` of a board, by ray (empty if no piece). For code that
+ * plays moves on its own copy of `Position.squares`, such as the core's capture search.
  */
 export function attacksFrom(squares: readonly (Piece | null)[], s: number): number[] {
   const p = squares[s];

@@ -25,6 +25,10 @@ describe("reading a FEN", () => {
     ["an unknown piece letter", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNX w KQkq - 0 1"],
     ["a side to move that isn't w or b", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR x KQkq - 0 1"],
     ["two fields", "4k3/8/8/8/8/8/8/R3K3 w"],
+    ["two spaces between fields", "4k3/8/8/8/8/8/8/R3K3  w - - 0 1"],
+    ["castling rights out of order", "r3k3/8/8/8/8/8/8/R3K3 w qK - 0 1"],
+    ["an en passant square off ranks 3 and 6", "4k3/8/8/8/8/8/8/R3K3 w - e4 0 1"],
+    ["a halfmove clock that isn't a number", "4k3/8/8/8/8/8/8/R3K3 w - - x 1"],
     ["a fullmove number that isn't one", "4k3/8/8/8/8/8/8/R3K3 w - - 0 x"],
     ["nothing", ""],
   ];

@@ -63,8 +63,9 @@ Done:
 - `packages/pack` loads and type-checks packs and evaluates them.
 - Three features are packs: `bishop_pair` (new), `open_files`, and the isolated-pawn part of
   `own_pawns`. The pack and the core agree on all of their examples and on 4,678 positions.
-- A golden test proves every primitive and every feature output of the core is unchanged by
-  moving it onto the shared board, on those 4,678 positions.
+- A golden test proves that moving the core onto the shared board changed nothing on those
+  4,678 positions: every primitive, exactly as the core gets it, and every feature output.
+  The rest of the core reads positions only through those primitives.
 
 Not done, or not known:
 
