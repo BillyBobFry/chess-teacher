@@ -5,8 +5,17 @@
  */
 
 import { Chess } from "chess.js";
-import { Position, VALUES, opposite, parseSquare, squareName, type Colour, type PieceType } from "./board.ts";
-import { material, settledBalance } from "./features.ts";
+import {
+  Position,
+  VALUES,
+  material,
+  opposite,
+  parseSquare,
+  settledBalance,
+  squareName,
+  type Colour,
+  type PieceType,
+} from "./board.ts";
 import { uciParts } from "./game.ts";
 
 /** A capture along an engine line. */

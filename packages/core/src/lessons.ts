@@ -1,12 +1,11 @@
 /** Mistake detection, lessons, and the checks that trigger them. */
 
-import { Position, neg, opposite, squareName, type Colour, type PieceType } from "./board.ts";
+import { Position, material, neg, opposite, squareName, type Colour, type PieceType } from "./board.ts";
 import { MATE_SCORE, type Candidate } from "./engine.ts";
 import {
   FEATURES,
   FEATURES_BY_NAME,
   hanging,
-  material,
   measureAll,
   type FeatureName,
   type Measurements,
