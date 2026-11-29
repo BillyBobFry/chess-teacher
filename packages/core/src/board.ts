@@ -140,7 +140,7 @@ export class Position {
 // --------------------------------------------------------------------------- attack maps
 
 /** Squares attacked by the piece on `s` of a board (empty if no piece). */
-export function attacksFrom(squares: readonly (Piece | null)[], s: number): number[] {
+function attacksFrom(squares: readonly (Piece | null)[], s: number): number[] {
   const p = squares[s];
   if (!p) return [];
   const f = fileOf(s);
@@ -192,7 +192,7 @@ export function attacksFrom(squares: readonly (Piece | null)[], s: number): numb
 }
 
 /** Squares of `color`'s pieces that attack `target` (ascending). */
-export function attackersOf(squares: readonly (Piece | null)[], color: Colour, target: number): number[] {
+function attackersOf(squares: readonly (Piece | null)[], color: Colour, target: number): number[] {
   const out: number[] = [];
   for (let s = 0; s < 64; s++) {
     const p = squares[s];

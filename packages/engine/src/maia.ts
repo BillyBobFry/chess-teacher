@@ -12,10 +12,10 @@
 import { Game, turnOf, type Candidate, type Engine } from "@chess-teacher/core";
 
 /** Positions the network sees: the current one and up to seven before it. */
-export const MAIA_HISTORY = 8;
+const MAIA_HISTORY = 8;
 const PLANES = 12;
 /** Input features per square: 12 piece planes for each position in the history. */
-export const MAIA_FEATURES = MAIA_HISTORY * PLANES;
+const MAIA_FEATURES = MAIA_HISTORY * PLANES;
 /** Output size: every from-to square pair, then 8 × 8 × 4 promotions. */
 export const MAIA_MOVES = 64 * 64 + 8 * 8 * 4;
 

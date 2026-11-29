@@ -165,7 +165,7 @@ export function judgeLine(
  * trade is the capture and the recapture, so each loss cancels the equal capture nearest it
  * in the line, not the first one: a pawn won early is still won after a pawn swap later.
  */
-export function netKey(captures: readonly LineCapture[], side: Colour): LineCapture | null {
+function netKey(captures: readonly LineCapture[], side: Colour): LineCapture | null {
   const won = captures.filter((c) => c.by === side);
   for (const lost of captures.filter((c) => c.by !== side)) {
     let best = -1;
@@ -393,7 +393,7 @@ function findMotifs(fens: string[], moves: ReturnType<Chess["move"]>[], o: LineO
 // --------------------------------------------------------------------------- move facts
 
 /** Position just before the capture at `index` of a line from `fen`. */
-export function positionBefore(fen: string, line: readonly string[], index: number): Position {
+function positionBefore(fen: string, line: readonly string[], index: number): Position {
   return new Position(walk(fen, line.slice(0, index)).fens.at(-1) ?? fen);
 }
 

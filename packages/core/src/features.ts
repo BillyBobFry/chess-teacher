@@ -118,7 +118,7 @@ export function undeveloped(pos: Position, color: Colour): number[] {
     .map(([s]) => s);
 }
 
-export function kingShield(pos: Position, color: Colour): number {
+function kingShield(pos: Position, color: Colour): number {
   const k = pos.king(color);
   if (k === null) return 0;
   const kf = fileOf(k);
@@ -137,7 +137,7 @@ export function kingShield(pos: Position, color: Colour): number {
   return count;
 }
 
-export function kingZoneAttacks(pos: Position, color: Colour): number {
+function kingZoneAttacks(pos: Position, color: Colour): number {
   const k = pos.king(color);
   if (k === null) return 0;
   const zone = [...pos.attacks(k), k];
@@ -157,7 +157,7 @@ export function mobility(pos: Position, color: Colour): number {
   return n;
 }
 
-export function centreControl(pos: Position, color: Colour): number {
+function centreControl(pos: Position, color: Colour): number {
   let score = 0;
   for (const s of CENTRE) {
     score += pos.attackers(color, s).length;
@@ -172,14 +172,14 @@ export function centreControl(pos: Position, color: Colour): number {
 const ahead = (color: Colour, rank: number, ofRank: number): boolean =>
   color === "w" ? rank > ofRank : rank < ofRank;
 
-export interface PawnStructure {
+interface PawnStructure {
   isolated: number[];
   doubled: number[];
   backward: number[];
   passed: number[];
 }
 
-export function pawnStructure(pos: Position, color: Colour): PawnStructure {
+function pawnStructure(pos: Position, color: Colour): PawnStructure {
   const own = pos.pieces("p", color);
   const opp = pos.pieces("p", opposite(color));
   const files = new Array<number>(8).fill(0);
@@ -210,12 +210,12 @@ export function pawnStructure(pos: Position, color: Colour): PawnStructure {
   return ps;
 }
 
-export function pawnWeaknessCount(ps: PawnStructure): number {
+function pawnWeaknessCount(ps: PawnStructure): number {
   const doubledFiles = new Set(ps.doubled.map(fileOf));
   return ps.isolated.length + (ps.doubled.length - doubledFiles.size) + ps.backward.length;
 }
 
-export function describePawns(ps: PawnStructure, side: "own" | "theirs"): Detail {
+function describePawns(ps: PawnStructure, side: "own" | "theirs"): Detail {
   return {
     kind: "pawns",
     side,
@@ -237,19 +237,19 @@ export function outposts(pos: Position, color: Colour): number[] {
   });
 }
 
-export function rooksOnOpenFiles(pos: Position, color: Colour): number[] {
+function rooksOnOpenFiles(pos: Position, color: Colour): number[] {
   const ownPawnFiles = new Set(pos.pieces("p", color).map(fileOf));
   return pos.pieces("r", color).filter((s) => !ownPawnFiles.has(fileOf(s)));
 }
 
-export function isEndgame(pos: Position): boolean {
+function isEndgame(pos: Position): boolean {
   if (pos.pieces("q", "w").length || pos.pieces("q", "b").length) return false;
   let pieces = 0;
   for (const p of pos.squares) if (p && p.type !== "p") pieces += VALUES[p.type];
   return pieces <= 26;
 }
 
-export const centreDistance = (s: number): number =>
+const centreDistance = (s: number): number =>
   Math.floor(Math.max(Math.abs(2 * fileOf(s) - 7), Math.abs(2 * rankOf(s) - 7)) / 2);
 
 // --------------------------------------------------------------------------- registry

@@ -12,7 +12,7 @@ import { Game } from "./game.ts";
 import type { FeatureLesson, LessonFeature } from "./lessons.ts";
 
 /** Which classical-evaluation terms correspond to each strategic feature. */
-export const FEATURE_TERMS: Partial<Record<LessonFeature, string[]>> = {
+const FEATURE_TERMS: Partial<Record<LessonFeature, string[]>> = {
   development: ["Mobility", "Knights", "Bishops"],
   king_safety: ["King safety"],
   centre: ["Space", "Mobility"],
@@ -35,7 +35,7 @@ const IGNORED_TERMS = new Set(["Material", "Imbalance", "Initiative", "Variant",
  * blend of middlegame and endgame scores. Stockfish's limits (3915 and 15258 in its
  * internal units) are about 15 and 59 in pawn units.
  */
-export function gamePhase(fen: string): number {
+function gamePhase(fen: string): number {
   let npm = 0;
   for (const p of new Position(fen).squares) if (p && p.type !== "p" && p.type !== "k") npm += VALUES[p.type];
   return Math.min(1, Math.max(0, (npm - 15) / (59 - 15)));
@@ -64,7 +64,7 @@ export interface VerdictOptions {
  * Tuned on 45 simulated strategic lessons judged by hand (reports/classical-check.md):
  * these rules keep most real strategic lessons and reject most rationalisations.
  */
-export const DEFAULT_VERDICT_OPTIONS: VerdictOptions = { minGain: 0.1, maxRank: 2, maxDominance: 3 };
+const DEFAULT_VERDICT_OPTIONS: VerdictOptions = { minGain: 0.1, maxRank: 2, maxDominance: 3 };
 
 export function classicalVerdict(
   feature: LessonFeature,
@@ -132,7 +132,7 @@ export function classicalVerdict(
 
 /** The end of a line, stepping back past positions where the side to move is in check
  * (the classical evaluation has no breakdown for those). */
-export function lineEndFen(fenBefore: string, line: readonly string[]): string {
+function lineEndFen(fenBefore: string, line: readonly string[]): string {
   const game = new Game(fenBefore);
   const fens = [game.fen];
   for (const m of line) {

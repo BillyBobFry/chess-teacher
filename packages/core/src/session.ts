@@ -167,7 +167,7 @@ function backTo(s: SessionState, moves: number): void {
 }
 
 /** The lesson the opponent is currently trying to demonstrate (the biggest pending one). */
-export function activeLesson(s: SessionState): Lesson | null {
+function activeLesson(s: SessionState): Lesson | null {
   let best: Lesson | null = null;
   for (const l of pending(s, CONSEQUENCE)) if (!best || lessonGap(l) > lessonGap(best)) best = l;
   return best;

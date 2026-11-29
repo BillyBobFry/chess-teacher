@@ -137,10 +137,14 @@ skill's `references/tiers.md`).
   `references/frozen-code.md`. Whether the core's `index.ts` should list its public API
   explicitly instead of `export *` is a separate question for William.
 - **Tier:** T0 (typecheck and lint)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-28)
 - **Needs:** none
 - **Evidence:** drift check 10 on origin/main 7f729e3, 2026-11-27 (54 names, rechecked by hand for
   the ones above).
+  Re-read on origin/main 899b47d, 2026-11-29: every name above still has no user outside its
+  file, except `ClaimFact`, which `packages/lesson-text/src/index.ts` imports (it did on 7f729e3
+  too) and which `DiagnosisFacts.claims` uses. 17 more are types in another export's
+  signature and stay exported. Shipped on `claude/gardener-arch-6-unused-exports`.
 
 ## ARCH-007: FEN fields read by hand where the core has `turnOf` and `fullmoveOf`
 
