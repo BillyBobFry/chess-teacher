@@ -1,6 +1,8 @@
 import { Game, cleanLine, fullmoveOf, type Lesson } from "@chess-teacher/core";
+import { moveText } from "@chess-teacher/lesson-text";
 import type { Color, Move, PieceSymbol } from "chess.js";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 
 /** Chess moves in running text, e.g. "Nd2", "11...Nh5", "12. Bc7", "exd4", "O-O", "e8=Q+". */
 const MOVE =
@@ -85,6 +87,26 @@ export const spokenNumberedMove = (move: Move): string =>
     moveNumber: fullmoveOf(move.before),
     move: spokenMove(move),
   });
+
+/** "12. Nf3", "12… Nf6": through the one move formatter (UX-106). */
+export const moveTitle = (move: Move): string =>
+  moveText({ moveNumber: fullmoveOf(move.before), colour: move.color, san: move.san }, getLocale());
+
+/** Plies of a line written out in running text; its popover steps through all of it. */
+const SHOWN_PLIES = 6;
+
+/**
+ * "1. Qh5+ Kg8 2. Qxf7#", up to `SHOWN_PLIES` and then "…": numbered where a line writes the
+ * number, through the one formatter. It wraps between moves, never inside one ("1." on one
+ * line, "Qh5+" on the next).
+ */
+export function shortLineText(moves: Move[]): string {
+  const text = moves
+    .slice(0, SHOWN_PLIES)
+    .map((mv, i) => (i === 0 || mv.color === "w" ? moveTitle(mv) : mv.san).replace(/\s/g, "\u00a0"))
+    .join(" ");
+  return moves.length > SHOWN_PLIES ? m.moves_line_more({ line: text }) : text;
+}
 
 /** A line of UCI moves played out from a position. */
 export function lineMoves(fen: string, line: string[]): Move[] {

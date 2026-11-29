@@ -2,13 +2,13 @@ import { MISSED_CHANCE, STANDARD_START, plyOf, type SessionState } from "@chess-
 import { useMemo } from "react";
 import type { Replay } from "../game/useReplay.ts";
 import { balanceHeight, balanceText } from "../lib/balance.ts";
-import { playableMoves } from "../lib/moves.ts";
+import { moveTitle, playableMoves, shortLineText } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Scrubber } from "../ui/Scrubber.tsx";
 import { orientationOf } from "./Board.tsx";
-import { LineButton, moveTitle, shortLineText } from "./MoveButton.tsx";
+import { LineButton } from "./MoveButton.tsx";
 
 /**
  * The engine's evaluation after every move of the line on the board, as a graph the replay can be

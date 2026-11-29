@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { moveTitle, shortLineText } from "../src/components/MoveButton.tsx";
-import { findMove, lineMoves, placeMoves, playableMoves, splitMoves } from "../src/lib/moves.ts";
+import {
+  findMove,
+  lineMoves,
+  moveTitle,
+  placeMoves,
+  playableMoves,
+  shortLineText,
+  splitMoves,
+} from "../src/lib/moves.ts";
 
 const moves = (text: string) =>
   splitMoves(text)
