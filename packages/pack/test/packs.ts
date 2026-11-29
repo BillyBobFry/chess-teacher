@@ -17,8 +17,9 @@ export const packs: { file: string; pack: Pack }[] = readdirSync(PACKS)
 const core = (name: FeatureName) => (fen: string, side: Colour) =>
   FEATURES_BY_NAME[name].measure(new Position(fen), side)[0] + 0;
 
-/** Every core feature but `material`, whose capture search no pack can express (findings.md). */
+/** Every core feature, and `isolated_pawns`, which is part of the core's `own_pawns`. */
 export const CORE: Record<string, (fen: string, side: Colour) => number> = {
+  material: core("material"),
   open_files: core("open_files"),
   own_pawns: core("own_pawns"),
   their_pawns: core("their_pawns"),
@@ -40,6 +41,8 @@ export const CORE: Record<string, (fen: string, side: Colour) => number> = {
  * Vectors where the core is known to disagree with the pack, by feature, side and FEN, with
  * the value the core gives. Each is written up in docs/spec/findings.md. The test pins the
  * core's value, so a change to the core shows up here and the finding can be revisited.
- * None is open: the core and the pack share one board since F1 and F2 were resolved.
+ * Only F4 is open: the core and the pack share one board since F1 and F2 were resolved.
  */
-export const KNOWN_FINDINGS: Record<string, { finding: string; core: number }> = {};
+export const KNOWN_FINDINGS: Record<string, { finding: string; core: number }> = {
+  "material w 8/8/4k3/8/8/8/8/K3K3 w - - 0 1": { finding: "F4", core: 0 },
+};

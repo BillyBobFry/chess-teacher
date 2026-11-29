@@ -21,6 +21,7 @@ import {
   opposite,
   rankOf,
   relRank,
+  settledBalance,
   square,
   squareName,
   type Colour,
@@ -64,6 +65,7 @@ export const PRIMITIVES = [
   "range",
   "max",
   "min",
+  "settled_balance",
 ] as const;
 
 /** CEL's own functions and macros, which a def would shadow. */
@@ -219,6 +221,14 @@ function primitivesEnvironment(): Environment {
       })
       .registerFunction("max(list<int>): int", (l: bigint[]) => extreme(l, true, "max"))
       .registerFunction("min(list<int>): int", (l: bigint[]) => extreme(l, false, "min"))
+      // primitives@3
+      .registerFunction("settled_balance(Position, string): int", (pos: unknown, side: unknown) => {
+        const p = asPosition(pos);
+        // The search takes the first king it finds; the spec makes two kings an error (F4).
+        p.king("w");
+        p.king("b");
+        return BigInt(settledBalance(p.fen, asSide(side)));
+      })
   );
 }
 

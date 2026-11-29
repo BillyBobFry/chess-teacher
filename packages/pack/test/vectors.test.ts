@@ -33,7 +33,7 @@ it.each(vectors)("$expr", ({ expr, fen = START, side = "w", error }) => {
     JSON.stringify({
       pack: "test/vector",
       version: 1,
-      primitives: "chess-teacher/primitives@2",
+      primitives: "chess-teacher/primitives@3",
       features: [
         {
           id: "vector",

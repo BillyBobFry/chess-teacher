@@ -8,7 +8,6 @@
 
 import {
   FILE_NAMES,
-  Position,
   VALUES,
   fileOf,
   neg,
@@ -19,6 +18,7 @@ import {
   squareName,
   type Colour,
   type PieceType,
+  type Position,
 } from "./board.ts";
 import type { PrincipleId } from "./principles.ts";
 import type { Detail, PieceOn } from "./text.ts";

@@ -1,0 +1,53 @@
+# Material, written against docs/spec/primitives.md only.
+# Format: docs/spec/packs.md. Expected values were worked out by hand from the definitions,
+# not recorded from any implementation.
+
+pack: chess-teacher/material
+version: 1
+primitives: chess-teacher/primitives@3
+
+features:
+  - id: material
+    principle: safety
+    unit: 1
+    doc: >-
+      The material balance in pawns once pending captures are resolved (`settled_balance`),
+      so a position in the middle of an exchange isn't read as a piece up. Its only fact is
+      the balance itself, which is the value.
+    measure: settled_balance(pos, me)
+    examples:
+      - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        side: w
+        expect: 0
+      - fen: "4k3/2p5/3n4/8/4N3/8/P7/4K3 w - - 0 1"
+        side: w
+        expect: 0
+        note: an equal trade, Nxd6+ cxd6
+      - fen: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+        side: b
+        expect: -5
+        note: white to move takes the hanging knight
+      - fen: "4k3/8/8/3n4/8/8/8/3RK3 b - - 0 1"
+        side: b
+        expect: -2
+        note: black to move keeps it, as far as captures go
+      - fen: "4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1"
+        side: w
+        expect: 7
+        note: the pawn is defended, so the queen doesn't take it
+      - fen: "1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1"
+        side: w
+        expect: 9
+        note: axb8=Q
+      - fen: "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1"
+        side: b
+        expect: -1
+        note: dxe6 en passant
+      - fen: "4k3/4r3/8/8/3p4/8/4N3/4K3 w - - 0 1"
+        side: w
+        expect: -3
+        note: the pinned knight can't take
+      - fen: "8/8/4k3/8/8/8/8/K3K3 w - - 0 1"
+        side: w
+        expect: { error: eval_error }
+        note: two white kings
