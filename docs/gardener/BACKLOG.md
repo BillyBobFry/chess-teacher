@@ -427,9 +427,14 @@ skill's `references/tiers.md`).
   `useGame` calls them. The contract keeps its schema (it doesn't depend on the core). Same
   results; the core gets unit tests of them.
 - **Tier:** T1 (web components are covered only by the smoke test)
-- **Status:** proposed
-- **Needs:** ARCH-020
+- **Status:** shipped (approved by William in session, 2026-11-29)
+- **Needs:** ARCH-020 (shipped)
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, in a read-only pass over `apps/web/src`.
+  Re-read on origin/main 91c692c, 2026-11-29: still true (`useGame.ts:151` to `:153`, `:297`
+  to `:333`, with "Show me the answer" at `:325`; `RevealSchema` now at
+  `packages/contract/src/index.ts:50`). Shipped on `claude/gardener-arch-19-find-cause-rules`
+  (PR not opened): `openReveal`, `guessCause` and `showCause` in
+  `packages/core/src/find-cause.ts`.
 
 ## ARCH-020: Smoke-test the reveal's rules and the replay's line facts
 
