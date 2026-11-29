@@ -12,6 +12,7 @@
   "outposts": ["key_square"],
   "open_files": ["rook_activity"],
   "king_activity": ["endgame_knowledge"],
+  "missed_mate": ["mate_threat"],
   "feature:mate": ["mate_threat"],
   "feature:material": ["family:material"]
 }
