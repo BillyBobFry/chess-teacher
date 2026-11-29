@@ -10,15 +10,18 @@ import { Environment, type ParseResult } from "@marcbachmann/cel-js";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import {
+  BoardError,
   Position,
   fileOf,
+  isColour,
   isPieceType,
-  isSide,
-  isSquare,
+  isSquareName,
+  parseSquare,
   rankOf,
+  squareName,
+  type Colour,
   type PieceType,
-  type Side,
-} from "./board.ts";
+} from "@chess-teacher/board";
 import { PackError } from "./errors.ts";
 import { PackSchema, type DefType, type Example, type PackSource } from "./schema.ts";
 
@@ -28,7 +31,7 @@ export interface Feature {
   unit: number;
   examples: Example[];
   /** The feature's value for `side` in the position: higher is better for `side`. */
-  measure(fen: string, side: Side): number;
+  measure(fen: string, side: Colour): number;
 }
 
 export interface Pack {
@@ -93,14 +96,16 @@ function asPosition(x: unknown): Position {
   if (x instanceof Position) return x;
   throw evalError("expected a position");
 }
-function asSide(x: unknown): Side {
-  if (isSide(x)) return x;
+function asSide(x: unknown): Colour {
+  if (isColour(x)) return x;
   throw evalError(`not a side: ${JSON.stringify(x)}`);
 }
-function asSquare(x: unknown): string {
-  if (isSquare(x)) return x;
+/** A square name from a pack, as the board's index. */
+function asSquare(x: unknown): number {
+  if (isSquareName(x)) return parseSquare(x);
   throw evalError(`not a square: ${JSON.stringify(x)}`);
 }
+const names = (squares: number[]): string[] => squares.map(squareName);
 function asPieceType(x: unknown): PieceType {
   if (isPieceType(x)) return x;
   throw evalError(`not a piece type: ${JSON.stringify(x)}`);
@@ -109,7 +114,7 @@ function asPieceType(x: unknown): PieceType {
 /** Checks a def's argument against the value set its declared type promises. */
 function checkArgument(type: DefType, value: unknown): unknown {
   if (type === "side") return asSide(value);
-  if (type === "square") return asSquare(value);
+  if (type === "square") return squareName(asSquare(value));
   if (type === "piece_type") return asPieceType(value);
   return value;
 }
@@ -124,37 +129,48 @@ function primitivesEnvironment(): Environment {
         const p = asPosition(pos).pieceAt(asSquare(sq));
         return p
           ? new Map([
-              ["side", p.side],
+              ["side", p.color],
               ["type", p.type],
             ])
           : null;
       })
       .registerFunction(
         "pieces(Position, string, string): list<string>",
-        (pos: unknown, side: unknown, t: unknown) => asPosition(pos).pieces(asSide(side), asPieceType(t)),
+        (pos: unknown, side: unknown, t: unknown) =>
+          names(asPosition(pos).pieces(asPieceType(t), asSide(side))),
       )
       .registerFunction("count(Position, string, string): int", (pos: unknown, side: unknown, t: unknown) =>
-        BigInt(asPosition(pos).pieces(asSide(side), asPieceType(t)).length),
+        BigInt(asPosition(pos).pieces(asPieceType(t), asSide(side)).length),
       )
       .registerFunction(
         "attackers(Position, string, string): list<string>",
-        (pos: unknown, sq: unknown, side: unknown) => asPosition(pos).attackers(asSquare(sq), asSide(side)),
+        (pos: unknown, sq: unknown, side: unknown) =>
+          names(asPosition(pos).attackers(asSide(side), asSquare(sq))),
       )
       .registerFunction("attacks(Position, string): list<string>", (pos: unknown, sq: unknown) =>
-        asPosition(pos).attacks(asSquare(sq)),
+        names(asPosition(pos).attacks(asSquare(sq))),
       )
-      .registerFunction("king(Position, string): dyn", (pos: unknown, side: unknown) =>
-        asPosition(pos).king(asSide(side)),
-      )
+      .registerFunction("king(Position, string): dyn", (pos: unknown, side: unknown) => {
+        const k = asPosition(pos).king(asSide(side));
+        return k === null ? null : squareName(k);
+      })
       .registerFunction("file(string): int", (sq: unknown) => BigInt(fileOf(asSquare(sq))))
       .registerFunction("rank(string): int", (sq: unknown) => BigInt(rankOf(asSquare(sq))))
-      .registerFunction("fullmove(Position): int", (pos: unknown) => BigInt(asPosition(pos).fullmove))
+      .registerFunction("fullmove(Position): int", (pos: unknown) => BigInt(asPosition(pos).fullmoveNumber))
   );
 }
 
-/** A PackError thrown inside a CEL function reaches us wrapped; find it again. */
+/**
+ * A PackError or BoardError thrown inside a CEL function reaches us wrapped; find it again.
+ * The board refuses a FEN that isn't one (invalid_fen) or a question an illegal position
+ * can't answer, such as which of two kings is the king (an evaluation error).
+ */
 function unwrap(err: unknown): PackError {
-  for (let e: unknown = err; e instanceof Error; e = e.cause) if (e instanceof PackError) return e;
+  for (let e: unknown = err; e instanceof Error; e = e.cause) {
+    if (e instanceof PackError) return e;
+    if (e instanceof BoardError)
+      return new PackError(e.code === "invalid_fen" ? "invalid_fen" : "eval_error", e.message);
+  }
   return evalError(err instanceof Error ? err.message : String(err));
 }
 
@@ -224,9 +240,9 @@ export function loadPack(yaml: string): Pack {
       unit: f.unit,
       examples: f.examples,
       measure(fen, side) {
-        const pos = new Position(fen);
-        current = pos;
         try {
+          const pos = new Position(fen);
+          current = pos;
           const value: unknown = measure({ pos, me: side, opp: side === "w" ? "b" : "w" });
           if (typeof value !== "bigint" && typeof value !== "number")
             throw evalError(`${f.id} gave ${String(value)}`);

@@ -41,7 +41,8 @@ export type SavedSessionState = Omit<
  * Bring a saved session up to the current version. Details are measured again from the
  * lesson's own positions, so they come out exactly as they would have been. A version 1
  * consequence's trigger can't always be rebuilt (the game may have been rewound past it),
- * so it keeps its saved text. Version 2 and earlier recorded no evaluations or resignations.
+ * so it keeps its saved text, and a lesson whose position can't be read keeps no details.
+ * Version 2 and earlier recorded no evaluations or resignations.
  * Version 3 and earlier kept no lines left behind: every lesson is on the one line there is.
  * Version 4 and earlier had only feature lessons, which didn't say so. Version 5 and earlier
  * kept no evaluations for lines left behind, and version 6 and earlier no mating lines.
@@ -96,11 +97,16 @@ function upgradedDetails(l: LessonV1): Pick<FeatureLesson, "baselineDetail" | "u
     };
   }
   const feature = FEATURES_BY_NAME[l.feature];
+  // Saves come from storage: a lesson whose position or line can't be read loses its
+  // details rather than failing the whole game (docs/spec/findings.md, F1).
   const measure = (moves: string[]): Detail => {
-    const [, detail]: Measurement = feature.measure(
-      new Position(new Game(l.fenBefore, moves).fen),
-      l.userColour,
-    );
+    let pos;
+    try {
+      pos = new Position(new Game(l.fenBefore, moves).fen);
+    } catch {
+      return { kind: "none" };
+    }
+    const [, detail]: Measurement = feature.measure(pos, l.userColour);
     return detail;
   };
   return { baselineDetail: measure([]), userDetail: measure(l.userLine), bestDetail: measure(l.bestLine) };

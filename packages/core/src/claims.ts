@@ -298,10 +298,13 @@ function findMotifs(fens: string[], moves: ReturnType<Chess["move"]>[], o: LineO
     );
 
   for (let i = 0; i <= horizon && i < moves.length; i++) {
+    // walk gives one FEN more than moves: the positions before and after move i.
     const m = moves[i];
-    if (!m || m.color !== o.side) continue;
-    const before = new Position(fens[i] ?? "");
-    const after = new Position(fens[i + 1] ?? "");
+    const fenBefore = fens[i];
+    const fenAfter = fens[i + 1];
+    if (!m || m.color !== o.side || fenBefore === undefined || fenAfter === undefined) continue;
+    const before = new Position(fenBefore);
+    const after = new Position(fenAfter);
     const to = parseSquare(m.to);
 
     // Fork: the moved piece attacks two targets, and one of them falls.

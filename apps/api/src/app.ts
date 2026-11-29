@@ -19,6 +19,7 @@ import {
   Game,
   diagnosisFacts,
   facts,
+  isGameFen,
   playedLine,
   upgradeSession,
   variationSan,
@@ -136,6 +137,9 @@ export function createApp(deps: AppDeps) {
     const ids = new Set([line, ...branches.map((b) => b.id)]);
     if (ids.size !== branches.length + 1 || branches.some((b) => b.id > line)) return "invalid_request";
     if (state.lessons.some((l) => l.line !== undefined && !ids.has(l.line))) return "invalid_request";
+    // The core measures these positions and would refuse one that isn't a position a game can be in.
+    const fens = [...state.lessons.map((l) => l.fenBefore), ...(state.analysis ? [state.analysis.fen] : [])];
+    if (!fens.every(isGameFen)) return "invalid_request";
     try {
       for (const moves of [state.moves, ...branches.map((b) => b.moves)]) new Game(state.startFen, moves);
       return null;

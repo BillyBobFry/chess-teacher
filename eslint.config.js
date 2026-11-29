@@ -30,9 +30,9 @@ export default tseslint.config(
     },
   },
   {
-    // The teaching core and the pack evaluator must run anywhere: browser, Node, React
-    // Native. No Node built-ins, no DOM, no I/O.
-    files: ["packages/core/src/**/*.ts", "packages/pack/src/**/*.ts"],
+    // The teaching core, the board it shares with the pack evaluator, and the evaluator must
+    // run anywhere: browser, Node, React Native. No Node built-ins, no DOM, no I/O.
+    files: ["packages/core/src/**/*.ts", "packages/board/src/**/*.ts", "packages/pack/src/**/*.ts"],
     languageOptions: { globals: {} },
     rules: {
       "no-restricted-imports": [
@@ -40,7 +40,7 @@ export default tseslint.config(
         {
           paths: nodeBuiltins.map((name) => ({
             name,
-            message: "packages/core and packages/pack must stay platform-independent.",
+            message: "packages/core, packages/board and packages/pack must stay platform-independent.",
           })),
         },
       ],
@@ -48,7 +48,7 @@ export default tseslint.config(
         "error",
         ...["window", "document", "process", "require", "Buffer", "fetch", "localStorage"].map((name) => ({
           name,
-          message: "packages/core and packages/pack must stay platform-independent.",
+          message: "packages/core, packages/board and packages/pack must stay platform-independent.",
         })),
       ],
     },

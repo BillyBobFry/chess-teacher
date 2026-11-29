@@ -2,8 +2,9 @@
 
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { FEATURES_BY_NAME, Position as CorePosition } from "@chess-teacher/core";
-import { loadPack, type Pack, type Side } from "../src/index.ts";
+import { FEATURES_BY_NAME, Position } from "@chess-teacher/core";
+import type { Colour } from "@chess-teacher/board";
+import { loadPack, type Pack } from "../src/index.ts";
 
 const PACKS = join(import.meta.dirname, "..", "..", "..", "packs");
 
@@ -13,10 +14,10 @@ export const packs: { file: string; pack: Pack }[] = readdirSync(PACKS)
   .map((file) => ({ file, pack: loadPack(readFileSync(join(PACKS, file), "utf8")) }));
 
 /** `+ 0` turns the core's −0 into 0, which `toBe` would otherwise tell apart. */
-export const CORE: Record<string, (fen: string, side: Side) => number> = {
-  open_files: (fen, side) => FEATURES_BY_NAME.open_files.measure(new CorePosition(fen), side)[0] + 0,
+export const CORE: Record<string, (fen: string, side: Colour) => number> = {
+  open_files: (fen, side) => FEATURES_BY_NAME.open_files.measure(new Position(fen), side)[0] + 0,
   isolated_pawns: (fen, side) => {
-    const [, detail] = FEATURES_BY_NAME.own_pawns.measure(new CorePosition(fen), side);
+    const [, detail] = FEATURES_BY_NAME.own_pawns.measure(new Position(fen), side);
     if (detail.kind !== "pawns") throw new Error(`own_pawns gave a ${detail.kind} detail`);
     return -detail.isolated.length + 0;
   },

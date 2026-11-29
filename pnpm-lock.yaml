@@ -179,6 +179,8 @@ importers:
         specifier: 8.3.8
         version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/board: {}
+
   packages/contract:
     dependencies:
       zod:
@@ -187,6 +189,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@chess-teacher/board':
+        specifier: workspace:*
+        version: link:../board
       chess.js:
         specifier: 1.4.0
         version: 1.4.0
@@ -209,6 +214,9 @@ importers:
 
   packages/pack:
     dependencies:
+      '@chess-teacher/board':
+        specifier: workspace:*
+        version: link:../board
       '@marcbachmann/cel-js':
         specifier: 8.0.0
         version: 8.0.0

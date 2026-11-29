@@ -7,8 +7,8 @@
  * the prototype. Claimable draws are a UI decision, not a teaching one.
  */
 
-import { Chess, type Move } from "chess.js";
-import { Position, type Colour } from "./board.ts";
+import { Chess, validateFen, type Move } from "chess.js";
+import { Position, hasInsufficientMaterial, type Colour } from "./board.ts";
 
 export const STANDARD_START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -73,7 +73,7 @@ export class Game {
   isGameOver(): boolean {
     if (this.chess.isCheckmate() || this.chess.isStalemate()) return true;
     const pos = new Position(this.fen);
-    if (pos.hasInsufficientMaterial("w") && pos.hasInsufficientMaterial("b")) return true;
+    if (hasInsufficientMaterial(pos, "w") && hasInsufficientMaterial(pos, "b")) return true;
     const halfmoves = Number(this.fen.split(" ")[4] ?? 0);
     if (halfmoves >= 150) return true;
     const current = this.keys[this.keys.length - 1];
@@ -88,6 +88,20 @@ export class Game {
   /** History of moves in UCI, for display or saving. */
   history(): string[] {
     return this.chess.history({ verbose: true }).map((m) => m.lan);
+  }
+}
+
+/**
+ * Whether a FEN is a position a game can be in: one the board reads (it refuses anything that
+ * isn't strictly a FEN) and chess.js accepts (one king a side, no pawns on the back rank...).
+ */
+export function isGameFen(fen: string): boolean {
+  if (!validateFen(fen).ok) return false;
+  try {
+    new Position(fen);
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@chess-teacher/board": "workspace:*",
     "chess.js": "1.4.0"
   }
 }
