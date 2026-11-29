@@ -1,12 +1,4 @@
-import {
-  lessonsOnLine,
-  mateLinesOfLine,
-  movesOfLine,
-  plyOf,
-  scoresOfLine,
-  type Lesson,
-  type SessionState,
-} from "@chess-teacher/core";
+import { lessonsOnLine, lineOf, plyOf, type Lesson, type SessionState } from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useCallback, useMemo, useState } from "react";
 import { lineMoves } from "../lib/moves.ts";
@@ -55,7 +47,8 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
   });
   const [open, setOpen] = useState<Key | null>(initialLesson);
 
-  const moves = useMemo(() => lineMoves(state.startFen, movesOfLine(state, view.line)), [state, view.line]);
+  const shown = useMemo(() => lineOf(state, view.line), [state, view.line]);
+  const moves = useMemo(() => lineMoves(state.startFen, shown.moves), [state.startFen, shown]);
   const lessons = useMemo(() => {
     const start = plyOf(state.startFen);
     return lessonsOnLine(state, view.line).map((lesson) => ({ lesson, at: lesson.ply - start }));
@@ -81,7 +74,7 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
 
   const backToGame = useCallback(() => {
     setView((v) => {
-      const own = movesOfLine(state, v.line);
+      const own = lineOf(state, v.line).moves;
       let shared = 0;
       while (shared < own.length && own[shared] === state.moves[shared]) shared++;
       return { line: state.line, step: Math.min(v.step, shared), stepped: false };
@@ -92,8 +85,8 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     line: view.line,
     step: Math.min(view.step, moves.length),
     moves,
-    scores: scoresOfLine(state, view.line),
-    mateLines: mateLinesOfLine(state, view.line),
+    scores: shown.scores,
+    mateLines: shown.mateLines,
     lessons,
     stepped: view.stepped,
     open,
