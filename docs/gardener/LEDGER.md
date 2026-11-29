@@ -439,3 +439,75 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   as ARCH-032. UX-101 still lists lesson squares among the board's marks: guidance, filed as
   ARCH-031.
 - **Bugs seen:** none.
+
+## 2026-11-29: survey
+
+- **Base:** origin/main 4419a85; branch `claude/gardener-survey-2026-11-29`; PR not opened
+  (committed locally only, as William asked: no push, no `gh`)
+- **Frozen list:** changed since ARCH-026's entry, by d519d76 and 4419a85 (the review's mating
+  line, and a missed forced mate taught as it happens):
+  - New frozen logic, not yet in `references/frozen-code.md` (filed as ARCH-037): `keepsMate`
+    (`packages/core/src/session.ts:265`), a second way the "fixed" check (`:293` to `:304`) ends
+    a missed chance; the `missedMate` exception to diagnosis's cutoffs and the kind it forces
+    (`packages/core/src/diagnose.ts:123` to `:129`, `:147` to `:158`); the `missed_mate` concept
+    in `CONCEPT_FAMILIES` (`concepts.ts:40`) and `rankConcepts` (`:174`). William made these
+    changes; the survey only records that the list doesn't name them.
+  - `balanceOf` now also decides `keepsMate` and which mating lines `recordScore` keeps
+    (`session.ts:155`); ARCH-013's evidence updated.
+  - `session.ts` anchors: `activeLesson` :190 (a function: the reference's `const` grep misses
+    it), `chanceStillOpen` :215, `startUserTurn` :232, `userMove` :275 (the "fixed" check :293 to
+    :304, superseding :306 to :321, `diagnose` and credit assignment :323 to :350),
+    `opponentMove` :355, `hasLanded` :374, `checkConsequences` :378, `sendWaitingToReview` :412.
+    `concepts.ts`: `MOTIF_CONCEPT` :65, `MOTIF_ORDER` :75, `rankConcepts` :140,
+    `chooseConcepts` :191. Every other frozen symbol is where the reference puts it.
+  - Not frozen, though new beside it: `recordScore`'s mating lines, `backTo`, `mateLinesOfLine`
+    and the version 7 upgrade. They decide what the review shows, not when a lesson fires.
+- **Skipped (open PRs):** no `gh` in this run, so open PRs were judged from branches.
+  `git branch -r --no-merged origin/main` lists 34 branches because `main` squash-merges; 19
+  have their tip's subject on `main` (PR #27's only because its last commit shares a subject
+  with the 2026-11-27 survey's; it is not merged). Those 15 date from 2026-11-23 to 2026-11-26, before
+  the 2026-11-27 survey, whose `gh pr list` found no open PRs, and `main` has since changed every
+  file they touch except `apps/web/src/components/Spotted.tsx`, which isn't on `main` (the old
+  "easy mode" branch). Treated as stale: no files skipped for them. The one open PR is #27
+  (`claude/gardener-survey-2026-11-28`, unmerged), which touches `docs/gardener/` only: no new
+  items repeat its ARCH-027 to ARCH-029, new ids start at ARCH-033, and both runs edit
+  `BACKLOG.md`, `GLOSSARY.md` and this ledger, so whichever merges second needs a rebase. On
+  its tip, PR #27's `BACKLOG.md` has lost the `## ARCH-025` heading (line 492 reads "three.: The
+  progress page offers no retry..."); the rebase should restore it.
+- **Did:** started at `packages/core/src/session.ts`, read in full with the diff since the last
+  gardener commit (424a5af..4419a85: d519d76, 4419a85 and their tests), and followed its imports
+  into `engine.ts`, `diagnose.ts`, `concepts.ts`, `game.ts`, the contract and lesson-text. Then
+  the concept pass: traced the missed mate (mistake kind, concept, lesson kind), the mating line
+  and the balance of power through core, lesson-text, contract, API, web and `tools/sim`, and
+  ran drift checks 1 to 14.
+  - Added ARCH-033 (bug, T1: the benchmark drops `missed_mate`), ARCH-034 (refactor, T0:
+    `playableMoves` rewrites `cleanLine`), ARCH-035 (refactor, T0: one lookup for a line's
+    per-move records), ARCH-036 (finding, FROZEN: a missed mate's line is written by the web,
+    other claims' by the core), ARCH-037 (guidance, FROZEN: the frozen list misses the
+    missed-mate rules), ARCH-038 (refactor, T1: move-text helpers in a component file).
+  - Updated the evidence of ARCH-002 (still true), ARCH-005 (line moved), ARCH-012 (the
+    missed-mate exception to document), ARCH-013 (`balanceOf` in `keepsMate`), ARCH-018 (lines
+    moved, version 7), ARCH-020 (the smoke test now checks the missed-mate headline), ARCH-021
+    (`missedMate` in `Reveal.tsx`, the raw claim read in `Explanation.tsx`) and ARCH-030 (the
+    new line buttons don't show it).
+  - Glossary: rows for mistake kind, concept, line of play, engine line, balance and score
+    updated; a new row for the mating line. The principle rows are left for PR #27, which
+    already rewrites them.
+- **Proven:** no source changes; `pnpm exec prettier --check .` passes; `git status` shows
+  changes under `docs/gardener/` only.
+- **Left deliberately:**
+  - "A winning forced mate" is tested three ways: `isMate(s) && s > 0` (`diagnose.ts:125`),
+    `balance.kind === "mate" && balance.winning` (`keepsMate`), and `balance.moves > 0` for
+    either side's mate (`recordScore`). The first two are inside frozen bodies, so a shared helper
+    would replace them with a "same" one written differently: not a refactor.
+  - The contract caps a mating line at 64 moves (`packages/contract/src/index.ts:12`) and the
+    core stores the engine's line uncut. At the depths the web app uses (10 or 12,
+    `apps/web/src/engine/engines.ts:44`) a principal variation stays far shorter, so not filed;
+    a deeper analysis setting would make a long line reject the whole save.
+  - The web's `SHOWN_PLIES` (6, `MoveButton.tsx:21`) matches the frozen `CLAIM_PLIES`
+    (`packages/core/src/explain.ts:175`) by value only; it goes with ARCH-036.
+  - `keepsMate` checks `lesson.source === "diagnosis"` even though only diagnosed lessons have a
+    `mistake`; it's how TypeScript narrows, and frozen anyway.
+  - Drift check 10's list is the one ARCH-006 left (types other exports' signatures use), plus
+    the contract's own schemas, which are its public API.
+- **Bugs seen:** ARCH-033; PR #27's lost heading, above (not a code bug, so not filed).

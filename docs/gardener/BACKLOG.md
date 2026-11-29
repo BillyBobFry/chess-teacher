@@ -270,7 +270,10 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** ARCH-014 (what D14 becomes)
 - **Evidence:** a read-only comparison of the docs with the code on origin/main 7f729e3,
-  2026-11-27; drift check 14.
+  2026-11-27; drift check 14. New on 4419a85, 2026-11-29: diagnosis now teaches a forced mate let
+  go however decided the game already is (`packages/core/src/diagnose.ts:123` to `:129`, the
+  `missedMate` exception to `decidedBelow`, `decidedAbove` and `minDrop`). No doc says how
+  diagnosis decides, so the rewrite should name this exception with the cutoffs.
 
 ## ARCH-013: The frozen list misses `balanceOf`, which diagnosis now calls
 
@@ -290,7 +293,11 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** none
 - **Evidence:** `git diff 0c2a6da origin/main -- packages/core/src/diagnose.ts` on 7f729e3,
-  2026-11-27, while re-deriving the frozen list.
+  2026-11-27, while re-deriving the frozen list. Wider on 4419a85, 2026-11-29: `balanceOf` now
+  also decides when a missed-mate lesson is fixed, in the frozen "fixed" check (`keepsMate`,
+  `packages/core/src/session.ts:265` to `:273`, called at `:299`), and which mating lines are
+  saved (`recordScore`, `session.ts:155`). Three frozen and display uses now ride on one
+  function; the frozen-list refresh is ARCH-037.
 
 ## ARCH-014: The classical check's wiring is still in place, unused by play
 
@@ -395,7 +402,9 @@ skill's `references/tiers.md`).
   recorded-game replay)
 - **Status:** proposed
 - **Needs:** none
-- **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12.
+- **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On 4419a85, 2026-11-29,
+  `session.ts` is 685 lines and the section is `:586` to `:685`; version 7 (`mateLines`) added
+  to `SavedSessionState` and `upgradeSession`, the growth the item expects.
 
 ## ARCH-019: The find-the-cause rules live in the web app's game hook
 
@@ -430,7 +439,9 @@ skill's `references/tiers.md`).
 - **Tier:** T1
 - **Status:** proposed
 - **Needs:** none
-- **Evidence:** read on origin/main 7f729e3, 2026-11-27.
+- **Evidence:** read on origin/main 7f729e3, 2026-11-27. On 4419a85, 2026-11-29, the smoke test
+  checks the missed-mate headline ("Your last move missed a forced checkmate.",
+  `apps/web/scripts/smoke.ts:613`); the missed-material headline is still unchecked.
 
 ## ARCH-021: Lesson and line facts worked out in web components
 
@@ -452,6 +463,10 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** ARCH-020
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, in a read-only pass over `apps/web/src`.
+  Grown on 4419a85, 2026-11-29: the reveal also works out "missed mate" itself
+  (`apps/web/src/components/Reveal.tsx:60`, beside "missed material" at `:58`), and
+  `Explanation.tsx:74` reads the lesson's raw `missed_win` claim for its full line, where every
+  other claim comes through `diagnosisFacts`.
 
 ## ARCH-022: Queries and mutations defined outside `api/queries.ts`
 
@@ -562,7 +577,10 @@ skill's `references/tiers.md`).
 - **Needs:** none
 - **Evidence:** smoke screenshot `4-reveal-explain.png`, light and dark, on
   `claude/gardener-arch-10-reveal-state` (type-only change on origin/main 4c373f8), 2026-11-28.
-  Numbered ARCH-030 because open PR #27 adds ARCH-027 to ARCH-029.
+  Numbered ARCH-030 because open PR #27 adds ARCH-027 to ARCH-029. On 4419a85, 2026-11-29, the
+  two new `LineButton`s (the missed mate's claim, `Explanation.tsx:88`, and the balance's mating
+  line, `BalanceGraph.tsx:87`) put the whole sentence inside the button, so they don't show it;
+  the claims that use `MoveText` still can.
 
 ## ARCH-031: UX-101 lists lesson squares, a board mark that no longer exists
 
@@ -594,3 +612,142 @@ skill's `references/tiers.md`).
 - **Evidence:** `git grep 'sq-lesson\|sq-marked'` on `claude/gardener-arch-26-board-marked`,
   2026-11-29, finds only `styles.css`; the class came from `Board.tsx`'s `lesson` mark. Left out
   of ARCH-026 because the item names `Board.tsx` and the catalogues only.
+
+## ARCH-033: The lesson benchmark drops the new `missed_mate` concept without a word
+
+- **Concept:** concept
+- **Kind:** bug
+- **Files:** `tools/sim/bench/concept-map.json:15`, `tools/sim/bench/vocabulary.json:145`,
+  `tools/sim/src/bench/score.ts:115` to `:127` (`mainConcept`), `:180`;
+  `tools/sim/src/bench/teacher-next.ts:162`; `packages/core/src/concepts.ts:40`, `:174`
+- **Why it matters:** 4419a85 made `missed_mate` the concept of every `misses_mate` lesson, where
+  it was `mate_threat`. The benchmark scores a teacher's concept by looking it up in the
+  vocabulary or `concept-map.json`, and `missed_mate` is in neither, so `mainConcept` skips it
+  and scores the next concept or none. The "concept" rate for missed-mate items now measures
+  something else, and nothing says so.
+- **Proposed move:** For William: map `missed_mate` in `concept-map.json` (to `mate_threat`, the
+  benchmark's nearest idea, or to `family:king`), or add it to the vocabulary. Either changes
+  benchmark numbers, so it is his call; `score.ts` could also warn on a concept it can't place.
+- **Tier:** T1 (`tools/sim/src` is typecheck only; its output is reports)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** on origin/main 4419a85, 2026-11-29: `grep missed_mate tools/sim/bench/*.json`
+  finds nothing; `teacher-next.ts:162` passes the dossier's `concept` through; `score.ts:120`
+  keeps an id only if the vocabulary or the map knows it.
+
+## ARCH-034: The web app's `playableMoves` rewrites the core's `cleanLine`
+
+- **Concept:** engine line
+- **Kind:** refactor
+- **Files:** `apps/web/src/lib/moves.ts:95` to `:108` (`playableMoves`), `:90` (`lineMoves`);
+  `packages/core/src/game.ts:119` (`cleanLine`)
+- **Why it matters:** Both play a UCI line out from a position and stop before the first move
+  that isn't legal. `AGENTS.md` asks for a search of `packages/core/src` before writing a
+  helper; the next change to how a stale engine line is trimmed reaches one of them.
+- **Proposed move:** `playableMoves` plays out what the core's `cleanLine` keeps
+  (`lineMoves(fen, cleanLine(fen, line, line.length))`), or its two callers do that. `cleanLine`
+  itself is untouched (detection calls it, `lessons.ts:248`). Same moves for every input.
+- **Tier:** T0 (`apps/web/test/moves.test.ts:112` pins `playableMoves`, including the stop at
+  an illegal move)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** both read on origin/main 4419a85, 2026-11-29, following d519d76. The frozen
+  `chanceStillOpen` (`packages/core/src/session.ts:221` to `:224`) writes the same loop inline:
+  leave it.
+
+## ARCH-035: A line of play's per-move records are looked up and copied field by field
+
+- **Concept:** line (of play)
+- **Kind:** refactor
+- **Files:** `packages/core/src/session.ts:551` to `:572` (`movesOfLine`, `scoresOfLine`,
+  `mateLinesOfLine`), `:165` to `:184` (`backTo`), `:603` to `:651` (`SavedSessionState`,
+  `upgradeSession`); `apps/web/src/game/useReplay.ts:58`, `:95`, `:96`
+- **Why it matters:** `moves`, `scores` and `mateLines` are parallel arrays on the session and on
+  each `Branch`. Version 7 added `mateLines` in eleven places in `session.ts` alone, and a third
+  copy of the same branch lookup (`mateLinesOfLine`). The next per-move record has to find them
+  all, and a missed `slice` in `backTo` leaves one array longer than the moves.
+- **Proposed move:** One `lineOf(s, line): Branch` that returns the current line or a branch with
+  all its records; `backTo` slices through one helper. `movesOfLine`, `scoresOfLine` and
+  `mateLinesOfLine` either become one-line reads of it or go (their web callers, `useReplay`
+  and `Review`, take the record). No saved shape changes: holding the current line as a
+  `Branch` in `SessionState` would, and is a separate T1 question for William.
+- **Tier:** T0 (`packages/core/test/core.test.ts:245` to `:281`, mating lines on the line and on
+  a branch, and the `upgradeSession` tests; `tools/sim/test/rewind.test.ts:55`,
+  `takeback.test.ts:132` pin branches with their scores). No frozen symbol is touched: `backTo`
+  and the lookups are outside the frozen list
+- **Status:** proposed
+- **Needs:** none; ship after ARCH-018 or before it, not in the same PR
+- **Evidence:** `git diff 424a5af 4419a85 -- packages/core/src/session.ts` (d519d76), read on
+  origin/main 4419a85, 2026-11-29.
+
+## ARCH-036: A missed mate's line is written by the web app, every other claim's by the core
+
+- **Concept:** engine line
+- **Kind:** finding
+- **Files:** `apps/web/src/components/Explanation.tsx:74` to `:91`;
+  `apps/web/src/components/MoveButton.tsx:21` to `:34` (`SHOWN_PLIES`, `shortLineText`);
+  `packages/core/src/explain.ts:175` to `:203` (`CLAIM_PLIES`, `claimFact`, frozen);
+  `packages/core/src/game.ts:105` (`variationSan`); `move_black` in `apps/web/messages/*.json:505`
+- **Why it matters:** "What the analysis found" lists a lesson's claims, each with a line the core
+  writes with `variationSan` ("12...Qd4", python-chess's style, not localised). For a missed
+  mate, the web app replaces that line with its own (`shortLineText`: the catalogue's move
+  numbers, "12… Qd4", non-breaking spaces, six plies then "…"). The same kind of line reads two
+  ways depending on the claim, and the coach is sent the core's version, so its text and the
+  claim beside it can disagree on how the line looks and how much of it is shown.
+- **Proposed move:** For William: which writer a lesson's lines use. If the catalogue's, the core
+  sends moves and the web writes every claim's line (a change to frozen `claimFact` output, and
+  to what the coach is sent); if the core's, the mate claim keeps `variationSan`'s line and only
+  the popover steps through the full mate. Either changes what a lesson shows, so not a
+  refactor.
+- **Tier:** FROZEN (`claimFact` decides the facts a lesson shows); the web side is T1
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main 4419a85, 2026-11-29, following 4419a85 and d519d76;
+  `claimText` (`packages/lesson-text/src/index.ts:548`) puts `c.line` into the sentence as
+  given.
+
+## ARCH-037: The frozen list misses the missed-mate rules and its anchors are stale
+
+- **Concept:** trigger
+- **Kind:** guidance
+- **Files:** `.claude/skills/architecture-gardener/references/frozen-code.md` (sections 1 and 3);
+  `packages/core/src/session.ts:265` (`keepsMate`), `:293` to `:304`;
+  `packages/core/src/diagnose.ts:123` to `:129`, `:147` to `:158`;
+  `packages/core/src/concepts.ts:40`, `:174`
+- **Why it matters:** 4419a85 added a way for a lesson to be fixed (`keepsMate`, inside the frozen
+  "fixed" check) and an exception to diagnosis's cutoffs (`missedMate`). Both decide when a
+  lesson fires or ends, so they are frozen by the list's own rule, but the list doesn't name them,
+  and its `session.ts` lines are now about 30 out (`activeLesson` :190, `startUserTurn` :232,
+  `userMove` :275, `opponentMove` :355, `checkConsequences` :378, `sendWaitingToReview` :412).
+  Its `const activeLesson` grep also misses the function it now is.
+- **Proposed move:** For William, in a guidance PR: add `keepsMate` to section 3 (triggers: it
+  ends a missed chance), the `missedMate` rule to `diagnose`'s row, and `missed_mate` to
+  `CONCEPT_FAMILIES`' note; refresh the line anchors, or drop them for symbol names only, since
+  they go stale with every change to `session.ts`. Settle ARCH-013 (`balanceOf`) in the same PR.
+- **Tier:** FROZEN
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** re-derived with `references/frozen-code.md` ("Re-derive") on origin/main
+  4419a85, 2026-11-29; the ledger entry lists every anchor.
+
+## ARCH-038: Move-text helpers live in a component file
+
+- **Concept:** move
+- **Kind:** refactor
+- **Files:** `apps/web/src/components/MoveButton.tsx:17` (`moveTitle`), `:21` to `:34`
+  (`SHOWN_PLIES`, `shortLineText`); imported by `BalanceGraph.tsx:11`, `Explanation.tsx:30`,
+  `Reveal.tsx:22`, `ReplayBoard.tsx:13`
+- **Why it matters:** Plain functions that turn moves into words sit in a component file, while
+  their siblings (`spokenMove`, `spokenNumberedMove`, `lineMoves`, `playableMoves`) live in
+  `apps/web/src/lib/moves.ts` with tests. `shortLineText` has no test of its own, and the next
+  person looking for "how a line is written" searches `lib/` and doesn't find it.
+- **Proposed move:** Move `moveTitle`, `SHOWN_PLIES` and `shortLineText`, unchanged, to
+  `lib/moves.ts`, with a test of `shortLineText` in `apps/web/test/moves.test.ts` (numbering,
+  the cut at six plies, no break inside a move); the four components import them from there.
+  Leave the result of ARCH-036 to decide whether `shortLineText` stays at all: if William
+  picks the core's writer, this item shrinks to `moveTitle`.
+- **Tier:** T1 (no test pins `shortLineText` today; the item brings its own unit test)
+- **Status:** proposed
+- **Needs:** ARCH-036 answered (not shipped)
+- **Evidence:** `git grep -n 'shortLineText\|moveTitle' apps/web` on origin/main 4419a85,
+  2026-11-29.
