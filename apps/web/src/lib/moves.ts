@@ -1,4 +1,4 @@
-import { Game, fullmoveOf, isLegal, type Lesson } from "@chess-teacher/core";
+import { Game, cleanLine, fullmoveOf, type Lesson } from "@chess-teacher/core";
 import type { Color, Move, PieceSymbol } from "chess.js";
 import { m } from "../paraglide/messages.js";
 
@@ -98,13 +98,7 @@ export function lineMoves(fen: string, line: string[]): Move[] {
  * (the engine's, as saved), where `lineMoves` would throw.
  */
 export function playableMoves(fen: string, line: string[]): Move[] {
-  const game = new Game(fen);
-  const out: Move[] = [];
-  for (const uci of line) {
-    if (!isLegal(game.chess, uci)) break;
-    out.push(game.push(uci));
-  }
-  return out;
+  return lineMoves(fen, cleanLine(fen, line, line.length));
 }
 
 /** A lesson's mistake and its better move, both from the position before them. */
