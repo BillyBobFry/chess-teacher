@@ -11,7 +11,7 @@ const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const pack = (measure: string, defs = "{}") => `
 pack: test/pack
 version: 1
-primitives: chess-teacher/primitives@3
+primitives: chess-teacher/primitives@4
 defs: ${defs}
 features:
   - id: f
@@ -93,5 +93,121 @@ describe("measuring", () => {
   it("refuses to pick a king when a side has two", () => {
     const fen = "4k3/8/8/8/8/8/8/K3K3 w - - 0 1";
     expect(errorOf(() => measure(pack("king(pos, me) == 'a1' ? 1 : 0"), fen))?.code).toBe("eval_error");
+  });
+});
+
+/** A pack with one rule, as JSON (which is YAML); `rule` overrides the fields of a good one. */
+const rulePack = (rule: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    pack: "test/rules",
+    version: 1,
+    primitives: "chess-teacher/primitives@4",
+    defs: {
+      queen_moves: {
+        params: [
+          { name: "pos", type: "position" },
+          { name: "side", type: "side" },
+        ],
+        returns: "int",
+        body: "count(pos, side, 'q')",
+      },
+      queens: { params: [{ name: "side", type: "side" }], returns: "int", body: "count(pos, side, 'q')" },
+    },
+    rules: [
+      {
+        id: "queen_out",
+        severity: "lesson",
+        engine: "ignored",
+        when: "move.piece == 'q' && queen_moves(before, me) == 1",
+        squares: "[move.to]",
+        text: { "en-GB": { title: "Queen out", text: "{move} moves the queen." } },
+        examples: [
+          { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires", squares: ["h5"] },
+          { moves: ["e2e4"], expect: "quiet" },
+        ],
+        ...rule,
+      },
+    ],
+  });
+
+describe("loading a rule", () => {
+  it("accepts a rule that calls a def taking a position", () => {
+    expect(loadPack(rulePack()).rules.map((r) => r.id)).toEqual(["queen_out"]);
+  });
+
+  it("rejects a rule that doesn't say whether the engine must agree: there is no default", () => {
+    const source = JSON.parse(rulePack());
+    delete source.rules[0].engine;
+    const yaml = JSON.stringify(source);
+    expect(errorOf(() => loadPack(yaml))?.code).toBe("invalid_pack");
+  });
+
+  it("rejects engine: required without the drop it needs, or without an example the engine vetoes", () => {
+    expect(errorOf(() => loadPack(rulePack({ engine: "required" })))?.code).toBe("invalid_pack");
+    const required = rulePack({
+      engine: "required",
+      min_drop: 50,
+      examples: [
+        { moves: ["e2e4", "e7e5", "d1h5"], eval: { before: 0, after: -60, best: "g1f3" }, expect: "fires" },
+        { moves: ["e2e4"], eval: { before: 0, after: 0, best: "e2e4" }, expect: "quiet" },
+      ],
+    });
+    expect(errorOf(() => loadPack(required))?.message).toMatch(/needs an example the engine vetoes/);
+  });
+
+  it("rejects a rule that reads eval without requiring engine_eval", () => {
+    expect(errorOf(() => loadPack(rulePack({ when: "eval.drop > 100" })))?.message).toMatch(
+      /rule queen_out when: Unknown variable: eval/,
+    );
+  });
+
+  it("rejects a rule that calls a def reading the measure's pos, which a rule doesn't have", () => {
+    expect(errorOf(() => loadPack(rulePack({ when: "queens(me) == 1" })))?.message).toMatch(
+      /rule queen_out when/,
+    );
+  });
+
+  it("rejects a rule without an example that fires and one that is quiet", () => {
+    const onlyFires = rulePack({ examples: [{ moves: ["e2e4", "e7e5", "d1h5"], expect: "fires" }] });
+    expect(errorOf(() => loadPack(onlyFires))?.code).toBe("invalid_pack");
+  });
+
+  it("rejects a rule one of whose examples is wrong, naming it", () => {
+    const wrong = rulePack({
+      examples: [
+        { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires", squares: ["h4"] },
+        { moves: ["e2e4"], expect: "quiet" },
+      ],
+    });
+    expect(errorOf(() => loadPack(wrong))?.message).toMatch(
+      /rule queen_out example 1 \(e2e4 e7e5 d1h5\): squares h5, not h4/,
+    );
+  });
+
+  it("rejects an example whose move isn't legal", () => {
+    const illegal = rulePack({
+      examples: [
+        { moves: ["e2e4", "e7e5", "d1h4"], expect: "fires" },
+        { moves: ["e2e4"], expect: "quiet" },
+      ],
+    });
+    expect(errorOf(() => loadPack(illegal))?.message).toMatch(/invalid_input: d1h4 is not legal/);
+  });
+
+  it("rejects text that names a fact the rule doesn't give, or uses an em dash", () => {
+    const unknown = rulePack({ text: { "en-GB": { title: "Queen", text: "Your {piece} moved." } } });
+    expect(errorOf(() => loadPack(unknown))?.message).toMatch(/\{piece\} is neither a fact nor \{move\}/);
+    const dash = rulePack({ text: { "en-GB": { title: "Queen", text: "Not yet — develop first." } } });
+    expect(errorOf(() => loadPack(dash))?.message).toMatch(/no em dashes/);
+  });
+
+  it("rejects text without the source locale", () => {
+    const usOnly = rulePack({ text: { "en-US": { title: "Queen", text: "Queen." } } });
+    expect(errorOf(() => loadPack(usOnly))?.code).toBe("invalid_pack");
+  });
+
+  it("rejects a parameter called pos unless it is a position", () => {
+    const defs = `\n  d: { params: [{ name: pos, type: int }], returns: int, body: "pos" }`;
+    expect(errorOf(() => loadPack(pack("d(1)", defs)))?.message).toMatch(/def d: parameters/);
   });
 });

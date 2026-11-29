@@ -1,23 +1,19 @@
 /**
- * Loads a principle pack and evaluates its features (docs/spec/packs.md).
+ * Loads a principle pack and evaluates its features (docs/spec/packs.md) and its rules
+ * (docs/spec/rules.md).
  *
  * Expressions are CEL. Defs become CEL functions, registered in the order they are written:
  * a def's body is type-checked in an environment holding only the defs above it, so defs
  * cannot recurse and every expression is checked before any position is seen.
  */
 
-import { Environment, type ParseResult } from "@marcbachmann/cel-js";
+import { Environment } from "@marcbachmann/cel-js";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import {
-  BoardError,
   Position,
   VALUES,
   fileOf,
-  isColour,
-  isPieceType,
-  isSquareName,
-  parseSquare,
   opposite,
   rankOf,
   relRank,
@@ -25,10 +21,24 @@ import {
   square,
   squareName,
   type Colour,
-  type PieceType,
 } from "@chess-teacher/board";
+import {
+  CEL_TYPE,
+  asCoordinate,
+  asPieceType,
+  asPosition,
+  asSide,
+  asSquare,
+  checkArgument,
+  compile,
+  evalError,
+  names,
+  unwrap,
+} from "./cel.ts";
 import { PackError } from "./errors.ts";
-import { PackSchema, type DefType, type Example, type PackSource } from "./schema.ts";
+import { EvalFact, MoveFact } from "./move.ts";
+import { compileRule, type Rule } from "./rule.ts";
+import { PackSchema, type Example, type PackSource } from "./schema.ts";
 
 export interface Feature {
   id: string;
@@ -42,6 +52,7 @@ export interface Feature {
 export interface Pack {
   source: PackSource;
   features: Feature[];
+  rules: Rule[];
 }
 
 /** Names the primitives take; a def may not reuse one. */
@@ -66,6 +77,7 @@ export const PRIMITIVES = [
   "max",
   "min",
   "settled_balance",
+  "castling",
 ] as const;
 
 /** CEL's own functions and macros, which a def would shadow. */
@@ -97,45 +109,6 @@ const CEL_BUILTINS = [
 const reserved = (name: string): boolean =>
   (PRIMITIVES as readonly string[]).includes(name) || CEL_BUILTINS.includes(name);
 
-const CEL_TYPE: Record<DefType, string> = {
-  int: "int",
-  double: "double",
-  bool: "bool",
-  string: "string",
-  side: "string",
-  square: "string",
-  piece_type: "string",
-  "list<string>": "list<string>",
-  "list<int>": "list<int>",
-};
-
-const evalError = (message: string) => new PackError("eval_error", message);
-
-function asPosition(x: unknown): Position {
-  if (x instanceof Position) return x;
-  throw evalError("expected a position");
-}
-function asSide(x: unknown): Colour {
-  if (isColour(x)) return x;
-  throw evalError(`not a side: ${JSON.stringify(x)}`);
-}
-/** A square name from a pack, as the board's index. */
-function asSquare(x: unknown): number {
-  if (isSquareName(x)) return parseSquare(x);
-  throw evalError(`not a square: ${JSON.stringify(x)}`);
-}
-/** Square lists go to a pack in board order, a1 … h8 (primitives.md). */
-const names = (squares: number[]): string[] => [...squares].sort((a, b) => a - b).map(squareName);
-function asPieceType(x: unknown): PieceType {
-  if (isPieceType(x)) return x;
-  throw evalError(`not a piece type: ${JSON.stringify(x)}`);
-}
-/** A file or rank from a pack (a CEL int), checked to be on the board. */
-function asCoordinate(x: unknown): number {
-  if (typeof x === "bigint" && x >= 0n && x <= 7n) return Number(x);
-  throw evalError(`not a file or rank (0 to 7): ${String(x)}`);
-}
-
 /** No list one `range` call builds is longer than the board (primitives.md). */
 const MAX_RANGE = 64n;
 const INT64_MIN = -(2n ** 63n);
@@ -153,20 +126,30 @@ function extreme(list: bigint[], larger: boolean, name: string): bigint {
   return rest.reduce((a, b) => ((larger ? b > a : b < a) ? b : a), first);
 }
 
-/** Checks a def's argument against the value set its declared type promises. */
-function checkArgument(type: DefType, value: unknown): unknown {
-  if (type === "side") return asSide(value);
-  if (type === "square") return squareName(asSquare(value));
-  if (type === "piece_type") return asPieceType(value);
-  return value;
-}
+/** The facts about a move that a rule reads (move.ts), as CEL types. */
+const MOVE_FIELDS = {
+  uci: "string",
+  san: "string",
+  side: "string",
+  from: "string",
+  to: "string",
+  piece: "string",
+  captured: "dyn",
+  promotion: "dyn",
+  castle: "bool",
+};
 
+/** The primitives, with no variables: defs and rules add the ones they see. */
 function primitivesEnvironment(): Environment {
   return (
     new Environment()
       // No fields: a pack sees a position only through the primitives.
       .registerType("Position", { ctor: Position, fields: {} })
-      .registerVariable("pos", "Position")
+      .registerType("Move", { ctor: MoveFact, fields: MOVE_FIELDS })
+      .registerType("Eval", {
+        ctor: EvalFact,
+        fields: { before: "int", after: "int", drop: "int", best: "Move" },
+      })
       .registerFunction("piece_at(Position, string): dyn", (pos: unknown, sq: unknown) => {
         const p = asPosition(pos).pieceAt(asSquare(sq));
         return p
@@ -229,38 +212,11 @@ function primitivesEnvironment(): Environment {
         p.king("b");
         return BigInt(settledBalance(p.fen, asSide(side)));
       })
+      // primitives@4
+      .registerFunction("castling(Position, string): list<string>", (pos: unknown, side: unknown) =>
+        asPosition(pos).castling(asSide(side)),
+      )
   );
-}
-
-/**
- * A PackError or BoardError thrown inside a CEL function reaches us wrapped; find it again.
- * The board refuses a FEN that isn't one (invalid_fen) or a question an illegal position
- * can't answer, such as which of two kings is the king (an evaluation error).
- */
-function unwrap(err: unknown): PackError {
-  for (let e: unknown = err; e instanceof Error; e = e.cause) {
-    if (e instanceof PackError) return e;
-    if (e instanceof BoardError)
-      return new PackError(e.code === "invalid_fen" ? "invalid_fen" : "eval_error", e.message);
-  }
-  return evalError(err instanceof Error ? err.message : String(err));
-}
-
-function compile(
-  env: Environment,
-  where: string,
-  expression: string,
-  expected: readonly string[],
-): ParseResult {
-  const checked = env.check(expression);
-  if (!checked.valid) throw new PackError("invalid_pack", `${where}: ${checked.error?.message ?? "invalid"}`);
-  if (!checked.type || !expected.includes(checked.type)) {
-    throw new PackError(
-      "invalid_pack",
-      `${where}: has type ${checked.type}, expected ${expected.join(" or ")}`,
-    );
-  }
-  return env.parse(expression);
 }
 
 /** Parses, validates and type-checks a pack written in YAML. */
@@ -278,32 +234,51 @@ export function loadPack(yaml: string): Pack {
   // Set only while a measure runs: defs read the position they were called in from here.
   let current: Position | null = null;
 
-  let env = primitivesEnvironment();
+  // Two environments, each with the defs above the one being read. `implicit` has the
+  // measure's `pos` and every def; `explicit` has no `pos`, and only the defs that don't read
+  // it (those taking a position, and those that need none), so rules can call them.
+  let implicit = primitivesEnvironment().registerVariable("pos", "Position");
+  let explicit = primitivesEnvironment();
   for (const [name, def] of Object.entries(source.defs)) {
     if (reserved(name)) {
       throw new PackError("invalid_pack", `def ${name}: shadows a primitive or a CEL built-in`);
     }
     const names = def.params.map((p) => p.name);
-    if (names.some((n) => n === "pos" || reserved(n)) || new Set(names).size !== names.length) {
+    const badName = def.params.some((p) => (p.name === "pos" && p.type !== "position") || reserved(p.name));
+    if (badName || new Set(names).size !== names.length) {
       throw new PackError(
         "invalid_pack",
-        `def ${name}: parameters must be distinct, and not "pos", a primitive or a CEL built-in`,
+        `def ${name}: parameters must be distinct, not a primitive or a CEL built-in, and only a position may be "pos"`,
       );
     }
-    const bodyEnv = env.clone();
-    for (const p of def.params) bodyEnv.registerVariable(p.name, CEL_TYPE[p.type]);
-    const body = compile(bodyEnv, `def ${name}`, def.body, [CEL_TYPE[def.returns]]);
-    env = env.clone();
+    const withParams = (env: Environment) => {
+      const e = env.clone();
+      for (const p of def.params) e.registerVariable(p.name, CEL_TYPE[p.type]);
+      return e;
+    };
+    const where = `def ${name}`;
+    const returns = [CEL_TYPE[def.returns]];
+    // A def that takes a position reads only that. One that doesn't reads the measure's
+    // `pos` if its body needs it, and then a rule can't call it: there is no `pos` there.
+    const takesPosition = def.params.some((p) => p.type === "position");
+    const free = !takesPosition && withParams(explicit).check(def.body).valid;
+    const readsPos = !takesPosition && !free;
+    const body = compile(withParams(readsPos ? implicit : explicit), where, def.body, returns);
     const signature = `${name}(${def.params.map((p) => CEL_TYPE[p.type]).join(", ")}): ${CEL_TYPE[def.returns]}`;
-    env.registerFunction(signature, (...args: unknown[]) => {
-      if (!current) throw evalError(`def ${name} called outside a measure`);
-      const context: Record<string, unknown> = { pos: current };
+    const run = (...args: unknown[]) => {
+      const context: Record<string, unknown> = {};
+      if (readsPos) {
+        if (!current) throw evalError(`def ${name} called outside a measure`);
+        context.pos = current;
+      }
       def.params.forEach((p, i) => (context[p.name] = checkArgument(p.type, args[i])));
       return checkArgument(def.returns, body(context));
-    });
+    };
+    implicit = implicit.clone().registerFunction(signature, run);
+    if (!readsPos) explicit = explicit.clone().registerFunction(signature, run);
   }
 
-  const measureEnv = env.clone().registerVariable("me", "string").registerVariable("opp", "string");
+  const measureEnv = implicit.clone().registerVariable("me", "string").registerVariable("opp", "string");
   const ids = new Set<string>();
   const features = source.features.map((f): Feature => {
     if (ids.has(f.id)) throw new PackError("invalid_pack", `feature ${f.id} is defined twice`);
@@ -330,7 +305,12 @@ export function loadPack(yaml: string): Pack {
       },
     };
   });
-  return { source, features };
+  const rules = source.rules.map((r) => {
+    if (ids.has(r.id)) throw new PackError("invalid_pack", `${r.id} is defined twice`);
+    ids.add(r.id);
+    return compileRule(explicit, r);
+  });
+  return { source, features, rules };
 }
 
 /** The pack format as JSON Schema, for tools that don't run this package. */

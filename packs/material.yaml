@@ -4,7 +4,34 @@
 
 pack: chess-teacher/material
 version: 1
-primitives: chess-teacher/primitives@3
+primitives: chess-teacher/primitives@4
+
+defs:
+  on_board:
+    doc: >-
+      `side`'s material minus the other side's as it stands, in pawns (`value`): no captures
+      are resolved, unlike `settled_balance`.
+    params: [{ name: pos, type: position }, { name: side, type: side }]
+    returns: int
+    body: >-
+      sum(['p', 'n', 'b', 'r', 'q'].map(t, value(t) * (count(pos, side, t) - count(pos,
+      opponent(side), t))))
+
+  hanging:
+    doc: >-
+      `side`'s pieces other than the king that the other side attacks and that are either
+      undefended or attacked by something cheaper (a king attacker counts as 100, since it
+      can only take an undefended piece). The core's `hanging` (features.ts), in board order.
+    params: [{ name: pos, type: position }, { name: side, type: side }]
+    returns: list<string>
+    body: >-
+      range(0, 64).map(i, square(i % 8, i / 8)).filter(s,
+        piece_at(pos, s) != null && piece_at(pos, s).side == side && piece_at(pos, s).type != 'k' &&
+        size(attackers(pos, s, opponent(side))) > 0 &&
+        (size(attackers(pos, s, side)) == 0 ||
+          min(attackers(pos, s, opponent(side)).map(a,
+            piece_at(pos, a).type == 'k' ? 100 : value(piece_at(pos, a).type))) <
+          value(piece_at(pos, s).type)))
 
 features:
   - id: material
@@ -51,3 +78,113 @@ features:
         side: w
         expect: { error: eval_error }
         note: two white kings
+
+rules:
+  - id: hanging_piece
+    doc: >-
+      After the move the opponent can win material by captures: the settled balance after
+      it (the opponent to move) is below the balance on the board before it. Measuring from
+      before the move is what keeps an even trade quiet (BxN, pxB ends where it began), and
+      a piece that was already attacked and is left where it is counts too. It points at
+      every piece of the mover's that is hanging after the move, which can be none when the
+      loss comes from a capture sequence rather than one loose piece.
+    severity: lesson
+    engine: required
+    min_drop: 100
+    when: settled_balance(after, me) < on_board(before, me)
+    squares: hanging(after, me)
+    facts:
+      lost: { type: int, value: "on_board(before, me) - settled_balance(after, me)" }
+    text:
+      en-GB:
+        title: Keep your pieces defended
+        text: >-
+          After {move}, your opponent can win {lost} points of material by capturing. Before
+          you move, check that every piece you leave attacked is defended enough.
+    examples:
+      - start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1"
+        moves: [g1f3]
+        eval: { before: 0, after: -250, best: g1e2 }
+        expect: fires
+        squares: [f3]
+        facts: { lost: 3 }
+        note: >-
+          the e4 pawn attacks f3. On the board before: +2; settled after: exf3 and -1, so 3
+          lost
+      - start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1"
+        moves: [g1f3]
+        eval: { before: 0, after: -40, best: g1e2 }
+        expect: vetoed
+        note: the engine thinks it costs only 40, as it might for a sacrifice that works
+      - start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1"
+        moves: [g1f3]
+        expect: skipped
+      - start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1"
+        moves: [g1e2]
+        eval: { before: 0, after: 0, best: g1e2 }
+        expect: quiet
+        note: nothing attacks e2
+      - start: "4k3/8/4p3/3n4/8/1B6/8/4K3 w - - 0 1"
+        moves: [b3d5]
+        eval: { before: 0, after: -150, best: b3d5 }
+        expect: quiet
+        note: >-
+          Bxd5 exd5 is an even trade: -1 on the board before, -1 settled after. The bishop
+          on d5 is hanging, but nothing is lost
+      - start: "4k3/8/8/8/4p3/5N2/8/4K3 w - - 0 1"
+        moves: [e1d2]
+        eval: { before: 0, after: -250, best: f3d4 }
+        expect: fires
+        squares: [f3]
+        facts: { lost: 3 }
+        note: the knight was already attacked; leaving it there loses it all the same
+
+  - id: missed_free_piece
+    doc: >-
+      The engine's best move took one of the opponent's pieces that was hanging (`hanging`)
+      and the move played took nothing on that square. A hanging piece always stands on its
+      square, so a best move landing there is a capture. It reads the engine's best move, so
+      it declares `engine_eval`; it also needs the engine to agree the move cost something.
+    severity: lesson
+    engine: required
+    min_drop: 100
+    requires: [engine_eval]
+    when: eval.best.to in hanging(before, opp) && move.to != eval.best.to
+    squares: "[eval.best.to]"
+    facts:
+      piece: { type: piece_type, value: eval.best.captured }
+    text:
+      en-GB:
+        title: Take what's free
+        text: >-
+          Before {move}, a piece of your opponent's was there for the taking. Each move,
+          look first at what you can capture safely.
+    examples:
+      - start: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+        moves: [e1e2]
+        eval: { before: 300, after: 0, best: d1d5 }
+        expect: fires
+        squares: [d5]
+        facts: { piece: n }
+      - start: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+        moves: [e1e2]
+        eval: { before: 300, after: 250, best: d1d5 }
+        expect: vetoed
+      - start: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+        moves: [e1e2]
+        expect: skipped
+      - start: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+        moves: [d1d5]
+        eval: { before: 300, after: 300, best: d1d5 }
+        expect: quiet
+        note: the move took it
+      - start: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+        moves: [e1e2]
+        eval: { before: 300, after: 0, best: d1d4 }
+        expect: quiet
+        note: the engine's best move isn't a capture
+      - start: "4k3/8/4p3/3n4/8/4N3/8/4K3 w - - 0 1"
+        moves: [e1e2]
+        eval: { before: 100, after: 0, best: e3d5 }
+        expect: quiet
+        note: the engine's best move takes a knight that isn't hanging (defended, and taken by a knight)

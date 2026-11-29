@@ -1,0 +1,169 @@
+/**
+ * A pack's rules (docs/spec/rules.md): each is checked against a move as it is played, and
+ * fires when the move breaks it. Its expressions see the positions before and after the
+ * move, the move, the moves before it, the mover (`me`) and the other side (`opp`), and the
+ * engine's verdict (`eval`) if the rule declares it needs one.
+ *
+ * A rule's examples run when the pack loads: a pack whose rule gets one of its own examples
+ * wrong is refused, which is what lets a rule from an untrusted author be checked at all.
+ */
+
+import type { Environment } from "@marcbachmann/cel-js";
+import { isSquareName } from "@chess-teacher/board";
+import { CEL_TYPE, checkArgument, compile, evalError, unwrap } from "./cel.ts";
+import { PackError } from "./errors.ts";
+import { STANDARD_START, moveFacts, type MoveFacts } from "./move.ts";
+import type { RuleExample, RuleOutcome, RuleSource } from "./schema.ts";
+
+export type FactValue = string | number | boolean;
+
+export type RuleResult =
+  | { outcome: "fires"; squares: string[]; facts: Record<string, FactValue> }
+  /** `when` was false. */
+  | { outcome: "quiet" }
+  /** `when` was true, but the engine didn't think the move cost enough (`engine: required`). */
+  | { outcome: "vetoed" }
+  /** The rule needs an engine verdict and the host gave none. */
+  | { outcome: "skipped" };
+
+export interface Rule {
+  id: string;
+  source: RuleSource;
+  /** Whether the rule needs the host's engine verdict, to gate on or to read. */
+  needsEngine: boolean;
+  evaluate(facts: MoveFacts): RuleResult;
+}
+
+/** `{name}` in a rule's text: a fact, or `move` (the move in SAN). */
+const PLACEHOLDER = /\{([^{}]*)\}/g;
+
+/** No em dashes and no emoji in user-facing text (docs/design/ux-principles.md, Copy). */
+const FORBIDDEN_IN_TEXT = /—|\p{Extended_Pictographic}/u;
+
+function checkText(rule: RuleSource): void {
+  for (const [locale, { title, text }] of Object.entries(rule.text)) {
+    for (const s of [title, text]) {
+      if (FORBIDDEN_IN_TEXT.test(s))
+        throw new PackError("invalid_pack", `rule ${rule.id} text ${locale}: no em dashes or emoji`);
+      for (const [, name = ""] of s.matchAll(PLACEHOLDER)) {
+        if (name !== "move" && !Object.hasOwn(rule.facts, name))
+          throw new PackError(
+            "invalid_pack",
+            `rule ${rule.id} text ${locale}: {${name}} is neither a fact nor {move}`,
+          );
+      }
+    }
+  }
+}
+
+/** A fact's value as the host gets it: CEL ints are bigints. */
+const plain = (v: unknown): FactValue => {
+  if (typeof v === "bigint") return Number(v);
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
+  throw evalError(`a fact must be a number, a string or a bool, not ${String(v)}`);
+};
+
+function squareList(v: unknown): string[] {
+  if (!Array.isArray(v)) throw evalError("squares must be a list");
+  const out: string[] = [];
+  for (const s of v) {
+    if (!isSquareName(s)) throw evalError(`not a square: ${JSON.stringify(s)}`);
+    if (!out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+/** Compiles a rule against `env` (the primitives and the defs a rule may call) and checks its examples. */
+export function compileRule(env: Environment, source: RuleSource): Rule {
+  const where = `rule ${source.id}`;
+  const needsEngine = source.engine === "required" || source.requires.includes("engine_eval");
+  const ruleEnv = env
+    .clone()
+    .registerVariable("before", "Position")
+    .registerVariable("after", "Position")
+    .registerVariable("move", "Move")
+    .registerVariable("history", "list<Move>")
+    .registerVariable("me", "string")
+    .registerVariable("opp", "string");
+  // `eval` exists only for a rule that says it reads it, so one that forgets is refused here.
+  if (source.requires.includes("engine_eval")) ruleEnv.registerVariable("eval", "Eval");
+
+  const when = compile(ruleEnv, `${where} when`, source.when, ["bool"]);
+  const squares = compile(ruleEnv, `${where} squares`, source.squares, ["list<string>", "list<dyn>"]);
+  const facts = Object.entries(source.facts).map(([name, f]) => ({
+    name,
+    type: f.type,
+    value: compile(ruleEnv, `${where} fact ${name}`, f.value, [CEL_TYPE[f.type], "dyn"]),
+  }));
+  checkText(source);
+
+  const rule: Rule = {
+    id: source.id,
+    source,
+    needsEngine,
+    evaluate(m) {
+      if (needsEngine && !m.eval) return { outcome: "skipped" };
+      const context = {
+        before: m.before,
+        after: m.after,
+        move: m.move,
+        history: m.history,
+        me: m.me,
+        opp: m.opp,
+        eval: m.eval,
+      };
+      try {
+        if (when(context) !== true) return { outcome: "quiet" };
+        if (source.engine === "required" && m.eval && m.eval.drop < BigInt(source.min_drop))
+          return { outcome: "vetoed" };
+        const named: Record<string, FactValue> = {};
+        for (const f of facts) named[f.name] = plain(checkArgument(f.type, f.value(context)));
+        return { outcome: "fires", squares: squareList(squares(context)), facts: named };
+      } catch (err) {
+        throw unwrap(err);
+      }
+    },
+  };
+  checkExamples(rule);
+  return rule;
+}
+
+/** What an example says the rule gives, and what it gave instead, or null when they agree. */
+export function exampleMismatch(rule: Rule, ex: RuleExample): string | null {
+  let result: RuleResult;
+  try {
+    result = rule.evaluate(
+      moveFacts({ start: ex.start ?? STANDARD_START, moves: ex.moves, eval: ex.eval ?? null }),
+    );
+  } catch (err) {
+    return err instanceof PackError ? `${err.code}: ${err.message}` : String(err);
+  }
+  if (result.outcome !== ex.expect) return `${result.outcome}, not ${ex.expect}`;
+  if (result.outcome !== "fires") return null;
+  if (ex.squares && JSON.stringify(ex.squares) !== JSON.stringify(result.squares))
+    return `squares ${result.squares.join(" ")}, not ${ex.squares.join(" ")}`;
+  if (ex.facts) {
+    const sorted = (o: Record<string, FactValue>) => JSON.stringify(Object.entries(o).sort());
+    if (sorted(ex.facts) !== sorted(result.facts))
+      return `facts ${JSON.stringify(result.facts)}, not ${JSON.stringify(ex.facts)}`;
+  }
+  return null;
+}
+
+/**
+ * Every rule shows both sides of its line: a move it fires on and one it doesn't, and, when
+ * the engine must agree, a move the engine let off. Then every example must hold.
+ */
+function checkExamples(rule: Rule): void {
+  const where = `rule ${rule.id}`;
+  const has = (outcome: RuleOutcome) => rule.source.examples.some((ex) => ex.expect === outcome);
+  if (!has("fires") || !has("quiet"))
+    throw new PackError("invalid_pack", `${where}: needs an example that fires and one that is quiet`);
+  if (rule.source.engine === "required" && !has("vetoed"))
+    throw new PackError("invalid_pack", `${where}: engine: required needs an example the engine vetoes`);
+  rule.source.examples.forEach((ex, i) => {
+    const wrong = exampleMismatch(rule, ex);
+    if (wrong)
+      throw new PackError("invalid_pack", `${where} example ${i + 1} (${ex.moves.join(" ")}): ${wrong}`);
+  });
+}

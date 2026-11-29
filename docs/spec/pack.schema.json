@@ -13,7 +13,7 @@
     },
     "primitives": {
       "type": "string",
-      "const": "chess-teacher/primitives@3"
+      "const": "chess-teacher/primitives@4"
     },
     "doc": {
       "type": "string"
@@ -43,6 +43,7 @@
                 "type": {
                   "type": "string",
                   "enum": [
+                    "position",
                     "int",
                     "double",
                     "bool",
@@ -83,7 +84,7 @@
       }
     },
     "features": {
-      "minItems": 1,
+      "default": [],
       "type": "array",
       "items": {
         "type": "object",
@@ -150,8 +151,319 @@
         "required": ["id", "principle", "unit", "measure", "examples"],
         "additionalProperties": false
       }
+    },
+    "rules": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "doc": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["lesson"]
+              },
+              "requires": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["engine_eval"]
+                }
+              },
+              "when": {
+                "type": "string",
+                "minLength": 1
+              },
+              "squares": {
+                "type": "string",
+                "minLength": 1
+              },
+              "facts": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["int", "double", "bool", "string", "side", "square", "piece_type"]
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["type", "value"],
+                  "additionalProperties": false
+                }
+              },
+              "text": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["title", "text"],
+                  "additionalProperties": false
+                }
+              },
+              "examples": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "type": "string"
+                    },
+                    "moves": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                      }
+                    },
+                    "eval": {
+                      "type": "object",
+                      "properties": {
+                        "before": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "after": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "best": {
+                          "type": "string",
+                          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                        }
+                      },
+                      "required": ["before", "after", "best"],
+                      "additionalProperties": false
+                    },
+                    "expect": {
+                      "type": "string",
+                      "enum": ["fires", "quiet", "vetoed", "skipped"]
+                    },
+                    "squares": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "facts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": ["string", "number", "boolean"]
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["moves", "expect"],
+                  "additionalProperties": false
+                }
+              },
+              "engine": {
+                "type": "string",
+                "const": "ignored"
+              }
+            },
+            "required": ["id", "severity", "when", "squares", "text", "examples", "engine"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "doc": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["lesson"]
+              },
+              "requires": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["engine_eval"]
+                }
+              },
+              "when": {
+                "type": "string",
+                "minLength": 1
+              },
+              "squares": {
+                "type": "string",
+                "minLength": 1
+              },
+              "facts": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["int", "double", "bool", "string", "side", "square", "piece_type"]
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["type", "value"],
+                  "additionalProperties": false
+                }
+              },
+              "text": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["title", "text"],
+                  "additionalProperties": false
+                }
+              },
+              "examples": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "type": "string"
+                    },
+                    "moves": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                      }
+                    },
+                    "eval": {
+                      "type": "object",
+                      "properties": {
+                        "before": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "after": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "best": {
+                          "type": "string",
+                          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                        }
+                      },
+                      "required": ["before", "after", "best"],
+                      "additionalProperties": false
+                    },
+                    "expect": {
+                      "type": "string",
+                      "enum": ["fires", "quiet", "vetoed", "skipped"]
+                    },
+                    "squares": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "facts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": ["string", "number", "boolean"]
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["moves", "expect"],
+                  "additionalProperties": false
+                }
+              },
+              "engine": {
+                "type": "string",
+                "const": "required"
+              },
+              "min_drop": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["id", "severity", "when", "squares", "text", "examples", "engine", "min_drop"],
+            "additionalProperties": false
+          }
+        ]
+      }
     }
   },
-  "required": ["pack", "version", "primitives", "features"],
+  "required": ["pack", "version", "primitives"],
   "additionalProperties": false
 }

@@ -1,7 +1,8 @@
-# Benchmark: packs against the core's features
+# Benchmark: packs against the core's features, and rules per move
 
 Is evaluating a feature from a pack fast enough to replace the core's TypeScript? Measured by
-`packages/pack/bench/features.ts` (`pnpm --filter @chess-teacher/pack bench`).
+`packages/pack/bench/features.ts` (`pnpm --filter @chess-teacher/pack bench`). What judging a
+move with rules costs is the last section, Rules.
 
 **What is timed.** The 4,678 positions of the conformance sweep (`findings.md`, Coverage),
 both sides of each, all eleven of the core's features, each as a pack and in the core. Each
@@ -88,3 +89,77 @@ core's features:
 
 Nothing here argues against packs on cost. Not measured: the browser, a phone, and the cost
 of loading and type-checking the packs (once per session).
+
+## Rules
+
+What judging one move with the packs' rules (`rules.md`) costs. Measured by
+`packages/pack/bench/rules.ts` (`pnpm --filter @chess-teacher/pack bench:rules`) on every
+move of the 40 seeded random games of the sweep (4,410 moves), with a made-up engine verdict
+so that no rule is skipped. Same machine as above, three runs; the figures are the middle
+run, ranges over the three.
+
+A move's cost has two parts: building its **facts** (replaying the game with chess.js to get
+`before`, `after`, `move` and `history`, and checking the moves are legal), then each
+**rule**, which reads two positions rather than the feature path's 17.
+
+| Per move                                                  |           ms |
+| :-------------------------------------------------------- | -----------: |
+| All six rules                                             | 0.31 to 0.34 |
+| Facts, the game replayed once for all its moves           | 0.29 to 0.33 |
+| Facts for move 20 alone (the game replayed up to it)      |   2.9 to 3.1 |
+| Facts for move 40 alone                                   |   5.5 to 6.2 |
+| Facts for move 80 alone                                   |  9.8 to 11.2 |
+| The feature path today, for comparison (lineValues, core) |          3.5 |
+
+By rule (ms per move; how often it fired on the random games, which blunder constantly, so
+the counts say nothing about real play):
+
+| Rule                   |     ms | Fires on       |
+| :--------------------- | -----: | :------------- |
+| `early_queen`          | 0.0004 | 13 of 4,410    |
+| `castling_delayed`     | 0.0004 | 53 of 4,410    |
+| `same_piece_twice`     | 0.0011 | 46 of 4,410    |
+| `bishop_pair_given_up` | 0.0050 | 9 of 4,410     |
+| `hanging_piece`        |   0.14 | 1,049 of 4,410 |
+| `missed_free_piece`    |   0.16 | 78 of 4,410    |
+
+**Per rule per move: 0.05 ms on average, from 0.0004 ms to 0.16 ms.** A rule that tests the
+move and a few squares costs a microsecond or less. The two that call the `hanging` def cost
+a hundred times more: it visits all 64 squares and asks `attackers` up to three times for
+each piece, unmemoised (as in the features above). Ten rules like those would be 1.5 ms a
+move; a hundred like the opening rules, 0.1 ms.
+
+**The facts cost more than the rules, and grow with the game.** `moveFacts`, which takes a
+game and judges its last move, replays the whole game every time, so its cost grows with the
+move number: 3 ms at move 20, 10 ms at move 80, nearly all chess.js (about 0.15 ms a move:
+it checks each move is legal and works out its SAN, with check and mate). Replayed once per game (`gameFacts`, which judges every move) it
+is 0.3 ms a move. The session already replays the game with chess.js on every move
+(`gameOf`), so the integration should hand the evaluator that replay rather than make a
+second: then a move costs about 0.3 ms of rules plus the facts' last step, against the
+feature path's 3.5 ms (7.4 to 8.5 with packs).
+
+**How often they would fire in real play.** `tools/sim/src/rule-rates.ts` replays the eight
+recorded games (320 player moves with the engine's verdict; `diagnose` taught 32 of them):
+
+| Rule                   | Fires | Vetoed by the engine | Fires where diagnose taught |
+| :--------------------- | ----: | -------------------: | --------------------------: |
+| `hanging_piece`        |    17 |                   31 |                           5 |
+| `missed_free_piece`    |     8 |                   20 |                           4 |
+| `early_queen`          |     2 |                    0 |                           0 |
+| `same_piece_twice`     |     5 |                    0 |                           0 |
+| `castling_delayed`     |     5 |                    0 |                           1 |
+| `bishop_pair_given_up` |     0 |                    1 |                           0 |
+
+The 12 `hanging_piece` fires diagnose didn't teach are all in positions already decided
+(findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
+them and their risk: with `engine: ignored`, nothing checks the move was actually bad.
+
+**Loading costs more than it did.** A pack's rules run their examples when it loads (41
+games across the six rules). Loading all five packs takes about 120 ms once warm and 220 to
+700 ms on the first loads of a process, almost all of it chess.js playing the examples'
+moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
+session, but on a phone it would be noticeable at start-up; built-in packs could be checked
+at build time instead and loaded without their examples, keeping the load-time check for
+packs from elsewhere.
+
+Not measured: the browser, a phone.
