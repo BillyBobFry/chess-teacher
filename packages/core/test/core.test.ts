@@ -16,6 +16,7 @@ import {
   opponentMove,
   plyOf,
   pyRound,
+  recordFoundCause,
   resign,
   lessonsOnLine,
   lineOf,
@@ -26,6 +27,7 @@ import {
   takeBack,
   upgradeSession,
   userMove,
+  userMovesAgo,
   variationSan,
   type Candidate,
   type Claim,
@@ -736,5 +738,22 @@ describe("a missed checkmate", () => {
     const r = await userMove(s, "d1d8", engines("b2b3"));
     expect(r.events).toContainEqual({ kind: "fixed", lessonId: 1 });
     expect(r.state.lessons[0]?.status).toBe("fixed");
+  });
+});
+
+describe("finding the cause", () => {
+  // 1. e4 e5 2. Nf3 Nc6: the player (White) has made two moves and the opponent replied to both.
+  const state = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5", "g1f3", "b8c6"] };
+
+  it("counts how many of the player's own moves ago a lesson's mistake was", () => {
+    expect(userMovesAgo(state, lesson(1, 0, 2))).toBe(1);
+    expect(userMovesAgo(state, lesson(1, 0, 0))).toBe(2);
+  });
+
+  it("records whether the player found the cause, leaving the state it was given alone", () => {
+    const s = { ...state, lessons: [lesson(1, 0, 2), lesson(2, 0, 0)] };
+    expect(recordFoundCause(s, 1, true).lessons.map((l) => l.foundCause)).toEqual([true, null]);
+    expect(recordFoundCause(s, 2, false).lessons.map((l) => l.foundCause)).toEqual([null, false]);
+    expect(s.lessons.map((l) => l.foundCause)).toEqual([null, null]);
   });
 });
