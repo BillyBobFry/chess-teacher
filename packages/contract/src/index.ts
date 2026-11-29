@@ -112,14 +112,21 @@ export type ExplanationStatus =
   | "rejected"
   | "error";
 
-/** A coach explanation in three parts (shown as a headline and two short paragraphs). */
-export interface ExplanationParts {
-  headline: string;
-  what_it_allowed: string;
-  why_better: string;
+/** Each part is shown as written, so whitespace alone doesn't count as one. */
+const explanationPart = z.string().refine((s) => s.trim() !== "");
+
+/**
+ * A coach explanation in three parts (shown as a headline and two short paragraphs). The API
+ * parses the LLM's output with it, and what it stored.
+ */
+export const ExplanationPartsSchema = z.object({
+  headline: explanationPart,
+  what_it_allowed: explanationPart,
+  why_better: explanationPart,
   /** The concept the coach chose for a diagnosed lesson (a core `ConceptId`). */
-  concept?: string;
-}
+  concept: z.string().optional(),
+});
+export type ExplanationParts = z.infer<typeof ExplanationPartsSchema>;
 
 export interface ExplanationResponse {
   status: ExplanationStatus;

@@ -335,3 +335,39 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 - **Left deliberately:** the focus pair above. The `" · "` that joins a game's facts stays in
   each component, as `Games` also needs the facts as a list for its `textValue`.
 - **Bugs seen:** none.
+
+## 2026-11-29: tend ARCH-003
+
+- **Base:** origin/main c8ca4c1; branch `claude/gardener-arch-3-explanation-parts`
+- **Frozen list:** unchanged from ARCH-024's entry, apart from `activeLesson`
+  (`packages/core/src/session.ts:170`), which is now a function, so the reference's
+  `const activeLesson` grep misses it; same place, same body. This item touches no frozen file.
+- **Skipped (open PRs):** PR #27 (survey 2026-11-28) touches `docs/gardener/` only; it adds
+  nothing to ARCH-003, so this item does not need it. Its other edits to `BACKLOG.md` and
+  `LEDGER.md` may need a rebase, whichever merges second.
+- **Did:** William approved ARCH-003 in session. `ExplanationPartsSchema` (Zod) in
+  `packages/contract` replaces the two `ExplanationParts` interfaces; the type is inferred from
+  it. `parseParts` in `apps/api/src/explain.ts` parses with `safeParse` instead of checking the
+  JSON by hand behind an `as` cast, with the same rules: three strings that aren't blank once
+  trimmed (kept as written, not trimmed), and `concept` absent or a string. Non-test lines: 18
+  added and 20 removed, no moves. No prompt text or JSON Schema sent to the model changed.
+- **Proven:** `pnpm check` passes on origin/main and on the branch (159 passed, 1 skipped both
+  times: `packages/engine/test/node.test.ts`, which needs a native Stockfish).
+  `pnpm exec prettier --check .` passes. A throwaway script ran the old and the new
+  `parseParts` on 21 inputs (empty, not JSON, `null`, arrays, a bare string, blank and
+  whitespace-only parts, a missing part, a non-string part, `concept` null, a number, before
+  or after the parts, an extra key): both accept and reject the same inputs and return the same
+  values. Two differences, neither visible to a player: unknown keys are now dropped (both
+  structured-output schemas set `additionalProperties: false`, so the model can't send any),
+  and the stored JSON lists `concept` after the three parts. Recordings untouched
+  (`git diff --name-only` over `tools/sim/fixtures`, `tools/sim/games` and
+  `packages/engine/test/fixtures` prints nothing).
+- **Left deliberately:** `PARTS_SCHEMA` and `DIAGNOSIS_SCHEMA`, the JSON Schemas sent to the
+  model, are still written by hand beside the Zod schema; generating them with
+  `z.toJSONSchema` would change the request, which the "asks the API for the three-part
+  structure" test only partly pins. The `as unknown as LlmClient` cast in `createLlmClient`,
+  as the survey left it. Parsing rules (blank parts, a non-string `concept`) have no test of
+  their own in `api.test.ts`.
+- **Bugs seen:** none. The local corepack cache held an empty pnpm 10.28.0 install, so `pnpm`
+  failed to start; it was moved aside to `/tmp` and corepack fetched it again. Not a repo
+  issue.
