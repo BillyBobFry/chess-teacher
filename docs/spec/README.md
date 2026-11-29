@@ -72,8 +72,8 @@ Done:
   `development`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core agree on all 92
   hand-worked examples they share and on 4,678 positions, both sides (`findings.md`).
 - The eleventh, `material`, is a capture search and can't be a pack (C1): it is tier 3.
-- Packs evaluate at about 3× the cost of the core's TypeScript: 7.6 ms instead of 3.5 ms of
-  feature work per move. Fast enough on a desktop; on a slow phone it would need memoising or
+- Packs evaluate the ten features at 2.9× the cost of the core's TypeScript. Per move, with
+  the core's `material` in both, that is 7.6 ms of feature work instead of 3.5 ms (2.2×). Fast enough on a desktop; on a slow phone it would need memoising or
   a worker first (`benchmark.md`).
 - A golden test proves that moving the core onto the shared board changed nothing on those
   4,678 positions: every primitive, exactly as the core gets it, and every feature output.

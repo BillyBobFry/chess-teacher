@@ -3,7 +3,7 @@
  * (docs/spec/benchmark.md). Run: `pnpm --filter @chess-teacher/pack bench`.
  *
  * Both sides of every position, every feature that exists in both (all but `material`, which
- * no pack can express). The core parses a FEN once per position; a pack feature parses it
+ * no pack can express). The core parses a FEN once per side; a pack feature parses it
  * once per feature, since that is what `Feature.measure(fen, side)` offers, so the parse is
  * timed on its own too.
  */
