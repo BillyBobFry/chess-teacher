@@ -554,3 +554,16 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   the current line as a `Branch` in `SessionState` (a saved-shape change, T1) is not done.
   The frozen `chanceStillOpen` keeps its own legal-prefix loop (ARCH-034's evidence).
 - **Bugs seen:** none.
+
+## 2026-11-29: decision ARCH-036
+
+- **Base:** origin/main 03a2d00; branch `claude/gardener-close-arch-36`; PR not opened
+- **Frozen list:** unchanged
+- **Skipped (open PRs):** none
+- **Did:** ARCH-036 rejected as by design, William's decision in session: the web's
+  `shortLineText` follows UX-106 and the core's `variationSan` stays plain for the coach; the
+  two writers side by side are accepted. ARCH-038 no longer needs ARCH-036 and keeps
+  `shortLineText` in its move; still proposed. Docs only.
+- **Proven:** `pnpm exec prettier --check .` passes.
+- **Left deliberately:** no ADR: the decision keeps the code as it is and the backlog records it.
+- **Bugs seen:** none.
