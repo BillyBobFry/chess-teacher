@@ -5,16 +5,16 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { PackError } from "../src/index.ts";
 import { CORE, KNOWN_FINDINGS, packs } from "./packs.ts";
 import { POSITION_SETS } from "./positions.ts";
 
-function packError(run: () => unknown): string | null {
+/** The code of the error `run` throws: the pack's PackError and the board's BoardError have one. */
+function errorCode(run: () => unknown): string | null {
   try {
     run();
     return null;
   } catch (err) {
-    if (err instanceof PackError) return err.code;
+    if (err instanceof Error && "code" in err && typeof err.code === "string") return err.code;
     throw err;
   }
 }
@@ -27,7 +27,7 @@ for (const { file, pack } of packs) {
           const label = `${ex.side} ${ex.fen}`;
           it(`pack gives the expected value: ${label}`, () => {
             if (typeof ex.expect === "number") expect(feature.measure(ex.fen, ex.side)).toBe(ex.expect);
-            else expect(packError(() => feature.measure(ex.fen, ex.side))).toBe(ex.expect.error);
+            else expect(errorCode(() => feature.measure(ex.fen, ex.side))).toBe(ex.expect.error);
           });
 
           const core = CORE[feature.id];
@@ -39,8 +39,8 @@ for (const { file, pack } of packs) {
             });
           } else {
             it(`core agrees: ${label}`, () => {
-              if (typeof ex.expect !== "number") expect.fail(`core has no error for ${ex.expect.error}`);
-              expect(core(ex.fen, ex.side)).toBe(ex.expect);
+              if (typeof ex.expect === "number") expect(core(ex.fen, ex.side)).toBe(ex.expect);
+              else expect(errorCode(() => core(ex.fen, ex.side))).toBe(ex.expect.error);
             });
           }
         }

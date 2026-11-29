@@ -26,10 +26,6 @@ export const CORE: Record<string, (fen: string, side: Side) => number> = {
  * Vectors where the core is known to disagree with the pack, by feature, side and FEN, with
  * the value the core gives. Each is written up in docs/spec/findings.md. The test pins the
  * core's value, so a change to the core shows up here and the finding can be revisited.
+ * None is open: the core and the pack share one board since F1 and F2 were resolved.
  */
-export const KNOWN_FINDINGS: Record<string, { finding: string; core: number }> = {
-  "open_files w 4k3/8/8/8/8/8/8/R3K2RR w - - 0 1": { finding: "F1", core: 3 },
-  "open_files w 4k3/8/8/8/8/8/8/R3K3 w": { finding: "F1", core: 1 },
-  "isolated_pawns w rnbqkbnr/pppppppp/9/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": { finding: "F1", core: 0 },
-  "isolated_pawns w rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR x KQkq - 0 1": { finding: "F1", core: 0 },
-};
+export const KNOWN_FINDINGS: Record<string, { finding: string; core: number }> = {};

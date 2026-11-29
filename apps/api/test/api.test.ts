@@ -267,6 +267,61 @@ describe("games", () => {
     expect((await post({ ...base, lessons: [lesson] })).status).toBe(400);
   });
 
+  it("rejects a game whose lesson or analysed position isn't a FEN", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("fen@example.com");
+    const post = (state: object) =>
+      call("/api/games", { method: "POST", cookie, json: newGameBody(state as SessionState) });
+    // Nine squares on the first rank, then two kings: positions no game can be in.
+    for (const fen of ["4k3/8/8/8/8/8/8/R3K2RR w - - 0 1", "4k3/8/8/8/8/8/8/K3K3 w - - 0 1"]) {
+      const lessons = [{ ...recorded.lessons[0], fenBefore: fen }];
+      expect(await (await post({ ...recorded, lessons })).json()).toEqual({ error: "invalid_request" });
+      const analysis = { fen, candidates: [] };
+      expect(await (await post({ ...newSession({ userColour: "w" }), analysis })).json()).toEqual({
+        error: "invalid_request",
+      });
+    }
+  });
+
+  it("still reads a stored game whose lesson position can't be read", async () => {
+    const { server, call, signUp } = await setup();
+    const cookie = await signUp("old@example.com");
+    // Saved before the server checked positions: a version 1 lesson with nine squares on a rank.
+    const { trigger, ...lesson } = featureLesson();
+    const v1 = {
+      ...newSession({ userColour: "w" }),
+      moves: ["e2e4", "e7e5", "f1a6", "b8a6"],
+      version: 1,
+      lessons: [
+        {
+          ...lesson,
+          source: undefined,
+          baselineDetail: "material balance +0",
+          userDetail: "material balance -3",
+          bestDetail: "material balance +0",
+          triggerText: trigger ? "You've lost a bishop." : "",
+        },
+      ],
+    };
+    const game = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(v1 as never) })
+    ).json();
+    const { games } = await import("../src/db/schema.ts");
+    const bad = { ...v1, lessons: [{ ...v1.lessons[0], fenBefore: "4k3/8/8/8/8/8/8/R3K2RR w - - 0 1" }] };
+    await server.db.update(games).set({ state: bad });
+
+    const url = `/api/games/${game.id}/lessons/${lesson.id}/explanation`;
+    expect((await call(url, { cookie })).status).toBe(200);
+    expect(await (await call(url, { method: "POST", cookie, json: EN_GB })).json()).toEqual({
+      error: "malformed_lesson",
+    });
+    for (const path of ["/api/games", `/api/games/${game.id}`, "/api/me/progress"]) {
+      expect((await call(path, { cookie })).status).toBe(200);
+    }
+    const principle = `/api/me/progress/features/${lesson.principle}`;
+    expect((await call(principle, { cookie })).status).toBe(200);
+  });
+
   it("lists finished games with their outcome and lessons", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("gus@example.com");
