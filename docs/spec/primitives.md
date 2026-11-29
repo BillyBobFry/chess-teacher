@@ -48,7 +48,9 @@ no king, two kings, pawns on the first or eighth rank, or the side not to move i
 accepted and measured as written. Features measure positions the core reaches by playing
 legal moves, so legality checks would cost time and catch nothing; the syntax checks catch
 corrupted or hand-typed input, which the core used to read as a different position
-(finding F1). Saved games are checked for legality as well, when the server stores them.
+(finding F1). When the server stores a game, it also checks each lesson's position and the
+analysed one with chess.js (one king a side, no pawns on the first or eighth rank), and
+replays every move from the start position.
 
 Castling rights, the en passant square and the halfmove clock are parsed and validated but no
 primitive reads them in this version.
