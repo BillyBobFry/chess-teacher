@@ -17,6 +17,7 @@ import {
   type LessonFacts,
   type Trigger,
 } from "@chess-teacher/core";
+import { ExplanationPartsSchema, type ExplanationParts } from "@chess-teacher/contract";
 import {
   baseLocale,
   claimText,
@@ -77,15 +78,7 @@ export const systemPrompt = (locale: Locale): string =>
   `${SYSTEM_PROMPT}\n\nWrite every part in ${languageName(locale)} (${locale}), with its spelling and ` +
   `conventions. Keep moves and squares in standard algebraic notation, as in the facts.`;
 
-/** The explanation's structure, enforced by the API's structured outputs. */
-export interface ExplanationParts {
-  headline: string;
-  what_it_allowed: string;
-  why_better: string;
-  /** For a diagnosed lesson, the concept the coach chose (a core `ConceptId`). */
-  concept?: string;
-}
-
+/** The explanation's structure (`ExplanationParts`), enforced by the API's structured outputs. */
 const PARTS_SCHEMA = {
   type: "object",
   properties: {
@@ -140,10 +133,8 @@ export function createLlmClient(apiKey: string): LlmClient {
 export function parseParts(raw: string | null | undefined): ExplanationParts | null {
   if (!raw) return null;
   try {
-    const p = JSON.parse(raw) as Partial<ExplanationParts>;
-    const ok = [p.headline, p.what_it_allowed, p.why_better].every((x) => typeof x === "string" && x.trim());
-    if (p.concept !== undefined && typeof p.concept !== "string") return null;
-    return ok ? (p as ExplanationParts) : null;
+    const parts = ExplanationPartsSchema.safeParse(JSON.parse(raw));
+    return parts.success ? parts.data : null;
   } catch {
     return null;
   }

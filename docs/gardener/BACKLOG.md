@@ -71,10 +71,11 @@ skill's `references/tiers.md`).
   prompt text touched.
 - **Tier:** T0 (typecheck pins the shape; the "structured explanations" and guardrail tests in
   `apps/api/test/api.test.ts` pin parsing)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-11-28)
 - **Needs:** none
 - **Evidence:** both declarations and `parseParts` read on origin/main 7f729e3, 2026-11-27;
-  drift checks 8 and 13.
+  drift checks 8 and 13. Re-read on origin/main c8ca4c1, 2026-11-29: unchanged, at the same
+  lines. Shipped on `claude/gardener-arch-3-explanation-parts`.
 
 ## ARCH-004: Tests for reading the server's environment
 
