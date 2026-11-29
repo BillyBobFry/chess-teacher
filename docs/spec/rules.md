@@ -151,7 +151,8 @@ engine overrules a rule, and tell "didn't apply" from "couldn't be asked".
   (`hanging(after, me)` can be). A literal `[]` doesn't type-check (CEL types it `list<T>`;
   R9); a rule pointing at nothing writes a typed list.
 - **`facts`** are named values the text can use. Each declares its type (`int`, `double`,
-  `bool`, `string`, `side`, `square` or `piece_type`), checked when the rule fires, so the
+  `bool`, `string`, `side`, `square` or `piece_type`), checked again when the rule fires
+  (an expression typed `dyn`, such as a field of `piece_at`, is only checked then), so the
   host knows a `piece_type` should be shown as a localised piece name.
 
 An evaluation error in an expression is `eval_error`, as for features.
@@ -161,7 +162,8 @@ An evaluation error in an expression is `eval_error`, as for features.
 Every rule says one of:
 
 - **`engine: required`**, with **`min_drop`** (centipawns, > 0): the rule fires only if the
-  engine's `drop` for the move is at least `min_drop`. Without an engine verdict it is
+  engine's `drop` for the move is at least `min_drop` (a drop equal to it fires; an example
+  of `bishop_pair_given_up` pins that). Without an engine verdict it is
   skipped.
 - **`engine: ignored`**: the rule fires on `when` alone, engine or not.
 
@@ -204,8 +206,9 @@ written by a coach or an LLM, can't add to it. Pack text is data, rendered by th
 plain placeholder substitution. The app's own built-in principles keep their text in the
 catalogue for as long as they are code; when a built-in principle becomes a pack, its text
 can either move into the pack or stay in the catalogue with the pack naming the message key.
-That choice, and how a fact like a `piece_type` is localised (`{piece}` → "knight",
-"Springer"), is open.
+That choice, how a fact like a `piece_type` is localised (`{piece}` → "knight",
+"Springer"), and plurals (a number in plain substitution gives "1 points": `hanging_piece`
+keeps its `lost` fact out of its text for that reason) are open.
 
 ## Examples
 
@@ -232,7 +235,7 @@ its author claims. (Feature examples are still only run by the test suite.)
 
 Examples were worked out by hand, never recorded from the evaluator. While writing them, a
 mutation check (remove one `&&` clause of `when`, reload) found six clauses no example
-pinned; two were redundant and were removed, the other four got examples. Every clause of
+pinned; one was redundant and was removed, the other five got examples. Every clause of
 every rule here is now pinned (R12).
 
 ## Defs that take a position

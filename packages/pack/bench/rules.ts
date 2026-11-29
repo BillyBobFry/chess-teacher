@@ -57,7 +57,10 @@ for (const ply of [1, 20, 40, 80]) {
     for (const g of sample)
       moveFacts({ start: STANDARD_START, moves: g.moves.slice(0, ply), eval: g.evals[ply - 1] ?? null });
   });
-  console.log(`facts for ply ${String(ply).padEnd(3)} alone      ${fmt(ms / sample.length)} ms`);
+  const move = `(move ${Math.ceil(ply / 2)})`;
+  console.log(
+    `facts for ply ${String(ply).padEnd(3)} ${move.padEnd(10)} alone ${fmt(ms / sample.length)} ms`,
+  );
 }
 
 const perRule = rules.map((rule) => {

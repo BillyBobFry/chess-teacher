@@ -157,13 +157,16 @@ rules:
   - id: castling_delayed
     doc: >-
       On move 10 the mover's king is still on its home square with a right to castle, and
-      the move doesn't castle. A right to castle means the king is on its home square (in
-      a legal position), so the rule needn't look for it. A rule sees one move and keeps nothing between moves, so "still
+      the move doesn't castle. A right to castle should mean the king is on its home square,
+      but a set-up position can give one with the king elsewhere (chess.js keeps it), so the
+      rule checks the square too. A rule sees one move and keeps nothing between moves, so "still
       hasn't castled" is said once, on move 10, rather than on every move after it (rules.md,
       What a rule can't do). Needs `castling` (primitives version 4).
     severity: lesson
     engine: ignored
-    when: fullmove(before) == 10 && !move.castle && size(castling(before, me)) > 0
+    when: >-
+      fullmove(before) == 10 && !move.castle && size(castling(before, me)) > 0 &&
+      king(before, me) == (me == 'w' ? 'e1' : 'e8')
     squares: "me == 'w' ? ['e1'] : ['e8']"
     text:
       en-GB:
@@ -192,3 +195,7 @@ rules:
         moves: [h2h3]
         expect: quiet
         note: white has no right to castle left, so there is nothing to delay
+      - start: "4k3/8/8/8/8/8/8/3K3R w K - 0 10"
+        moves: [h1h2]
+        expect: quiet
+        note: a set-up position whose FEN gives a right the king, on d1, can't use
