@@ -668,3 +668,73 @@ describe("diagnosed lessons", () => {
     expect(lesson.awaits).toEqual({ kind: "move", move: "g8f6", why: "chase", target: "e4" });
   });
 });
+
+describe("a missed checkmate", () => {
+  // White mates with Re8# or Rd8#. 1. h3 lets Black cover the back rank with Rb8, though White
+  // stays a rook and a bishop up.
+  const start = "6k1/5ppp/8/8/8/8/1r3PPP/2BRR1K1 w - - 0 1";
+  const at = (moves: string[]) => new Game(start, moves).fen;
+  const mates = (move: string): Candidate[] => [{ move, score: MATE_SCORE - 1, pv: [move] }];
+  const lines: Record<string, Candidate[]> = {
+    [start]: mates("e1e8"),
+    [at(["h2h3"])]: [{ move: "b2b8", score: -900, pv: ["b2b8", "c1e3"] }],
+    // 1... Rb3 leaves the back rank again; 1... Rb8 covers it.
+    [at(["h2h3", "b2b3"])]: mates("e1e8"),
+    [at(["h2h3", "b2b8"])]: [{ move: "c1e3", score: 900, pv: ["c1e3"] }],
+  };
+  /** The analyst sees `lines`; the opponent at the player's level replies `reply`. */
+  const engines = (reply: string, seen: Record<string, Candidate[]> = lines): Engines => ({
+    analyst: { analyse: (fen) => Promise.resolve(seen[fen] ?? []), play: () => Promise.reject(new Error()) },
+    opponent: { analyse: () => Promise.reject(new Error()), play: () => Promise.resolve(reply) },
+  });
+  const missed = async (reply: string) =>
+    (await userMove(newSession({ userColour: "w", startFen: start }), "h2h3", engines(reply))).state;
+
+  it("is taught as a missed chance when the move leaves no mate, even well ahead", async () => {
+    const s = await missed("b2b8");
+    expect(s.lessons).toMatchObject([{ kind: "missed_chance", mistake: "misses_mate", status: "pending" }]);
+  });
+
+  it("is titled as the player's own mate, not one against them", async () => {
+    const s = await missed("b2b8");
+    expect(s.lessons[0]).toMatchObject({ concept: "missed_mate" });
+  });
+
+  it("isn't taught when the move still leaves a forced mate, only a slower one", async () => {
+    // Two rooks against a boxed-in king: after 1. h3 the mate takes longer, but it is still there.
+    const fen = "7k/6pp/p7/P7/8/8/5PPP/3RR1K1 w - - 0 1";
+    const slower = {
+      [fen]: [{ move: "e1e8", score: MATE_SCORE - 1, pv: ["e1e8"] }],
+      [new Game(fen, ["h2h3"]).fen]: [{ move: "h7h6", score: -(MATE_SCORE - 6), pv: ["h7h6"] }],
+    };
+    const r = await userMove(newSession({ userColour: "w", startFen: fen }), "h2h3", engines("h7h6", slower));
+    expect(r.state.lessons).toEqual([]);
+  });
+
+  it("doesn't level the opponent up: it plays its own move", async () => {
+    // The analyst's move would be 1... Rb8, a levelled-up opponent's choice.
+    const s = await missed("b2b3");
+    expect(s.lessons.map((l) => l.status)).toEqual(["pending"]);
+    const r = await opponentMove(s, engines("b2b3"));
+    expect(r.move).toBe("b2b3");
+    expect(r.mode).toBe("normal");
+    expect(r.state.opponentModes).toEqual(["normal"]);
+  });
+
+  it("is shown once the opponent's reply has covered the mate", async () => {
+    const replied = (await opponentMove(await missed("b2b8"), engines("b2b8"))).state;
+    const r = await startUserTurn(replied, engines("b2b8"));
+    expect(r.events).toEqual([{ kind: "chanceGone", lessonId: 1 }]);
+    expect(r.state.lessons[0]).toMatchObject({ status: "triggered", trigger: { kind: "chance_gone" } });
+  });
+
+  it("counts any move that still mates as taking the chance, not only the engine's", async () => {
+    let s = (await opponentMove(await missed("b2b3"), engines("b2b3"))).state;
+    s = (await startUserTurn(s, engines("b2b3"))).state;
+    expect(s.lessons[0]?.status).toBe("pending");
+    // The engine's move is Re8#; Rd8# mates as well.
+    const r = await userMove(s, "d1d8", engines("b2b3"));
+    expect(r.events).toContainEqual({ kind: "fixed", lessonId: 1 });
+    expect(r.state.lessons[0]?.status).toBe("fixed");
+  });
+});
