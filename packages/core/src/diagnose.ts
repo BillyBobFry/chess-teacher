@@ -3,8 +3,7 @@
  * build the dossier of verified claims and the concepts they support.
  */
 
-import { Position, opposite, parseSquare, type Colour } from "./board.ts";
-import { settledBalance } from "./features.ts";
+import { Position, opposite, parseSquare, settledBalance, type Colour } from "./board.ts";
 import {
   judgeLine,
   moveFacts,

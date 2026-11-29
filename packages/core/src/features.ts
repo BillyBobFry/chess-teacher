@@ -11,11 +11,10 @@ import {
   Position,
   VALUES,
   fileOf,
-  legalCaptures,
-  makeCapture,
   neg,
   opposite,
   rankOf,
+  settledBalance,
   square,
   squareName,
   type Colour,
@@ -29,49 +28,6 @@ export type Measurement = [value: number, detail: Detail];
 const CENTRE = [27, 28, 35, 36]; // d4, e4, d5, e5
 
 const names = (squares: number[]): string[] => squares.map(squareName);
-
-// --------------------------------------------------------------------------- material
-
-export function material(pos: Position, color: Colour): number {
-  let total = 0;
-  for (const p of pos.squares) if (p && p.color === color) total += VALUES[p.type];
-  return total;
-}
-
-/**
- * Material balance for `color` after pending captures are resolved: a small capture-only
- * quiescence search, so that a position in the middle of an exchange isn't mistaken for
- * one side being a piece up.
- */
-export function settledBalance(fen: string, color: Colour, depth = 6): number {
-  const pos = new Position(fen);
-  const squares = [...pos.squares];
-  const mat: Record<Colour, number> = { w: material(pos, "w"), b: material(pos, "b") };
-  const q = (turn: Colour, ep: number | null, alpha: number, beta: number, d: number): number => {
-    const stand = mat[turn] - mat[opposite(turn)];
-    if (d === 0 || stand >= beta) return stand;
-    alpha = Math.max(alpha, stand);
-    const captures = legalCaptures(squares, turn, ep)
-      .map((c) => ({ c, key: VALUES[c.victim] * 10 - VALUES[c.attacker] }))
-      .sort((a, b) => b.key - a.key);
-    for (const { c } of captures) {
-      const gained = VALUES[c.victim];
-      const promoted = c.promotion ? VALUES[c.promotion] - VALUES.p : 0;
-      const undo = makeCapture(squares, c);
-      mat[opposite(turn)] -= gained;
-      mat[turn] += promoted;
-      const score = neg(q(opposite(turn), null, neg(beta), neg(alpha), d - 1));
-      mat[opposite(turn)] += gained;
-      mat[turn] -= promoted;
-      undo();
-      if (score >= beta) return score;
-      alpha = Math.max(alpha, score);
-    }
-    return alpha;
-  };
-  const result = q(pos.turn, pos.epSquare, -1000, 1000, depth);
-  return pos.turn === color ? result : neg(result);
-}
 
 /** Pieces attacked and undefended, or attacked by a cheaper piece (h8 → a1 order). */
 export function hanging(pos: Position, color: Colour): number[] {
