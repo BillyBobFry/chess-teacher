@@ -82,6 +82,7 @@
   "moves_board_before": "Board before {move}",
   "moves_board_after": "Board after {move}",
   "moves_line": "Moves {first} to {last}",
+  "moves_line_more": "{line} …",
   "moves_line_stepper": "Step through the moves",
   "error_conflict": "This game was changed on another device.",
   "toast_fixed": "Nice! {move} had left a weakness, and you fixed it before it cost you.",
@@ -119,6 +120,8 @@
   "reveal_chance_gone": "The chance has gone.",
   "reveal_missed_material_last": "Your last move missed a chance to win material.",
   "reveal_material_chance_gone": "The chance to win material has gone.",
+  "reveal_missed_mate_last": "Your last move missed a forced checkmate.",
+  "reveal_mate_chance_gone": "The chance to force checkmate has gone.",
   "reveal_cause_recent": "The cause was one of your recent moves.",
   "reveal_missed_last_detail": "Instead of {#move}{move}{/move}, there was a clearly better move.",
   "reveal_missed_ago_detail": [
@@ -216,7 +219,6 @@
     }
   ],
   "balance_mate_line": "{balance}: the engine expects {line}",
-  "balance_mate_line_more": "{line} …",
   "balance_checkmate_won": "Checkmate: you won",
   "balance_checkmate_lost": "Checkmate: you lost",
   "balance_unknown": "Not analysed",
@@ -860,6 +862,8 @@
   "concept_missed_threat_text": "Before every move, look at your opponent's checks, captures and threats. Answer a real threat before making your own plans.",
   "concept_mate_threat_title": "Keep your king safe from mate",
   "concept_mate_threat_text": "Check every forcing move your opponent has against your king, especially checks. A mating attack outweighs any material.",
+  "concept_missed_mate_title": "You had a forced mate",
+  "concept_missed_mate_text": "When the enemy king is short of squares, look at every check before anything else. A forced checkmate ends the game, so it beats winning material.",
   "concept_back_rank_title": "Give your king air on the back rank",
   "concept_back_rank_text": "A king shut in behind its own pawns can be mated by a rook or queen on the back rank. A pawn move such as h3 gives it a square.",
   "concept_king_in_centre_title": "Get your king out of the centre",

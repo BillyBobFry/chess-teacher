@@ -23,11 +23,11 @@ import {
   undefendedText,
 } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { lessonMoves } from "../lib/moves.ts";
+import { lessonMoves, playableMoves } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { orientationOf } from "./Board.tsx";
-import { moveMarkup } from "./MoveButton.tsx";
+import { LineButton, moveMarkup, shortLineText } from "./MoveButton.tsx";
 import { MoveText, knownMoves } from "./MoveText.tsx";
 
 /**
@@ -70,6 +70,11 @@ function DiagnosisExplanation({ lesson, concept }: { lesson: DiagnosedLesson; co
   const locale = getLocale();
   const orientation = orientationOf(lesson.userColour);
   const known = knownMoves(lesson, []);
+  // The whole of a missed mate, which the lesson's own lines stop short of when it is long.
+  const missedWin = lesson.claims.find((c) => c.kind === "missed_win");
+  const [firstMating, ...restMating] = missedWin?.outcome.mates
+    ? playableMoves(lesson.fenBefore, missedWin.outcome.line)
+    : [];
   return (
     <div className="explanation">
       <Lead lesson={lesson} />
@@ -79,7 +84,13 @@ function DiagnosisExplanation({ lesson, concept }: { lesson: DiagnosedLesson; co
           <ul className="m-0 grid gap-1.5 ps-5">
             {f.claims.map((c, i) => (
               <li key={i}>
-                <MoveText text={claimText(c, locale)} known={known} orientation={orientation} />
+                {c.kind === "missed_win" && c.mates && firstMating ? (
+                  <LineButton moves={[firstMating, ...restMating]} orientation={orientation}>
+                    {claimText({ ...c, line: shortLineText([firstMating, ...restMating]) }, locale)}
+                  </LineButton>
+                ) : (
+                  <MoveText text={claimText(c, locale)} known={known} orientation={orientation} />
+                )}
               </li>
             ))}
           </ul>

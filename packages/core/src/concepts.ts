@@ -37,6 +37,7 @@ export const CONCEPT_FAMILIES = {
   threats: ["missed_threat"],
   king: [
     "mate_threat",
+    "missed_mate",
     "back_rank",
     "king_in_centre",
     "king_shelter",
@@ -169,7 +170,8 @@ function rankConcepts(kind: MistakeKind, claims: Claim[]): ConceptId[] {
     else if (count?.moved) add("count_attackers");
     king(claims, add);
   } else if (kind === "misses_mate") {
-    add("mate_threat");
+    // The player's own mate: "mate_threat" is the defender's idea.
+    add("missed_mate");
     if (win) add(motifConcept(win.outcome));
   } else if (kind === "misses_material") {
     // The win is the lesson when the better move itself takes something or starts the

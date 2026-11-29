@@ -57,16 +57,21 @@ export function Reveal({
   const move = moveText(lessonMove(lesson), locale);
   const missedMaterial =
     lesson.source === "features" ? lesson.feature === "material" : lesson.mistake === "misses_material";
+  const missedMate = lesson.source === "diagnosis" && lesson.mistake === "misses_mate";
   const headline =
     lesson.kind === CONSEQUENCE && lesson.trigger
       ? triggerText(lesson.trigger, locale)
       : ago === 1
-        ? missedMaterial
-          ? m.reveal_missed_material_last()
-          : m.reveal_missed_last()
-        : missedMaterial
-          ? m.reveal_material_chance_gone()
-          : m.reveal_chance_gone();
+        ? missedMate
+          ? m.reveal_missed_mate_last()
+          : missedMaterial
+            ? m.reveal_missed_material_last()
+            : m.reveal_missed_last()
+        : missedMate
+          ? m.reveal_mate_chance_gone()
+          : missedMaterial
+            ? m.reveal_material_chance_gone()
+            : m.reveal_chance_gone();
   const markup = { move: moveMarkup(lessonMoves(lesson).yours, orientationOf(lesson.userColour)) };
   const sub =
     lesson.kind === CONSEQUENCE ? (

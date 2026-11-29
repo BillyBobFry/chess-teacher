@@ -399,6 +399,8 @@ export function conceptTitle(id: ConceptId, locale: Locale): string {
       return m.concept_missed_threat_title({}, o);
     case "mate_threat":
       return m.concept_mate_threat_title({}, o);
+    case "missed_mate":
+      return m.concept_missed_mate_title({}, o);
     case "back_rank":
       return m.concept_back_rank_title({}, o);
     case "king_in_centre":
@@ -476,6 +478,8 @@ export function conceptText(id: ConceptId, locale: Locale): string {
       return m.concept_missed_threat_text({}, o);
     case "mate_threat":
       return m.concept_mate_threat_text({}, o);
+    case "missed_mate":
+      return m.concept_missed_mate_text({}, o);
     case "back_rank":
       return m.concept_back_rank_text({}, o);
     case "king_in_centre":
