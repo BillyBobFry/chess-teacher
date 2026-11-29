@@ -14,13 +14,13 @@ import { getLocale } from "../paraglide/runtime.js";
 import { api, HttpError } from "./client.ts";
 
 /** A failed request is tried twice more, after 1s and then 2s (TanStack's backoff doubles). */
-export const MAX_RETRIES = 2;
+const MAX_RETRIES = 2;
 
 /**
  * Retry what might work a second time: the network, the server failing, the coach failing.
  * A 4xx is the request's own fault and fails the same way again.
  */
-export function shouldRetry(failureCount: number, error: unknown): boolean {
+function shouldRetry(failureCount: number, error: unknown): boolean {
   if (failureCount >= MAX_RETRIES) return false;
   if (error instanceof HttpError) return error.status >= 500 || error.status === 429;
   return true;

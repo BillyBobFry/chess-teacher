@@ -371,3 +371,44 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 - **Bugs seen:** none. The local corepack cache held an empty pnpm 10.28.0 install, so `pnpm`
   failed to start; it was moved aside to `/tmp` and corepack fetched it again. Not a repo
   issue.
+
+## 2026-11-29: tend ARCH-006
+
+- **Base:** origin/main 899b47d; branch `claude/gardener-arch-6-unused-exports`; PR not opened
+- **Frozen list:** unchanged from ARCH-003's entry. The only commit to `packages/core/src` since
+  it is ARCH-003's, which touched none. This item drops `export` from frozen declarations in
+  `board.ts` (`attacksFrom`, `attackersOf`), `claims.ts` (`netKey`, `positionBefore`),
+  `concepts.ts` (`rankConcepts`), `diagnose.ts` (`winChance`), `features.ts` (whole file),
+  `session.ts` (`activeLesson`) and `validate.ts` (`FEATURE_TERMS`, `gamePhase`,
+  `DEFAULT_VERDICT_OPTIONS`, `lineEndFen`): an allowed move.
+- **Skipped (open PRs):** PR #27 (survey 2026-11-28) touches `docs/gardener/` only and leaves
+  ARCH-006 as it was, so this item does not need it. Its edits to `BACKLOG.md` and `LEDGER.md`
+  may need a rebase, whichever merges second.
+- **Did:** William approved ARCH-006 in session. Dropped `export` from 32 names no other file
+  uses: core `attacksFrom`, `attackersOf`, `netKey`, `positionBefore`, `rankConcepts`,
+  `winChance`, `kingShield`, `kingZoneAttacks`, `centreControl`, `PawnStructure`,
+  `pawnStructure`, `pawnWeaknessCount`, `describePawns`, `rooksOnOpenFiles`, `isEndgame`,
+  `centreDistance`, `PRINCIPLE_IDS`, `activeLesson`, `FEATURE_TERMS`, `gamePhase`,
+  `DEFAULT_VERDICT_OPTIONS`, `lineEndFen`; engine `MAIA_HISTORY`, `MAIA_FEATURES`; lesson-text
+  `pieceOnText`, `mistakeTitle`; API `SYSTEM_PROMPT`, `languageName`, `systemPrompt`,
+  `restorePath`; web `MAX_RETRIES`, `shouldRetry`. Deleted `GameApi` (`useGame.ts`), a type
+  nothing used, which lint would flag once private. Non-test lines: 32 added and 34 removed,
+  each an `export` keyword, plus the deleted type; no moves.
+- **Corrected:** `ClaimFact` is not unused: `packages/lesson-text/src/index.ts` imports it, as
+  it already did on 7f729e3. It stays exported.
+- **Proven:** `pnpm check` passes on origin/main and on the branch (159 passed, 1 skipped both
+  times: `packages/engine/test/node.test.ts`, which needs a native Stockfish).
+  `pnpm exec prettier --check .` passes. The declaration script from `frozen-code.md` over
+  `packages/core/src` and `packages/engine/src` prints the same 562 lines before and after
+  (`diff` is empty). No test file changed. `pnpm smoke` passes every step with no console
+  errors, and a throwaway copy with the browser in dark mode passes too; the reveal and the
+  review look as before in light and dark. Recordings untouched (`git diff --name-only` over
+  `tools/sim/fixtures`, `tools/sim/games` and `packages/engine/test/fixtures` prints nothing).
+- **Left deliberately:** 18 names the item listed stay exported because another export's
+  signature uses them (the item's own rule): `Capture`, `MotifFound`, `ConceptFamily`,
+  `DiagnoseConfig`, `ScanResult`, `PreviousMove`, `ClaimFact`, `UciParts`, `ReviewItem`,
+  `GameEventKind`, `StepResult`, `VerdictOptions`, `UciScore`, `InfoLine`, `AppDeps`,
+  `ExplanationResult`, `GameSoFar`, `Segment`. The core's `index.ts` still re-exports every
+  module with `export *`; whether it should list its public API is William's question, as the
+  item says.
+- **Bugs seen:** none.

@@ -136,7 +136,7 @@ function quiet(claims: Claim[], add: Add): void {
 }
 
 /** Concepts the claims support, the lesson's main one first. */
-export function rankConcepts(kind: MistakeKind, claims: Claim[]): ConceptId[] {
+function rankConcepts(kind: MistakeKind, claims: Claim[]): ConceptId[] {
   const picked: ConceptId[] = [];
   const add: Add = (c) => {
     if (c && !picked.includes(c)) picked.push(c);

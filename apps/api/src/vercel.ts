@@ -12,7 +12,7 @@ const server = createServer();
  * Vercel routes /api/* to this one function. The original path is normally preserved; if it
  * arrives as /api?__path=games/..., rebuild it (the route passes it along for that case).
  */
-export function restorePath(request: Request): Request {
+function restorePath(request: Request): Request {
   const url = new URL(request.url);
   const passed = url.searchParams.get("__path");
   if (passed === null) return request;

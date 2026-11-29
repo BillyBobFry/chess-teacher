@@ -3,7 +3,7 @@
  * the app's message catalogue, keyed by id.
  */
 
-export const PRINCIPLE_IDS = [
+const PRINCIPLE_IDS = [
   "hanging",
   "safety",
   "free_material",

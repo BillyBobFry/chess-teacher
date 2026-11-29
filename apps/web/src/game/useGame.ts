@@ -410,5 +410,3 @@ export function useGame(opts: { llmEnabled: boolean }) {
     dismissError: () => setError(null),
   };
 }
-
-export type GameApi = ReturnType<typeof useGame>;

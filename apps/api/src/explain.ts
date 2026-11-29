@@ -39,7 +39,7 @@ import {
  */
 export const PROMPT_VERSION = 6;
 
-export const SYSTEM_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
+const SYSTEM_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
 not the strategy. You will receive facts about one of their moves. A chess engine and \
 measuring code produced every fact, and they are correct.
 
@@ -71,10 +71,10 @@ move or square that does not appear in the facts. If the facts don't say why som
 happened, don't guess. Plain text in each part: no markdown.`;
 
 /** The language the explanation is written in, by name ("British English"), for the prompt. */
-export const languageName = (locale: Locale): string =>
+const languageName = (locale: Locale): string =>
   new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? locale;
 
-export const systemPrompt = (locale: Locale): string =>
+const systemPrompt = (locale: Locale): string =>
   `${SYSTEM_PROMPT}\n\nWrite every part in ${languageName(locale)} (${locale}), with its spelling and ` +
   `conventions. Keep moves and squares in standard algebraic notation, as in the facts.`;
 

@@ -108,7 +108,7 @@ export function moveText(move: MoveRef, locale: Locale): string {
 }
 
 /** "knight on b1" */
-export function pieceOnText({ piece, square }: PieceOn, locale: Locale): string {
+function pieceOnText({ piece, square }: PieceOn, locale: Locale): string {
   const o = { locale };
   switch (piece) {
     case "p":
@@ -518,7 +518,7 @@ export function conceptText(id: ConceptId, locale: Locale): string {
 }
 
 /** A diagnosed lesson with no concept is titled by what kind of mistake it was. */
-export function mistakeTitle(kind: MistakeKind, locale: Locale): string {
+function mistakeTitle(kind: MistakeKind, locale: Locale): string {
   const o = { locale };
   switch (kind) {
     case "mated":
