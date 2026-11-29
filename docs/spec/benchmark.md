@@ -20,7 +20,9 @@ agreed within 5%.
 | Packs, the same ten features    | 0.73  |
 | Core, all eleven (`measureAll`) | 0.41  |
 
-Packs are **2.9× slower** than the core on the same features. By feature:
+Packs are **2.9× slower** than the core on the same features. By feature (each figure, pack
+or core, includes parsing the FEN for both sides, 0.004 ms; that is nearly all of the core's
+`development`):
 
 | Feature         | Pack ms | Core ms | Ratio |
 | :-------------- | ------: | ------: | ----: |
