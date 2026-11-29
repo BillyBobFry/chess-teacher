@@ -88,7 +88,7 @@ helper. Each addition is general chess or list vocabulary, not one feature's log
 | `sum`                  | `mobility`, `centre`, king-zone attacks, endgame material                       |
 | `distinct`             | Doubled pawns                                                                   |
 | `max`                  | `king_activity` (distance from the centre)                                      |
-| `value`                | Endgame material in `king_activity`; plain material                             |
+| `value`                | Endgame material in `king_activity` (and C1's plain-material sketch)            |
 | `turn`, `range`, `min` | No pack yet. `turn` and `min` are what a capture count and `hanging` would need |
 
 Of the core's eleven features:

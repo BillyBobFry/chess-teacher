@@ -6,8 +6,8 @@ the pack evaluator and the core give different answers; while open, each is pinn
 either side shows up. A **decision** (S) is a case where both agree, but writing the exact
 semantics exposed a choice the core makes without saying so.
 
-F1, F2 and F3 are resolved: the core now runs on `packages/board`, the one implementation of
-`primitives.md`, and no finding is open.
+F1 and F2 were resolved by moving the core onto `packages/board`, the one implementation of
+`primitives.md`, and F3 by fixing the pack. No finding is open.
 
 Writing the core's harder features as packs (`own_pawns` with its backward pawns,
 `their_pawns`, `passed_pawns`, `outposts`, `mobility`, `centre`, `king_safety`,
