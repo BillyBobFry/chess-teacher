@@ -357,7 +357,8 @@ The count is the game's, saved with it; a pack stays stateless.
 A pack can come from an author we don't trust, and its rules run on every move, so what a
 pack may cost is bounded before any game sees it (`packages/pack/src/limits.ts`).
 
-**Size: a pack over a limit is refused** (`invalid_pack`) when it loads: 64 KB of source; 64
+**Size: a pack over a limit is refused** (`invalid_pack`) when it loads: 64 KB of source;
+120 characters a pack's id and 64 a def's, feature's or rule's; 64
 defs, 32 features, 32 rules; 1,000 characters an expression; 8 facts and 16 locales a rule;
 80 characters a title and 600 a text; 32 examples a feature or rule, 64 moves an example. CEL
 itself refuses, when it parses, an expression of more than 400 nodes or 32 levels deep, or a
@@ -368,7 +369,9 @@ out from each expression's syntax tree the most it can cost on one move: a compr
 (`map`, `filter`, `all`, `exists`, `exists_one`) costs its list's longest possible length
 times its body, a def call what the def's body can cost, `settled_balance` a fixed amount for
 its search. Lists are bounded: a literal by its length, a list from the board by 64, `history`
-(and a def's list parameter) by 1,200, the longest game the server stores. A rule estimated
+(and a def's list parameter) by 1,200, the longest game the server stores; a map by its
+entries; a string by its length, and joining two costs both. `matches` is refused: a regular
+expression can take exponential time on a short string, which no estimate bounds. A rule estimated
 above 500,000 units (about one simple step each; 30 to 130 ns a unit on a desktop) is skipped:
 the rest of its pack loads, and the loader names the rule and its estimate, which the app
 logs. Our costliest rule, `hanging_piece`, is about 79,000. The estimate is an upper bound
@@ -397,8 +400,8 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
 - **A rule's lesson** (`RuleLesson`, session state version 8) holds the rule's full id, its
   pack's version, its squares and facts, and the pack's text by locale, so it reads as it was
   taught whether or not the app still has the pack. It waits for the opponent's reply; the
-  teaching opponent plays the reply the engine expected (the one `eval.reply` gave) if it is
-  still near-best. It is revealed with that reply as what happened, and explained with the
+  teaching opponent plays the reply the engine expected (the one `eval.reply` gave), with no
+  new analysis, and doesn't warn that it has spotted something. It is revealed with that reply as what happened, and explained with the
   move and the rule's title and text, rendered as plain text with `{move}` and the facts
   filled in (a `piece_type` by its localised name). It has no coach's explanation.
 - **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,

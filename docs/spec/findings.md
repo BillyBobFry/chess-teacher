@@ -448,8 +448,8 @@ already uses. It is also most of a rule's cost (`benchmark.md`, Rules).
 the move, at the host's depth (12 in the app). Another search, or the same one deeper, can
 expect another reply, and the opponent may play anything. **Settled:** the spec calls it a
 prediction, a rule reading it tests what it relies on (`eval.reply.to == move.to`), and the
-teaching opponent plays it after a rule's lesson when it is still near-best, so the reveal
-shows the reply the rule read. An example states its own `reply`, so what a rule means doesn't
+teaching opponent plays it after a rule's lesson, so the reveal shows the reply the rule
+read. An example states its own `reply`, so what a rule means doesn't
 depend on any engine.
 
 ### R16. CEL can't be metered while it runs

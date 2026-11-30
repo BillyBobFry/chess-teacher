@@ -12,6 +12,7 @@ import {
   type Colour,
   type PieceType,
 } from "@chess-teacher/board";
+import { callsIn } from "./cost.ts";
 import { PackError } from "./errors.ts";
 import type { DefType } from "./schema.ts";
 
@@ -92,5 +93,13 @@ export function compile(
       `${where}: has type ${checked.type}, expected ${expected.join(" or ")}`,
     );
   }
-  return env.parse(expression);
+  const parsed = env.parse(expression);
+  // A regular expression can take exponential time on a short string, which no estimate of a
+  // rule's cost could bound (rules.md, Limits); no pack needs one.
+  if (callsIn(parsed.ast).includes("matches"))
+    throw new PackError(
+      "invalid_pack",
+      `${where}: matches isn't allowed: a regular expression can take any time`,
+    );
+  return parsed;
 }

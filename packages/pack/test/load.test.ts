@@ -312,6 +312,25 @@ describe("limits on what a pack may cost", () => {
     ]);
   });
 
+  it("bounds a comprehension over a map, and a string doubled again and again", () => {
+    const map = `{${Array.from({ length: 16 }, (_, i) => `${i}: ${i}`).join(", ")}}`;
+    const nested = [0, 1, 2, 3, 4].reduceRight((body, i) => `${map}.all(k${i}, ${body})`, "true");
+    // Twelve doublings of 80 characters: a 320,000-character string.
+    const doubled = [...Array(12).keys()].reduceRight(
+      (body, i) => `cel.bind(s${i + 1}, s${i} + s${i}, ${body})`,
+      "size(s12) > 0",
+    );
+    for (const costly of [nested, `cel.bind(s0, '${"ab".repeat(40)}', ${doubled})`]) {
+      const loaded = loadPack(v5({ when: `move.piece == 'q' && ${costly}` }));
+      expect(loaded.skipped.map((r) => r.id)).toEqual(["queen_out"]);
+    }
+  });
+
+  it("refuses a regular expression, which no estimate could bound", () => {
+    const when = "move.piece == 'q' && move.san.matches('^(Q+Q+)+h$')";
+    expect(errorOf(() => loadPack(v5({ when })))?.message).toMatch(/matches isn't allowed/);
+  });
+
   it("counts what a def costs where a rule calls it", () => {
     const source = JSON.parse(v5({ when: "move.piece == 'q' && grid(before) > 0" }));
     source.defs.grid = {

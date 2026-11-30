@@ -24,7 +24,10 @@ export type PrimitivesVersion = (typeof PRIMITIVES_VERSIONS)[number];
 export const hasVersion = (version: PrimitivesVersion, since: PrimitivesVersion): boolean =>
   PRIMITIVES_VERSIONS.indexOf(version) >= PRIMITIVES_VERSIONS.indexOf(since);
 
-const identifier = z.string().regex(/^[a-z][a-z0-9_]*$/, "lower_snake_case identifier");
+const identifier = z
+  .string()
+  .max(PACK_LIMITS.id)
+  .regex(/^[a-z][a-z0-9_]*$/, "lower_snake_case identifier");
 
 /** A CEL expression, no longer than PACK_LIMITS allows. */
 const expression = z.string().min(1).max(PACK_LIMITS.expression);
@@ -182,7 +185,10 @@ const Rule = z.discriminatedUnion("engine", [
 
 export const PackSchema = z
   .strictObject({
-    pack: z.string().regex(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/),
+    pack: z
+      .string()
+      .max(PACK_LIMITS.packId)
+      .regex(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/),
     version: z.number().int().positive(),
     primitives: z.enum(PRIMITIVES_VERSIONS),
     doc: z.string().optional(),
