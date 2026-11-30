@@ -1,4 +1,4 @@
-import type { Lesson } from "@chess-teacher/core";
+import { showsBetterLine, type Lesson } from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useMemo, useState } from "react";
 import { lineMoves } from "../lib/moves.ts";
@@ -11,13 +11,15 @@ import { Stepper } from "./Stepper.tsx";
  * What actually happened after the mistake, beside how the better move could have gone,
  * stepped through together. `played` is the real moves from the game, starting with the
  * mistake; without it (e.g. nothing played yet) the engine's prediction is shown instead.
+ * A rule that ignores the engine gets no better move beside it (`showsBetterLine`).
  */
 export function Futures({ lesson, played }: { lesson: Lesson; played?: string[] }) {
   const real = !!played?.length;
   const yourMoves = played?.length ? played : lesson.userLine;
   const mine = useMemo(() => lineMoves(lesson.fenBefore, yourMoves), [lesson, yourMoves]);
+  const withBetter = showsBetterLine(lesson);
   const better = useMemo(() => lineMoves(lesson.fenBefore, lesson.bestLine), [lesson]);
-  const plies = Math.max(yourMoves.length, lesson.bestLine.length);
+  const plies = Math.max(yourMoves.length, withBetter ? lesson.bestLine.length : 0);
   const [step, setStep] = useState(0);
   const orientation = orientationOf(lesson.userColour);
 
@@ -48,7 +50,15 @@ export function Futures({ lesson, played }: { lesson: Lesson; played?: string[] 
 
   return (
     <div className="futures">
-      <p className="futures-note muted small">{real ? m.futures_note_real() : m.futures_note_predicted()}</p>
+      {(withBetter || !real) && (
+        <p className="futures-note muted small">
+          {!withBetter
+            ? m.futures_note_predicted_yours()
+            : real
+              ? m.futures_note_real()
+              : m.futures_note_predicted()}
+        </p>
+      )}
       <div className="futures-boards">
         <figure>
           <figcaption>{real ? m.futures_what_happened() : m.futures_your_move()}</figcaption>
@@ -64,24 +74,26 @@ export function Futures({ lesson, played }: { lesson: Lesson; played?: string[] 
           />
           {sanLine(mine)}
         </figure>
-        <figure>
-          <figcaption>{m.futures_better()}</figcaption>
-          <Board
-            id={`better-${lesson.id}`}
-            label={m.futures_better()}
-            fen={b.fen}
-            orientation={orientation}
-            focusable={false}
-            lastMove={b.lastMove}
-            arrows={b.arrows}
-            showNotation={false}
-          />
-          {sanLine(better)}
-        </figure>
+        {withBetter && (
+          <figure>
+            <figcaption>{m.futures_better()}</figcaption>
+            <Board
+              id={`better-${lesson.id}`}
+              label={m.futures_better()}
+              fen={b.fen}
+              orientation={orientation}
+              focusable={false}
+              lastMove={b.lastMove}
+              arrows={b.arrows}
+              showNotation={false}
+            />
+            {sanLine(better)}
+          </figure>
+        )}
       </div>
       <div className="my-3">
         <Stepper
-          label={m.futures_stepper()}
+          label={withBetter ? m.futures_stepper() : m.futures_stepper_yours()}
           step={step}
           total={plies}
           position={step === 0 ? m.futures_before() : m.futures_step({ step, total: plies })}

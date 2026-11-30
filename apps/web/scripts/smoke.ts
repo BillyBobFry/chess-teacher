@@ -687,10 +687,8 @@ try {
     await page.locator("#main-square-h2").click();
     await page.getByRole("gridcell", { name: /^h3, empty, you can move here$/ }).waitFor({ timeout: 5_000 });
     await page.locator("#main-square-h3").click();
-    await page
-      .getByRole("heading", { name: /^Their reply, .+, shows what your move allowed\.$/ })
-      .waitFor({ timeout: 60_000 });
-    await page.getByText("Castle early", { exact: true }).waitFor();
+    // The reveal opens with the rule's title, from its pack.
+    await page.getByRole("heading", { name: "Castle early", exact: true }).waitFor({ timeout: 60_000 });
     await page
       .getByText(
         "It's move 10 and your king is still in the centre. Castling tucks it away and brings a rook towards the middle.",
@@ -698,6 +696,10 @@ try {
       .waitFor();
     if (await page.getByText("Your coach", { exact: true }).count())
       throw new Error("a rule's lesson asked the coach");
+    // castling_delayed ignores the engine, so the engine's better move isn't set beside its advice.
+    await page.getByText("What happened", { exact: true }).waitFor();
+    if (await page.getByText("The better move, then…", { exact: true }).count())
+      throw new Error("a rule that ignores the engine showed the engine's better line");
     await shot("6i-rule-lesson", true);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));

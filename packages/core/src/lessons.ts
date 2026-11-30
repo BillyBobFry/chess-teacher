@@ -14,7 +14,7 @@ import { Game, cleanLine, fullmoveOf, plyOf, sanOf, uciParts } from "./game.ts";
 import type { Claim } from "./claims.ts";
 import type { ConceptId, MistakeKind } from "./concepts.ts";
 import type { PrincipleId } from "./principles.ts";
-import type { RuleFact, RuleText } from "./rules.ts";
+import type { FiredRule, RuleFact, RuleText } from "./rules.ts";
 import type { Detail, MoveRef, PieceCount, Trigger } from "./text.ts";
 
 /** The user's move makes something measurably worse. */
@@ -206,11 +206,18 @@ export interface RuleLesson extends LessonCommon {
   facts: Record<string, RuleFact>;
   /** Title and text by locale, as the pack had them; `en-GB` is always there. */
   text: Record<string, RuleText>;
+  /** The rule's `engine`: only a rule that asks the engine shows its better line (`showsBetterLine`). */
+  engine: FiredRule["engine"];
 }
 
 export type Lesson = FeatureLesson | DiagnosedLesson | RuleLesson;
 
 export const lessonGap = (l: Lesson): number => l.bestScore - l.userScore;
+/**
+ * Whether the lesson sets the engine's better line beside what happened. A rule that ignores
+ * the engine teaches its own advice (castle early), which the engine's move needn't follow.
+ */
+export const showsBetterLine = (l: Lesson): boolean => l.source !== "rule" || l.engine === "required";
 export const lessonMoveNumber = (l: Lesson): number => fullmoveOf(l.fenBefore);
 export const lessonUserSan = (l: Lesson): string => sanOf(l.fenBefore, l.userMove);
 export const lessonBestSan = (l: Lesson): string => sanOf(l.fenBefore, l.bestMove);
