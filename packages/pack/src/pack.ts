@@ -38,7 +38,7 @@ import {
 } from "./cel.ts";
 import { PackError } from "./errors.ts";
 import { EvalFact, MoveFact } from "./move.ts";
-import { MAX_LIST, estimateCost, type Estimate, type Scope } from "./cost.ts";
+import { Defs } from "./cost.ts";
 import { CEL_LIMITS, PACK_LIMITS, RULE_COST_LIMIT } from "./limits.ts";
 import { checkExamples, compileRule, type Rule } from "./rule.ts";
 import {
@@ -294,8 +294,8 @@ export function loadPack(yaml: string, options: LoadOptions = { examples: true }
   // it (those taking a position, and those that need none), so rules can call them.
   let implicit = primitivesEnvironment(version).registerVariable("pos", "Position");
   let explicit = primitivesEnvironment(version);
-  // What each def can cost, so a call to it costs what its body can (cost.ts).
-  const defCosts = new Map<string, Estimate>();
+  // Each def's body, so a call to it costs what its body can with what it is given (cost.ts).
+  const defCosts = new Defs();
   for (const [name, def] of Object.entries(source.defs)) {
     if (reserved(name)) {
       throw new PackError("invalid_pack", `def ${name}: shadows a primitive or a CEL built-in`);
@@ -321,10 +321,11 @@ export function loadPack(yaml: string, options: LoadOptions = { examples: true }
     const free = !takesPosition && withParams(explicit).check(def.body).valid;
     const readsPos = !takesPosition && !free;
     const body = compile(withParams(readsPos ? implicit : explicit), where, def.body, returns);
-    const params: Scope = new Map(
-      def.params.map((p) => [p.name, { cost: 1, size: p.type.startsWith("list") ? MAX_LIST : 0, elem: 0 }]),
+    defCosts.add(
+      name,
+      def.params.map((p) => p.name),
+      body.ast,
     );
-    defCosts.set(name, estimateCost(body.ast, params, defCosts));
     const signature = `${name}(${def.params.map((p) => CEL_TYPE[p.type]).join(", ")}): ${CEL_TYPE[def.returns]}`;
     const run = (...args: unknown[]) => {
       const context: Record<string, unknown> = {};

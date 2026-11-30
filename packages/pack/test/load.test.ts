@@ -335,6 +335,14 @@ describe("limits on what a pack may cost", () => {
     }
   });
 
+  it("counts a def that grows what it is given at every level it is nested", () => {
+    const source = JSON.parse(v5());
+    source.defs.twice = { params: [{ name: "x", type: "list<int>" }], returns: "list<int>", body: "x + x" };
+    const nested = Array.from({ length: 20 }).reduce<string>((e) => `twice(${e})`, "range(0, 64)");
+    source.rules[0].when = `move.piece == 'q' && size(${nested}) > 0`;
+    expect(loadPack(JSON.stringify(source)).skipped.map((r) => r.id)).toEqual(["queen_out"]);
+  });
+
   it("refuses a regular expression, which no estimate could bound", () => {
     const when = "move.piece == 'q' && move.san.matches('^(Q+Q+)+h$')";
     expect(errorOf(() => loadPack(v5({ when })))?.message).toMatch(/matches isn't allowed/);
@@ -382,6 +390,11 @@ describe("a rule's own count", () => {
     expect(errorOf(() => loadPack(v5({ max_per_game: 0 })))?.code).toBe("invalid_pack");
     expect(errorOf(() => loadPack(rulePack({ max_per_game: 1 })))?.message).toMatch(/needs .*@5/);
   });
+});
+
+it("refuses a placeholder in a title, which names the principle across all its lessons", () => {
+  const text = { "en-GB": { title: "Not {move}", text: "{move} moves the queen." } };
+  expect(errorOf(() => loadPack(v5({ text })))?.message).toMatch(/no placeholders in a title/);
 });
 
 it("refuses text that names a bool fact, which no locale has words for", () => {
