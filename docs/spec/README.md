@@ -83,7 +83,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and six rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 44 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 52 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
   `missed_free_piece` (material).
@@ -93,8 +93,8 @@ Done:
   after the opponent's reply. One lesson a move: diagnosis's first, then the packs' order; the
   rest go to the review. Each rule teaches at most twice a game, or its own `max_per_game`. A
   rule is its own principle on the progress pages (ADR 0002).
-- **Version 5** of the contract adds `phase` (the opening ending by material, as in
-  Lichess's `Divider`; the endgame by `king_activity`'s definition), the engine's expected
+- **Version 5** of the contract adds `phase` (the opening's end and the endgame's start by
+  material, as Lichess's `Divider` divides a game; R18, R19), the engine's expected
   reply (`eval.reply`, `eval.after_reply`; R1, R15) and `max_per_game`.
 - **Limits for packs from outside** (`rules.md`, Limits): size limits refuse a pack, and a
   rule whose estimated cost on a move is over the host's limit is skipped (R16).
@@ -118,7 +118,7 @@ Done:
   only: `own_pawns` (isolated, doubled and backward), `their_pawns`, `passed_pawns`,
   `outposts`, `open_files`, `mobility`, `centre`, `king_safety`, `king_activity`,
   `development` and `material`; plus `bishop_pair` (new) and `isolated_pawns`. Pack and core
-  agree on 100 of the 101 hand-worked examples they share (the other is two kings, F4) and on
+  agree on 102 of the 103 hand-worked examples they share (the other is two kings, F4) and on
   4,678 positions, both sides (`findings.md`).
 - `material` is one line, `settled_balance(pos, me)`: the capture search is a spec function
   (version 3), implemented once in `packages/board` and called by the core and the evaluator
@@ -154,18 +154,18 @@ helper. Each addition is general chess or list vocabulary, not one feature's log
 (`settled_balance` is used by one feature, but "who is ahead once the captures are over" is
 general chess too):
 
-| Added since version 1  | Used by                                                                            |
-| :--------------------- | :--------------------------------------------------------------------------------- |
-| `rel_rank`, `opponent` | Passed and backward pawns, outposts, king shield                                   |
-| `square`               | Backward pawns (the stop square), development (home squares)                       |
-| `sum`                  | `mobility`, `centre`, king-zone attacks, endgame material                          |
-| `distinct`             | Doubled pawns                                                                      |
-| `max`                  | `king_activity` (distance from the centre)                                         |
-| `value`                | Endgame material in `king_activity` (and C1's plain-material sketch)               |
-| `settled_balance` (v3) | `material`                                                                         |
-| `range`, `min`         | The `hanging` def in `material.yaml` (rules: `hanging_piece`, `missed_free_piece`) |
-| `turn`                 | No pack yet                                                                        |
-| `castling` (v4)        | The `castling_delayed` rule                                                        |
+| Added since version 1  | Used by                                                                             |
+| :--------------------- | :---------------------------------------------------------------------------------- |
+| `rel_rank`, `opponent` | Passed and backward pawns, outposts, king shield                                    |
+| `square`               | Backward pawns (the stop square), development (home squares)                        |
+| `sum`                  | `mobility`, `centre`, king-zone attacks, `king_can_activate`'s material             |
+| `distinct`             | Doubled pawns                                                                       |
+| `max`                  | `king_activity` (distance from the centre)                                          |
+| `value`                | `king_can_activate`'s material, in `king_activity` (and C1's plain-material sketch) |
+| `settled_balance` (v3) | `material`                                                                          |
+| `range`, `min`         | The `hanging` def in `material.yaml` (rules: `hanging_piece`, `missed_free_piece`)  |
+| `turn`                 | No pack yet                                                                         |
+| `castling` (v4)        | The `castling_delayed` rule                                                         |
 
 Of the core's eleven features:
 
@@ -217,11 +217,10 @@ for now (R17); a rule's reveal opens with its title; the engine's better line sh
 beside a rule with `engine: required`; the progress pages show a rule by its title only, with
 no summary; the opening ends by material, as Lichess's (R18); and pack text is UX-32's
 exception (`docs/design/ux-principles.md`). Marking a rule's squares waits (Next steps).
-Still open:
 
-1. **The endgame.** Lichess's endgame is at most 6 knights, bishops, rooks and queens; ours
-   (`king_activity`'s, and `phase`'s) is no queens and at most 26 points of pieces. Keep
-   ours, or follow Lichess here too (R18)?
+The last question, the endgame, was answered the same day and is built: `phase` follows
+Lichess there too (at most 6 knights, bishops, rooks and queens), and `king_activity` keeps its
+own test, renamed `king_can_activate` for what it asks (R19). No question is open.
 
 ## Next steps
 

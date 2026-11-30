@@ -214,28 +214,34 @@ squares. Version 4, for `castling_delayed` (`rules.md`). Board: `Position.castli
 
 ### `phase(pos: Position) -> string`
 
-The game's phase in `pos`, from the pieces alone, whatever the move number:
+The game's phase in `pos`, from the pieces alone, whatever the move number. "Pieces" here
+are the knights, bishops, rooks and queens of both sides together; kings and pawns don't
+count, and promoted pieces count like any other. The tests are taken in this order, and the
+first that holds decides:
 
-- `'endgame'` when neither side has a queen and the pieces other than pawns and kings add up
-  to at most 26 points (`value`), both sides together (a rook and a bishop each is 16; two
-  rooks and a bishop each is 26). This is the `king_activity` feature's definition, so a rule
-  and the feature mean the same by it.
-- Otherwise `'middlegame'` once either holds:
-  - **Few pieces:** at most 10 knights, bishops, rooks and queens, both sides together
-    (promoted pieces count like any other).
-  - **A sparse back rank:** White has fewer than 4 of its own pieces on the first rank, or
-    Black fewer than 4 of its own on the eighth, kings and pawns included.
-- Otherwise `'opening'`.
+1. `'endgame'` when at most 6 pieces are left. Queens count like the rest: a queen-and-rook
+   ending is an endgame.
+2. `'middlegame'` when either holds:
+   - **Few pieces:** at most 10 pieces are left.
+   - **A sparse back rank:** White has fewer than 4 of its own pieces on the first rank, or
+     Black fewer than 4 of its own on the eighth, kings and pawns included.
+3. `'opening'` otherwise.
 
-The opening's end is Lichess's (`Divider` in scalachess), less its third test, "mixedness",
-which scores how far the two sides' pieces have run into each other region by region. That
-test isn't about material and needs a lookup table over 49 regions of the board, so it was
-left out; it could be added later as a new version. Lichess's endgame (at most 6 knights,
-bishops, rooks and queens) is not ours. Lichess divides a game once: the middlegame starts at
-the first position that meets a test and never ends. `phase` reads one position, so a
-position whose pieces have gone back home reads `'opening'` again; that happened once in the
-eight recorded games (`findings.md`, R18). Version 5, for rules that apply in one phase
-(`rules.md`). Board: `phaseOf`, `isEndgame`.
+So the endgame wins over both other tests: 6 pieces with full back ranks is the endgame. (The
+opening could never hold there anyway, since 6 pieces is also at most 10.)
+
+This is Lichess's division (`Divider` in scalachess), less the opening's third test,
+"mixedness", which scores how far the two sides' pieces have run into each other region by
+region. That test isn't about material and needs a lookup table over 49 regions of the board,
+so it was left out; it could be added later as a new version. Lichess divides a game once: the
+middlegame starts at the first position that meets a test and never ends. `phase` reads one
+position, so a position whose pieces have gone back home reads `'opening'` again; that
+happened once in the eight recorded games (`findings.md`, R18). Version 5, for rules that
+apply in one phase (`rules.md`). Board: `phaseOf`.
+
+The `king_activity` feature has a test of its own for when the kings may come out (no queens,
+at most 26 points of pieces), which is not this endgame: a queen ending is an endgame, but no
+place for a king to walk to the centre (`findings.md`, R19).
 
 ## List functions
 

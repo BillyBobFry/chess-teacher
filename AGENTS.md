@@ -81,6 +81,8 @@ it as mandatory; don't load everything up front.
 
 Every string a user can see or hear comes from the message catalogue
 (`apps/web/messages/<locale>.json`, rendered with `m.key()`), never a literal in a component
-(UX-32). The one exception is React Aria's own built-in strings, localised through its
-`I18nProvider` (components.md). en-GB is the source locale. Copy follows
-`docs/design/ux-principles.md` (Copy): no em dashes and no emoji in user-facing text.
+(UX-32). UX-32 has two exceptions: React Aria's own built-in strings, localised through its
+`I18nProvider` (components.md), and text from a loaded principle pack (a rule's title and
+text), which comes from the pack by locale and is shown only as plain text. en-GB is the
+source locale. Copy follows `docs/design/ux-principles.md` (Copy): no em dashes and no emoji
+in user-facing text.

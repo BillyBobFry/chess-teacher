@@ -159,8 +159,8 @@ rules:
         moves: [g1f3, e8e7, f3g5]
         expect: quiet
         note: >-
-          a set-up endgame (two knights, no queens) on move 2: the b1 knight is at home, but
-          there is no opening to waste
+          a set-up endgame (two knights, at most 6 pieces) on move 2: the b1 knight is at home,
+          but there is no opening to waste
 
   - id: castling_delayed
     doc: >-
@@ -221,11 +221,17 @@ rules:
         moves: [e1f1]
         expect: quiet
         note: a king move; it gives up castling, which is another lesson
-      - start: "4k2q/8/8/8/8/8/8/Q2K3R w K - 0 10"
+      - start: "rn2k2q/8/8/8/8/8/8/QN1K1B1R w K - 0 10"
         moves: [h1h2]
         expect: quiet
-        note: a set-up position whose FEN gives a right the king, on d1, can't use
+        note: >-
+          a set-up position whose FEN gives a right the king, on d1, can't use. 7 pieces, so
+          not the endgame
       - start: "4k3/pppp4/8/8/8/8/PPPP4/R3K2R w KQ - 0 12"
         moves: [a2a3]
         expect: quiet
-        note: an endgame (two rooks, no queens), where the king belongs in the centre
+        note: an endgame (two rooks, at most 6 pieces), where the king belongs in the centre
+      - start: "3qk3/pppp4/8/8/8/8/PPPP4/3QK2R w K - 0 12"
+        moves: [a2a3]
+        expect: quiet
+        note: "a queen-and-rook ending is the endgame too, with 3 pieces"

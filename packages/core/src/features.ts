@@ -10,7 +10,7 @@ import {
   FILE_NAMES,
   VALUES,
   fileOf,
-  isEndgame,
+  kingCanActivate,
   neg,
   opposite,
   rankOf,
@@ -338,7 +338,7 @@ export const FEATURES: Feature[] = [
     unit: 1,
     principle: "king_activity",
     measure: (pos, c) => {
-      if (!isEndgame(pos)) return [0, { kind: "not_endgame" }];
+      if (!kingCanActivate(pos)) return [0, { kind: "not_endgame" }];
       const mine = pos.king(c);
       const theirs = pos.king(opposite(c));
       if (mine === null || theirs === null) return [0, { kind: "none" }];

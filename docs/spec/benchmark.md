@@ -154,21 +154,22 @@ taught 32 of them). These are firings: the session's one lesson a move and two l
 | `missed_free_piece`    |     8 |                   20 |                           4 |
 | `early_queen`          |     2 |                    0 |                           0 |
 | `same_piece_twice`     |     5 |                    0 |                           0 |
-| `castling_delayed`     |    71 |                    0 |                           7 |
+| `castling_delayed`     |    64 |                    0 |                           7 |
 | `bishop_pair_given_up` |     0 |                    1 |                           0 |
 
 `castling_delayed` now holds from move 10 on, on every move the king stays home, and says so
 once a game (`max_per_game: 1`): at most 8 lessons in these 8 games, where on move 10 alone it
-fired 5 times.
+fired 5 times. It fired 71 times before `phase` took Lichess's endgame; the 7 it no longer
+fires are one game's queen ending (findings, R19).
 
 The 12 `hanging_piece` fires diagnose didn't teach are all in positions already decided
 (findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
 them and their risk: with `engine: ignored`, nothing checks the move was actually bad.
 
-**Loading costs more than it did.** A pack's rules run their examples when it loads (44
-games across the six rules). Loading all five packs takes about 120 ms once warm and 220 to
-700 ms on the first loads of a process, almost all of it chess.js playing the examples'
-moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
+**Loading costs more than it did.** A pack's rules run their examples when it loads (52
+games across the six rules now; the timings below were measured at 44). Loading all five
+packs takes about 120 ms once warm and 220 to 700 ms on the first loads of a process, almost
+all of it chess.js playing the examples' moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
 session, but on a phone it would be noticeable at start-up. **Decided:** the app loads its
 built-in packs without their examples (`loadPack(yaml, { examples: false })`), since the
 pack tests run every one in CI; packs from elsewhere would be loaded with them. Measured in

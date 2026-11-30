@@ -175,18 +175,33 @@ vectors:
       pieces in all)
   - fen: "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1"
     expr: phase(pos) == 'opening'
-    note: >-
-      no queens, but 12 pieces are 44 points, too many for an endgame. 11 pieces are at least
-      33, so the opening and the endgame never meet
+    note: no queens, but 12 pieces and full back ranks, so still the opening
   - fen: "4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1"
     expr: phase(pos) == 'endgame'
-    note: no queens and no pieces is an endgame
-  - fen: "r1b4r/6k1/8/8/8/8/8/R1B1K2R w - - 0 1"
+    note: kings and pawns only, 0 pieces
+  - fen: "r1b1k2r/8/8/8/8/8/8/R1B1K2R w - - 0 1"
     expr: phase(pos) == 'endgame'
-    note: exactly 26 points of pieces, both sides together, and no queens
+    note: >-
+      6 pieces is the endgame, though both back ranks have 4. The endgame is tested first, and
+      the opening could never hold here anyway: 6 pieces are also at most 10
+  - fen: "r1b1k2r/8/8/8/8/8/8/RNB1K2R w - - 0 1"
+    expr: phase(pos) == 'middlegame'
+    note: 7 pieces is not the endgame, and too few for the opening
+  - fen: "3qk2r/pppppppp/8/8/8/8/PPPPPPPP/3QK2R w Kk - 0 1"
+    expr: phase(pos) == 'endgame'
+    note: a queen-and-rook ending is an endgame; queens count like any other piece, 4 in all
+  - fen: "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1"
+    expr: phase(pos) == 'endgame'
+    note: a lone queen is 1 piece
+  - fen: "2bqkbn1/pppppppp/8/8/8/8/PPPPPPPP/2BQKB2 w - - 0 1"
+    expr: phase(pos) == 'middlegame'
+    note: queens and minor pieces, 7 in all
   - fen: "r1b1k2r/8/8/8/8/8/8/RNB1KB1R w - - 0 40"
     expr: phase(pos) == 'middlegame'
-    note: 32 points of pieces is too many for an endgame, and 8 pieces too few for the opening
-  - fen: "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1"
+    note: 8 pieces is too many for the endgame, and too few for the opening, at move 40 too
+  - fen: "r3k2r/8/8/8/8/8/8/RQQ1K2R w - - 0 1"
+    expr: phase(pos) == 'endgame'
+    note: two queens, one promoted, and two rooks against two rooks, 6 pieces
+  - fen: "r3k2r/8/8/8/8/8/8/RQQQK2R w - - 0 1"
     expr: phase(pos) == 'middlegame'
-    note: a queen on the board means it isn't an endgame, and 1 piece isn't the opening, at move 1 too
+    note: a third queen, promoted too, makes 7

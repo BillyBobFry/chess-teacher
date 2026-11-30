@@ -31,14 +31,17 @@ defs:
     returns: int
     body: "king(pos, side) == null ? 0 : attacks_on_zone(king(pos, side), opponent(side))"
 
-  is_endgame:
+  king_can_activate:
     doc: >-
-      No queens, and at most 26 points of pieces other than pawns on the board, both sides
-      together (a rook and a bishop each is 16; two rooks and a bishop each is 26). The spec's
-      endgame (`phase`, version 5) is this definition, so rules can use it too.
+      Whether it is safe for the kings to walk towards the centre: no queens, and at most 26
+      points of pieces other than pawns on the board, both sides together (a rook and a bishop
+      each is 16; two rooks and a bishop each is 26). This is not the spec's endgame (`phase`),
+      which is about how many pieces are left, queens included (findings.md, R19).
     params: []
     returns: bool
-    body: phase(pos) == 'endgame'
+    body: >-
+      count(pos, 'w', 'q') + count(pos, 'b', 'q') == 0 &&
+      sum(['n', 'b', 'r'].map(t, value(t) * (count(pos, 'w', t) + count(pos, 'b', t)))) <= 26
 
   centre_steps:
     doc: >-
@@ -91,17 +94,18 @@ features:
     principle: king_activity
     unit: 1
     doc: >-
-      In the endgame, how much nearer the centre your king is than theirs. Zero outside the
-      endgame, or if either side has no king. Both kings are read in a list, not with `&&`,
-      so that a side with two kings is an error rather than absorbed (findings.md, F3).
+      Once the kings can safely come out (`king_can_activate`), how much nearer the centre your
+      king is than theirs. Zero before that, or if either side has no king. Both kings are read
+      in a list, not with `&&`, so that a side with two kings is an error rather than absorbed
+      (findings.md, F3).
     measure: >-
-      !is_endgame() || null in [king(pos, me), king(pos, opp)]
+      !king_can_activate() || null in [king(pos, me), king(pos, opp)]
         ? 0 : centre_steps(king(pos, opp)) - centre_steps(king(pos, me))
     examples:
       - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
         side: w
         expect: 0
-        note: not an endgame
+        note: the kings can't come out yet
       - fen: "8/8/8/8/3K4/8/8/k7 w - - 0 1"
         side: w
         expect: 3
@@ -112,7 +116,17 @@ features:
       - fen: "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1"
         side: w
         expect: 0
-        note: a queen on the board means it isn't an endgame
+        note: a queen on the board keeps the kings at home, though `phase` calls this the endgame
+      - fen: "4k3/7q/8/8/3K4/8/8/Q7 w - - 0 1"
+        side: w
+        expect: 0
+        note: a queen ending is still no place for the king, wherever it stands
+      - fen: "1nb2bn1/8/8/4k3/8/8/8/1NB1KB2 w - - 0 1"
+        side: w
+        expect: -3
+        note: >-
+          7 pieces is the middlegame by `phase`, but no queens and 21 points of pieces lets the
+          kings come out; e5 is in the centre, e1 three steps out
       - fen: "r1b1k2r/8/8/8/8/8/8/RNB1KB1R w - - 0 1"
         side: w
         expect: 0
@@ -120,7 +134,7 @@ features:
       - fen: "r1b4r/6k1/8/8/8/8/8/R1B1K2R w - - 0 1"
         side: w
         expect: -1
-        note: "exactly 26 points is an endgame; e1 is three steps out, g7 two"
+        note: "exactly 26 points is few enough; e1 is three steps out, g7 two"
       - fen: "8/8/8/8/3K4/8/8/8 w - - 0 1"
         side: w
         expect: 0
@@ -128,7 +142,7 @@ features:
       - fen: "8/8/8/8/8/8/8/K6K w - - 0 1"
         side: w
         expect: { error: eval_error }
-        note: "an endgame where white has two kings: which is the king is an error (F2)"
+        note: "no queens, but white has two kings: which is the king is an error (F2)"
       - fen: "8/8/8/8/8/8/8/k6k w - - 0 1"
         side: w
         expect: { error: eval_error }
