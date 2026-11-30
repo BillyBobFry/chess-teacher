@@ -25,8 +25,9 @@ const keyOf = (gameId: string, lessonId: number) => `${gameId}:${lessonId}`;
  */
 export function Principle({ source, id }: { source: PrincipleSource; id: string }) {
   const locale = getLocale();
-  const copy = principleCopy(source, id, locale);
   const { data, isError, isFetching, refetch } = useQuery(principleQuery(source, id));
+  // A rule's title comes with its counts.
+  const copy = principleCopy({ source, id, title: data?.progress?.title }, locale);
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const [open, setOpen] = useState<Key | null>(null);
@@ -38,7 +39,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
         {m.progress_back()}
       </Button>
       <h1>{copy?.title}</h1>
-      {copy && <p className="max-w-[65ch]">{copy.text}</p>}
+      {copy?.text && <p className="max-w-[65ch]">{copy.text}</p>}
       {data?.progress && (
         <p className="mb-4">
           <PrincipleStats progress={data.progress} games={data.games} />

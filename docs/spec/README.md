@@ -86,8 +86,18 @@ Done:
   a rule that gets its own examples wrong is refused. 44 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
-  `missed_free_piece` (material). **Not wired into the app**: `rules.md` says where they would
-  plug in.
+  `missed_free_piece` (material).
+- **Rules run in the app** (`rules.md`, How the app runs rules): every move the player makes
+  is judged with the built-in packs' rules, beside `diagnose`, at no extra engine cost. A rule
+  that fires is a lesson (`RuleLesson`, session state version 8), taught with its pack's text
+  after the opponent's reply. One lesson a move: diagnosis's first, then the packs' order; the
+  rest go to the review. Each rule teaches at most twice a game, or its own `max_per_game`. A
+  rule is its own principle on the progress pages (ADR 0002).
+- **Version 5** of the contract adds `phase` (opening, middlegame, endgame, by the core's own
+  definitions), the engine's expected reply (`eval.reply`, `eval.after_reply`; R1, R15) and
+  `max_per_game`.
+- **Limits for packs from outside** (`rules.md`, Limits): size limits refuse a pack, and a
+  rule whose estimated cost on a move is over the host's limit is skipped (R16).
 - A rule is given the game (start and moves), from which its `before`, `after`, `move`,
   `history`, `me` and `opp` are derived, so they can't disagree (R2); `eval` (the engine's
   scores and best move, from the mover's side) only if it declares `requires:
@@ -99,7 +109,8 @@ Done:
   3.5 ms for the feature path. Rebuilding the facts by replaying the game costs more (3 ms
   at move 10, 10 ms at move 40), and should reuse the session's own replay (`benchmark.md`, Rules).
 - `primitives.md` (version 4) specifies the primitives, FEN parsing and the attack model, with
-  conformance vectors for every function added since version 1. Version 4 adds `castling`.
+  conformance vectors for every function added since version 1. Version 4 adds `castling`,
+  version 5 `phase`.
 - `packages/board` implements them, and is the board the core measures with. FENs are
   parsed strictly and two kings are an error (F1 and F2 resolved).
 - `packages/pack` loads and type-checks packs and evaluates their features and rules.
@@ -177,15 +188,10 @@ moved it into the spec as one function rather than giving packs the power to sea
 
 Not done, or not known:
 
-- **Rules aren't wired in.** The integration (`rules.md`, Where rules would plug in) is the
-  next step: an interface the core defines and the web app implements with `packages/pack`,
-  judged in `userMove` beside `diagnose`; a third lesson source (`RuleLesson`); session state
-  version 8; the contract's `PrincipleSource` gaining `rule`; text rendering in
-  `lesson-text`; and every place that switches on `lesson.source`.
-- **Closed unions.** `PrincipleId`, `ConceptId`, `Lesson`, the saved-game JSON and the
-  message catalogue are closed sets in code. A rule from a pack is named by its id
-  (`chess-teacher/opening/early_queen`), which none of them can hold today; a saved game
-  naming a rule the server hasn't loaded must still load and show.
+- **Only built-in packs.** Nothing lets a player or a coach load a pack of their own yet; the
+  loader and the limits are ready for one.
+- **A rule's squares aren't marked** on a board yet, and the progress pages show a rule by its
+  title only (its text is about one move).
 - **The detail gap is half closed.** A rule gives the squares to point at and named facts,
   which is what a lesson's copy needs. A feature still gives only its number.
 - **Old path.** `detectMistake` and the feature lessons it makes are kept for games saved
@@ -200,34 +206,26 @@ Not done, or not known:
 
 ## Open questions for William
 
-1. **A fired rule and a diagnosis on the same move.** `userMove` makes one lesson per move.
-   Which wins, or are both kept (one deferred to the review)? And among several rules?
-2. **Decided positions.** Diagnosis doesn't teach in positions already won or lost; rules do
-   (R7: all 12 of `hanging_piece`'s extra fires on the recorded games). A host policy for all
-   rules, or each rule's own `eval.before` condition?
-3. **Rules that would fire every move** ("still hasn't castled"): a host policy such as
-   "each rule at most once a game", or keep writing them as transitions (R6)?
-4. **The default for `engine`**, when one is chosen. On the recorded games the engine vetoed
-   two thirds of `hanging_piece`'s firings; the opening rules fire on book moves without it.
-5. **What a rule lesson is in the curriculum.** Does a rule name a `ConceptId` (so progress
-   pages group it with diagnosed lessons), or is the rule itself the principle?
-6. **Text and locales.** Pack text lives in the pack, outside the Paraglide catalogue. For
-   built-in rules: in the pack too, or a catalogue key? How are facts such as a piece type
-   localised?
-7. **Seeing the reply.** Should rules see the engine's expected reply (`eval.reply` and the
-   position after it), so "you gave up the bishop pair" can be said directly (R1)?
-8. **Untrusted packs.** Running examples at load checks a rule means what it says; a cost
-   limit (CEL has none set) and the mutation check (R12) would be the next guards for packs
-   from an LLM or a coach.
+Questions 1 to 8 of the last round were answered (2026-11-30) and are built: diagnosis wins,
+then the packs' order (R17); no decided-position cutoff, rules scope themselves by `phase`
+(R7); each rule at most twice a game, host-counted (R6); `engine` keeps no default (R8); a rule
+is its own principle with its pack's text (ADR 0002); rules see the expected reply (R1, R15);
+limits for untrusted packs (R16). Still open:
+
+1. **Ordering rules on one move** (R17): "the largest drop" can't tell them apart; is the
+   packs' order (material, pieces, opening) right, or should a rule carry a priority?
+2. **The reveal of a rule's lesson** says "Their reply, …, shows what your move allowed", as a
+   diagnosed lesson that waits for the reply does. For a habit rule (`castling_delayed`) the
+   reply shows nothing in particular: should a rule's lesson open with its title instead?
+3. **Marking a rule's squares** on the board (UX-101 wants a shape as well as a colour).
+4. **A one-line summary** for a rule on the progress pages, which its move-bound text can't be.
+5. **The opening's end.** `phase` takes the `development` feature's move 20, which is late;
+   a development-based end (most pieces out) would be another spec version.
 
 ## Next steps
 
-1. Get William's calls on the questions above, 1, 2 and 5 first: the integration depends on
-   them.
-2. Wire rules into the session behind a flag (the seam in `rules.md`), judging with the
-   session's own replay of the game rather than a second one (`benchmark.md`, Rules), and
-   replay the recorded games both ways.
-3. Move one built-in principle (say `early_queen` against diagnosis's `development` concept)
-   to a rule end to end, text included, before moving others.
-4. Before packs from outside: a CEL cost limit, and decide on the mutation check.
-5. Fix F4 and S11 in the board, as one small change to the core's output on illegal FENs.
+1. Replay the recorded games with the rules on, to see how often each teaches and loses to
+   diagnosis (`tools/sim/src/rule-rates.ts` counts firings, not lessons).
+2. Before packs from outside: an import path, and decide on the mutation check (R12), which
+   stays an authoring and CI tool.
+3. Fix F4 and S11 in the board, as one small change to the core's output on illegal FENs.

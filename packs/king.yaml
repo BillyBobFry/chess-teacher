@@ -4,7 +4,7 @@
 
 pack: chess-teacher/king
 version: 1
-primitives: chess-teacher/primitives@4
+primitives: chess-teacher/primitives@5
 
 defs:
   king_shield:
@@ -34,12 +34,11 @@ defs:
   is_endgame:
     doc: >-
       No queens, and at most 26 points of pieces other than pawns on the board, both sides
-      together (a rook and a bishop each is 16; two rooks and a bishop each is 26).
+      together (a rook and a bishop each is 16; two rooks and a bishop each is 26). The spec's
+      `phase` (version 5) is this definition, so rules can use it too.
     params: []
     returns: bool
-    body: >-
-      count(pos, 'w', 'q') + count(pos, 'b', 'q') == 0 &&
-      sum(['n', 'b', 'r'].map(t, value(t) * (count(pos, 'w', t) + count(pos, 'b', t)))) <= 26
+    body: phase(pos) == 'endgame'
 
   centre_steps:
     doc: >-

@@ -3,7 +3,14 @@
 import { Position } from "./board.ts";
 import { FEATURES_BY_NAME, type Measurement } from "./features.ts";
 import { Game } from "./game.ts";
-import { MATE_FEATURE, MISSED_CHANCE, type FeatureLesson, type Lesson } from "./lessons.ts";
+import {
+  DEFAULT_CONFIG,
+  MATE_FEATURE,
+  MISSED_CHANCE,
+  type FeatureLesson,
+  type Lesson,
+  type TeachingConfig,
+} from "./lessons.ts";
 import { SESSION_STATE_VERSION, type Branch, type SessionState } from "./session.ts";
 import type { Detail } from "./text.ts";
 
@@ -24,8 +31,10 @@ type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | 
 /** A session as any version saved it. */
 export type SavedSessionState = Omit<
   SessionState,
-  "lessons" | "scores" | "mateLines" | "resigned" | "line" | "branches"
+  "config" | "lessons" | "scores" | "mateLines" | "resigned" | "line" | "branches"
 > & {
+  // Version 7 and earlier had no rules to count.
+  config: Omit<TeachingConfig, "lessonsPerRule"> & { lessonsPerRule?: number };
   lessons: (Lesson | LessonV4 | LessonV1)[];
   scores?: (number | null)[];
   mateLines?: (string[] | null)[];
@@ -46,6 +55,8 @@ export type SavedSessionState = Omit<
  * Version 3 and earlier kept no lines left behind: every lesson is on the one line there is.
  * Version 4 and earlier had only feature lessons, which didn't say so. Version 5 and earlier
  * kept no evaluations for lines left behind, and version 6 and earlier no mating lines.
+ * Version 7 and earlier had no lessons from rules, so the game takes the app's number of
+ * lessons a rule may give.
  */
 export function upgradeSession(saved: SavedSessionState): SessionState {
   const line = saved.line ?? 0;
@@ -60,6 +71,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
   return {
     ...saved,
     version: SESSION_STATE_VERSION,
+    config: { ...saved.config, lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule },
     lessons,
     // A tab running an older version may have taken moves back without their scores.
     scores: (saved.scores ?? []).slice(0, saved.moves.length),

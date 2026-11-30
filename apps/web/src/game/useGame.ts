@@ -152,8 +152,9 @@ export function useGame(opts: { llmEnabled: boolean }) {
         if ((e.kind === "triggered" || e.kind === "chanceGone") && !lesson.deferred && !reveal) {
           reveal = openReveal(g.state, lesson);
           // Written now, not when the lesson was created, so it can say what really happened;
-          // usually ready by the time the player has found the cause.
-          wantExplanation.current.add(lesson.id);
+          // usually ready by the time the player has found the cause. A rule's lesson has none:
+          // its pack's text is the lesson.
+          if (lesson.source !== "rule") wantExplanation.current.add(lesson.id);
         } else if (e.kind === "fixed") {
           toast(
             lesson.kind === CONSEQUENCE

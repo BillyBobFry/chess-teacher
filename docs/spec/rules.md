@@ -9,11 +9,11 @@ A pack's **features** (`packs.md`) are what rules are made from: a def a feature
 as `has_bishop_pair` or `undeveloped`, can be called by a rule on `before` and on `after`.
 A feature on its own triggers nothing.
 
-Status: a spike. The format, the evaluator (`packages/pack`) and six rules (`packs/`) exist
-and are tested. **Nothing in the app runs rules yet**: the live session still finds lessons
-with `diagnose` alone. The last section says where rules would plug in.
+Status: the format, the evaluator (`packages/pack`) and six rules (`packs/`) exist and are
+tested, and the app judges every move the player makes with the built-in packs' rules
+(How the app runs rules, below).
 
-## The runtime flow (proposed)
+## The runtime flow
 
 On every move the player makes (`userMove` in `packages/core/src/session.ts`):
 
@@ -25,8 +25,15 @@ On every move the player makes (`userMove` in `packages/core/src/session.ts`):
    into a lesson, which waits for the opponent's reply and is then revealed with the rule's
    text, as a diagnosed lesson is.
 
-Which rule wins when several fire, or when `diagnose` also finds a lesson on the same move,
-is not decided (Open questions).
+**One lesson a move.** When `diagnose` finds a lesson on the same move, diagnosis's is
+taught. Among several rules, the first in the order of the packs, and of the rules in each, is
+taught. (Every rule on one move sees the same engine drop, so the drop can't choose between
+them.) The others are lessons too, but go to the end-of-game review, as lessons revealed at
+the same moment do (`deferred`).
+
+**No host cutoff for decided positions.** Diagnosis doesn't teach in positions already won or
+lost; the host applies no such rule to rules, which may fire in a won position. A rule scopes
+itself by the game's phase (`phase`, below) or, with `requires: [engine_eval]`, by `eval`.
 
 ## Format
 
@@ -36,7 +43,7 @@ A pack may have `features`, `rules` or both (at least one). The schema is
 ```yaml
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@4 # version 4 is the first with rules
+primitives: chess-teacher/primitives@5 # version 4 is the first with rules
 
 defs:
   undeveloped: # a def taking a position can be called by a rule
@@ -51,6 +58,7 @@ rules:
     engine: ignored # required, no default: ignored | required
     # min_drop: 100           # required with engine: required, forbidden otherwise
     # requires: [engine_eval] # optional; needed to read `eval`
+    # max_per_game: 1         # optional; lessons a game, if not the host's number
     when: >- # CEL, bool: true when the move breaks the rule
       move.piece == 'q' && move.captured == null && fullmove(before) <= 6 &&
       undeveloped(before, me) >= 3
@@ -88,6 +96,12 @@ facts can't disagree with each other (finding R2):
 | `opp`     | `side`       | The other side.                                                                                            |
 | `eval`    | `Eval`       | The engine's verdict. Bound only in a rule with `requires: [engine_eval]`; such a rule runs only with one. |
 
+`before` and `after` have a **phase** (`phase(pos)`, version 5 of the primitives):
+`'endgame'` when there are no queens and at most 26 points of pieces, both sides together
+(the definition the `king_activity` feature uses); otherwise `'opening'` up to move 20 (the
+`development` feature's) and `'middlegame'` after. It is how a rule says where it applies:
+`same_piece_twice` and `castling_delayed` say `phase(before) != 'endgame'`.
+
 `before` and `after` are read with the primitives (`primitives.md`), exactly as `pos` is in a
 measure: `count(before, me, 'b')`, `settled_balance(after, me)`.
 
@@ -112,15 +126,25 @@ castling has no move of its own in the history.
 
 **`Eval`** fields, all from `me`'s side, in centipawns (R5):
 
-| Field    | Type   | Meaning                                                                                  |
-| :------- | :----- | :--------------------------------------------------------------------------------------- |
-| `before` | `int`  | The score of the engine's best move in `before`.                                         |
-| `after`  | `int`  | The score after the move played.                                                         |
-| `drop`   | `int`  | `before - after`: what the move cost against the best one. Negative if it scored better. |
-| `best`   | `Move` | The engine's best move in `before`.                                                      |
+| Field         | Type               | Meaning                                                                                                                                     |
+| :------------ | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
+| `before`      | `int`              | The score of the engine's best move in `before`.                                                                                            |
+| `after`       | `int`              | The score after the move played.                                                                                                            |
+| `drop`        | `int`              | `before - after`: what the move cost against the best one. Negative if it scored better.                                                    |
+| `best`        | `Move`             | The engine's best move in `before`.                                                                                                         |
+| `reply`       | `Move \| null`     | Version 5. The engine's expected reply to the move: the first move of its line in `after`. Null when it has none (the move ended the game). |
+| `after_reply` | `Position \| null` | Version 5. The position after `reply`; null with no reply.                                                                                  |
 
 A forced mate is ±(10000 − plies to mate), as the session records scores, so a drop
 involving a mate is large. The search depth is the host's; the spec doesn't fix it.
+
+**`reply` is a prediction.** It is one line of the host's search, at the host's depth, from
+the same analysis that gives `after`: not what the opponent will play, and another search can
+expect another reply. A rule that reads it says what the engine expects ("you give up the
+bishop pair, which the engine expects to be taken back"), and should test what it relies on
+(`eval.reply.to == move.to`). It costs the host nothing: the session already has that line.
+An example gives it as `reply` in its `eval`; left out, it is null. The teaching opponent
+plays it when it can (How the app runs rules).
 
 `docs/spec/rules.vectors.yaml` pins every row above with a conformance vector.
 
@@ -203,12 +227,15 @@ emoji, which the app's copy rules forbid (`docs/design/ux-principles.md`, Copy).
 **Not in the Paraglide catalogue.** The catalogue (`apps/web/messages/`) is compiled into the
 app: each message is a function generated at build time, so a pack loaded at run time, or
 written by a coach or an LLM, can't add to it. Pack text is data, rendered by the host with
-plain placeholder substitution. The app's own built-in principles keep their text in the
-catalogue for as long as they are code; when a built-in principle becomes a pack, its text
-can either move into the pack or stay in the catalogue with the pack naming the message key.
-That choice, how a fact like a `piece_type` is localised (`{piece}` → "knight",
-"Springer"), and plurals (a number in plain substitution gives "1 points": `hanging_piece`
-keeps its `lost` fact out of its text for that reason) are open.
+plain placeholder substitution, and **only ever as plain text**: never as markup, and never
+through a message of the catalogue's that could carry its own. The built-in rules' text is in
+their packs too, not the catalogue (ADR 0002). A fact is worded by its type: a `piece_type` by
+the piece's name in the player's locale ("knight"), a `side` by its colour, a number as the
+locale writes it. Plurals are open: a number in plain substitution gives "1 points", so
+`hanging_piece` keeps its `lost` fact out of its text.
+
+**Limits.** A title has at most 80 characters and a text 600 (Limits, below). A title names
+the principle on the progress pages, across lessons, so it should read without the move.
 
 ## Examples
 
@@ -225,7 +252,9 @@ with `engine: required` also one that the engine **vetoes**. An example is a gam
   note: … # optional
 ```
 
-An example for a rule that needs the engine and gives no `eval` must expect `skipped`.
+An example for a rule that needs the engine and gives no `eval` must expect `skipped`. An
+example's `eval` may give `reply`, the engine's expected reply (version 5), which must be
+legal after the move.
 
 **Examples run when the pack loads.** A pack whose rule gets one of its own examples wrong,
 or whose example plays an illegal move, is refused with `invalid_pack`, naming the example.
@@ -266,7 +295,9 @@ Version 4 adds the `castling` primitive and the rule format: its inputs, outputs
 `position` def type and the fields above. A pack written for version 3 still loads and means
 the same: the loader accepts both versions, and gives a version 3 pack only what version 3
 had (no `castling`, so a def may still be named that; no rules; no position parameters).
-Each new version keeps loading the ones before it the same way.
+Version 5 adds `phase`, the engine's expected reply (`eval.reply`, `eval.after_reply`) and a
+rule's `max_per_game`; a version 4 pack sees none of the first two, and may name a def
+`phase`. Each new version keeps loading the ones before it the same way.
 
 The format is built to grow by **adding**:
 
@@ -281,63 +312,100 @@ The format is built to grow by **adding**:
 
 ## What a rule can't do
 
-- **See the reply.** A rule sees the move and the position it leaves, not what the opponent
-  does next. "You gave up the bishop pair" can't be "you had it before and not after": the
-  mover's own move never removes the mover's bishop (R1). Rules about consequences predict
-  them from `after` (the piece is attacked, the settled balance is lower).
+- **See what the opponent plays.** A rule sees the move, the position it leaves, and with an
+  engine the reply the engine expects (`eval.reply`, R1), not what the opponent does next.
 - **Remember.** A rule keeps nothing between moves, so "still hasn't castled" is true on
-  every move until castling. Written that way it would fire on every move; `castling_delayed`
-  says it once, on move 10 (R6).
+  every move until castling. The host counts for it (How often a rule fires, below):
+  `castling_delayed` fires from move 10 on, once a game (R6).
 - **Search.** Like a feature, a rule can only use the spec's one search, `settled_balance`.
   A threat search, a deeper capture search or "is this a fork" can't be written in a pack;
   each would be a spec function. An engine-backed host can stand in via `eval`.
 - **Know when a game is decided.** Diagnosis doesn't teach in positions already won or lost;
-  a rule fires there too (R7). Whether that guard belongs in each rule (`eval.before`) or is
-  the host's policy for all rules is open.
+  a rule fires there too, and the host doesn't stop it (R7). A rule scopes itself, by
+  `phase` or by `eval.before`.
 
 ## The rules in our packs
 
-| Rule                   | Pack          | Engine           | Tier                                                                       |
-| :--------------------- | :------------ | :--------------- | :------------------------------------------------------------------------- |
-| `early_queen`          | opening.yaml  | ignored          | Composable (`undeveloped`, `fullmove`).                                    |
-| `same_piece_twice`     | opening.yaml  | ignored          | Composable, with `history` (an input, not a primitive).                    |
-| `castling_delayed`     | opening.yaml  | ignored          | New primitive: `castling` (version 4).                                     |
-| `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Composable (`has_bishop_pair`, `settled_balance`, `history`); engine gate. |
-| `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate.        |
-| `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).            |
+| Rule                   | Pack          | Engine           | Tier                                                                |
+| :--------------------- | :------------ | :--------------- | :------------------------------------------------------------------ |
+| `early_queen`          | opening.yaml  | ignored          | Composable (`undeveloped`, `fullmove`).                             |
+| `same_piece_twice`     | opening.yaml  | ignored          | Composable, with `history` (an input, not a primitive).             |
+| `castling_delayed`     | opening.yaml  | ignored          | New primitives: `castling` (version 4), `phase` (5). Once a game.   |
+| `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).   |
+| `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate. |
+| `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).     |
 
 Each `doc` says exactly what the rule means and what it leaves out. `hanging` is the core's
 `hanging` (`features.ts`) written from the primitives, and agrees with it on all 9,356
 swept position-sides (`packages/pack/test/rules.test.ts`).
 
-## Where rules would plug in
+## How often a rule fires
 
-Not built here. The seam is `userMove` in `packages/core/src/session.ts`. By line 304 it has
-everything a rule needs, at no extra engine cost: the game (`s.startFen`, `s.moves` with the
-move just pushed), the best move and its score before the move (`cands[0]`) and the score
-after it (`userScore`), all from the user's side. Rules would be judged there, beside the
-`diagnose` call (line 341), and a fired rule turned into a lesson pushed onto `s.lessons`.
+A rule keeps nothing between moves, so the host counts: **each rule gives at most two lessons
+a game** (the host's setting, `TeachingConfig.lessonsPerRule`), or the number the rule gives
+itself in `max_per_game` (a whole number from 1). Every lesson a rule made counts, those sent
+to the review included, but not one whose move was taken back or rewound before it counted.
+The count is the game's, saved with it; a pack stays stateless.
 
-- **The core can't import the evaluator.** `packages/pack` brings CEL, YAML and Zod, and its
-  tests depend on the core. The core would define an interface, like `Engines`, that the host
-  passes to `userMove`: given the game and the verdict, return the rules that fired (id,
-  squares, facts). The web app loads the packs and implements it with `packages/pack`.
-- **A third lesson source.** `Lesson` is `FeatureLesson | DiagnosedLesson` (`lessons.ts`). A
-  `RuleLesson` would hold the rule's full id and the pack's version, its squares and facts,
-  and await the reply (`{ kind: "reply" }`), which `checkConsequences` already reveals.
-- **Everything that switches on `lesson.source`** needs the new case: `session.ts`
-  (`hasLanded`, `chanceStillOpen`), `opponent.ts` (what the teaching opponent steers to),
-  `lesson-text` (rendering the pack's text), `apps/web` (`Reveal.tsx`, `Explanation.tsx`,
-  `lib/principles.ts`, `lib/router.ts`) and `apps/api` (`progress.ts`, `app.ts`). The coach's
-  explanation (`explain.ts`, `diagnosisFacts`) is built from diagnosis's claims, which a rule
-  lesson doesn't have: it needs its own facts, or no coach explanation.
-- **Saved games.** The session state's version goes to 8 with an upgrade in `saved.ts`; the
-  contract's `PrincipleSource` gains `rule`, with a rule's full id as the principle id. A
-  saved game names a rule the server may not have loaded, so the server stores and shows it
-  without re-evaluating, and the progress pages show it by id with the pack's text.
-- **One lesson per move.** `userMove` makes at most one lesson per move today, with credit
-  assignment between lessons waiting for the same event. A rule and a diagnosis firing on the
-  same move need a policy.
+```yaml
+- id: castling_delayed
+  max_per_game: 1 # "still hasn't castled", said once a game
+```
+
+## Limits
+
+A pack can come from an author we don't trust, and its rules run on every move, so what a
+pack may cost is bounded before any game sees it (`packages/pack/src/limits.ts`).
+
+**Size: a pack over a limit is refused** (`invalid_pack`) when it loads: 64 KB of source; 64
+defs, 32 features, 32 rules; 1,000 characters an expression; 8 facts and 16 locales a rule;
+80 characters a title and 600 a text; 32 examples a feature or rule, 64 moves an example. CEL
+itself refuses, when it parses, an expression of more than 400 nodes or 32 levels deep, or a
+list literal of more than 64 elements.
+
+**Cost: a rule that could cost too much is skipped.** When a pack loads, the evaluator works
+out from each expression's syntax tree the most it can cost on one move: a comprehension
+(`map`, `filter`, `all`, `exists`, `exists_one`) costs its list's longest possible length
+times its body, a def call what the def's body can cost, `settled_balance` a fixed amount for
+its search. Lists are bounded: a literal by its length, a list from the board by 64, `history`
+(and a def's list parameter) by 1,200, the longest game the server stores. A rule estimated
+above 500,000 units (about one simple step each; 30 to 130 ns a unit on a desktop) is skipped:
+the rest of its pack loads, and the loader names the rule and its estimate, which the app
+logs. Our costliest rule, `hanging_piece`, is about 79,000. The estimate is an upper bound
+worked out before anything runs, as CEL's own implementations offer: our CEL library can't
+meter work while it runs. Three comprehensions over 64 numbers nested in each other are
+skipped; two are not.
+
+The limits are the host's, not the format's: a pack within the spec can be over one host's
+cost limit. That is why an expensive rule is skipped rather than its pack refused. An error
+while a rule runs on a move (`eval_error`) leaves that rule out of that move, reported by the
+host; it never stops the game. The server never runs rules (D4).
+
+## How the app runs rules
+
+- **The core asks; the app evaluates.** The core defines `RuleJudge` (`packages/core/src/
+rules.ts`), passed with the engines (`Engines.rules`); the web app implements it with
+  `packages/pack`'s `RuleBook`, so the core carries no CEL, YAML or Zod. `userMove` asks it
+  beside `diagnose`, with the analysis the move has had already: the best move and its score
+  before the move, the score after it and the engine's line after it, whose first move is
+  `eval.reply`. No extra engine call. `RuleBook` replays the game as it goes, so judging a move
+  late in a game costs one move's replay, not the game's.
+- **Built-in packs only.** The app loads `material`, `pieces` and `opening` when the engines
+  start, in that order, which is the order their rules win in (material first, the most
+  concrete lesson). Their examples are not run in the app: the pack tests run every one in CI,
+  and they are most of what loading costs. A pack from anywhere else would be loaded with them.
+- **A rule's lesson** (`RuleLesson`, session state version 8) holds the rule's full id, its
+  pack's version, its squares and facts, and the pack's text by locale, so it reads as it was
+  taught whether or not the app still has the pack. It waits for the opponent's reply; the
+  teaching opponent plays the reply the engine expected (the one `eval.reply` gave) if it is
+  still near-best. It is revealed with that reply as what happened, and explained with the
+  move and the rule's title and text, rendered as plain text with `{move}` and the facts
+  filled in (a `piece_type` by its localised name). It has no coach's explanation.
+- **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,
+  titled from its pack.
+
+Not done: the squares a rule gives are kept but not yet marked on a board, and nothing lets a
+player or a coach load a pack of their own.
 
 ## Errors
 

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { expect, it } from "vitest";
-import { PackError, loadPack } from "../src/index.ts";
+import { PRIMITIVES_VERSION, PackError, loadPack } from "../src/index.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const FILE = join(import.meta.dirname, "..", "..", "..", "docs", "spec", "primitives.vectors.yaml");
@@ -33,7 +33,7 @@ it.each(vectors)("$expr", ({ expr, fen = START, side = "w", error }) => {
     JSON.stringify({
       pack: "test/vector",
       version: 1,
-      primitives: "chess-teacher/primitives@4",
+      primitives: PRIMITIVES_VERSION,
       features: [
         {
           id: "vector",

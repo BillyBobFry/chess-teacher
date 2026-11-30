@@ -13,6 +13,7 @@ export {
   Position,
   VALUES,
   fileOf,
+  isEndgame,
   legalCaptures,
   makeCapture,
   material,

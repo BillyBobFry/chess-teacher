@@ -5,7 +5,7 @@
 # type bool over the rule variables (`before`, `after`, `move`, `history`, `me`, `opp`, and
 # `eval` when given). An evaluator conforms when every vector without `error` evaluates to
 # true, and every vector with `error` is refused with that error before any rule runs.
-# Written by hand from rules.md. packages/pack/test/rule-vectors.test.ts runs them.
+# Written by hand from rules.md. The engine's `reply` is version 5. packages/pack/test/rule-vectors.test.ts runs them.
 
 vectors:
   # The mover and the positions
@@ -83,6 +83,22 @@ vectors:
     expr: eval.drop == 9695
     note: a mate in five plies is 10000 - 5; the drop is plain subtraction
 
+  # The engine's expected reply (version 5): the opponent's move, and the position after it
+  - moves: [e2e4, e7e5, d1h5]
+    eval: { before: 30, after: -20, best: g1f3, reply: b8c6 }
+    expr: >-
+      eval.reply.uci == 'b8c6' && eval.reply.side == opp && eval.reply.piece == 'n' &&
+      piece_at(eval.after_reply, 'c6').type == 'n' && turn(eval.after_reply) == me &&
+      piece_at(after, 'c6') == null
+  - moves: [e2e4, d7d5, e4d5]
+    eval: { before: 0, after: 0, best: e4d5, reply: d8d5 }
+    expr: eval.reply.captured == 'p' && eval.reply.to == move.to && count(eval.after_reply, me, 'p') == 7
+    note: the reply takes back on the square the move went to
+  - moves: [e2e4]
+    eval: { before: 30, after: 20, best: e2e4 }
+    expr: eval.reply == null && eval.after_reply == null
+    note: no reply given, as after a move that ends the game
+
   # Refused before any rule runs
   - moves: [e2e5]
     expr: "true"
@@ -106,6 +122,11 @@ vectors:
     expr: "true"
     error: invalid_input
     note: the engine's best move must be legal in `before`
+  - moves: [e2e4]
+    eval: { before: 0, after: 0, best: e2e4, reply: e2e4 }
+    expr: "true"
+    error: invalid_input
+    note: the engine's reply must be legal in `after`
   - start: "4k3/8/8/8/8/8/8/R3K2RR w - - 0 1"
     moves: [a1a2]
     expr: "true"

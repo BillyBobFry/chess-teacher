@@ -15,6 +15,7 @@ import {
   VALUES,
   fileOf,
   opposite,
+  phaseOf,
   rankOf,
   relRank,
   settledBalance,
@@ -37,8 +38,17 @@ import {
 } from "./cel.ts";
 import { PackError } from "./errors.ts";
 import { EvalFact, MoveFact } from "./move.ts";
-import { compileRule, type Rule } from "./rule.ts";
-import { PRIMITIVES_VERSION, PackSchema, type Example, type PackSource } from "./schema.ts";
+import { MAX_LIST, estimateCost, type Estimate, type Scope } from "./cost.ts";
+import { CEL_LIMITS, PACK_LIMITS, RULE_COST_LIMIT } from "./limits.ts";
+import { checkExamples, compileRule, type Rule } from "./rule.ts";
+import {
+  PRIMITIVES_VERSIONS,
+  PackSchema,
+  hasVersion,
+  type Example,
+  type PackSource,
+  type PrimitivesVersion,
+} from "./schema.ts";
 
 export interface Feature {
   id: string;
@@ -52,7 +62,21 @@ export interface Feature {
 export interface Pack {
   source: PackSource;
   features: Feature[];
+  /** Its rules, in the pack's order, less those skipped. */
   rules: Rule[];
+  /**
+   * Rules left out because they could cost more than `RULE_COST_LIMIT` on a move. The rest of
+   * the pack loads: the limit is the host's, not part of what makes a pack valid.
+   */
+  skipped: { id: string; reason: string }[];
+}
+
+export interface LoadOptions {
+  /**
+   * Run each rule's examples, refusing the pack if one is wrong (rules.md, Examples). Only a
+   * host loading packs whose examples its own tests already ran may leave them out.
+   */
+  examples: boolean;
 }
 
 /** Names the primitives take; a def may not reuse one. */
@@ -78,6 +102,7 @@ export const PRIMITIVES = [
   "min",
   "settled_balance",
   "castling",
+  "phase",
 ] as const;
 
 /** CEL's own functions and macros, which a def would shadow. */
@@ -106,12 +131,20 @@ const CEL_BUILTINS = [
   "cel",
 ];
 
-/** What version 4 added: a pack written against version 3 sees none of it. */
-const ADDED_IN_4: readonly string[] = ["castling"];
+const V4 = "chess-teacher/primitives@4";
+const V5 = "chess-teacher/primitives@5";
+
+/** What each version added to the primitives: a pack written against an earlier one sees none of it. */
+const ADDED_IN: Partial<Record<PrimitivesVersion, readonly string[]>> = {
+  [V4]: ["castling"],
+  [V5]: ["phase"],
+};
 
 /** The primitives a pack written against `version` sees, and so may not name a def after. */
-const primitivesOf = (version: string): readonly string[] =>
-  version === PRIMITIVES_VERSION ? PRIMITIVES : PRIMITIVES.filter((p) => !ADDED_IN_4.includes(p));
+function primitivesOf(version: PrimitivesVersion): readonly string[] {
+  const later = PRIMITIVES_VERSIONS.filter((v) => !hasVersion(version, v)).flatMap((v) => ADDED_IN[v] ?? []);
+  return PRIMITIVES.filter((p) => !later.includes(p));
+}
 
 /** No list one `range` call builds is longer than the board (primitives.md). */
 const MAX_RANGE = 64n;
@@ -144,14 +177,21 @@ const MOVE_FIELDS = {
 };
 
 /** The primitives of `version`, with no variables: defs and rules add the ones they see. */
-function primitivesEnvironment(version: string): Environment {
-  const env = new Environment()
+function primitivesEnvironment(version: PrimitivesVersion): Environment {
+  const env = new Environment({ limits: CEL_LIMITS })
     // No fields: a pack sees a position only through the primitives.
     .registerType("Position", { ctor: Position, fields: {} })
     .registerType("Move", { ctor: MoveFact, fields: MOVE_FIELDS })
     .registerType("Eval", {
       ctor: EvalFact,
-      fields: { before: "int", after: "int", drop: "int", best: "Move" },
+      fields: {
+        before: "int",
+        after: "int",
+        drop: "int",
+        best: "Move",
+        // Version 5: the engine's expected reply, and the position after it (null with no reply).
+        ...(hasVersion(version, V5) ? { reply: "dyn", after_reply: "dyn" } : {}),
+      },
     })
     .registerFunction("piece_at(Position, string): dyn", (pos: unknown, sq: unknown) => {
       const p = asPosition(pos).pieceAt(asSquare(sq));
@@ -215,15 +255,19 @@ function primitivesEnvironment(version: string): Environment {
       p.king("b");
       return BigInt(settledBalance(p.fen, asSide(side)));
     });
-  if (version !== PRIMITIVES_VERSION) return env;
-  // primitives@4
-  return env.registerFunction("castling(Position, string): list<string>", (pos: unknown, side: unknown) =>
+  if (!hasVersion(version, V4)) return env;
+  env.registerFunction("castling(Position, string): list<string>", (pos: unknown, side: unknown) =>
     asPosition(pos).castling(asSide(side)),
   );
+  if (!hasVersion(version, V5)) return env;
+  return env.registerFunction("phase(Position): string", (pos: unknown) => phaseOf(asPosition(pos)));
 }
 
-/** Parses, validates and type-checks a pack written in YAML. */
-export function loadPack(yaml: string): Pack {
+/** Parses, validates and type-checks a pack written in YAML, and runs its rules' examples. */
+export function loadPack(yaml: string, options: LoadOptions = { examples: true }): Pack {
+  const bytes = new TextEncoder().encode(yaml).length;
+  if (bytes > PACK_LIMITS.bytes)
+    throw new PackError("invalid_pack", `${bytes} bytes; a pack may have ${PACK_LIMITS.bytes}`);
   let raw: unknown;
   try {
     raw = parseYaml(yaml);
@@ -237,8 +281,8 @@ export function loadPack(yaml: string): Pack {
   const reserved = (name: string): boolean =>
     primitivesOf(version).includes(name) || CEL_BUILTINS.includes(name);
   const positionParams = Object.values(source.defs).some((d) => d.params.some((p) => p.type === "position"));
-  if (version !== PRIMITIVES_VERSION && (source.rules.length > 0 || positionParams))
-    throw new PackError("invalid_pack", `rules and position parameters need ${PRIMITIVES_VERSION}`);
+  if (!hasVersion(version, V4) && (source.rules.length > 0 || positionParams))
+    throw new PackError("invalid_pack", `rules and position parameters need ${V4} or later`);
 
   // Set only while a measure runs: defs read the position they were called in from here.
   let current: Position | null = null;
@@ -248,6 +292,8 @@ export function loadPack(yaml: string): Pack {
   // it (those taking a position, and those that need none), so rules can call them.
   let implicit = primitivesEnvironment(version).registerVariable("pos", "Position");
   let explicit = primitivesEnvironment(version);
+  // What each def can cost, so a call to it costs what its body can (cost.ts).
+  const defCosts = new Map<string, Estimate>();
   for (const [name, def] of Object.entries(source.defs)) {
     if (reserved(name)) {
       throw new PackError("invalid_pack", `def ${name}: shadows a primitive or a CEL built-in`);
@@ -273,6 +319,10 @@ export function loadPack(yaml: string): Pack {
     const free = !takesPosition && withParams(explicit).check(def.body).valid;
     const readsPos = !takesPosition && !free;
     const body = compile(withParams(readsPos ? implicit : explicit), where, def.body, returns);
+    const params: Scope = new Map(
+      def.params.map((p) => [p.name, { cost: 1, size: p.type.startsWith("list") ? MAX_LIST : 0, elem: 0 }]),
+    );
+    defCosts.set(name, estimateCost(body.ast, params, defCosts));
     const signature = `${name}(${def.params.map((p) => CEL_TYPE[p.type]).join(", ")}): ${CEL_TYPE[def.returns]}`;
     const run = (...args: unknown[]) => {
       const context: Record<string, unknown> = {};
@@ -314,12 +364,23 @@ export function loadPack(yaml: string): Pack {
       },
     };
   });
-  const rules = source.rules.map((r) => {
+  const rules: Rule[] = [];
+  const skipped: Pack["skipped"] = [];
+  for (const r of source.rules) {
     if (ids.has(r.id)) throw new PackError("invalid_pack", `${r.id} is defined twice`);
     ids.add(r.id);
-    return compileRule(explicit, r);
-  });
-  return { source, features, rules };
+    const rule = compileRule(explicit, r, defCosts);
+    if (rule.cost > RULE_COST_LIMIT) {
+      skipped.push({
+        id: r.id,
+        reason: `could cost ${rule.cost} on a move; the limit is ${RULE_COST_LIMIT}`,
+      });
+      continue;
+    }
+    if (options.examples) checkExamples(rule);
+    rules.push(rule);
+  }
+  return { source, features, rules, skipped };
 }
 
 /** The pack format as JSON Schema, for tools that don't run this package. */

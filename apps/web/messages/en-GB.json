@@ -257,6 +257,7 @@
     }
   ],
   "explanation_lead": "On move {moveNumber} you played {#played}{played}{/played}. {#better}{better}{/better} was better.",
+  "explanation_lead_played": "On move {moveNumber} you played {#played}{played}{/played}.",
   "explanation_mate": "After your move, your opponent had a forced checkmate.",
   "facts_before": "Before your move",
   "facts_your_line": "Where your move leads",

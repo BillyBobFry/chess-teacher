@@ -10,7 +10,7 @@ import { Position, material, opposite, settledBalance, type Colour } from "./boa
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
 import { balanceOf, type Candidate, type Engines } from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
-import { Game, STANDARD_START, fullmoveOf, isLegal, plyOf, sanOf, turnOf } from "./game.ts";
+import { Game, STANDARD_START, cleanLine, fullmoveOf, isLegal, plyOf, sanOf, turnOf } from "./game.ts";
 import {
   CONSEQUENCE,
   DEFAULT_CONFIG,
@@ -23,11 +23,19 @@ import {
   type Lesson,
   type LessonKind,
   type LessonStatus,
+  type RuleLesson,
   type TeachingConfig,
 } from "./lessons.ts";
 import { chooseOpponentMove, type OpponentMode } from "./opponent.ts";
-import { awaitedHappened, chanceStillThere, describeAwaited, lessonFromDossier } from "./reveals.ts";
-import type { MoveRef } from "./text.ts";
+import {
+  awaitedHappened,
+  chanceStillThere,
+  describeAwaited,
+  describeReply,
+  lessonFromDossier,
+} from "./reveals.ts";
+import type { FiredRule } from "./rules.ts";
+import type { MoveRef, Trigger } from "./text.ts";
 
 /**
  * 2: lessons hold their details and trigger as data, not English text.
@@ -37,8 +45,10 @@ import type { MoveRef } from "./text.ts";
  *    feature lessons, which say so in `source`.
  * 6: lines left behind keep their evaluations (`Branch.scores`).
  * 7: the engine's line for each evaluation that is a forced mate (`mateLines`).
+ * 8: lessons from pack rules (`source: "rule"`), and how many lessons a rule may give a game
+ *    (`TeachingConfig.lessonsPerRule`).
  */
-export const SESSION_STATE_VERSION = 7;
+export const SESSION_STATE_VERSION = 8;
 
 /**
  * A line of play the game left behind: the player went back to before a lesson they had been
@@ -203,7 +213,11 @@ function currentLine(s: SessionState): Branch {
  */
 function activeLesson(s: SessionState): Lesson | null {
   let best: Lesson | null = null;
-  for (const l of pending(s, CONSEQUENCE)) if (!best || lessonGap(l) > lessonGap(best)) best = l;
+  for (const l of pending(s, CONSEQUENCE)) {
+    // One already bound for the review: another lesson was taught on its move.
+    if (l.deferred) continue;
+    if (!best || lessonGap(l) > lessonGap(best)) best = l;
+  }
   return best;
 }
 
@@ -228,6 +242,8 @@ async function analysis(s: SessionState, game: Game, engines: Engines): Promise<
 /** Whether the player can still take a missed chance, judged from the engine's best line now. */
 function chanceStillOpen(lesson: Lesson, now: Candidate, fen: string, s: SessionState): boolean {
   if (lesson.source === "diagnosis") return chanceStillThere(lesson, now.score);
+  // A rule's lesson is never a missed chance, so it never gets here.
+  if (lesson.source === "rule") return true;
   // A missed mate has no feature to measure; startUserTurn leaves those to expire.
   if (lesson.feature === MATE_FEATURE) return true;
   const feat = FEATURES_BY_NAME[lesson.feature];
@@ -328,10 +344,8 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     best.score - userScore >= s.config.threshold &&
     settledBalance(game.fen, s.userColour) < onBoard - 0.5
   ) {
-    for (const older of pending(s, CONSEQUENCE)) {
-      if (older.source === "features" ? older.feature === "material" : older.awaits.kind === "material")
-        resolve(older, "superseded", game);
-    }
+    for (const older of pending(s, CONSEQUENCE))
+      if (awaitsMaterial(older)) resolve(older, "superseded", game);
   }
 
   // The opponent's move before this one: taking back a piece they just took isn't a win.
@@ -362,8 +376,93 @@ export async function userMove(state: SessionState, move: string, engines: Engin
       events.push(event("warning", lesson));
     }
   }
+
+  // The packs' rules, asked with the analysis the move has had already: no engine time.
+  const reply = after[0]?.pv[0];
+  const broken = engines.rules?.judge({
+    start: s.startFen,
+    moves: s.moves,
+    eval: best
+      ? { before: best.score, after: userScore, best: best.move, ...(reply ? { reply } : {}) }
+      : null,
+  });
+  // One lesson a move: diagnosis's if it found one, else the first rule in the packs' order.
+  // (Every rule on a move sees the same engine drop, so the drop can't choose between them.)
+  // The others go to the review once the reply lands, as lessons revealed together do.
+  let taught = dossier !== null;
+  for (const rule of (broken ?? []).filter(
+    (r) => ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
+  )) {
+    const lesson = ruleLesson(s, rule, { fenBefore, move, game, best, after, userScore });
+    lesson.deferred = taught;
+    taught = true;
+    s.lessons.push(lesson);
+    events.push(event("created", lesson));
+    if (!lesson.deferred && s.config.easy && s.config.levelUp) events.push(event("warning", lesson));
+  }
   s.analysis = null;
   return { state: s, events };
+}
+
+/** Lessons that wait for material to fall, which a newer material blunder muddies. */
+const awaitsMaterial = (l: Lesson): boolean => {
+  switch (l.source) {
+    case "features":
+      return l.feature === "material";
+    case "diagnosis":
+      return l.awaits.kind === "material";
+    case "rule":
+      return false;
+  }
+};
+
+/**
+ * How many lessons a rule has given this game, on any line: all but those whose move was
+ * taken back or rewound before they counted.
+ */
+const ruleLessons = (s: SessionState, rule: string): number =>
+  s.lessons.filter((l) => l.source === "rule" && l.rule === rule && l.status !== "rewound").length;
+
+/** A rule's lesson on the player's move, from the analysis `userMove` already has. */
+function ruleLesson(
+  s: SessionState,
+  rule: FiredRule,
+  m: {
+    fenBefore: string;
+    move: string;
+    /** The game after the move. */
+    game: Game;
+    best: Candidate | undefined;
+    after: Candidate[];
+    userScore: number;
+  },
+): RuleLesson {
+  return {
+    source: "rule",
+    id: s.lessons.length + 1,
+    line: s.line,
+    ply: plyOf(m.fenBefore),
+    userColour: s.userColour,
+    fenBefore: m.fenBefore,
+    userMove: m.move,
+    bestMove: m.best?.move ?? m.move,
+    bestScore: m.best?.score ?? m.userScore,
+    userScore: m.userScore,
+    kind: CONSEQUENCE,
+    userLine: [m.move, ...cleanLine(m.game.fen, m.after[0]?.pv ?? [], s.config.linePlies - 1)],
+    bestLine: cleanLine(m.fenBefore, m.best?.pv ?? [m.move], s.config.linePlies),
+    status: "pending",
+    resolvedPly: null,
+    trigger: null,
+    deferred: false,
+    foundCause: null,
+    chanceMove: null,
+    rule: rule.rule,
+    packVersion: rule.packVersion,
+    squares: rule.squares,
+    facts: rule.facts,
+    text: rule.text,
+  };
 }
 
 export async function opponentMove(
@@ -385,8 +484,28 @@ export async function opponentMove(
   return { state: s, events: checkConsequences(s, game, move, fenBeforeReply), move, mode };
 }
 
-const hasLanded = (lesson: Lesson, game: Game, last: string): boolean =>
-  lesson.source === "features" ? consequenceLanded(lesson, game) : awaitedHappened(lesson, game, last);
+function hasLanded(lesson: Lesson, game: Game, last: string): boolean {
+  switch (lesson.source) {
+    case "features":
+      return consequenceLanded(lesson, game);
+    case "diagnosis":
+      return awaitedHappened(lesson, game, last);
+    case "rule":
+      // A rule's lesson waits for the opponent's reply, whatever it is.
+      return true;
+  }
+}
+
+function describeLanded(lesson: Lesson, game: Game, last: string, fenBefore: string): Trigger {
+  switch (lesson.source) {
+    case "features":
+      return describeConsequence(lesson, game);
+    case "diagnosis":
+      return describeAwaited(lesson, game, last, fenBefore);
+    case "rule":
+      return describeReply(lesson, last, fenBefore);
+  }
+}
 
 /** Revealed after the opponent's `last` move (played from `fenBefore`). */
 function checkConsequences(s: SessionState, game: Game, last: string, fenBefore: string): GameEvent[] {
@@ -403,18 +522,18 @@ function checkConsequences(s: SessionState, game: Game, last: string, fenBefore:
       events.push(event("expired", lesson));
     }
   }
-  // One lesson at a time: reveal the biggest, defer the rest to the review.
+  // One lesson at a time: reveal the biggest, defer the rest to the review. One that lost to
+  // another lesson on its own move is already bound for the review.
   landed.sort((a, b) => lessonGap(b) - lessonGap(a));
-  landed.forEach((lesson, i) => {
+  let shown = false;
+  for (const lesson of landed) {
     resolve(lesson, "triggered", game);
-    lesson.trigger =
-      lesson.source === "features"
-        ? describeConsequence(lesson, game)
-        : describeAwaited(lesson, game, last, fenBefore);
-    lesson.deferred = i > 0;
+    lesson.trigger = describeLanded(lesson, game, last, fenBefore);
+    lesson.deferred ||= shown;
+    shown ||= !lesson.deferred;
     events.push(event("triggered", lesson));
-  });
-  if (landed.length) sendWaitingToReview(s, game, events);
+  }
+  if (shown) sendWaitingToReview(s, game, events);
   return events;
 }
 

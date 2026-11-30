@@ -4,14 +4,15 @@
  * principle's page lists are brought up to date, as that page sends their lessons whole.
  */
 
-import type {
-  GameSummary,
-  PrincipleDetailResponse,
-  PrincipleGame,
-  PrincipleLesson,
-  PrincipleProgress,
-  PrincipleSource,
-  ProgressResponse,
+import {
+  isRuleId,
+  type GameSummary,
+  type PrincipleDetailResponse,
+  type PrincipleGame,
+  type PrincipleLesson,
+  type PrincipleProgress,
+  type PrincipleSource,
+  type ProgressResponse,
 } from "@chess-teacher/contract";
 import {
   gameOutcome,
@@ -35,17 +36,33 @@ export const PROGRESS_GAMES = 50;
 /** The lessons a saved game has, as any version saved them. */
 const savedLessons = (row: GameRow): Lesson[] => (row.state as { lessons?: Lesson[] }).lessons ?? [];
 
-/** The principle a lesson teaches, or null when this version of the core doesn't know it. */
+/**
+ * The principle a lesson teaches, or null when this version of the core doesn't know it. A
+ * rule is its own principle, whether or not the app still has its pack (ADR 0002).
+ */
 function principleOf(l: Lesson): { source: PrincipleSource; id: string } | null {
-  // A lesson saved before diagnosis has no `source`: it's a feature lesson.
-  if (l.source === "diagnosis")
-    return l.concept && isConceptId(l.concept) ? { source: "diagnosis", id: l.concept } : null;
-  return isPrincipleId(l.principle) ? { source: "features", id: l.principle } : null;
+  switch (l.source) {
+    case "diagnosis":
+      return l.concept && isConceptId(l.concept) ? { source: "diagnosis", id: l.concept } : null;
+    case "rule":
+      return isRuleId(l.rule) ? { source: "rule", id: l.rule } : null;
+    // A lesson saved before diagnosis has no `source`: it's a feature lesson.
+    default:
+      return isPrincipleId(l.principle) ? { source: "features", id: l.principle } : null;
+  }
 }
 
-/** Whether a principle page can show this source and id: one the core knows. */
+/** Whether a principle page can show this source and id: one the core knows, or a rule's. */
 export const isPrinciple = (source: string, id: string): source is PrincipleSource =>
-  (source === "diagnosis" && isConceptId(id)) || (source === "features" && isPrincipleId(id));
+  (source === "diagnosis" && isConceptId(id)) ||
+  (source === "features" && isPrincipleId(id)) ||
+  (source === "rule" && isRuleId(id));
+
+/** A rule lesson's title in each locale its pack wrote one for. */
+const titlesOf = (l: Lesson): Record<string, string> | undefined =>
+  l.source === "rule"
+    ? Object.fromEntries(Object.entries(l.text).map(([locale, copy]) => [locale, copy.title]))
+    : undefined;
 
 /** A game for a list: the same in every saved version, so it's read as saved. */
 export function summaryOf(row: GameRow): GameSummary {
@@ -76,10 +93,13 @@ export function progressOf(rows: GameRow[]): ProgressResponse {
       if (!principle) continue;
       const key = `${principle.source}:${principle.id}`;
       lessons += 1;
+      // Games come newest first, so a rule is titled as its newest lesson was taught.
+      const title = titlesOf(l);
       const p =
         byPrinciple.get(key) ??
         ({
           ...principle,
+          ...(title ? { title } : {}),
           lessons: 0,
           foundYourself: 0,
           revealed: 0,

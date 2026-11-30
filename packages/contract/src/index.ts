@@ -12,6 +12,27 @@ const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 const mateLines = z.array(z.array(uci).max(64).nullable()).max(1200).optional();
 
 /**
+ * A pack rule's full id, `pack/id` (`chess-teacher/opening/early_queen`): the principle a rule's
+ * lesson teaches (docs/gardener/adr/0002-a-rule-is-its-own-principle.md).
+ */
+export const isRuleId = (id: string): boolean =>
+  id.length <= 200 && /^[a-z0-9-]+(\/[a-z0-9-]+)*\/[a-z][a-z0-9_]*$/.test(id);
+
+/**
+ * What the server reads of a rule's lesson: the rule it teaches, and its title and text by
+ * locale from the pack, which the progress pages show. Limits as a pack's (docs/spec/rules.md).
+ */
+const RuleLessonFields = z.looseObject({
+  rule: z.string().refine(isRuleId),
+  text: z
+    .record(
+      z.string().max(35),
+      z.object({ title: z.string().min(1).max(80), text: z.string().min(1).max(600) }),
+    )
+    .refine((t) => "en-GB" in t && Object.keys(t).length <= 16),
+});
+
+/**
  * A saved game session (core's SessionState). The server checks its shape and that
  * every move is legal; lessons are kept as opaque objects with a size cap, because
  * their contents are the client's analysis, which the server can't verify anyway.
@@ -22,14 +43,20 @@ export const SessionStateSchema = z.looseObject({
   moves: z.array(uci).max(1200),
   userColour: z.enum(["w", "b"]),
   config: z.looseObject({}),
-  // `line`: optional, as saves from version 3 and earlier have none.
+  // `line`: optional, as saves from version 3 and earlier have none. A rule's lesson must say
+  // which rule, with its pack's text: the server shows them.
   lessons: z
     .array(
-      z.looseObject({
-        id: z.number().int(),
-        line: z.number().int().optional(),
-        fenBefore: z.string().max(120),
-      }),
+      z
+        .looseObject({
+          id: z.number().int(),
+          line: z.number().int().optional(),
+          fenBefore: z.string().max(120),
+          source: z.string().optional(),
+        })
+        .refine((l) => l.source !== "rule" || RuleLessonFields.safeParse(l).success, {
+          message: "a rule's lesson needs its rule and its text",
+        }),
     )
     .max(400),
   opponentModes: z.array(z.enum(["normal", "levelled"])).max(1200),
@@ -118,7 +145,10 @@ export type ExplanationStatus =
   | "ready"
   /** Being generated; ask again shortly. */
   | "pending"
-  /** No AI explanations on this server (no API key configured). */
+  /**
+   * No AI explanation: none on this server (no API key configured), or none for this lesson (a
+   * rule's lesson is taught with its pack's own text).
+   */
   | "unavailable"
   /** The user's monthly allowance is used up. */
   | "quota"
@@ -202,14 +232,23 @@ export type FeedbackBody = z.infer<typeof FeedbackBody>;
 
 /**
  * Where a principle's id comes from, as `Lesson.source` says: a feature lesson's principle
- * (core `PrincipleId`) or a diagnosed lesson's concept (core `ConceptId`).
+ * (core `PrincipleId`), a diagnosed lesson's concept (core `ConceptId`), or a pack's rule (its
+ * full id, `isRuleId`).
  */
-export type PrincipleSource = "features" | "diagnosis";
+export type PrincipleSource = "features" | "diagnosis" | "rule";
 
 export interface PrincipleProgress {
   source: PrincipleSource;
-  /** A principle or concept id from the core; the client shows its title in the player's locale. */
+  /**
+   * A principle or concept id from the core, or a rule's full id. The client shows a
+   * principle's or concept's title from its catalogue, in the player's locale.
+   */
   id: string;
+  /**
+   * A rule's title by locale (en-GB always), from its pack as the newest lesson on it was
+   * taught: the client has no catalogue entry for a rule. Plain text. Only for a rule.
+   */
+  title?: Record<string, string>;
   /** Lessons about this principle across the recent games. */
   lessons: number;
   /** Revealed during a game and the user found the cause themselves. */

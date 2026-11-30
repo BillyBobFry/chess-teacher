@@ -4,7 +4,7 @@
 
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@4
+primitives: chess-teacher/primitives@5
 
 defs:
   holds:
@@ -105,15 +105,17 @@ rules:
 
   - id: same_piece_twice
     doc: >-
-      In the first ten moves, a knight, bishop, rook or queen moves for the second time,
-      takes nothing, wasn't attacked where it stood, and another knight or bishop is still at
-      home. It has moved before when one of the mover's earlier moves in this game ended on
-      the square it leaves (`history`). Castling is a king move, so a rook that castled hasn't
-      moved. A piece driven away is excused: the lesson there is the attacker's tempo.
+      In the first ten moves, and not in an endgame, a knight, bishop, rook or queen moves for
+      the second time, takes nothing, wasn't attacked where it stood, and another knight or
+      bishop is still at home. It has moved before when one of the mover's earlier moves in
+      this game ended on the square it leaves (`history`). Castling is a king move, so a rook
+      that castled hasn't moved. A piece driven away is excused: the lesson there is the
+      attacker's tempo.
     severity: lesson
     engine: ignored
     when: >-
       move.piece in ['n', 'b', 'r', 'q'] && move.captured == null && fullmove(before) <= 10 &&
+      phase(before) != 'endgame' &&
       history.exists(h, h.side == me && h.to == move.from) &&
       size(attackers(before, move.from, opp)) == 0 && undeveloped(before, me) > 0
     squares: "[move.from, move.to]"
@@ -153,39 +155,57 @@ rules:
         note: >-
           the first example's move, but the game starts here, so the knight hasn't moved in
           it. History is the game's, not the position's
+      - start: "4k3/8/8/8/8/8/8/1N2K1N1 w - - 0 1"
+        moves: [g1f3, e8e7, f3g5]
+        expect: quiet
+        note: >-
+          a set-up endgame (two knights, no queens) on move 2: the b1 knight is at home, but
+          there is no opening to waste
 
   - id: castling_delayed
     doc: >-
-      On move 10 the mover's king is still on its home square with a right to castle, and
-      the move isn't the king's. Castling is a king move, and so is a king move that gives up
-      castling, which leaves the king in the centre for another reason; this rule is about
-      the king staying put. A right to castle should mean the king is on its home square,
-      but a set-up position can give one with the king elsewhere (chess.js keeps it), so the
-      rule checks the square too. A rule sees one move and keeps nothing between moves, so "still
-      hasn't castled" is said once, on move 10, rather than on every move after it (rules.md,
-      What a rule can't do). Needs `castling` (primitives version 4).
+      From move 10 on, outside the endgame, the mover's king is still on its home square with
+      a right to castle, and the move isn't the king's. Castling is a king move, and so is a
+      king move that gives up castling, which leaves the king in the centre for another
+      reason; this rule is about the king staying put. A right to castle should mean the king
+      is on its home square, but a set-up position can give one with the king elsewhere
+      (chess.js keeps it), so the rule checks the square too. "Still hasn't castled" is true
+      on every move until the king moves, so the rule says it once a game (`max_per_game`),
+      which the host counts: a rule keeps nothing between moves (rules.md, How often a rule
+      fires). Needs `castling` (primitives version 4) and `phase` (version 5).
     severity: lesson
     engine: ignored
+    max_per_game: 1
     when: >-
-      fullmove(before) == 10 && move.piece != 'k' && size(castling(before, me)) > 0 &&
-      king(before, me) == (me == 'w' ? 'e1' : 'e8')
+      fullmove(before) >= 10 && phase(before) != 'endgame' && move.piece != 'k' &&
+      size(castling(before, me)) > 0 && king(before, me) == (me == 'w' ? 'e1' : 'e8')
     squares: "me == 'w' ? ['e1'] : ['e8']"
+    facts:
+      move_number: { type: int, value: fullmove(before) }
     text:
       en-GB:
         title: Castle early
         text: >-
-          It's move 10 and your king is still in the centre. Castling tucks it away and
-          brings a rook towards the middle.
+          It's move {move_number} and your king is still in the centre. Castling tucks it
+          away and brings a rook towards the middle.
     examples:
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
         moves: [h2h3]
         expect: fires
         squares: [e1]
+        facts: { move_number: 10 }
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 0 10"
         moves: [h7h6]
         expect: fires
         squares: [e8]
         note: black, on its tenth move
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 14"
+        moves: [h2h3]
+        expect: fires
+        facts: { move_number: 14 }
+        note: >-
+          a game set up at move 14 is told too. That the player hears it once a game is the
+          host's count, not the rule's
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
         moves: [e1g1]
         expect: quiet
@@ -201,7 +221,11 @@ rules:
         moves: [e1f1]
         expect: quiet
         note: a king move; it gives up castling, which is another lesson
-      - start: "4k3/8/8/8/8/8/8/3K3R w K - 0 10"
+      - start: "4k2q/8/8/8/8/8/8/Q2K3R w K - 0 10"
         moves: [h1h2]
         expect: quiet
         note: a set-up position whose FEN gives a right the king, on d1, can't use
+      - start: "4k3/pppp4/8/8/8/8/PPPP4/R3K2R w KQ - 0 12"
+        moves: [a2a3]
+        expect: quiet
+        note: an endgame (two rooks, no queens), where the king belongs in the centre

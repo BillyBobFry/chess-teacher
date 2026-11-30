@@ -79,7 +79,8 @@ packages/
              - worker: Stockfish WASM in a Web Worker (browser)          [MS2]
              - native module for React Native                            [later]
   api/       Zod schemas for every request/response; generated OpenAPI.  [MS3]
-  pack/      Loads and evaluates principle packs (docs/spec/README.md). [spike]
+  pack/      Loads and evaluates principle packs (docs/spec/README.md); the web app judges
+             each move with the built-in packs' rules through it (core's RuleJudge).
 tools/
   sim/       Simulation harness, recorded games and feature fixtures for tests.
 apps/

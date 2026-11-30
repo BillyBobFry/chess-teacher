@@ -1,6 +1,7 @@
 import { gameOf } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { principleQuery } from "../api/queries.ts";
 import { savedGameQuery } from "../game/storage.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { resultText } from "../lib/result.ts";
@@ -17,8 +18,15 @@ import { GameReview } from "./GameReview.tsx";
  */
 function useBack(): { route: Route; label: string } {
   const previous = usePreviousRoute();
-  const copy =
-    previous?.page === "principle" ? principleCopy(previous.source, previous.id, getLocale()) : null;
+  const principle = previous?.page === "principle" ? previous : null;
+  // A rule's title comes with its page's data, which the player has just seen.
+  const { data } = useQuery({
+    ...principleQuery(principle?.source ?? "rule", principle?.id ?? ""),
+    enabled: principle?.source === "rule",
+  });
+  const copy = principle
+    ? principleCopy({ source: principle.source, id: principle.id, title: data?.progress?.title }, getLocale())
+    : null;
   return previous?.page === "principle" && copy
     ? { route: previous, label: m.principle_back({ name: copy.title }) }
     : { route: { page: "games" }, label: m.games_back() };

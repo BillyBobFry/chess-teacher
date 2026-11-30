@@ -22,6 +22,7 @@ import {
   awaitedHappened,
   consequenceLanded,
   describeAwaited,
+  describeReply,
   describeConsequence,
   detectMistake,
   gameOf,
@@ -177,11 +178,21 @@ async function teacherPass(
         if (l.status !== "pending" || l.kind !== CONSEQUENCE) continue;
         const since = now.ply - l.ply;
         if (since < 2) continue;
-        if (l.source === "features" ? consequenceLanded(l, now) : awaitedHappened(l, now, move)) {
+        const landed =
+          l.source === "features"
+            ? consequenceLanded(l, now)
+            : l.source === "diagnosis"
+              ? awaitedHappened(l, now, move)
+              : true;
+        if (landed) {
           l.status = "triggered";
           l.resolvedPly = now.ply;
           l.trigger =
-            l.source === "features" ? describeConsequence(l, now) : describeAwaited(l, now, move, replyFrom);
+            l.source === "features"
+              ? describeConsequence(l, now)
+              : l.source === "diagnosis"
+                ? describeAwaited(l, now, move, replyFrom)
+                : describeReply(l, move, replyFrom);
         } else if (since > 2 * state.config.expiryMoves) {
           l.status = "expired";
           l.resolvedPly = now.ply;

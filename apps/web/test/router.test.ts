@@ -11,6 +11,7 @@ describe("routes", () => {
     { page: "progress" },
     { page: "principle", source: "features", id: "hanging" },
     { page: "principle", source: "diagnosis", id: "lost_time" },
+    { page: "principle", source: "rule", id: "chess-teacher/opening/early_queen" },
     { page: "licences" },
   ];
 
@@ -29,6 +30,7 @@ describe("routes", () => {
     "/progress/x",
     "/progress/principle/not-a-principle",
     "/progress/concept/hanging",
+    "/progress/rule/hanging",
     "/games/%E0%A4%A",
   ])("%s is not a page", (path) => {
     expect(routeOf(path)).toBeNull();

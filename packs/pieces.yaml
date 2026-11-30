@@ -4,7 +4,7 @@
 
 pack: chess-teacher/pieces
 version: 1
-primitives: chess-teacher/primitives@4
+primitives: chess-teacher/primitives@5
 
 defs:
   dark_square:
@@ -288,20 +288,24 @@ features:
 rules:
   - id: bishop_pair_given_up
     doc: >-
-      The move gives a bishop for a knight while the mover has the bishop pair, without
-      compensation. A move can't take the mover's own bishop off the board, so "gives up"
-      means: a bishop takes a knight and stands where the opponent can take it back. Without
-      compensation means all of: the exchange wins no material (the settled balance after the
-      move, the opponent to move, is no better than the balance on the board before it); the
-      piece taken is a knight, not a bishop (a bishop for a bishop leaves the pairs even); and
-      it isn't a recapture (the opponent's last move didn't just capture on that square, so
-      the trade wasn't theirs to start). The engine must agree the move cost something.
+      The move gives a bishop for a knight and the bishop pair with it, without compensation.
+      "Gives up the pair" is said directly: the mover had it before the move and hasn't after
+      the engine's expected reply (`eval.reply`), which takes back on the square the bishop
+      went to. The reply is one line of the host's search, not what the opponent will play.
+      Without compensation means all of: the exchange wins no material (the settled balance
+      after the move, the opponent to move, is no better than the balance on the board before
+      it); the piece taken is a knight, not a bishop (a bishop for a bishop leaves the pairs
+      even); and it isn't a recapture (the opponent's last move didn't just capture on that
+      square, so the trade wasn't theirs to start). The engine must agree the move cost
+      something. A knight taking back can't cost the pair, so the moving piece needn't be
+      tested: losing the pair to a reply on the bishop's square means the bishop moved there.
     severity: lesson
     engine: required
     min_drop: 30
+    requires: [engine_eval]
     when: >-
-      has_bishop_pair(before, me) && move.piece == 'b' && move.captured == 'n' &&
-      size(attackers(after, move.to, opp)) > 0 &&
+      has_bishop_pair(before, me) && move.captured == 'n' && eval.reply != null &&
+      eval.reply.to == move.to && !has_bishop_pair(eval.after_reply, me) &&
       settled_balance(after, me) <= on_board(before, me) &&
       !(size(history) > 0 && history[size(history) - 1].to == move.to &&
         history[size(history) - 1].captured != null)
@@ -316,7 +320,7 @@ rules:
     examples:
       - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 40, after: 0, best: c1e3 }
+        eval: { before: 40, after: 0, best: c1e3, reply: a6b5 }
         expect: fires
         squares: [b5]
         note: >-
@@ -325,55 +329,80 @@ rules:
           engine says it cost 40.
       - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 40, after: 25, best: c1e3 }
+        eval: { before: 40, after: 25, best: c1e3, reply: a6b5 }
         expect: vetoed
         note: the same move, but the engine says it cost only 15, under min_drop 30
       - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 40, after: 10, best: c1e3 }
+        eval: { before: 40, after: 10, best: c1e3, reply: a6b5 }
         expect: fires
         note: a drop of exactly min_drop (30) is enough
       - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
         moves: [f1b5]
         expect: skipped
         note: no engine, so a rule with engine required isn't evaluated
+      - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: 0, best: c1e3, reply: h8g8 }
+        expect: quiet
+        note: >-
+          the engine expects black not to take back, so the pair stays (a reply from
+          another line of the same search could differ: the rule trusts the one it is given)
+      - start: "7k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: 0, best: c1e3 }
+        expect: quiet
+        note: no reply, as after a move that ends the game
+      - start: "7k/8/p7/1n6/8/8/6B1/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: 0, best: c1e3, reply: a6b5 }
+        expect: quiet
+        note: >-
+          three bishops: after axb5 the g2 and c1 bishops are still a pair (g2 light, c1
+          dark), so nothing is given up
       - start: "7k/8/p7/1b6/8/8/8/2B1KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 0, after: 0, best: f1b5 }
+        eval: { before: 0, after: 0, best: f1b5, reply: a6b5 }
         expect: quiet
         note: a bishop for a bishop
       - start: "7k/8/8/1n6/8/8/8/2B1KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 300, after: 300, best: f1b5 }
+        eval: { before: 300, after: 300, best: f1b5, reply: h8g7 }
         expect: quiet
         note: the knight was free; nothing can take the bishop back
       - start: "7k/8/p7/1n6/8/8/8/1RB1KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 100, after: 50, best: f1b5 }
+        eval: { before: 100, after: 50, best: f1b5, reply: a6b5 }
         expect: quiet
         note: >-
           Bxb5 axb5 Rxb5 wins a pawn: on the board before +7, settled after +8. That is
           compensation.
       - start: "7k/8/8/8/1np5/3N4/8/2B1KB2 b - - 0 1"
         moves: [b4d3, f1d3]
-        eval: { before: 0, after: -100, best: f1d3 }
+        eval: { before: 0, after: -100, best: f1d3, reply: c4d3 }
         expect: quiet
         note: a recapture. Black's knight took on d3 with check; taking it back isn't giving up the pair
       - start: "7k/8/p7/1n6/8/8/8/4KB2 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 40, after: 0, best: f1e2 }
+        eval: { before: 40, after: 0, best: f1e2, reply: a6b5 }
         expect: quiet
         note: one bishop is no pair
+      - start: "2r4k/8/p7/1n6/8/8/8/2B1KB2 w - - 0 1"
+        moves: [f1b5]
+        eval: { before: 40, after: -300, best: c1e3, reply: c8c1 }
+        expect: quiet
+        note: >-
+          the engine expects Rxc1+, taking the other bishop: the pair goes, but not for the
+          knight, which is hanging_piece's lesson
       - start: "7k/8/p7/1n6/8/2N5/6B1/2B1K3 w - - 0 1"
         moves: [c3b5]
-        eval: { before: 0, after: -50, best: c3b5 }
+        eval: { before: 0, after: -50, best: c3b5, reply: a6b5 }
         expect: quiet
-        note: a knight for a knight keeps the pair (the g2 bishop can't take back on b5)
+        note: a knight for a knight keeps the pair
       - start: "6rk/8/8/1n6/8/8/8/2B1KBN1 w - - 0 1"
         moves: [f1b5]
-        eval: { before: 0, after: -100, best: g1f3 }
+        eval: { before: 0, after: -100, best: g1f3, reply: g8g1 }
         expect: quiet
         note: >-
           the bishop is safe on b5, so it isn't given for the knight; the g1 knight falls to
-          Rxg1 instead (settled after +1, on the board before +1), which is hanging_piece's
-          lesson, not this one
+          Rxg1 instead, which is hanging_piece's lesson, not this one

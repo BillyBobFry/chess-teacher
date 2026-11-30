@@ -1,5 +1,7 @@
 /** What the teaching core needs from a chess engine. Adapters live in @chess-teacher/engine. */
 
+import type { RuleJudge } from "./rules.ts";
+
 export const MATE_SCORE = 10_000;
 
 /** A score at least this close to `MATE_SCORE` is a forced mate, not a material count. */
@@ -44,6 +46,8 @@ export interface Engines {
   opponent: Engine;
   /** Optional second opinion on strategic lessons (see validate.ts). */
   classical?: ClassicalEval;
+  /** The principle packs' rules, judged on each of the player's moves; none without it (rules.ts). */
+  rules?: RuleJudge;
 }
 
 /** A classical evaluation broken down by term, in pawns from White's point of view. */

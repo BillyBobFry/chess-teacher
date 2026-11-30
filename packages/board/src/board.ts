@@ -188,6 +188,30 @@ export class Position {
 }
 
 /**
+ * No queens, and at most 26 points of pieces other than pawns, both sides together (a rook
+ * and a bishop each is 16; two rooks and a bishop each is 26). The core's `king_activity`
+ * definition, and the spec's (`phase`).
+ */
+export function isEndgame(pos: Position): boolean {
+  if (pos.pieces("q", "w").length || pos.pieces("q", "b").length) return false;
+  let pieces = 0;
+  for (const p of pos.squares) if (p && p.type !== "p") pieces += VALUES[p.type];
+  return pieces <= 26;
+}
+
+export type Phase = "opening" | "middlegame" | "endgame";
+
+/**
+ * The game's phase (primitives.md, `phase`): the endgame by `isEndgame`, whatever the move
+ * number; otherwise the opening up to move 20, as the core's `development` feature has it,
+ * and the middlegame after.
+ */
+export function phaseOf(pos: Position): Phase {
+  if (isEndgame(pos)) return "endgame";
+  return pos.fullmoveNumber <= 20 ? "opening" : "middlegame";
+}
+
+/**
  * Squares attacked by the piece on `s` of a board, by ray (empty if no piece). For code that
  * plays moves on its own copy of `Position.squares`, such as the core's capture search.
  */

@@ -1,0 +1,146 @@
+/**
+ * The most an expression can cost to evaluate, worked out from its syntax tree before it ever
+ * runs (docs/spec/rules.md, Limits). CEL has no loops, so the only way an expression's work
+ * grows is a comprehension (`map`, `filter`, `all`, `exists`, `exists_one`) over a long list,
+ * nested in another. Each list has a bound: a literal's length, 64 for a list the board gives
+ * (`pieces`, `attacks`, a `range`), `MAX_LIST` for `history`. So a comprehension costs at most
+ * its list's bound times its body, and the estimate is an upper bound on the work done.
+ *
+ * Our CEL library has no cost tracking of its own, and its loops are internal, so work can't
+ * be metered as it happens: hence an estimate, as CEL's own implementations offer for the
+ * same purpose.
+ */
+
+import type { ASTNode } from "@marcbachmann/cel-js";
+
+/** What an expression may cost, and if it is a list, how long it and its elements can be. */
+export interface Estimate {
+  cost: number;
+  /** The most elements it can have, if it is a list; 0 otherwise. */
+  size: number;
+  /** The most elements each of its elements can have, if they are lists; 0 otherwise. */
+  elem: number;
+}
+
+/** The longest a list from the board can be: one entry a square. */
+const BOARD = 64;
+/**
+ * The longest list a rule is handed: `history` in the longest game the server stores (1,200
+ * moves). Also the bound on a def's list parameter, which may be given one.
+ */
+export const MAX_LIST = 1200;
+
+const scalar = (cost: number): Estimate => ({ cost, size: 0, elem: 0 });
+
+/** What a call to a primitive costs beyond its arguments, and how long a list it returns. */
+const PRIMITIVE_COST: Record<string, { cost: number; size: number }> = {
+  pieces: { cost: BOARD, size: BOARD },
+  count: { cost: BOARD, size: 0 },
+  attackers: { cost: BOARD, size: BOARD },
+  attacks: { cost: BOARD / 2, size: BOARD },
+  // A capture search, six plies deep: by far the dearest primitive.
+  settled_balance: { cost: 2000, size: 0 },
+  castling: { cost: 1, size: 2 },
+  sum: { cost: 1, size: 0 },
+};
+
+const COMPREHENSIONS = new Set(["map", "filter", "all", "exists", "exists_one"]);
+
+/** Variables in scope, and how long they can be if they are lists. */
+export type Scope = ReadonlyMap<string, Estimate>;
+
+/**
+ * An upper bound on what `ast` costs, given the variables in scope and the defs it may call
+ * (each with its own estimate, made when it was registered).
+ */
+export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<string, Estimate>): Estimate {
+  const at = (node: ASTNode, inner: Scope = scope) => estimateCost(node, inner, defs);
+  const sum = (nodes: readonly ASTNode[], inner: Scope = scope) =>
+    nodes.reduce((total, n) => total + at(n, inner).cost, 0);
+  switch (ast.op) {
+    case "value":
+      return scalar(1);
+    case "id":
+      return { ...(scope.get(ast.args) ?? scalar(0)), cost: 1 };
+    case "list": {
+      const items = ast.args.map((n) => at(n));
+      return {
+        cost: 1 + items.reduce((t, i) => t + i.cost, 0),
+        size: items.length,
+        elem: Math.max(0, ...items.map((i) => i.size)),
+      };
+    }
+    case "map":
+      return scalar(1 + ast.args.reduce((t, [k, v]) => t + at(k).cost + at(v).cost, 0));
+    case ".":
+    case ".?":
+      return scalar(1 + at(ast.args[0]).cost);
+    case "[]":
+    case "[?]": {
+      const [list, index] = ast.args.map((n) => at(n));
+      return { cost: 1 + (list?.cost ?? 0) + (index?.cost ?? 0), size: list?.elem ?? 0, elem: 0 };
+    }
+    case "?:": {
+      const [cond, yes, no] = ast.args.map((n) => at(n));
+      const branches = [yes ?? scalar(0), no ?? scalar(0)];
+      return {
+        cost: 1 + (cond?.cost ?? 0) + Math.max(...branches.map((b) => b.cost)),
+        size: Math.max(...branches.map((b) => b.size)),
+        elem: Math.max(...branches.map((b) => b.elem)),
+      };
+    }
+    case "+": {
+      const [a, b] = ast.args.map((n) => at(n));
+      return {
+        cost: 1 + (a?.cost ?? 0) + (b?.cost ?? 0),
+        size: (a?.size ?? 0) + (b?.size ?? 0),
+        elem: Math.max(a?.elem ?? 0, b?.elem ?? 0),
+      };
+    }
+    case "in":
+      // A search of the list on the right.
+      return scalar(1 + sum(ast.args) + at(ast.args[1]).size);
+    case "!_":
+    case "-_":
+      return scalar(1 + at(ast.args).cost);
+    case "call": {
+      const [name, args] = ast.args;
+      const given = args.map((n) => at(n));
+      const cost = 1 + given.reduce((t, g) => t + g.cost, 0);
+      const def = defs.get(name);
+      if (def) return { ...def, cost: cost + def.cost };
+      if (name === "range") return { cost: cost + BOARD, size: BOARD, elem: 0 };
+      // These give back a list no longer than the one they are given.
+      if (name === "distinct" || name === "dyn") {
+        const [list] = given;
+        return { cost: cost + (list?.size ?? 0), size: list?.size ?? 0, elem: list?.elem ?? 0 };
+      }
+      if (name === "max" || name === "min" || name === "sum") return scalar(cost + (given[0]?.size ?? 0));
+      const primitive = PRIMITIVE_COST[name];
+      return primitive ? { cost: cost + primitive.cost, size: primitive.size, elem: 0 } : scalar(cost);
+    }
+    case "rcall": {
+      const [name, receiver, args] = ast.args;
+      const list = at(receiver);
+      // cel.bind(name, value, body): the body sees `name` as `value`.
+      if (name === "bind" && args[0]?.op === "id" && args[1] && args[2]) {
+        const value = at(args[1]);
+        const body = at(args[2], new Map([...scope, [args[0].args, value]]));
+        return { ...body, cost: 1 + value.cost + body.cost };
+      }
+      if (COMPREHENSIONS.has(name) && args[0]?.op === "id") {
+        const inner = new Map([...scope, [args[0].args, { cost: 1, size: list.elem, elem: 0 }]]);
+        const body = args.slice(1).map((n) => at(n, inner));
+        const step = 1 + body.reduce((t, b) => t + b.cost, 0);
+        const cost = 1 + list.cost + list.size * step;
+        if (name === "filter") return { cost, size: list.size, elem: list.elem };
+        if (name === "map") return { cost, size: list.size, elem: Math.max(0, ...body.map((b) => b.size)) };
+        return scalar(cost);
+      }
+      return scalar(1 + list.cost + sum(args) + list.size);
+    }
+    default:
+      // The comparisons and the other arithmetic: both sides, then one step.
+      return scalar(1 + sum(ast.args));
+  }
+}

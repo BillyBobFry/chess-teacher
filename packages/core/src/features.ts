@@ -10,6 +10,7 @@ import {
   FILE_NAMES,
   VALUES,
   fileOf,
+  isEndgame,
   neg,
   opposite,
   rankOf,
@@ -196,13 +197,6 @@ export function outposts(pos: Position, color: Colour): number[] {
 function rooksOnOpenFiles(pos: Position, color: Colour): number[] {
   const ownPawnFiles = new Set(pos.pieces("p", color).map(fileOf));
   return pos.pieces("r", color).filter((s) => !ownPawnFiles.has(fileOf(s)));
-}
-
-function isEndgame(pos: Position): boolean {
-  if (pos.pieces("q", "w").length || pos.pieces("q", "b").length) return false;
-  let pieces = 0;
-  for (const p of pos.squares) if (p && p.type !== "p") pieces += VALUES[p.type];
-  return pieces <= 26;
 }
 
 const centreDistance = (s: number): number =>

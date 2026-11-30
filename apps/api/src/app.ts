@@ -332,8 +332,7 @@ export function createApp(deps: AppDeps) {
         lessonId: lesson.id,
         rating,
         comment: comment ?? null,
-        feature: lesson.source === "features" ? String(lesson.feature) : `diagnosis:${lesson.mistake}`,
-        principle: lesson.source === "features" ? String(lesson.principle) : String(lesson.concept),
+        ...feedbackLabels(lesson),
         kind: String(lesson.kind),
       })
       .onConflictDoUpdate({
@@ -358,7 +357,9 @@ export function createApp(deps: AppDeps) {
     if (!found) return c.json(failure("not_found"), 404);
     const { game, state, lesson } = found;
     let used = await usedThisMonth(userId);
-    if (!llm)
+    // A rule's lesson is taught with its pack's own text. Its pack can come from anyone, so
+    // its words never go into a prompt either.
+    if (!llm || lesson.source === "rule")
       return c.json<ExplanationResponse>({ status: "unavailable", coachedGamesRemaining: remaining(used) });
 
     const current = await existing(game.id, lesson.id);
@@ -465,6 +466,21 @@ export function createApp(deps: AppDeps) {
   });
 
   return app;
+}
+
+/**
+ * What a rating is filed under: the lesson's feature or kind of mistake, and the principle it
+ * teaches (a principle, concept or rule id: ADR 0001, ADR 0002).
+ */
+function feedbackLabels(lesson: Lesson): { feature: string; principle: string } {
+  switch (lesson.source) {
+    case "features":
+      return { feature: String(lesson.feature), principle: String(lesson.principle) };
+    case "diagnosis":
+      return { feature: `diagnosis:${lesson.mistake}`, principle: String(lesson.concept) };
+    case "rule":
+      return { feature: "rule", principle: lesson.rule };
+  }
 }
 
 async function sha256(text: string): Promise<string> {

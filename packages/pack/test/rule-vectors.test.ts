@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { expect, it } from "vitest";
-import { PackError, STANDARD_START, loadPack, moveFacts } from "../src/index.ts";
+import { PRIMITIVES_VERSION, PackError, STANDARD_START, loadPack, moveFacts } from "../src/index.ts";
 
 const FILE = join(import.meta.dirname, "..", "..", "..", "docs", "spec", "rules.vectors.yaml");
 
@@ -19,7 +19,14 @@ const Vectors = z.strictObject({
     z.strictObject({
       start: z.string().optional(),
       moves: z.array(z.string()),
-      eval: z.strictObject({ before: z.number(), after: z.number(), best: z.string() }).optional(),
+      eval: z
+        .strictObject({
+          before: z.number(),
+          after: z.number(),
+          best: z.string(),
+          reply: z.string().optional(),
+        })
+        .optional(),
       expr: z.string(),
       error: z.enum(["invalid_fen", "invalid_input"]).optional(),
       note: z.string().optional(),
@@ -49,7 +56,7 @@ it.each(vectors)("$expr", ({ start = STANDARD_START, moves, eval: verdict, expr,
     JSON.stringify({
       pack: "test/vector",
       version: 1,
-      primitives: "chess-teacher/primitives@4",
+      primitives: PRIMITIVES_VERSION,
       rules: [
         {
           id: "vector",

@@ -31,7 +31,8 @@ interface Props {
  * lesson the coach has failed on too often.
  */
 export function LessonExplanation({ explanation, lesson, played }: Props) {
-  if (!explanation) return <Explanation lesson={lesson} coachConcept={null} />;
+  // A rule's lesson is taught in its pack's own words, with no coach (ADR 0002).
+  if (!explanation || lesson.source === "rule") return <Explanation lesson={lesson} coachConcept={null} />;
   return <CoachedExplanation explanation={explanation} lesson={lesson} played={played} />;
 }
 
