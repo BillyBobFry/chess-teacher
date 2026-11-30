@@ -13,10 +13,13 @@
 
 import type { ASTNode } from "@marcbachmann/cel-js";
 
-/** What an expression may cost, and if it is a list, how long it and its elements can be. */
+/**
+ * What an expression may cost, and if it is a list, a map or a string, how long it and its
+ * elements can be.
+ */
 export interface Estimate {
   cost: number;
-  /** The most elements it can have, if it is a list; 0 otherwise. */
+  /** The most elements (a map's keys, a string's characters) it can have; 0 for anything else. */
   size: number;
   /** The most elements each of its elements can have, if they are lists; 0 otherwise. */
   elem: number;
@@ -24,6 +27,8 @@ export interface Estimate {
 
 /** The longest a list from the board can be: one entry a square. */
 const BOARD = 64;
+/** The longest string a field of the inputs holds (a move's SAN, `e8=Q+`, is the longest). */
+const FIELD = 16;
 /**
  * The longest list a rule is handed: `history` in the longest game the server stores (1,200
  * moves). Also the bound on a def's list parameter, which may be given one.
@@ -59,7 +64,7 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
     nodes.reduce((total, n) => total + at(n, inner).cost, 0);
   switch (ast.op) {
     case "value":
-      return scalar(1);
+      return { cost: 1, size: typeof ast.args === "string" ? ast.args.length : 0, elem: 0 };
     case "id":
       return { ...(scope.get(ast.args) ?? scalar(0)), cost: 1 };
     case "list": {
@@ -71,10 +76,15 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
       };
     }
     case "map":
-      return scalar(1 + ast.args.reduce((t, [k, v]) => t + at(k).cost + at(v).cost, 0));
+      // A comprehension over a map goes through its keys.
+      return {
+        cost: 1 + ast.args.reduce((t, [k, v]) => t + at(k).cost + at(v).cost, 0),
+        size: ast.args.length,
+        elem: 0,
+      };
     case ".":
     case ".?":
-      return scalar(1 + at(ast.args[0]).cost);
+      return { cost: 1 + at(ast.args[0]).cost, size: FIELD, elem: 0 };
     case "[]":
     case "[?]": {
       const [list, index] = ast.args.map((n) => at(n));
@@ -90,10 +100,12 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
       };
     }
     case "+": {
+      // Joining two lists or strings copies both: doubling one again and again is costly.
       const [a, b] = ast.args.map((n) => at(n));
+      const size = (a?.size ?? 0) + (b?.size ?? 0);
       return {
-        cost: 1 + (a?.cost ?? 0) + (b?.cost ?? 0),
-        size: (a?.size ?? 0) + (b?.size ?? 0),
+        cost: 1 + (a?.cost ?? 0) + (b?.cost ?? 0) + size,
+        size,
         elem: Math.max(a?.elem ?? 0, b?.elem ?? 0),
       };
     }
@@ -143,4 +155,21 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
       // The comparisons and the other arithmetic: both sides, then one step.
       return scalar(1 + sum(ast.args));
   }
+}
+
+/** Every function and method an expression calls, by name. */
+export function callsIn(ast: ASTNode): string[] {
+  const out: string[] = [];
+  const visit = (x: unknown): void => {
+    if (Array.isArray(x)) {
+      x.forEach(visit);
+      return;
+    }
+    if (typeof x !== "object" || x === null || !("op" in x) || !("args" in x)) return;
+    if ((x.op === "call" || x.op === "rcall") && Array.isArray(x.args) && typeof x.args[0] === "string")
+      out.push(x.args[0]);
+    visit(x.args);
+  };
+  visit(ast);
+  return out;
 }

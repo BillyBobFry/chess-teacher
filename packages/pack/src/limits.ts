@@ -11,6 +11,10 @@
 export const PACK_LIMITS = {
   /** The pack's source, in bytes of UTF-8. */
   bytes: 64 * 1024,
+  /** Characters in a pack's id; with a rule's id, its full id stays within what the API stores. */
+  packId: 120,
+  /** Characters in a def's, feature's or rule's id. */
+  id: 64,
   defs: 64,
   features: 32,
   rules: 32,
