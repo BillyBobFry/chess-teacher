@@ -14,6 +14,7 @@ import { Game, cleanLine, fullmoveOf, plyOf, sanOf, uciParts } from "./game.ts";
 import type { Claim } from "./claims.ts";
 import type { ConceptId, MistakeKind } from "./concepts.ts";
 import type { PrincipleId } from "./principles.ts";
+import type { RuleFact, RuleText } from "./rules.ts";
 import type { Detail, MoveRef, PieceCount, Trigger } from "./text.ts";
 
 /** The user's move makes something measurably worse. */
@@ -72,6 +73,12 @@ export interface TeachingConfig {
   opponentLookahead: number;
   /** Only teach strategic lessons the classical evaluation agrees with (when available). */
   verifyStrategic: boolean;
+  /**
+   * How many lessons one pack rule may give in a game, unless the rule says (`maxPerGame`).
+   * A rule keeps nothing between moves, so "still hasn't castled" would otherwise be said on
+   * every move it is true.
+   */
+  lessonsPerRule: number;
 }
 
 export const DEFAULT_CONFIG: TeachingConfig = {
@@ -91,6 +98,7 @@ export const DEFAULT_CONFIG: TeachingConfig = {
   opponentMargin: 60,
   opponentLookahead: 4,
   verifyStrategic: true,
+  lessonsPerRule: 2,
 };
 
 /** What every lesson has, however it was diagnosed. Plain data, so a game in progress can be saved and resumed anywhere. */
@@ -184,7 +192,23 @@ export interface DiagnosedLesson extends LessonCommon {
   winAfter: number;
 }
 
-export type Lesson = FeatureLesson | DiagnosedLesson;
+/**
+ * A lesson from a pack's rule: the move broke it. It waits for the opponent's reply and is
+ * taught with the rule's own text, which it keeps, so a saved game reads as it was taught
+ * whether or not the app still has the rule's pack.
+ */
+export interface RuleLesson extends LessonCommon {
+  source: "rule";
+  /** The rule's full id (`pack/id`), which is the principle it teaches. */
+  rule: string;
+  packVersion: number;
+  squares: string[];
+  facts: Record<string, RuleFact>;
+  /** Title and text by locale, as the pack had them; `en-GB` is always there. */
+  text: Record<string, RuleText>;
+}
+
+export type Lesson = FeatureLesson | DiagnosedLesson | RuleLesson;
 
 export const lessonGap = (l: Lesson): number => l.bestScore - l.userScore;
 export const lessonMoveNumber = (l: Lesson): number => fullmoveOf(l.fenBefore);

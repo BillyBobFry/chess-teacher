@@ -10,6 +10,7 @@ import {
   type DiagnosedLesson,
   type FeatureLesson,
   type Lesson,
+  type RuleLesson,
 } from "@chess-teacher/core";
 import {
   claimText,
@@ -17,9 +18,11 @@ import {
   conceptTitle,
   detailText,
   factorText,
+  lessonTitle,
   listText,
   principleText,
   principleTitle,
+  ruleText,
   undefendedText,
 } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
@@ -36,17 +39,34 @@ import { MoveText, knownMoves } from "./MoveText.tsx";
  * concept card shows instead of the recipes' choice (null: none, or not written yet).
  */
 export function Explanation({ lesson, coachConcept }: { lesson: Lesson; coachConcept: ConceptId | null }) {
-  return lesson.source === "features" ? (
-    <FeatureExplanation lesson={lesson} />
-  ) : (
-    <DiagnosisExplanation lesson={lesson} concept={coachConcept ?? lesson.concept} />
-  );
+  switch (lesson.source) {
+    case "features":
+      return <FeatureExplanation lesson={lesson} />;
+    case "diagnosis":
+      return <DiagnosisExplanation lesson={lesson} concept={coachConcept ?? lesson.concept} />;
+    case "rule":
+      return <RuleExplanation lesson={lesson} />;
+  }
 }
 
-/** The lead sentence: the move played and the better move, each previewing its board. */
+/**
+ * The lead sentence: the move played and the better move, each previewing its board. A rule
+ * can teach a move the engine liked best, which then has no better move.
+ */
 function Lead({ lesson }: { lesson: Lesson }) {
   const orientation = orientationOf(lesson.userColour);
   const { yours, better } = lessonMoves(lesson);
+  if (lesson.bestMove === lesson.userMove) {
+    return (
+      <p className="lead">
+        <ParaglideMessage
+          message={m.explanation_lead_played}
+          inputs={{ moveNumber: lessonMoveNumber(lesson), played: lessonUserSan(lesson) }}
+          markup={{ played: (props) => <strong>{moveMarkup(yours, orientation)(props)}</strong> }}
+        />
+      </p>
+    );
+  }
   return (
     <p className="lead">
       <ParaglideMessage
@@ -102,6 +122,23 @@ function DiagnosisExplanation({ lesson, concept }: { lesson: DiagnosedLesson; co
           <p>{conceptText(concept, locale)}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * A rule's lesson: the move, then the rule's title and text from its pack. A pack can come
+ * from anyone, so its words are only ever text, never markup or a message with its own.
+ */
+function RuleExplanation({ lesson }: { lesson: RuleLesson }) {
+  const locale = getLocale();
+  return (
+    <div className="explanation">
+      <Lead lesson={lesson} />
+      <div className="principle">
+        <div className="principle-title">{lessonTitle(lesson, locale)}</div>
+        <p>{ruleText(lesson, locale)}</p>
+      </div>
     </div>
   );
 }

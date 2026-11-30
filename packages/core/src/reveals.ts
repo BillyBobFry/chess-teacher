@@ -16,6 +16,7 @@ import {
   lostMaterial,
   type Awaited,
   type DiagnosedLesson,
+  type RuleLesson,
   type TeachingConfig,
 } from "./lessons.ts";
 import type { ConceptId } from "./concepts.ts";
@@ -187,6 +188,12 @@ export function describeAwaited(
       return { kind: "replied", move };
   }
 }
+
+/** What happened when a rule's lesson landed: the opponent replied with `last`, from `fenBefore`. */
+export const describeReply = (lesson: RuleLesson, last: string, fenBefore: string): Trigger => ({
+  kind: "replied",
+  move: moveRef(fenBefore, last, opposite(lesson.userColour)),
+});
 
 /**
  * The missed chance is still on the board when the best move now keeps most of what the

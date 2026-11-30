@@ -16,8 +16,8 @@ export function Progress({ onBack }: { onBack: () => void }) {
   const list = new Intl.ListFormat(locale, { style: "narrow", type: "unit" });
   // Ids from the server that this version of the core doesn't know are left out.
   const principles = (data?.principles ?? []).flatMap((p) => {
-    const copy = principleCopy(p.source, p.id, locale);
-    return copy ? [{ ...p, ...copy, key: `${p.source}:${p.id}` }] : [];
+    const copy = principleCopy(p, locale);
+    return copy ? [{ progress: p, ...copy, key: `${p.source}:${p.id}` }] : [];
   });
   const focus = principles[0];
 
@@ -34,17 +34,17 @@ export function Progress({ onBack }: { onBack: () => void }) {
             <div className="focus">
               <div className="focus-label">{m.progress_focus()}</div>
               <div className="focus-title">{focus.title}</div>
-              <p>{focus.text}</p>
+              {focus.text && <p>{focus.text}</p>}
             </div>
           )}
           <ActionList label={m.progress_list()} className="mb-6">
             {principles.map((p) => {
-              const count = m.progress_lessons({ count: p.lessons });
+              const count = m.progress_lessons({ count: p.progress.lessons });
               return (
                 <ActionListItem
                   key={p.key}
                   id={p.key}
-                  href={hrefOf({ page: "principle", source: p.source, id: p.id })}
+                  href={hrefOf({ page: "principle", source: p.progress.source, id: p.progress.id })}
                   textValue={list.format([p.title, count])}
                 >
                   <span className="flex justify-between gap-4">
@@ -53,10 +53,12 @@ export function Progress({ onBack }: { onBack: () => void }) {
                   </span>
                   <span
                     className="my-1.5 block h-1.5 rounded-full bg-primary opacity-70"
-                    style={{ width: `${(100 * p.lessons) / (focus?.lessons ?? p.lessons)}%` }}
+                    style={{
+                      width: `${(100 * p.progress.lessons) / (focus?.progress.lessons ?? p.progress.lessons)}%`,
+                    }}
                     aria-hidden
                   />
-                  <PrincipleStats progress={p} games={data.games} />
+                  <PrincipleStats progress={p.progress} games={data.games} />
                 </ActionListItem>
               );
             })}

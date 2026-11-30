@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PackError, loadPack, packJsonSchema } from "../src/index.ts";
+import { PACK_LIMITS, PackError, loadPack, packJsonSchema } from "../src/index.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -277,5 +277,93 @@ describe("a pack written against version 3", () => {
   it("can't have rules", () => {
     const yaml = rulePack().replace("primitives@4", "primitives@3");
     expect(errorOf(() => loadPack(yaml))?.message).toMatch(/rules and position parameters need/);
+  });
+});
+
+describe("a pack written against version 4", () => {
+  const v4 = (rule: Record<string, unknown> = {}) => rulePack(rule);
+
+  it("doesn't see phase or the engine's reply, which version 5 added", () => {
+    expect(errorOf(() => loadPack(v4({ when: "phase(before) == 'opening'" })))?.code).toBe("invalid_pack");
+    const reads = { requires: ["engine_eval"], when: "eval.reply != null" };
+    expect(errorOf(() => loadPack(v4(reads)))?.code).toBe("invalid_pack");
+  });
+
+  it("may name a def after phase", () => {
+    const source = JSON.parse(rulePack());
+    source.defs.phase = { params: [], returns: "int", body: "1" };
+    expect(loadPack(JSON.stringify(source)).rules).toHaveLength(1);
+  });
+});
+
+/** `rulePack` against the current version, which every new pack is written for. */
+const v5 = (rule: Record<string, unknown> = {}) => rulePack(rule).replace("primitives@4", "primitives@5");
+
+describe("limits on what a pack may cost", () => {
+  it("skips a rule that could cost too much on a move, and loads the rest of the pack", () => {
+    // Three nested comprehensions over 64 numbers: about a quarter of a million steps a move.
+    const nested = "range(0, 64).all(a, range(0, 64).all(b, range(0, 64).all(c, a + b + c >= 0)))";
+    const source = JSON.parse(v5());
+    source.rules.push({ ...source.rules[0], id: "costly", when: `move.piece == 'q' && ${nested}` });
+    const loaded = loadPack(JSON.stringify(source));
+    expect(loaded.rules.map((r) => r.id)).toEqual(["queen_out"]);
+    expect(loaded.skipped).toEqual([
+      { id: "costly", reason: expect.stringMatching(/could cost \d+ on a move/) },
+    ]);
+  });
+
+  it("counts what a def costs where a rule calls it", () => {
+    const source = JSON.parse(v5({ when: "move.piece == 'q' && grid(before) > 0" }));
+    source.defs.grid = {
+      params: [{ name: "pos", type: "position" }],
+      returns: "int",
+      body: "size(range(0, 64).filter(a, range(0, 64).all(b, range(0, 64).all(c, a + b + c >= 0))))",
+    };
+    expect(loadPack(JSON.stringify(source)).skipped.map((s) => s.id)).toEqual(["queen_out"]);
+  });
+
+  it("refuses a pack larger than the limits allow", () => {
+    const tooBig = v5({ doc: "x".repeat(PACK_LIMITS.bytes) });
+    expect(errorOf(() => loadPack(tooBig))?.message).toMatch(/bytes; a pack may have/);
+    const source = JSON.parse(v5());
+    source.rules = Array.from({ length: PACK_LIMITS.rules + 1 }, (_, i) => ({
+      ...source.rules[0],
+      id: `r${i}`,
+    }));
+    expect(errorOf(() => loadPack(JSON.stringify(source)))?.code).toBe("invalid_pack");
+  });
+
+  it("refuses an expression, a text or a list of examples longer than the limits allow", () => {
+    const long = `move.piece == 'q' && ${Array(200).fill("true").join(" && ")}`;
+    expect(long.length).toBeGreaterThan(PACK_LIMITS.expression);
+    expect(errorOf(() => loadPack(v5({ when: long })))?.code).toBe("invalid_pack");
+    const text = { "en-GB": { title: "Queen out", text: "{move} moves the queen. ".repeat(40) } };
+    expect(errorOf(() => loadPack(v5({ text })))?.code).toBe("invalid_pack");
+    const quiet = { moves: ["e2e4"], expect: "quiet" };
+    const examples = [
+      { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires" },
+      ...Array<typeof quiet>(PACK_LIMITS.examples).fill(quiet),
+    ];
+    expect(errorOf(() => loadPack(v5({ examples })))?.code).toBe("invalid_pack");
+  });
+});
+
+describe("a rule's own count", () => {
+  it("may say how many lessons it gives a game, a whole number from 1", () => {
+    expect(loadPack(v5({ max_per_game: 1 })).rules[0]?.source.max_per_game).toBe(1);
+    expect(errorOf(() => loadPack(v5({ max_per_game: 0 })))?.code).toBe("invalid_pack");
+  });
+});
+
+describe("loading without the examples", () => {
+  it("leaves a rule's examples unrun only when asked", () => {
+    const wrong = v5({
+      examples: [
+        { moves: ["e2e4"], expect: "fires" },
+        { moves: ["e2e4"], expect: "quiet" },
+      ],
+    });
+    expect(errorOf(() => loadPack(wrong))?.code).toBe("invalid_pack");
+    expect(loadPack(wrong, { examples: false }).rules).toHaveLength(1);
   });
 });

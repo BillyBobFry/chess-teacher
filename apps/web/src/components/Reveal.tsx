@@ -56,7 +56,9 @@ export function Reveal({
   const ago = userMovesAgo(state, lesson);
   const move = moveText(lessonMove(lesson), locale);
   const missedMaterial =
-    lesson.source === "features" ? lesson.feature === "material" : lesson.mistake === "misses_material";
+    lesson.source === "features"
+      ? lesson.feature === "material"
+      : lesson.source === "diagnosis" && lesson.mistake === "misses_material";
   const missedMate = lesson.source === "diagnosis" && lesson.mistake === "misses_mate";
   const headline =
     lesson.kind === CONSEQUENCE && lesson.trigger

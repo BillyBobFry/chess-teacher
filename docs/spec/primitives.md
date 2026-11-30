@@ -1,6 +1,6 @@
 # Board primitives
 
-Version `chess-teacher/primitives@4`. A principle pack (`packs.md`) sees a position only
+Version `chess-teacher/primitives@5`. A principle pack (`packs.md`) sees a position only
 through these functions, so this page is the whole contract between a pack and whatever
 evaluates it. It was written from what the core's board did; where that behaviour looked
 accidental, the last section says so and says what this spec chose instead.
@@ -9,7 +9,8 @@ Version 2 adds `square`, `rel_rank`, `opponent`, `turn`, `value` and the list fu
 (`sum`, `distinct`, `range`, `max`, `min`), which writing the core's harder features as packs
 needed. Version 3 adds `settled_balance`, a capture search, so that `material` can be a pack
 (finding C1). Version 4 adds `castling`, and rules (`rules.md`): the inputs a rule sees about
-a move, which are part of this contract too. Each version only adds: a pack written against an earlier version means the
+a move, which are part of this contract too. Version 5 adds `phase`, and the engine's expected
+reply to a rule's inputs. Each version only adds: a pack written against an earlier version means the
 same under a later one. `primitives.vectors.yaml` holds conformance vectors for the functions
 added since version 1, one CEL assertion each, for any evaluator to run
 (`packages/pack/test/vectors.test.ts` runs ours).
@@ -210,6 +211,16 @@ side), in that order. **Rights, not legality**: a piece in the way, a king in ch
 attacked square doesn't remove a right; only the FEN does (a king or rook having moved, in a
 real game). In a legal position a right means the king and that rook are on their home
 squares. Version 4, for `castling_delayed` (`rules.md`). Board: `Position.castling`.
+
+### `phase(pos: Position) -> string`
+
+The game's phase in `pos`: `'endgame'` when neither side has a queen and the pieces other than
+pawns and kings add up to at most 26 points (`value`), both sides together (a rook and a bishop
+each is 16; two rooks and a bishop each is 26), whatever the move number; otherwise
+`'opening'` up to move 20 (`fullmove`) and `'middlegame'` after it. These are the core's own
+definitions, the endgame from `king_activity` and the opening from `development`, so a rule
+and a feature mean the same by them. Version 5, for rules that apply in one phase
+(`rules.md`). Board: `phaseOf`, `isEndgame`.
 
 ## List functions
 

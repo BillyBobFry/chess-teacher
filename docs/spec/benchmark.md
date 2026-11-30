@@ -138,10 +138,15 @@ it checks each move is legal and works out its SAN, with check and mate). Replay
 is 0.3 ms a move. The session already replays the game with chess.js on every move
 (`gameOf`), so the integration should hand the evaluator that replay rather than make a
 second: then a move costs about 0.3 ms of rules plus the facts' last step, against the
-feature path's 3.5 ms (7.4 to 8.5 with packs).
+feature path's 3.5 ms (7.4 to 8.5 with packs). The app does the next best thing: its
+`RuleBook` keeps its own replay of the game and plays only the moves it hasn't seen, so a
+move costs one move's replay (about 0.15 ms) however long the game, and the core stays free of
+the evaluator.
 
 **How often they would fire in real play.** `tools/sim/src/rule-rates.ts` replays the eight
-recorded games (320 player moves with the engine's verdict; `diagnose` taught 32 of them):
+recorded games (320 player moves with the engine's verdict and its expected reply; `diagnose`
+taught 32 of them). These are firings: the session's one lesson a move and two lessons a rule
+(`rules.md`) aren't applied.
 
 | Rule                   | Fires | Vetoed by the engine | Fires where diagnose taught |
 | :--------------------- | ----: | -------------------: | --------------------------: |
@@ -149,8 +154,12 @@ recorded games (320 player moves with the engine's verdict; `diagnose` taught 32
 | `missed_free_piece`    |     8 |                   20 |                           4 |
 | `early_queen`          |     2 |                    0 |                           0 |
 | `same_piece_twice`     |     5 |                    0 |                           0 |
-| `castling_delayed`     |     5 |                    0 |                           1 |
+| `castling_delayed`     |    71 |                    0 |                           7 |
 | `bishop_pair_given_up` |     0 |                    1 |                           0 |
+
+`castling_delayed` now holds from move 10 on, on every move the king stays home, and says so
+once a game (`max_per_game: 1`): at most 8 lessons in these 8 games, where on move 10 alone it
+fired 5 times.
 
 The 12 `hanging_piece` fires diagnose didn't teach are all in positions already decided
 (findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
@@ -160,8 +169,11 @@ them and their risk: with `engine: ignored`, nothing checks the move was actuall
 games across the six rules). Loading all five packs takes about 120 ms once warm and 220 to
 700 ms on the first loads of a process, almost all of it chess.js playing the examples'
 moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
-session, but on a phone it would be noticeable at start-up; built-in packs could be checked
-at build time instead and loaded without their examples, keeping the load-time check for
-packs from elsewhere.
+session, but on a phone it would be noticeable at start-up. **Decided:** the app loads its
+built-in packs without their examples (`loadPack(yaml, { examples: false })`), since the
+pack tests run every one in CI; packs from elsewhere would be loaded with them. Measured in
+Node, first loads of a process: the three packs with rules take 390 ms with their examples and
+about 110 ms without, most of it compiling CEL. The app loads them in a chunk of its own while
+the engines start.
 
 Not measured: the browser, a phone.

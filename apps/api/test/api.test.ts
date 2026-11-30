@@ -12,10 +12,14 @@ import {
   detectMistake,
   diagnosisFacts,
   newSession,
+  opponentMove,
   playedLine,
   plyOf,
   squareName,
+  userMove,
   type DiagnosedLesson,
+  type Engine,
+  type RuleJudge,
   type FeatureLesson,
   type Lesson,
   type SessionState,
@@ -678,6 +682,107 @@ describe("a principle's lessons", () => {
     expect((await call("/api/me/progress/diagnosis/not_a_concept", { cookie })).status).toBe(404);
     expect((await call(`/api/me/progress/features/${concept}`, { cookie })).status).toBe(404);
     expect((await call(`/api/me/progress/diagnosis/${concept}`)).status).toBe(401);
+  });
+});
+
+describe("lessons from pack rules", () => {
+  const RULE = "chess-teacher/opening/early_queen";
+  const text = {
+    "en-GB": { title: "Develop before you bring the queen out", text: "{move} brings your queen out." },
+    "en-US": { title: "Develop before you bring out the queen", text: "{move} brings your queen out." },
+  };
+
+  /** 1. e4 e5 2. Qh5, which a rule taught after 2... Nc6; and the rule's lesson. */
+  async function ruleGame(): Promise<SessionState> {
+    const level: Engine = { analyse: () => Promise.resolve([]), play: () => Promise.resolve("b8c6") };
+    const rules: RuleJudge = {
+      judge: () => [{ rule: RULE, packVersion: 1, squares: ["h5"], facts: {}, text, maxPerGame: null }],
+    };
+    const engines = { analyst: level, opponent: level, rules };
+    const s = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"] };
+    const made = await userMove(s, "d1h5", engines);
+    return (await opponentMove(made.state, engines)).state;
+  }
+
+  it("counts them under their rule, titled by the pack's words in each locale", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("rue@example.com");
+    await call("/api/games", { method: "POST", cookie, json: newGameBody(await ruleGame()) });
+    const progress = await (await call("/api/me/progress", { cookie })).json();
+    expect(progress.principles).toEqual([
+      {
+        source: "rule",
+        id: RULE,
+        title: { "en-GB": text["en-GB"].title, "en-US": text["en-US"].title },
+        lessons: 1,
+        foundYourself: 0,
+        revealed: 0,
+        fixed: 0,
+        recentGames: 1,
+      },
+    ]);
+  });
+
+  it("has a page of its own, at its full id", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("rex@example.com");
+    const state = await ruleGame();
+    await call("/api/games", { method: "POST", cookie, json: newGameBody(state) });
+    const res = await call(`/api/me/progress/rule/${encodeURIComponent(RULE)}`, { cookie });
+    expect(res.status).toBe(200);
+    const detail = await res.json();
+    expect(detail.progress).toMatchObject({ source: "rule", id: RULE, lessons: 1 });
+    expect(detail.occurrences[0].lessons).toEqual([
+      {
+        lesson: expect.objectContaining({ source: "rule", rule: RULE }),
+        played: ["d1h5", "b8c6"],
+        onGameLine: true,
+      },
+    ]);
+    expect((await call("/api/me/progress/rule/not%20a%20rule", { cookie })).status).toBe(404);
+  });
+
+  it("refuses a saved rule lesson without its id or its source-locale text", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("ros@example.com");
+    const state = await ruleGame();
+    const broken = (change: Record<string, unknown>) => ({
+      ...state,
+      lessons: state.lessons.map((l) => ({ ...l, ...change })),
+    });
+    for (const change of [{ rule: "Not An Id" }, { text: { "en-US": text["en-US"] } }]) {
+      const res = await call("/api/games", { method: "POST", cookie, json: newGameBody(broken(change)) });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("are rated like any lesson, under their rule", async () => {
+    const { server, call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("ray@example.com");
+    const state = await ruleGame();
+    const game = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(state) })
+    ).json();
+    const url = `/api/games/${game.id}/lessons/${state.lessons[0]?.id}/feedback`;
+    expect((await call(url, { method: "PUT", cookie, json: { rating: 1 } })).status).toBe(200);
+    const { lessonFeedback } = await import("../src/db/schema.ts");
+    expect(await server.db.select().from(lessonFeedback)).toMatchObject([
+      { feature: "rule", principle: RULE },
+    ]);
+  });
+
+  it("get no coach's explanation, and spend nothing: the pack's text is the lesson", async () => {
+    const llm = fakeLlm();
+    const { call, signUp } = await setup({ llm });
+    const cookie = await signUp("roy@example.com");
+    const state = await ruleGame();
+    const game = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(state) })
+    ).json();
+    const url = `/api/games/${game.id}/lessons/${state.lessons[0]?.id}/explanation`;
+    const res = await (await call(url, { method: "POST", cookie, json: EN_GB })).json();
+    expect(res).toMatchObject({ status: "unavailable", coachedGamesRemaining: 30 });
+    expect(llm.calls).toBe(0);
   });
 });
 

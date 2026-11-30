@@ -46,6 +46,10 @@ export class EvalFact {
     /** `before - after`: what the move cost against the best move. Negative when it did better. */
     readonly drop: bigint,
     readonly best: MoveFact,
+    /** The engine's expected reply to the move, or null when it has none (version 5). */
+    readonly reply: MoveFact | null,
+    /** The position after that reply, or null with no reply (version 5). */
+    readonly after_reply: Position | null,
   ) {}
 }
 
@@ -106,66 +110,126 @@ function play(chess: Chess, uci: string): MoveFact {
   return fact(move);
 }
 
-/** The facts about the last move of a game. Throws `invalid_fen` or `invalid_input`. */
-export function moveFacts(input: MoveInput): MoveFacts {
-  if (input.moves.length === 0)
-    throw new PackError("invalid_input", "a game with no moves has no move to judge");
-  const evals = input.moves.map((_, i) => (i === input.moves.length - 1 ? input.eval : null));
-  const facts = gameFacts(input.start, input.moves, evals);
-  const last = facts[facts.length - 1];
-  if (!last) throw new PackError("invalid_input", "a game with no moves has no move to judge");
-  return last;
-}
-
-/**
- * The facts about every move of a game, in one replay: `evals[i]` is the engine's verdict on
- * `moves[i]`, or null. Replaying is most of the cost of judging one move late in a game
- * (docs/spec/benchmark.md), so a caller judging a whole game should use this.
- */
-export function gameFacts(
-  start: string,
-  moves: readonly string[],
-  evals: readonly (EvalInput | null)[],
-): MoveFacts[] {
-  // The spec's strict FEN reading first, then chess.js, which also refuses an illegal position.
+/** The spec's strict FEN reading first, then chess.js, which also refuses an illegal position. */
+function startGame(start: string): Chess {
   try {
     new Position(start);
   } catch (err) {
     if (err instanceof BoardError) throw new PackError("invalid_fen", err.message);
     throw err;
   }
-  let chess: Chess;
   try {
-    chess = new Chess(start);
+    return new Chess(start);
   } catch (err) {
     throw new PackError("invalid_fen", err instanceof Error ? err.message : String(err));
   }
-  const played: MoveFact[] = [];
-  const out: MoveFacts[] = [];
-  let before = new Position(chess.fen());
-  moves.forEach((uci, i) => {
-    const e = evals[i] ?? null;
-    let best: MoveFact | null = null;
-    if (e) {
-      if (!(Number.isInteger(e.before) && Number.isInteger(e.after)))
-        throw new PackError("invalid_input", "engine scores are whole centipawns");
-      best = play(chess, e.best);
+}
+
+/**
+ * The facts about `uci`, played in `chess` from `before`, with the engine's verdict `e` on it.
+ * Leaves `chess` as it found it.
+ */
+function judged(
+  chess: Chess,
+  before: Position,
+  history: MoveFact[],
+  uci: string,
+  e: EvalInput | null,
+): MoveFacts {
+  let best: MoveFact | null = null;
+  if (e) {
+    if (!(Number.isInteger(e.before) && Number.isInteger(e.after)))
+      throw new PackError("invalid_input", "engine scores are whole centipawns");
+    best = play(chess, e.best);
+    chess.undo();
+  }
+  const move = play(chess, uci);
+  const after = new Position(chess.fen());
+  let reply: MoveFact | null = null;
+  let afterReply: Position | null = null;
+  try {
+    if (e?.reply !== undefined) {
+      reply = play(chess, e.reply);
+      afterReply = new Position(chess.fen());
       chess.undo();
     }
-    const move = play(chess, uci);
-    const after = new Position(chess.fen());
-    out.push({
-      before,
-      after,
-      move,
-      history: played.slice(),
-      me: move.side,
-      opp: opposite(move.side),
-      eval:
-        e && best ? new EvalFact(BigInt(e.before), BigInt(e.after), BigInt(e.before - e.after), best) : null,
-    });
-    played.push(move);
-    before = after;
+  } finally {
+    chess.undo();
+  }
+  return {
+    before,
+    after,
+    move,
+    history,
+    me: move.side,
+    opp: opposite(move.side),
+    eval:
+      e && best
+        ? new EvalFact(BigInt(e.before), BigInt(e.after), BigInt(e.before - e.after), best, reply, afterReply)
+        : null,
+  };
+}
+
+/** The facts about the last move of a game. Throws `invalid_fen` or `invalid_input`. */
+export function moveFacts(input: MoveInput): MoveFacts {
+  return new Replay(input.start).judge(input.moves, input.eval);
+}
+
+/**
+ * A game replayed as it is played: each call judges the last of the moves it is given, playing
+ * only those it hasn't seen. A session judges the player's every move, and replaying the
+ * whole game each time is most of what judging a move late in it costs (benchmark.md, Rules).
+ */
+export class Replay {
+  private chess: Chess;
+  /** The moves `chess` has played, and the facts about each. */
+  private played: string[] = [];
+  private history: MoveFact[] = [];
+
+  constructor(readonly start: string) {
+    this.chess = startGame(start);
+  }
+
+  /** The facts about the last of `moves`, a game from `start`. Throws `invalid_input`. */
+  judge(moves: readonly string[], e: EvalInput | null): MoveFacts {
+    const last = moves[moves.length - 1];
+    if (last === undefined) throw new PackError("invalid_input", "a game with no moves has no move to judge");
+    const prior = moves.slice(0, -1);
+    // Taken back, or another line: start again.
+    if (prior.length < this.played.length || this.played.some((m, i) => m !== prior[i])) this.reset();
+    try {
+      for (const uci of prior.slice(this.played.length)) {
+        this.history.push(play(this.chess, uci));
+        this.played.push(uci);
+      }
+      return judged(this.chess, new Position(this.chess.fen()), this.history.slice(), last, e);
+    } catch (err) {
+      this.reset();
+      throw err;
+    }
+  }
+
+  private reset(): void {
+    this.chess = new Chess(this.start);
+    this.played = [];
+    this.history = [];
+  }
+}
+
+/**
+ * The facts about every move of a game, in one replay: `evals[i]` is the engine's verdict on
+ * `moves[i]`, or null. For a caller judging a whole game at once.
+ */
+export function gameFacts(
+  start: string,
+  moves: readonly string[],
+  evals: readonly (EvalInput | null)[],
+): MoveFacts[] {
+  const chess = startGame(start);
+  const history: MoveFact[] = [];
+  return moves.map((uci, i) => {
+    const facts = judged(chess, new Position(chess.fen()), history.slice(), uci, evals[i] ?? null);
+    history.push(play(chess, uci));
+    return facts;
   });
-  return out;
 }
