@@ -188,11 +188,12 @@ export class Position {
 }
 
 /**
- * No queens, and at most 26 points of pieces other than pawns, both sides together (a rook
- * and a bishop each is 16; two rooks and a bishop each is 26). The core's `king_activity`
- * definition, and the spec's (`phase`).
+ * Whether the kings can safely walk towards the centre: no queens, and at most 26 points of
+ * pieces other than pawns, both sides together (a rook and a bishop each is 16; two rooks and
+ * a bishop each is 26). The core's `king_activity` gate. Not the game's endgame (`phaseOf`):
+ * a queen ending is an endgame where the king still shouldn't come out (findings.md, R19).
  */
-export function isEndgame(pos: Position): boolean {
+export function kingCanActivate(pos: Position): boolean {
   if (pos.pieces("q", "w").length || pos.pieces("q", "b").length) return false;
   let pieces = 0;
   for (const p of pos.squares) if (p && p.type !== "p") pieces += VALUES[p.type];
@@ -201,18 +202,20 @@ export function isEndgame(pos: Position): boolean {
 
 export type Phase = "opening" | "middlegame" | "endgame";
 
+/** The endgame starts at this many knights, bishops, rooks and queens or fewer, both sides together. */
+const ENDGAME_MAX_PIECES_LEFT = 6;
 /** The opening is over at this many knights, bishops, rooks and queens or fewer, both sides together… */
 const OPENING_MAX_PIECES_LEFT = 10;
 /** …or when either side has fewer than this many of its own pieces, king and pawns included, on its first rank. */
 const OPENING_BACK_RANK_MIN = 4;
 
 /**
- * The game's phase (primitives.md, `phase`), from the position alone: the endgame by
- * `isEndgame`; otherwise the opening while it is neither sparse in pieces nor on a back rank,
- * as Lichess divides a game (without its "mixedness" test), and the middlegame after.
+ * The game's phase (primitives.md, `phase`), from the position alone, as Lichess divides a
+ * game (without its "mixedness" test): the endgame once few pieces are left; otherwise the
+ * opening while it is neither sparse in pieces nor on a back rank, and the middlegame after.
+ * The endgame is tested first: it wins over both.
  */
 export function phaseOf(pos: Position): Phase {
-  if (isEndgame(pos)) return "endgame";
   let pieces = 0;
   const backRank = { w: 0, b: 0 };
   pos.squares.forEach((p, s) => {
@@ -220,6 +223,7 @@ export function phaseOf(pos: Position): Phase {
     if (p.type !== "p" && p.type !== "k") pieces += 1;
     if (relRank(s, p.color) === 0) backRank[p.color] += 1;
   });
+  if (pieces <= ENDGAME_MAX_PIECES_LEFT) return "endgame";
   const sparse = Math.min(backRank.w, backRank.b) < OPENING_BACK_RANK_MIN;
   return pieces <= OPENING_MAX_PIECES_LEFT || sparse ? "middlegame" : "opening";
 }

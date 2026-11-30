@@ -694,6 +694,9 @@ try {
         "It's move 10 and your king is still in the centre. Castling tucks it away and brings a rook towards the middle.",
       )
       .waitFor();
+    // The headline is the title; the rule's text doesn't say it again.
+    const titles = await page.locator(".reveal").getByText("Castle early", { exact: true }).count();
+    if (titles !== 1) throw new Error(`the rule's title shows ${titles} times in the reveal`);
     if (await page.getByText("Your coach", { exact: true }).count())
       throw new Error("a rule's lesson asked the coach");
     // castling_delayed ignores the engine, so the engine's better move isn't set beside its advice.

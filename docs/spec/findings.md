@@ -22,7 +22,7 @@ what defining it found (F4, S10, S11).
 
 ## Coverage
 
-- 112 hand-worked examples in `packs/*.yaml`; 101 of them are also checked against the core.
+- 114 hand-worked examples in `packs/*.yaml`; 103 of them are also checked against the core.
   `bishop_pair` has no core equivalent.
 - All eleven of the core's features and `isolated_pawns`, both sides,
   on the 268 positions recorded from the Python prototype and on 4,410 positions from 40
@@ -113,9 +113,10 @@ and the server refuses a saved lesson position with two.
 ## F3. Two kings in `king_activity` (resolved: the pack was wrong)
 
 Found in review. The pack first wrote its measure as
-`is_endgame() && king(pos, me) != null && king(pos, opp) != null ? … : 0`. In an endgame where
-one side has two kings and the other none, `king` raises an error for the first, but CEL's `&&`
-is false as soon as any operand is false, so the error was absorbed and the pack gave 0:
+`is_endgame() && king(pos, me) != null && king(pos, opp) != null ? … : 0` (the def is now
+`king_can_activate`, R19). In an endgame where one side has two kings and the other none,
+`king` raises an error for the first, but CEL's `&&` is false as soon as any operand is
+false, so the error was absorbed and the pack gave 0:
 
 | Feature         | Side | FEN                           | Pack (first) | Core            |
 | :-------------- | :--- | :---------------------------- | :----------- | :-------------- |
@@ -482,15 +483,13 @@ read as the opening however bare the board.
 **Resolved** (William, 2026-11-30): the opening is decided by material, as Lichess's
 `Divider` (scalachess) does. It ends once at most 10 knights, bishops, rooks and queens are
 left, both sides together, or either side has fewer than 4 of its own pieces on its back rank
-(`primitives.md`, `phase`). No move numbers and no castling rights. The endgame keeps the
-`king_activity` definition. Three known differences from Lichess:
+(`primitives.md`, `phase`). No move numbers and no castling rights. The endgame then kept the
+`king_activity` definition, which R19 undid. Two known differences from Lichess:
 
 - **No "mixedness".** Lichess also ends the opening when the two sides' pieces have run into
   each other, scored region by region over 49 regions of the board with a lookup table. It
   isn't about material and would take a lot of spec for little gain, so it was left out. It
   can be added later, as a new version.
-- **Another endgame.** Lichess's endgame is at most 6 knights, bishops, rooks and queens; ours
-  is no queens and at most 26 points of pieces. Open (README, open questions).
 - **A position, not a game.** Lichess divides a game once; `phase` reads one position, so it
   can read `'opening'` again after `'middlegame'`.
 
@@ -503,3 +502,39 @@ opening and 50 in the middlegame (all 71 were in the opening or middlegame befor
 `development` feature keeps its own move-20 limit, and its golden digests are unchanged.
 `phase` is still version 5: the version was new in this change and unreleased, so its
 meaning was changed rather than a version 6 added.
+
+### R19. The endgame was `king_activity`'s, which asks another question
+
+`phase` first took its endgame from the `king_activity` feature: no queens, and at most 26
+points of pieces. That test was written for one question, "is it safe for the king to walk to
+the centre?", to which a queen on the board says no. Reused as the game's endgame it called a
+queen ending, or a queen-and-rook ending, a middlegame, and `castling_delayed` went on telling
+a player in a queen ending to castle. Reusing it was a mistake: a test's name ("is the
+endgame") was taken for its meaning.
+
+**Resolved** (William, 2026-11-30): `phase`'s endgame is Lichess's, by material: at most 6
+knights, bishops, rooks and queens, both sides together, queens included. It is tested before
+the opening's and the middlegame's tests, so it wins over both (`primitives.md`, `phase`).
+`king_activity` keeps its own test, unchanged and renamed for what it means:
+`king_can_activate` in `packs/king.yaml`, `kingCanActivate` in `packages/board`. Its values,
+and the golden digests, are unchanged; two examples pin where it and `phase` now differ (a
+queen ending; 7 minor pieces). The core's detail for a zero `king_activity` keeps its stored
+name, `not_endgame`, which is in saved lessons.
+
+On the eight recorded games (320 positions before a player's move), 20 positions move from
+the middlegame to the endgame, in three games, every one with a queen on the board and at
+most 6 pieces; no position leaves the endgame, and the opening is unchanged:
+
+| Phase      | Before | After |
+| :--------- | -----: | ----: |
+| Opening    |    109 |   109 |
+| Middlegame |    175 |   155 |
+| Endgame    |     36 |    56 |
+
+`castling_delayed` fires 64 times instead of 71 (21 in the opening, 43 in the middlegame): the
+7 it no longer fires are one game's moves 34 to 40, where White has a queen, two rooks and a
+bishop against a knight, and its king is still on e1 with a right to castle. In that game the
+rule first fires at move 10, and it teaches once a game, so its lesson comes long before.
+`same_piece_twice` (5, all in the opening) and `early_queen` (2, which doesn't read `phase`)
+are unchanged, as are the other rules. `phase` is still version 5, unreleased, so its meaning
+was changed rather than a version 6 added.

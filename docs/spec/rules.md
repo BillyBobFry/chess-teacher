@@ -101,10 +101,9 @@ facts can't disagree with each other (finding R2):
 | `eval`    | `Eval`       | The engine's verdict. Bound only in a rule with `requires: [engine_eval]`; such a rule runs only with one. |
 
 `before` and `after` have a **phase** (`phase(pos)`, version 5 of the primitives), read from
-the pieces alone: `'endgame'` when there are no queens and at most 26 points of pieces, both
-sides together (the definition the `king_activity` feature uses); otherwise `'middlegame'`
-once at most 10 knights, bishops, rooks and queens are left or either side has fewer than 4
-pieces on its back rank (as Lichess divides a game), and `'opening'` before that. It is how
+the pieces alone, as Lichess divides a game: `'endgame'` once at most 6 knights, bishops,
+rooks and queens are left, both sides together; otherwise `'middlegame'` once at most 10 are
+left or either side has fewer than 4 pieces on its back rank, and `'opening'` before that. It is how
 a rule says where it applies: `same_piece_twice` and `castling_delayed` say
 `phase(before) != 'endgame'`.
 

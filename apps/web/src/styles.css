@@ -239,6 +239,10 @@ main.page {
 .principle p {
   margin: 0.25rem 0 0;
 }
+/* A rule's lesson has no title in the box: its headline or row already says it. */
+.principle p:first-child {
+  margin-top: 0;
+}
 
 .futures-boards {
   display: grid;

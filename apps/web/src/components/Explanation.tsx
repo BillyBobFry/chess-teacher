@@ -20,7 +20,6 @@ import {
   conceptTitle,
   detailText,
   factorText,
-  lessonTitle,
   listText,
   principleText,
   principleTitle,
@@ -131,17 +130,16 @@ function DiagnosisExplanation({ lesson, concept }: { lesson: DiagnosedLesson; co
 }
 
 /**
- * A rule's lesson: the move, then the rule's title and text from its pack. A pack can come
- * from anyone, so its words are only ever text, never markup or a message with its own.
+ * A rule's lesson: the move, then the rule's text from its pack. Its title is not repeated:
+ * the reveal's headline and the review row's summary already show it. A pack can come from
+ * anyone, so its words are only ever text, never markup or a message with its own.
  */
 function RuleExplanation({ lesson }: { lesson: RuleLesson }) {
-  const locale = getLocale();
   return (
     <div className="explanation">
       <Lead lesson={lesson} />
       <div className="principle">
-        <div className="principle-title">{lessonTitle(lesson, locale)}</div>
-        <p>{ruleText(lesson, locale)}</p>
+        <p>{ruleText(lesson, getLocale())}</p>
       </div>
     </div>
   );
