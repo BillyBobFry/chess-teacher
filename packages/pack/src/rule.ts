@@ -11,7 +11,7 @@
 import type { Environment } from "@marcbachmann/cel-js";
 import { isSquareName } from "@chess-teacher/board";
 import { CEL_TYPE, checkArgument, compile, evalError, unwrap } from "./cel.ts";
-import { MAX_LIST, estimateCost, type Estimate, type Scope } from "./cost.ts";
+import { MAX_LIST, estimateCost, type Defs, type Scope } from "./cost.ts";
 import { PackError } from "./errors.ts";
 import { STANDARD_START, moveFacts, type MoveFacts } from "./move.ts";
 import type { FactType, RuleExample, RuleOutcome, RuleSource } from "./schema.ts";
@@ -45,6 +45,9 @@ const FORBIDDEN_IN_TEXT = /—|\p{Extended_Pictographic}/u;
 
 function checkText(rule: RuleSource): void {
   for (const [locale, { title, text }] of Object.entries(rule.text)) {
+    // A title names the principle on the progress pages, across all its lessons.
+    if (/\{[^{}]*\}/.test(title))
+      throw new PackError("invalid_pack", `rule ${rule.id} title ${locale}: no placeholders in a title`);
     for (const s of [title, text]) {
       if (FORBIDDEN_IN_TEXT.test(s))
         throw new PackError("invalid_pack", `rule ${rule.id} text ${locale}: no em dashes or emoji`);
@@ -102,7 +105,7 @@ const RULE_SCOPE: Scope = new Map([["history", { cost: 1, size: MAX_LIST, elem: 
  * `defs`). Its examples are checked separately (`checkExamples`), once the loader knows the
  * rule is cheap enough to run.
  */
-export function compileRule(env: Environment, source: RuleSource, defs: ReadonlyMap<string, Estimate>): Rule {
+export function compileRule(env: Environment, source: RuleSource, defs: Defs): Rule {
   const where = `rule ${source.id}`;
   const needsEngine = source.engine === "required" || source.requires.includes("engine_eval");
   const ruleEnv = env

@@ -136,6 +136,14 @@ describe("a rule the move breaks", () => {
     });
   });
 
+  it("isn't asked about a move that ends the game: there is no reply, and a mate is no mistake", async () => {
+    // 1. f3 e5 2. g4, and Black (the player) mates with 2... Qh4#.
+    const rules = judge(() => [fired("p/early_queen")]);
+    const s = { ...newSession({ userColour: "b" }), moves: ["f2f3", "e7e5", "g2g4"] };
+    const r = await userMove(s, "d8h4", { ...quiet(""), rules });
+    expect([rules.asked, r.state.lessons]).toEqual([[], []]);
+  });
+
   it("isn't asked about without a judge", async () => {
     const r = await userMove(opening(), "d1h5", quiet("b8c6", LINES));
     expect(r.state.lessons).toEqual([]);

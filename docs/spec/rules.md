@@ -25,12 +25,13 @@ On every move the player makes (`userMove` in `packages/core/src/session.ts`):
    into a lesson, which waits for the opponent's reply and is then revealed with the rule's
    text, as a diagnosed lesson is.
 
-**One lesson a move.** When `diagnose` finds a lesson on the same move, diagnosis's is
+**One lesson a move.** A move that ends the game isn't judged: there is no reply to wait
+for. Otherwise, when `diagnose` finds a lesson on the same move, diagnosis's is
 taught. Among several rules, the first in the order of the packs, and of the rules in each, is
 taught. (Every rule on one move sees the same engine drop, so the drop can't choose between
 them.) The others are lessons too, but go to the end-of-game review, as lessons revealed at
 the same moment do (`deferred`). So do they all when the teaching opponent is still pursuing
-a bigger lesson from an earlier move (concept §4): a rule's lesson is shown on the very next
+a lesson from an earlier move at least as big (concept §4): a rule's lesson is shown on the very next
 reply, and would cut that one short.
 
 **No host cutoff for decided positions.** Diagnosis doesn't teach in positions already won or
@@ -238,7 +239,7 @@ locale writes it. Plurals are open: a number in plain substitution gives "1 poin
 `hanging_piece` keeps its `lost` fact out of its text.
 
 **Limits.** A title has at most 80 characters and a text 600 (Limits, below). A title names
-the principle on the progress pages, across lessons, so it should read without the move.
+the principle on the progress pages, across lessons, so the loader refuses a placeholder in it.
 
 ## Examples
 
@@ -370,7 +371,8 @@ list literal of more than 64 elements.
 **Cost: a rule that could cost too much is skipped.** When a pack loads, the evaluator works
 out from each expression's syntax tree the most it can cost on one move: a comprehension
 (`map`, `filter`, `all`, `exists`, `exists_one`) costs its list's longest possible length
-times its body, a def call what the def's body can cost, `settled_balance` a fixed amount for
+times its body, a def call what the def's body can cost with the arguments it is given
+(estimated again at each call, so a def that doubles its argument costs more at each level), `settled_balance` a fixed amount for
 its search. Lists are bounded: a literal by its length, a list from the board by 64, `history`
 (and a def's list parameter) by 1,200, the longest game the server stores; a map by its
 entries; a string by its length, and joining two costs both. `matches` is refused: a regular

@@ -379,21 +379,24 @@ export async function userMove(state: SessionState, move: string, engines: Engin
 
   // The packs' rules, asked with the analysis the move has had already: no engine time.
   const reply = after[0]?.pv[0];
-  const broken = engines.rules?.judge({
-    start: s.startFen,
-    moves: s.moves,
-    eval: best
-      ? { before: best.score, after: userScore, best: best.move, ...(reply ? { reply } : {}) }
-      : null,
-  });
+  // A move that ends the game has no reply to wait for: a mate is no habit to correct.
+  const broken = game.isGameOver()
+    ? []
+    : engines.rules?.judge({
+        start: s.startFen,
+        moves: s.moves,
+        eval: best
+          ? { before: best.score, after: userScore, best: best.move, ...(reply ? { reply } : {}) }
+          : null,
+      });
   // One lesson a move: diagnosis's if it found one, else the first rule in the packs' order.
   // (Every rule on a move sees the same engine drop, so the drop can't choose between them.)
   // The others go to the review once the reply lands, as lessons revealed together do. So do
-  // they all when the opponent is pursuing a bigger lesson from earlier (concept §4): a rule's
+  // they all when the opponent is pursuing a lesson from earlier at least as big (concept §4): a rule's
   // lesson lands on the very next reply, and would cut that one short.
   const pursued = activeLesson(s);
   let taught =
-    dossier !== null || (pursued !== null && lessonGap(pursued) > (best?.score ?? userScore) - userScore);
+    dossier !== null || (pursued !== null && lessonGap(pursued) >= (best?.score ?? userScore) - userScore);
   for (const rule of (broken ?? []).filter(
     (r) => ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
   )) {
