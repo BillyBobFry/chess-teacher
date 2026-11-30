@@ -30,6 +30,10 @@ export async function chooseOpponentMove(
     mode: "normal",
   });
   if (!lesson) return playNormally();
+  if (lesson.source === "rule") {
+    const reply = expectedReply(game, lesson);
+    return reply ? { move: reply, mode: "levelled" } : playNormally();
+  }
 
   const cands = game.isGameOver()
     ? []
@@ -40,8 +44,6 @@ export async function chooseOpponentMove(
   const viable = cands.filter((c) => best - c.score <= cfg.opponentMargin);
   if (lesson.source === "diagnosis")
     return { move: towardsEvent(game, lesson, top, viable, cfg).move, mode: "levelled" };
-  if (lesson.source === "rule")
-    return { move: expectedReply(game, lesson, top, viable).move, mode: "levelled" };
   if (lesson.feature === MATE_FEATURE) return { move: top.move, mode: "levelled" };
   const feature = FEATURES_BY_NAME[lesson.feature];
 
@@ -72,11 +74,12 @@ export async function chooseOpponentMove(
 
 /**
  * A rule's lesson lands on any reply, so the opponent plays the one the engine expected when
- * the rule was asked (`eval.reply`), which the rule may have read: if it is still near-best.
+ * the rule was asked (`eval.reply`), which the rule may have read. It is the first move of the
+ * line the session analysed after the player's move, so it costs no new analysis.
  */
-function expectedReply(game: Game, lesson: RuleLesson, top: Candidate, viable: Candidate[]): Candidate {
+function expectedReply(game: Game, lesson: RuleLesson): string | null {
   const expected = game.ply === lesson.ply + 1 ? lesson.userLine[1] : undefined;
-  return viable.find((c) => c.move === expected) ?? top;
+  return expected !== undefined && isLegal(game.chess, expected) ? expected : null;
 }
 
 /**

@@ -7,7 +7,7 @@ import {
   MATE_SCORE,
   SESSION_STATE_VERSION,
   STANDARD_START,
-  detectMistake,
+  lessonFromDossier,
   newSession,
   opponentMove,
   startUserTurn,
@@ -15,6 +15,7 @@ import {
   upgradeSession,
   userMove,
   type Candidate,
+  type Claim,
   type Engine,
   type Engines,
   type FiredRule,
@@ -192,36 +193,50 @@ describe("one lesson a move", () => {
 });
 
 describe("a rule's lesson bound for the review", () => {
-  it("leaves a lesson still waiting alone when it lands on its own", async () => {
-    // A blunder from earlier still waits for its material to fall (core.test.ts, `lesson`).
-    const fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 2";
-    const waiting = detectMistake(
-      2,
-      0,
-      fen,
-      "f3g5",
-      new Game(fen, ["f3g5"]),
-      [{ move: "b1c3", score: 30, pv: ["b1c3", "b8c6", "f1c4", "g8f6"] }],
-      [{ move: "d8g5", score: 300, pv: ["d8g5", "d2d4", "g5g6"] }],
-      DEFAULT_CONFIG,
-    );
-    if (!waiting) throw new Error("expected a lesson");
+  it("leaves diagnosis's lesson on the same move waiting when it lands on its own", async () => {
     const e = { ...quiet("b8c6", LINES), rules: judge(() => [fired("p/early_queen")]) };
     const made = (await userMove(opening(), "d1h5", e)).state;
     const [ruled] = made.lessons;
     if (!ruled) throw new Error("expected a lesson");
-    // As if diagnosis had taught the move: the rule's lesson only goes to the review.
-    const state = {
-      ...made,
-      lessons: [
-        { ...ruled, deferred: true },
-        { ...waiting, ply: 0 },
-      ],
+    // As if diagnosis had found 2. Qh5 lost material later in its line: it taught the move,
+    // and the rule's lesson only goes to the review. 2... Nc6 takes nothing.
+    const lost: Claim = {
+      kind: "punishment",
+      outcome: {
+        line: ["b8c6"],
+        side: "b",
+        mates: false,
+        balanceEnd: -3,
+        captures: [],
+        key: null,
+        motifs: [],
+      },
+      lost: 3,
     };
+    const diagnosed = lessonFromDossier(
+      2,
+      made.line,
+      {
+        fenBefore: before,
+        user: "w",
+        userMove: "d1h5",
+        bestMove: "g1f3",
+        winBefore: 54,
+        winAfter: 24,
+        balanceBefore: 0,
+        kind: "loses_material",
+        claims: [lost],
+        concept: null,
+        secondary: null,
+      },
+      { best: 30, user: -300 },
+      DEFAULT_CONFIG,
+    );
+    const state = { ...made, lessons: [{ ...ruled, deferred: true }, diagnosed] };
     const replied = await opponentMove(state, e);
-    expect(replied.state.lessons.map((l) => [l.status, l.deferred])).toEqual([
-      ["triggered", true],
-      ["pending", false],
+    expect(replied.state.lessons.map((l) => [l.source, l.status, l.deferred])).toEqual([
+      ["rule", "triggered", true],
+      ["diagnosis", "pending", false],
     ]);
   });
 });
@@ -279,23 +294,20 @@ describe("how often a rule teaches", () => {
 });
 
 describe("the teaching opponent, after a rule's lesson", () => {
-  it("plays the reply the engine expected, which the rule may have read", async () => {
-    // The analyst's reply is 2... Nc6; the opponent at the player's level would play 2... a6.
-    const replies: Candidate[] = [
-      { move: "b8c6", score: -10, pv: ["b8c6"] },
-      { move: "a7a6", score: -40, pv: ["a7a6"] },
-    ];
-    const e: Engines = {
-      ...quiet("a7a6", LINES),
-      analyst: {
-        analyse: (fen) => Promise.resolve(fen === afterQh5 ? replies : LINES[fen] ? [LINES[fen]] : []),
-        play: () => Promise.reject(new Error()),
-      },
-      rules: judge(() => [fired("p/early_queen")]),
-    };
+  it("plays the reply the engine expected, which the rule may have read, with no new analysis", async () => {
+    // The engine expected 2... Nc6; the opponent at the player's level would play 2... a6.
+    const e = { ...quiet("a7a6", LINES), rules: judge(() => [fired("p/early_queen")]) };
     const made = await userMove(opening(), "d1h5", e);
+    const before = e.calls;
     const replied = await opponentMove(made.state, e);
     expect([replied.move, replied.mode]).toEqual(["b8c6", "levelled"]);
+    expect(e.calls).toBe(before);
+  });
+
+  it("doesn't warn that it has spotted something: a rule's lesson isn't a threat", async () => {
+    const e = { ...quiet("b8c6", LINES), rules: judge(() => [fired("p/early_queen")]) };
+    const made = await userMove(opening({ easy: true }), "d1h5", e);
+    expect(made.events).toEqual([{ kind: "created", lessonId: 1 }]);
   });
 });
 

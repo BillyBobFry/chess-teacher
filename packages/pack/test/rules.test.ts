@@ -21,6 +21,10 @@ for (const { file, pack } of packs) {
   }
 }
 
+it("loads every rule of our packs: none could cost more than a host allows", () => {
+  expect(packs.flatMap(({ pack }) => pack.skipped)).toEqual([]);
+});
+
 const rules = packs.flatMap(({ pack }) => pack.rules);
 
 /**

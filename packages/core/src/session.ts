@@ -398,7 +398,6 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     taught = true;
     s.lessons.push(lesson);
     events.push(event("created", lesson));
-    if (!lesson.deferred && s.config.easy && s.config.levelUp) events.push(event("warning", lesson));
   }
   s.analysis = null;
   return { state: s, events };

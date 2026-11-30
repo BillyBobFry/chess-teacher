@@ -4,6 +4,7 @@
   "properties": {
     "pack": {
       "type": "string",
+      "maxLength": 120,
       "pattern": "^[a-z0-9-]+(\\/[a-z0-9-]+)*$"
     },
     "version": {
@@ -23,6 +24,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
+        "maxLength": 64,
         "pattern": "^[a-z][a-z0-9_]*$"
       },
       "additionalProperties": {
@@ -38,6 +40,7 @@
               "properties": {
                 "name": {
                   "type": "string",
+                  "maxLength": 64,
                   "pattern": "^[a-z][a-z0-9_]*$"
                 },
                 "type": {
@@ -93,6 +96,7 @@
         "properties": {
           "id": {
             "type": "string",
+            "maxLength": 64,
             "pattern": "^[a-z][a-z0-9_]*$"
           },
           "doc": {
@@ -100,6 +104,7 @@
           },
           "principle": {
             "type": "string",
+            "maxLength": 64,
             "pattern": "^[a-z][a-z0-9_]*$"
           },
           "unit": {
@@ -167,6 +172,7 @@
             "properties": {
               "id": {
                 "type": "string",
+                "maxLength": 64,
                 "pattern": "^[a-z][a-z0-9_]*$"
               },
               "doc": {
@@ -199,6 +205,7 @@
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
+                  "maxLength": 64,
                   "pattern": "^[a-z][a-z0-9_]*$"
                 },
                 "additionalProperties": {
@@ -300,6 +307,7 @@
                       "type": "object",
                       "propertyNames": {
                         "type": "string",
+                        "maxLength": 64,
                         "pattern": "^[a-z][a-z0-9_]*$"
                       },
                       "additionalProperties": {
@@ -332,6 +340,7 @@
             "properties": {
               "id": {
                 "type": "string",
+                "maxLength": 64,
                 "pattern": "^[a-z][a-z0-9_]*$"
               },
               "doc": {
@@ -364,6 +373,7 @@
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
+                  "maxLength": 64,
                   "pattern": "^[a-z][a-z0-9_]*$"
                 },
                 "additionalProperties": {
@@ -465,6 +475,7 @@
                       "type": "object",
                       "propertyNames": {
                         "type": "string",
+                        "maxLength": 64,
                         "pattern": "^[a-z][a-z0-9_]*$"
                       },
                       "additionalProperties": {
