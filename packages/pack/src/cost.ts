@@ -87,10 +87,37 @@ const COMPREHENSIONS = new Set(["map", "filter", "all", "exists", "exists_one"])
 export type Scope = ReadonlyMap<string, Estimate>;
 
 /**
- * An upper bound on what `ast` costs, given the variables in scope and the defs it may call
- * (each with its own estimate, made when it was registered).
+ * The defs an expression may call. A call is estimated from the def's body with the
+ * arguments it is given, not once for all calls: a def that doubles its argument costs more
+ * at each level it is nested. `memo` keeps each def's estimate for arguments of the same sizes.
  */
-export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<string, Estimate>): Estimate {
+export class Defs {
+  private readonly defs = new Map<string, { params: readonly string[]; body: ASTNode }>();
+  private readonly memo = new Map<string, Estimate>();
+
+  add(name: string, params: readonly string[], body: ASTNode): void {
+    this.defs.set(name, { params, body });
+  }
+
+  /** What a call to `name` with arguments `args` costs, or null if `name` isn't a def. */
+  call(name: string, args: readonly Estimate[]): Estimate | null {
+    const def = this.defs.get(name);
+    if (!def) return null;
+    const key = `${name}(${args.map((a) => `${a.size}/${a.elem}`).join(",")})`;
+    let body = this.memo.get(key);
+    if (!body) {
+      const scope = new Map(def.params.map((p, i) => [p, { ...(args[i] ?? scalar(0)), cost: 1 }]));
+      body = estimateCost(def.body, scope, this);
+      this.memo.set(key, body);
+    }
+    return body;
+  }
+}
+
+/**
+ * An upper bound on what `ast` costs, given the variables in scope and the defs it may call.
+ */
+export function estimateCost(ast: ASTNode, scope: Scope, defs: Defs): Estimate {
   const at = (node: ASTNode, inner: Scope = scope) => estimateCost(node, inner, defs);
   const sum = (nodes: readonly ASTNode[], inner: Scope = scope) =>
     nodes.reduce((total, n) => total + at(n, inner).cost, 0);
@@ -153,7 +180,7 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
       const [name, args] = ast.args;
       const given = args.map((n) => at(n));
       const cost = 1 + given.reduce((t, g) => t + g.cost, 0);
-      const def = defs.get(name);
+      const def = defs.call(name, given);
       if (def) return { ...def, cost: cost + def.cost };
       if (name === "range") return { cost: cost + BOARD, size: BOARD, elem: 0 };
       // These give back a list no longer than the one they are given.
