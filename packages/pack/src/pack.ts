@@ -283,6 +283,8 @@ export function loadPack(yaml: string, options: LoadOptions = { examples: true }
   const positionParams = Object.values(source.defs).some((d) => d.params.some((p) => p.type === "position"));
   if (!hasVersion(version, V4) && (source.rules.length > 0 || positionParams))
     throw new PackError("invalid_pack", `rules and position parameters need ${V4} or later`);
+  if (!hasVersion(version, V5) && source.rules.some((r) => r.max_per_game !== undefined))
+    throw new PackError("invalid_pack", `max_per_game needs ${V5} or later`);
 
   // Set only while a measure runs: defs read the position they were called in from here.
   let current: Position | null = null;

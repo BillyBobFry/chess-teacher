@@ -54,6 +54,9 @@ function checkText(rule: RuleSource): void {
             "invalid_pack",
             `rule ${rule.id} text ${locale}: {${name}} is neither a fact nor {move}`,
           );
+        // "true" and "false" are no words in any locale.
+        if (rule.facts[name]?.type === "bool")
+          throw new PackError("invalid_pack", `rule ${rule.id} text ${locale}: {${name}} is a bool`);
       }
     }
   }
