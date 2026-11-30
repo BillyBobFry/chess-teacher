@@ -10,6 +10,7 @@ import {
   lessonFromDossier,
   newSession,
   opponentMove,
+  showsBetterLine,
   startUserTurn,
   takeBack,
   upgradeSession,
@@ -33,6 +34,7 @@ const fired = (rule: string, extra: Partial<FiredRule> = {}): FiredRule => ({
   squares: ["h5"],
   facts: { piece: { type: "piece_type", value: "q" } },
   text: { "en-GB": { title: "Develop first", text: "{move} brings the {piece} out." } },
+  engine: "ignored",
   maxPerGame: null,
   ...extra,
 });
@@ -119,6 +121,7 @@ describe("a rule the move breaks", () => {
         squares: ["h5"],
         facts: { piece: { type: "piece_type", value: "q" } },
         text: { "en-GB": { title: "Develop first" } },
+        engine: "ignored",
         kind: "consequence",
         userMove: "d1h5",
         bestMove: "g1f3",
@@ -147,6 +150,16 @@ describe("a rule the move breaks", () => {
   it("isn't asked about without a judge", async () => {
     const r = await userMove(opening(), "d1h5", quiet("b8c6", LINES));
     expect(r.state.lessons).toEqual([]);
+  });
+
+  it("shows the engine's better line only when the rule asks the engine", async () => {
+    const taught = async (engine: FiredRule["engine"]) => {
+      const engines = { ...quiet("b8c6", LINES), rules: judge(() => [fired("p/r", { engine })]) };
+      const [lesson] = (await userMove(opening(), "d1h5", engines)).state.lessons;
+      if (!lesson) throw new Error("no lesson");
+      return showsBetterLine(lesson);
+    };
+    expect([await taught("ignored"), await taught("required")]).toEqual([false, true]);
   });
 });
 

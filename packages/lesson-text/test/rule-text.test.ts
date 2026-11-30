@@ -13,6 +13,7 @@ function lesson(text: RuleLesson["text"], facts: RuleLesson["facts"] = {}): Rule
     squares: ["h5"],
     facts,
     text,
+    engine: "ignored",
     id: 1,
     line: 0,
     ply: 2,

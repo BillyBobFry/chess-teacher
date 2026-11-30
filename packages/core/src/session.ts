@@ -468,6 +468,7 @@ function ruleLesson(
     squares: rule.squares,
     facts: rule.facts,
     text: rule.text,
+    engine: rule.engine,
   };
 }
 

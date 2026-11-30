@@ -45,6 +45,8 @@ export interface FiredRule {
   facts: Record<string, RuleFact>;
   /** Title and text by locale; `en-GB`, the source locale, is always there. */
   text: Record<string, RuleText>;
+  /** Whether the rule fires only when the engine agrees the move cost something. */
+  engine: "required" | "ignored";
   /** How many lessons the rule may give a game, or null for the host's number (`TeachingConfig`). */
   maxPerGame: number | null;
 }

@@ -467,6 +467,39 @@ where lists are short in practice (`history` counts as 1,200 moves), so a rule i
 
 The plan was that among several rules firing on one move, the one with the largest engine drop
 wins. Every rule on a move is judged against the same verdict, so they all see the same drop.
-**Settled for now:** the first in the order of the packs, and of the rules in each, wins; the
-app orders its packs material, pieces, opening. A rule-level priority (rules.md, `severity`)
-would be the way to say more.
+**Settled for now** (William, 2026-11-30, confirmed): the first in the order of the packs, and
+of the rules in each, wins; the app orders its packs material, pieces, opening. The order is
+deliberate, not an accident of loading. A rule-level priority (rules.md, `severity`) would be
+the way to say more.
+
+### R18. The opening ended at move 20
+
+`phase` first took its opening from the `development` feature: the opening up to move 20, by
+the FEN's move number, and the middlegame after. Move 20 is late (on the recorded games the
+definition below ends the opening between moves 10 and 17), and a set-up position at move 1
+read as the opening however bare the board.
+
+**Resolved** (William, 2026-11-30): the opening is decided by material, as Lichess's
+`Divider` (scalachess) does. It ends once at most 10 knights, bishops, rooks and queens are
+left, both sides together, or either side has fewer than 4 of its own pieces on its back rank
+(`primitives.md`, `phase`). No move numbers and no castling rights. The endgame keeps the
+`king_activity` definition. Three known differences from Lichess:
+
+- **No "mixedness".** Lichess also ends the opening when the two sides' pieces have run into
+  each other, scored region by region over 49 regions of the board with a lookup table. It
+  isn't about material and would take a lot of spec for little gain, so it was left out. It
+  can be added later, as a new version.
+- **Another endgame.** Lichess's endgame is at most 6 knights, bishops, rooks and queens; ours
+  is no queens and at most 26 points of pieces. Open (README, open questions).
+- **A position, not a game.** Lichess divides a game once; `phase` reads one position, so it
+  can read `'opening'` again after `'middlegame'`.
+
+On the eight recorded games the opening now ends between moves 10 and 17, not at 20: 99 of
+the 320 positions the old definition called the opening are now the middlegame, and one game
+goes back from the middlegame to the opening once. No rule's firing changes, as no rule tests
+for `'opening'`: `same_piece_twice` and `castling_delayed` say `phase(before) != 'endgame'`,
+and the endgame is unchanged. Of `castling_delayed`'s 71 firings there, 21 are now in the
+opening and 50 in the middlegame (all 71 were in the opening or middlegame before too). The
+`development` feature keeps its own move-20 limit, and its golden digests are unchanged.
+`phase` is still version 5: the version was new in this change and unreleased, so its
+meaning was changed rather than a version 6 added.
