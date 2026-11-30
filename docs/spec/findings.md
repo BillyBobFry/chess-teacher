@@ -312,8 +312,14 @@ consequence predicts it from `after`: the bishop stands where it can be taken ba
 settled balance (the opponent to move) is lower. So feature differences are ingredients that
 need care, not triggers: a feature that the move itself changes (development, the queen's
 square, castling rights) can be compared before and after; one the reply changes can't.
-Whether rules should also see the engine's expected reply (`eval.reply`, and the position
-after it) is open.
+
+**Resolved** (William, 2026-11-30): with an engine, a rule sees the reply the engine expects
+(`eval.reply`) and the position after it (`eval.after_reply`), version 5. It costs the host
+nothing: it is the first move of the line the session already has after the move.
+`bishop_pair_given_up` now says it directly: had the pair before the move, and not after the
+expected reply, which takes back on the bishop's square. Rewriting it found one clause
+redundant (the moving piece is a bishop: losing the pair to a reply on the moved piece's
+square means it was one), removed as R12 removed one. The reply is a prediction (R15).
 
 ### R2. Before, after, the move and the mover can't disagree
 
@@ -356,10 +362,15 @@ example states its own `eval`, so what a rule means doesn't depend on any engine
 ### R6. Rules keep no state, so a standing condition fires on every move
 
 "You still haven't castled" is true on every move from move 10 until the king castles; as a
-rule it would fire on every one. **Settled for now:** such a rule is written as a transition,
-true on one move (`castling_delayed`: move 10 exactly). That misses a game that starts after
-move 10. A host policy (each rule fires at most once a game, or once until it stops being
-true) would let the rule say what it means; not specified.
+rule it would fire on every one. It was first written as a transition, true on one move
+(`castling_delayed`: move 10 exactly), which missed a game that starts after move 10.
+
+**Resolved** (William, 2026-11-30): the host counts. Each rule gives at most two lessons a
+game (`TeachingConfig.lessonsPerRule`), or the number its own `max_per_game` says; the count
+is the game's (session state version 8), and packs stay stateless. `castling_delayed` now
+says what it means, from move 10 on, outside the endgame, once a game. The count is worked
+out from the game's lessons, not kept beside them, so a take-back or a rewind can't leave it
+wrong: a lesson whose move was taken back doesn't count.
 
 ### R7. Rules fire in positions already decided
 
@@ -367,9 +378,12 @@ On the eight recorded games (`tools/sim/src/rule-rates.ts`), `hanging_piece` fir
 320 player moves; 12 of those were not taught by `diagnose`, and all 12 were in positions
 already decided (the player 3 to 12 pawns up or down), which `diagnose` skips on purpose
 (`decidedBelow`, `decidedAbove`). They are real losses of material, not false alarms about the
-board, but not lessons the app would give. **Open:** a rule can guard itself
-(`requires: [engine_eval]` and a condition on `eval.before`), or the host can apply its
-decided-position policy to every rule.
+board, but not lessons the app would give.
+
+**Settled** (William, 2026-11-30): no host cutoff. Players sit above 90% winning chances after
+trading two pieces, so a won/lost cutoff would silence nearly every rule. A rule scopes itself:
+by the game's phase (`phase`, version 5; the opening rules say "not in the endgame") or by
+`eval.before`. Rules may fire in won positions, and `hanging_piece` still does.
 
 ### R8. `engine` has no default, on purpose
 
@@ -427,3 +441,32 @@ The primitives need capture generation at most (C1). Rules need more: applying a
 (an example from an LLM can be wrong), and SAN for the text. **Settled:** an evaluator of
 version 4 needs a chess library that knows legal moves; ours uses chess.js, which the core
 already uses. It is also most of a rule's cost (`benchmark.md`, Rules).
+
+### R15. The expected reply is one line of one search
+
+`eval.reply` is the first move of the engine's line after the move: the search that scored
+the move, at the host's depth (12 in the app). Another search, or the same one deeper, can
+expect another reply, and the opponent may play anything. **Settled:** the spec calls it a
+prediction, a rule reading it tests what it relies on (`eval.reply.to == move.to`), and the
+teaching opponent plays it after a rule's lesson when it is still near-best, so the reveal
+shows the reply the rule read. An example states its own `reply`, so what a rule means doesn't
+depend on any engine.
+
+### R16. CEL can't be metered while it runs
+
+The plan was a per-rule cost limit checked as a rule runs. Our CEL library (`cel-js` 8) has
+no cost tracking, and its comprehensions loop internally, so a rule can do any amount of work
+without calling anything of ours that could count it: three `range(0, 64)` comprehensions
+nested in each other are 262,144 steps with no primitive call. **Settled:** the cost is
+estimated from the syntax tree when the pack loads, an upper bound as CEL's own implementations
+offer, and a rule over the limit is skipped, not run (`rules.md`, Limits). The bound is loose
+where lists are short in practice (`history` counts as 1,200 moves), so a rule iterating
+`history` inside `history` is skipped even in a short game.
+
+### R17. Rules on one move can't be ordered by the engine's drop
+
+The plan was that among several rules firing on one move, the one with the largest engine drop
+wins. Every rule on a move is judged against the same verdict, so they all see the same drop.
+**Settled for now:** the first in the order of the packs, and of the rules in each, wins; the
+app orders its packs material, pieces, opening. A rule-level priority (rules.md, `severity`)
+would be the way to say more.

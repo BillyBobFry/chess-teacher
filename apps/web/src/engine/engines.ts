@@ -4,9 +4,10 @@
  *   a mistake (the WASM "lite, single-threaded" build).
  * - Maia-3 for the opponent's normal moves, at the game's rating (maia.ts).
  * - Stockfish 11's classical evaluation, the second opinion on strategic lessons.
+ * And, beside them, the principle packs' rules (rules.ts), which judge each of the player's moves.
  */
 
-import type { ClassicalEval, Engines } from "@chess-teacher/core";
+import type { ClassicalEval, Engines, RuleJudge } from "@chess-teacher/core";
 import { MaiaEngine, UciEngine, type MaiaNetwork, type UciTransport } from "@chess-teacher/engine";
 import { startMaiaNetwork } from "./maia.ts";
 
@@ -31,6 +32,7 @@ const BENCH_FEN = "r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ -
 
 let analyst: Promise<{ engine: UciEngine; depth: number }> | null = null;
 let maia: Promise<MaiaNetwork> | null = null;
+let rules: Promise<RuleJudge | null> | null = null;
 
 /**
  * Analysis depth for this device: 12 normally, 10 if a depth-12 analysis is slow
@@ -56,8 +58,19 @@ const classical: ClassicalEval = {
   },
 };
 
-function started(): { analyst: Promise<{ engine: UciEngine; depth: number }>; maia: Promise<MaiaNetwork> } {
+function started(): {
+  analyst: Promise<{ engine: UciEngine; depth: number }>;
+  maia: Promise<MaiaNetwork>;
+  rules: Promise<RuleJudge | null>;
+} {
   analyst ??= startAnalyst();
+  // Built in, so they can't fail to load but by a bug: then the game goes on without them.
+  rules ??= import("./rules.ts")
+    .then((m) => m.builtInRules())
+    .catch((err: unknown) => {
+      console.error("The principle packs' rules didn't load", err);
+      return null;
+    });
   if (!maia) {
     const network = startMaiaNetwork();
     maia = network;
@@ -66,7 +79,7 @@ function started(): { analyst: Promise<{ engine: UciEngine; depth: number }>; ma
       if (maia === network) maia = null;
     });
   }
-  return { analyst, maia };
+  return { analyst, maia, rules };
 }
 
 /**
@@ -79,9 +92,13 @@ export function startEngines(): void {
 
 export async function getEngines(opponentRating: number): Promise<{ engines: Engines; depth: number }> {
   const engines = started();
-  const [{ engine, depth }, network] = await Promise.all([engines.analyst, engines.maia]);
+  const [{ engine, depth }, network, judge] = await Promise.all([
+    engines.analyst,
+    engines.maia,
+    engines.rules,
+  ]);
   // Temperature 1: Maia samples its move as it was trained to, so it errs like a player of
   // that rating. It assumes the player is rated the same.
   const opponent = new MaiaEngine(network, opponentRating, 1);
-  return { engines: { analyst: engine, opponent, classical }, depth };
+  return { engines: { analyst: engine, opponent, classical, ...(judge ? { rules: judge } : {}) }, depth };
 }

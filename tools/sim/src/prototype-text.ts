@@ -256,11 +256,15 @@ export function triggerText(t: Trigger | null): string {
 
 /** What a lesson is about, for reports: its feature, or for a diagnosed lesson its kind of mistake. */
 export const lessonFeatureLabel = (l: Lesson): string =>
-  l.source === "features" ? l.feature : `diagnosis:${l.mistake}`;
+  l.source === "features"
+    ? l.feature
+    : l.source === "diagnosis"
+      ? `diagnosis:${l.mistake}`
+      : `rule:${l.rule}`;
 
 /** What a lesson teaches, for reports: its principle, or for a diagnosed lesson its concept. */
 export const lessonIdeaLabel = (l: Lesson): string =>
-  l.source === "features" ? l.principle : (l.concept ?? "none");
+  l.source === "features" ? l.principle : l.source === "diagnosis" ? (l.concept ?? "none") : l.rule;
 
 /** The text the prototype put on each event. */
 export function eventText(e: GameEvent, lessons: Lesson[]): string {
@@ -288,6 +292,7 @@ export const hintTexts = (l: Lesson): string[] => hints(l).map(hintText);
 /** The lesson's facts, with English values (diagnosed lessons keep their claims as data). */
 export function factsText(l: Lesson) {
   if (l.source === "diagnosis") return diagnosisFacts(l);
+  if (l.source === "rule") return { rule: l.rule, squares: l.squares, facts: l.facts };
   const f = facts(l);
   const p = PRINCIPLES[f.principle];
   return {
@@ -310,6 +315,13 @@ export function factsText(l: Lesson) {
 
 /** The prototype's template explanation, used in the simulation reports. */
 export function templateExplanation(l: Lesson): string {
+  if (l.source === "rule") {
+    const text = l.text["en-GB"];
+    return [
+      `On move ${lessonMoveNumber(l)} you played ${lessonUserSan(l)}.`,
+      `${text?.title}. ${text?.text}`,
+    ].join("\n");
+  }
   if (l.source === "diagnosis") {
     return [
       `On move ${lessonMoveNumber(l)} you played ${lessonUserSan(l)}. ${lessonBestSan(l)} was better.`,

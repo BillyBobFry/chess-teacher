@@ -23,13 +23,17 @@ for (const { file, pack } of packs) {
 
 const rules = packs.flatMap(({ pack }) => pack.rules);
 
-/** The engine's verdict on each move for a sweep: a made-up drop, the first legal move as the best. */
+/**
+ * The engine's verdict on each move for a sweep: a made-up drop, the first legal move as the
+ * best, and the game's next move as the expected reply.
+ */
 function verdicts(moves: string[]): MoveInput["eval"][] {
   const chess = new Chess();
-  return moves.map((m) => {
+  return moves.map((m, i) => {
     const best = chess.moves({ verbose: true })[0];
     chess.move(m);
-    return best ? { before: 0, after: -200, best: best.lan } : null;
+    const reply = moves[i + 1];
+    return best ? { before: 0, after: -200, best: best.lan, ...(reply ? { reply } : {}) } : null;
   });
 }
 

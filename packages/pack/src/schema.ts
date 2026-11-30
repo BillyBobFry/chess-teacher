@@ -5,16 +5,36 @@
  */
 
 import { z } from "zod";
+import { PACK_LIMITS } from "./limits.ts";
 
 /** The version of docs/spec/primitives.md a pack is written against. */
-export const PRIMITIVES_VERSION = "chess-teacher/primitives@4";
+export const PRIMITIVES_VERSION = "chess-teacher/primitives@5";
 /**
  * The versions a pack may be written against. Each only adds, so an older pack still loads
  * and means what it did (docs/spec/rules.md, Versioning and reversibility).
  */
-export const PRIMITIVES_VERSIONS = ["chess-teacher/primitives@3", PRIMITIVES_VERSION] as const;
+export const PRIMITIVES_VERSIONS = [
+  "chess-teacher/primitives@3",
+  "chess-teacher/primitives@4",
+  PRIMITIVES_VERSION,
+] as const;
+export type PrimitivesVersion = (typeof PRIMITIVES_VERSIONS)[number];
+
+/** Whether a pack written against `version` has what `since` added. */
+export const hasVersion = (version: PrimitivesVersion, since: PrimitivesVersion): boolean =>
+  PRIMITIVES_VERSIONS.indexOf(version) >= PRIMITIVES_VERSIONS.indexOf(since);
 
 const identifier = z.string().regex(/^[a-z][a-z0-9_]*$/, "lower_snake_case identifier");
+
+/** A CEL expression, no longer than PACK_LIMITS allows. */
+const expression = z.string().min(1).max(PACK_LIMITS.expression);
+
+/** A refinement: a record with at most `max` entries. */
+const atMost = (max: number, what: string) =>
+  [
+    (r: Record<string, unknown>) => Object.keys(r).length <= max,
+    { message: `at most ${max} ${what}` },
+  ] as const;
 
 /**
  * Types a def may take or return. `side`, `square` and `piece_type` are strings in CEL; the
@@ -43,7 +63,7 @@ const Def = z.strictObject({
   params: z.array(Param),
   /** A def returns a value a pack can compare or name, never a position. */
   returns: DefType.exclude(["position"]),
-  body: z.string().min(1),
+  body: expression,
 });
 
 const Example = z.strictObject({
@@ -61,8 +81,8 @@ const Feature = z.strictObject({
   /** How big a change in the measure counts as one significant step. */
   unit: z.number().positive(),
   /** A CEL expression over `pos`, `me` and `opp`: HIGHER IS BETTER for `me`. */
-  measure: z.string().min(1),
-  examples: z.array(Example).min(1),
+  measure: expression,
+  examples: z.array(Example).min(1).max(PACK_LIMITS.examples),
 });
 
 /** The types a rule's fact may have: what the lesson text can name. */
@@ -79,6 +99,11 @@ const EvalInput = z.strictObject({
   after: z.number().int(),
   /** The engine's best move in the position before. */
   best: uci,
+  /**
+   * Version 5: the engine's expected reply to the move played, the first move of its line in
+   * the position after. Left out when it has none (the move ended the game).
+   */
+  reply: uci.optional(),
 });
 
 /** The outcomes of evaluating a rule on a move (docs/spec/rules.md, Output). */
@@ -90,7 +115,7 @@ const RuleExample = z
     /** The game's start position; the standard one when left out. */
     start: z.string().optional(),
     /** The game's moves from `start`. The last is the move judged; the others are its history. */
-    moves: z.array(uci).min(1),
+    moves: z.array(uci).min(1).max(PACK_LIMITS.exampleMoves),
     /** The engine's facts, when the example has an engine. */
     eval: EvalInput.optional(),
     expect: z.enum(RULE_OUTCOMES),
@@ -104,7 +129,10 @@ const RuleExample = z
     message: "only an example that fires gives squares or facts",
   });
 
-const Text = z.strictObject({ title: z.string().min(1), text: z.string().min(1) });
+const Text = z.strictObject({
+  title: z.string().min(1).max(PACK_LIMITS.title),
+  text: z.string().min(1).max(PACK_LIMITS.text),
+});
 
 /** Capabilities a rule may need from its host beyond the board (docs/spec/rules.md). */
 export const CAPABILITIES = ["engine_eval"] as const;
@@ -117,16 +145,25 @@ const RuleCommon = {
   /** Host capabilities its expressions read: `engine_eval` binds `eval`. */
   requires: z.array(z.enum(CAPABILITIES)).default([]),
   /** CEL over before, after, move, history, me, opp (and eval): a bool, true when the move breaks the rule. */
-  when: z.string().min(1),
+  when: expression,
   /** CEL: the squares to point at when it fires (list<string>); none when left out. */
-  squares: z.string().min(1).optional(),
+  squares: expression.optional(),
   /** Named values for the text, each a CEL expression of its declared type. */
-  facts: z.record(identifier, z.strictObject({ type: FactType, value: z.string().min(1) })).default({}),
+  facts: z
+    .record(identifier, z.strictObject({ type: FactType, value: expression }))
+    .refine(...atMost(PACK_LIMITS.facts, "facts"))
+    .default({}),
   /** Title and teaching text by locale; en-GB, the app's source locale, is required. */
   text: z
     .record(z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, "a locale such as en-GB"), Text)
-    .refine((t) => "en-GB" in t, { message: "text needs en-GB, the source locale" }),
-  examples: z.array(RuleExample).min(2),
+    .refine((t) => "en-GB" in t, { message: "text needs en-GB, the source locale" })
+    .refine(...atMost(PACK_LIMITS.locales, "locales")),
+  examples: z.array(RuleExample).min(2).max(PACK_LIMITS.examples),
+  /**
+   * How many lessons it may give in one game, if not the host's number (rules.md, How often a
+   * rule fires). The host keeps the count; a pack keeps nothing between moves.
+   */
+  max_per_game: z.number().int().positive().optional(),
 };
 
 /**
@@ -150,10 +187,13 @@ export const PackSchema = z
     primitives: z.enum(PRIMITIVES_VERSIONS),
     doc: z.string().optional(),
     /** Parameterised helper expressions. A def may call only the defs written above it. */
-    defs: z.record(identifier, Def).default({}),
-    features: z.array(Feature).default([]),
+    defs: z
+      .record(identifier, Def)
+      .refine(...atMost(PACK_LIMITS.defs, "defs"))
+      .default({}),
+    features: z.array(Feature).max(PACK_LIMITS.features).default([]),
     /** Checked against each move as it is played (docs/spec/rules.md). */
-    rules: z.array(Rule).default([]),
+    rules: z.array(Rule).max(PACK_LIMITS.rules).default([]),
   })
   .refine((p) => p.features.length + p.rules.length > 0, { message: "a pack needs a feature or a rule" });
 

@@ -11,6 +11,7 @@
 import type { Environment } from "@marcbachmann/cel-js";
 import { isSquareName } from "@chess-teacher/board";
 import { CEL_TYPE, checkArgument, compile, evalError, unwrap } from "./cel.ts";
+import { MAX_LIST, estimateCost, type Estimate, type Scope } from "./cost.ts";
 import { PackError } from "./errors.ts";
 import { STANDARD_START, moveFacts, type MoveFacts } from "./move.ts";
 import type { FactType, RuleExample, RuleOutcome, RuleSource } from "./schema.ts";
@@ -31,6 +32,8 @@ export interface Rule {
   source: RuleSource;
   /** Whether the rule needs the host's engine verdict, to gate on or to read. */
   needsEngine: boolean;
+  /** The most its expressions can cost on one move (`estimateCost`). */
+  cost: number;
   evaluate(facts: MoveFacts): RuleResult;
 }
 
@@ -88,8 +91,15 @@ function squareList(v: unknown): string[] {
   return out;
 }
 
-/** Compiles a rule against `env` (the primitives and the defs a rule may call) and checks its examples. */
-export function compileRule(env: Environment, source: RuleSource): Rule {
+/** What a rule's expressions see, and how long each can be if it is a list (`estimateCost`). */
+const RULE_SCOPE: Scope = new Map([["history", { cost: 1, size: MAX_LIST, elem: 0 }]]);
+
+/**
+ * Compiles a rule against `env` (the primitives and the defs a rule may call, whose costs are
+ * `defs`). Its examples are checked separately (`checkExamples`), once the loader knows the
+ * rule is cheap enough to run.
+ */
+export function compileRule(env: Environment, source: RuleSource, defs: ReadonlyMap<string, Estimate>): Rule {
   const where = `rule ${source.id}`;
   const needsEngine = source.engine === "required" || source.requires.includes("engine_eval");
   const ruleEnv = env
@@ -120,11 +130,16 @@ export function compileRule(env: Environment, source: RuleSource): Rule {
     value: compile(ruleEnv, `${where} fact ${name}`, f.value, [CEL_TYPE[f.type], "dyn"]),
   }));
   checkText(source);
+  const cost = [when, ...(squares ? [squares] : []), ...facts.map((f) => f.value)].reduce(
+    (total, e) => total + estimateCost(e.ast, RULE_SCOPE, defs).cost,
+    0,
+  );
 
-  const rule: Rule = {
+  return {
     id: source.id,
     source,
     needsEngine,
+    cost,
     evaluate(m) {
       if (needsEngine && !m.eval) return { outcome: "skipped" };
       const context = {
@@ -148,8 +163,6 @@ export function compileRule(env: Environment, source: RuleSource): Rule {
       }
     },
   };
-  checkExamples(rule);
-  return rule;
 }
 
 /** What an example says the rule gives, and what it gave instead, or null when they agree. */
@@ -178,7 +191,7 @@ export function exampleMismatch(rule: Rule, ex: RuleExample): string | null {
  * Every rule shows both sides of its line: a move it fires on and one it doesn't, and, when
  * the engine must agree, a move the engine let off. Then every example must hold.
  */
-function checkExamples(rule: Rule): void {
+export function checkExamples(rule: Rule): void {
   const where = `rule ${rule.id}`;
   const has = (outcome: RuleOutcome) => rule.source.examples.some((ex) => ex.expect === outcome);
   if (!has("fires") || !has("quiet"))

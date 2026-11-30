@@ -1,4 +1,4 @@
-# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@4.
+# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@5.
 #
 # Each vector is a CEL expression of type bool over `pos` (the FEN, or the start position if
 # none is given), `me` and `opp` (`side`, or "w"). An evaluator conforms when every vector
@@ -139,3 +139,25 @@ vectors:
     note: rights, not legality; the f1 bishop is in the way and the king is in check
   - expr: castling(pos, 'white') == []
     error: eval_error
+
+  # phase(pos): version 5
+  - expr: phase(pos) == 'opening'
+    note: the start position
+  - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 20"
+    expr: phase(pos) == 'opening'
+    note: move 20 is still the opening, as for the development feature
+  - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 21"
+    expr: phase(pos) == 'middlegame'
+    note: move 21 is not
+  - fen: "4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1"
+    expr: phase(pos) == 'endgame'
+    note: no queens and no pieces is an endgame, whatever the move number
+  - fen: "r1b4r/6k1/8/8/8/8/8/R1B1K2R w - - 0 1"
+    expr: phase(pos) == 'endgame'
+    note: exactly 26 points of pieces, both sides together, and no queens
+  - fen: "r1b1k2r/8/8/8/8/8/8/RNB1KB1R w - - 0 40"
+    expr: phase(pos) == 'middlegame'
+    note: 32 points of pieces is too many for an endgame
+  - fen: "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1"
+    expr: phase(pos) == 'opening'
+    note: a queen on the board means it isn't an endgame; move 1 is the opening, however bare the board

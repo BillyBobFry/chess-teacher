@@ -4,7 +4,13 @@ import { Position } from "./board.ts";
 import type { Candidate, Engines } from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
 import { Game, isLegal } from "./game.ts";
-import { MATE_FEATURE, type DiagnosedLesson, type Lesson, type TeachingConfig } from "./lessons.ts";
+import {
+  MATE_FEATURE,
+  type DiagnosedLesson,
+  type Lesson,
+  type RuleLesson,
+  type TeachingConfig,
+} from "./lessons.ts";
 import { awaitedHappened } from "./reveals.ts";
 
 export type OpponentMode = "normal" | "levelled";
@@ -34,6 +40,8 @@ export async function chooseOpponentMove(
   const viable = cands.filter((c) => best - c.score <= cfg.opponentMargin);
   if (lesson.source === "diagnosis")
     return { move: towardsEvent(game, lesson, top, viable, cfg).move, mode: "levelled" };
+  if (lesson.source === "rule")
+    return { move: expectedReply(game, lesson, top, viable).move, mode: "levelled" };
   if (lesson.feature === MATE_FEATURE) return { move: top.move, mode: "levelled" };
   const feature = FEATURES_BY_NAME[lesson.feature];
 
@@ -60,6 +68,15 @@ export async function chooseOpponentMove(
     }
   }
   return { move: chosen.move, mode: "levelled" };
+}
+
+/**
+ * A rule's lesson lands on any reply, so the opponent plays the one the engine expected when
+ * the rule was asked (`eval.reply`), which the rule may have read: if it is still near-best.
+ */
+function expectedReply(game: Game, lesson: RuleLesson, top: Candidate, viable: Candidate[]): Candidate {
+  const expected = game.ply === lesson.ply + 1 ? lesson.userLine[1] : undefined;
+  return viable.find((c) => c.move === expected) ?? top;
 }
 
 /**

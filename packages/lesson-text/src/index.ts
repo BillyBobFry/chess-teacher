@@ -19,9 +19,13 @@ import type {
   PieceCount,
   PieceOn,
   PrincipleId,
+  RuleFact,
+  RuleLesson,
+  RuleText,
   Trigger,
   Undefended,
 } from "@chess-teacher/core";
+import { lessonUserSan } from "@chess-teacher/core";
 import { m } from "./paraglide/messages.js";
 import { baseLocale, isLocale, locales, type Locale } from "./paraglide/runtime.js";
 
@@ -538,10 +542,61 @@ function mistakeTitle(kind: MistakeKind, locale: Locale): string {
   }
 }
 
-/** A lesson's title: its principle, its concept, or what kind of mistake it was. */
+/** A lesson's title: its principle, its concept or rule, or what kind of mistake it was. */
 export function lessonTitle(lesson: Lesson, locale: Locale): string {
-  if (lesson.source === "features") return principleTitle(lesson.principle, locale);
-  return lesson.concept ? conceptTitle(lesson.concept, locale) : mistakeTitle(lesson.mistake, locale);
+  switch (lesson.source) {
+    case "features":
+      return principleTitle(lesson.principle, locale);
+    case "diagnosis":
+      return lesson.concept ? conceptTitle(lesson.concept, locale) : mistakeTitle(lesson.mistake, locale);
+    case "rule":
+      return ruleCopy(lesson.text, locale).title;
+  }
+}
+
+/**
+ * A rule's title and text in `locale`, from its pack: the source locale's where the pack has
+ * none in `locale` (docs/spec/rules.md, Text). The pack's words, not the catalogue's: a pack
+ * can come from anyone, so they are only ever shown as plain text.
+ */
+export function ruleCopy(text: Record<string, RuleText>, locale: Locale): RuleText {
+  const copy = text[locale] ?? text[baseLocale];
+  if (!copy) throw new Error(`a rule's text has no ${baseLocale}`);
+  return copy;
+}
+
+/** A rule lesson's teaching text, with the move and the rule's facts in place of `{move}` and `{name}`. */
+export function ruleText(lesson: RuleLesson, locale: Locale): string {
+  return ruleCopy(lesson.text, locale).text.replace(/\{([^{}]*)\}/g, (placeholder, name: string) => {
+    if (name === "move") return lessonUserSan(lesson);
+    const fact = lesson.facts[name];
+    return fact ? factText(fact, locale) : placeholder;
+  });
+}
+
+/** A rule's fact as words: a piece by its name, a side by its colour, a number as the locale writes it. */
+function factText({ type, value }: RuleFact, locale: Locale): string {
+  const o = { locale };
+  if (typeof value === "number") return new Intl.NumberFormat(locale).format(value);
+  if (type === "piece_type") {
+    switch (value) {
+      case "p":
+        return m.piece_pawn({}, o);
+      case "n":
+        return m.piece_knight({}, o);
+      case "b":
+        return m.piece_bishop({}, o);
+      case "r":
+        return m.piece_rook({}, o);
+      case "q":
+        return m.piece_queen({}, o);
+      case "k":
+        return m.piece_king({}, o);
+    }
+  }
+  if (type === "side" && (value === "w" || value === "b"))
+    return value === "w" ? m.colour_white({}, o) : m.colour_black({}, o);
+  return String(value);
 }
 
 /** One verified claim about a diagnosed lesson, as a sentence. */

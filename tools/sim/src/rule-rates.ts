@@ -4,8 +4,9 @@
  *
  * Replays the recorded games (tools/sim/games) through the session, then judges every user
  * move with every rule, using the engine's own analysis from the recording: the best move and
- * its score before the move, and the game's recorded score after it. Nothing is wired into
- * the session; this only reads the finished game.
+ * its score before the move, the game's recorded score after it and the engine's expected
+ * reply. It counts firings, not lessons: the session's one lesson a move and its count of
+ * lessons a rule aren't applied.
  *
  * Usage: pnpm --filter @chess-teacher/sim exec tsx src/rule-rates.ts
  */
@@ -31,13 +32,10 @@ for (const { name, game } of loadGames()) {
   for (const s of game.steps) state = (await step(state, s, engines)).state;
 
   // The engine's analysis of a position, as the game recorded it before the user moved.
-  const analysis = (fen: string) =>
+  const analysis = (fen: string, multipv = game.config.analysisMultipv) =>
     game.engineCalls.analyst.find(
       (c) =>
-        c.op === "analyse" &&
-        c.fen === fen &&
-        c.multipv === game.config.analysisMultipv &&
-        c.depth === game.config.analysisDepth,
+        c.op === "analyse" && c.fen === fen && c.multipv === multipv && c.depth === game.config.analysisDepth,
     );
   const userTurn = (i: number) => gameOf({ startFen: state.startFen, moves: state.moves.slice(0, i) });
   const evals = state.moves.map((_, i): EvalInput | null => {
@@ -46,8 +44,11 @@ for (const { name, game } of loadGames()) {
     const call = analysis(before.fen);
     const best = call?.op === "analyse" ? call.result[0] : undefined;
     const after = state.scores[i];
+    // The engine's expected reply: the first move of its line after the move, as the session reads it.
+    const next = analysis(gameOf({ startFen: state.startFen, moves: state.moves.slice(0, i + 1) }).fen, 1);
+    const reply = next?.op === "analyse" ? next.result[0]?.pv[0] : undefined;
     return best && after !== undefined && after !== null
-      ? { before: best.score, after, best: best.move }
+      ? { before: best.score, after, best: best.move, ...(reply ? { reply } : {}) }
       : null;
   });
   const lessonPlies = new Set(state.lessons.filter((l) => l.source === "diagnosis").map((l) => l.ply));
