@@ -98,8 +98,8 @@ exist, and lint rejects arbitrary colours (`bg-[#b42318]`). Use these:
 
 React Aria has a few strings of its own, mostly for screen readers ("Dismiss", "Clear
 search"), translated for its supported locales. `main.tsx` wraps the app in
-`<I18nProvider locale={getLocale()}>`, so they follow the player's locale. These strings are the
-one exception to UX-32. When we ship a locale React Aria doesn't cover, or one of its strings
+`<I18nProvider locale={getLocale()}>`, so they follow the player's locale. These strings are one
+of UX-32's two exceptions. When we ship a locale React Aria doesn't cover, or one of its strings
 reads wrong, pass our own label from the catalogue through the component's label prop.
 
 `@react-aria/optimize-locales-plugin` in `vite.config.ts` drops the languages we don't ship from

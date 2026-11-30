@@ -37,12 +37,12 @@ markup.
   rule being its own principle, accepted for now; ADR 0001's `free_material` case is the same
   kind. A rule could later say which concept it shares a row with, as an addition to the format.
 - The progress pages show a rule by its title only: a rule's text is about one move (`{move}`),
-  so it has no one-line summary there yet.
+  and a rule has no summary (William, 2026-11-30).
 - A rule's lesson gets no coach's explanation (the API answers `unavailable` and spends
   nothing): its text is the lesson, and a pack from an untrusted author must not write into a
   prompt.
 - `lesson_feedback.principle` holds the rule's full id for a rule's lesson, and `feature`
   holds `rule`.
-- UX-32 says every string comes from the catalogue. Pack text is a second exception beside
-  React Aria's own strings; `docs/design/ux-principles.md` should say so, in a guidance PR of
-  its own.
+- UX-32 says every string comes from the catalogue. Pack text is one of its two exceptions,
+  beside React Aria's own strings, and `docs/design/ux-principles.md` says so (William
+  approved changing the guidance in the PR that wired rules in).

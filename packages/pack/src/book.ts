@@ -17,6 +17,7 @@ export interface FiredRule {
   squares: string[];
   facts: Record<string, { type: FactType; value: FactValue }>;
   text: Record<string, { title: string; text: string }>;
+  engine: "required" | "ignored";
   maxPerGame: number | null;
 }
 
@@ -67,6 +68,7 @@ export class RuleBook {
             ]),
           ),
           text: rule.source.text,
+          engine: rule.source.engine,
           maxPerGame: rule.source.max_per_game ?? null,
         });
       }

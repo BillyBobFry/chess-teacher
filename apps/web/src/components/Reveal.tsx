@@ -10,7 +10,7 @@ import {
   type Lesson,
   type SessionState,
 } from "@chess-teacher/core";
-import { moveText, triggerText } from "@chess-teacher/lesson-text";
+import { lessonTitle, moveText, triggerText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useState } from "react";
 import type { ExplanationQuery } from "../api/queries.ts";
@@ -60,25 +60,33 @@ export function Reveal({
       ? lesson.feature === "material"
       : lesson.source === "diagnosis" && lesson.mistake === "misses_material";
   const missedMate = lesson.source === "diagnosis" && lesson.mistake === "misses_mate";
+  // A rule's lesson opens with what it teaches: for a habit (castle early) the reply shows
+  // nothing in particular.
   const headline =
-    lesson.kind === CONSEQUENCE && lesson.trigger
-      ? triggerText(lesson.trigger, locale)
-      : ago === 1
-        ? missedMate
-          ? m.reveal_missed_mate_last()
-          : missedMaterial
-            ? m.reveal_missed_material_last()
-            : m.reveal_missed_last()
-        : missedMate
-          ? m.reveal_mate_chance_gone()
-          : missedMaterial
-            ? m.reveal_material_chance_gone()
-            : m.reveal_chance_gone();
+    lesson.source === "rule"
+      ? lessonTitle(lesson, locale)
+      : lesson.kind === CONSEQUENCE && lesson.trigger
+        ? triggerText(lesson.trigger, locale)
+        : ago === 1
+          ? missedMate
+            ? m.reveal_missed_mate_last()
+            : missedMaterial
+              ? m.reveal_missed_material_last()
+              : m.reveal_missed_last()
+          : missedMate
+            ? m.reveal_mate_chance_gone()
+            : missedMaterial
+              ? m.reveal_material_chance_gone()
+              : m.reveal_chance_gone();
   const markup = { move: moveMarkup(lessonMoves(lesson).yours, orientationOf(lesson.userColour)) };
   const sub =
     lesson.kind === CONSEQUENCE ? (
       ago === 1 ? (
-        <ParaglideMessage message={m.reveal_cause_last} inputs={{ move }} markup={markup} />
+        <ParaglideMessage
+          message={lesson.source === "rule" ? m.reveal_rule_cause : m.reveal_cause_last}
+          inputs={{ move }}
+          markup={markup}
+        />
       ) : (
         m.reveal_cause_recent()
       )

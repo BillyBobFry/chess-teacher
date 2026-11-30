@@ -140,24 +140,53 @@ vectors:
   - expr: castling(pos, 'white') == []
     error: eval_error
 
-  # phase(pos): version 5
+  # phase(pos): version 5. "Pieces" here are knights, bishops, rooks and queens, both sides
+  # together; a back rank counts every piece of its own side on it, king and pawns included.
   - expr: phase(pos) == 'opening'
-    note: the start position
-  - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 20"
+    note: the start position, 14 pieces and 8 on each back rank
+  - fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 40"
     expr: phase(pos) == 'opening'
-    note: move 20 is still the opening, as for the development feature
-  - fen: "r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 21"
+    note: the move number plays no part
+  - fen: "r1bqkb1r/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 1"
+    expr: phase(pos) == 'opening'
+    note: 11 pieces is still the opening
+  - fen: "r1bqkb1r/pppppppp/8/8/8/8/PPPPPPPP/R1BQKB1R w KQkq - 0 1"
     expr: phase(pos) == 'middlegame'
-    note: move 21 is not
+    note: 10 pieces is not, with both back ranks still at 6
+  - fen: "rnbqkbnr/pppppppp/8/8/2B1P3/2NPBN2/PPP2PPP/R2QK2R w KQkq - 0 1"
+    expr: phase(pos) == 'opening'
+    note: 4 white pieces on the first rank (the king counts), 14 pieces in all
+  - fen: "rnbqkbnr/pppppppp/8/8/2B1P3/2NPBN2/PPP1QPPP/R3K2R w KQkq - 0 1"
+    expr: phase(pos) == 'middlegame'
+    note: 3 white pieces on the first rank is a sparse back rank, with 14 pieces still on the board
+  - fen: "r2qk2r/ppp2ppp/2npbn2/2b1p3/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"
+    expr: phase(pos) == 'opening'
+    note: 4 black pieces on the eighth rank
+  - fen: "r3k2r/ppp1qppp/2npbn2/2b1p3/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"
+    expr: phase(pos) == 'middlegame'
+    note: 3 black pieces on the eighth rank; either side's back rank is enough
+  - fen: "r2qk2r/ppppppp1/8/8/3Q4/8/PPPPPPP1/RNBQKBNR w KQkq - 0 1"
+    expr: phase(pos) == 'opening'
+    note: a second queen, as from a promotion, counts like any piece; 11 with it, 10 without
+  - fen: "r2qk2Q/ppp2pp1/2n2n2/3pp3/1b4b1/8/PPPPPPP1/RNBQKBNR b KQq - 0 1"
+    expr: phase(pos) == 'middlegame'
+    note: >-
+      a white queen promoted on h8 isn't one of Black's back-rank pieces, which are 3 (14
+      pieces in all)
+  - fen: "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1"
+    expr: phase(pos) == 'opening'
+    note: >-
+      no queens, but 12 pieces are 44 points, too many for an endgame. 11 pieces are at least
+      33, so the opening and the endgame never meet
   - fen: "4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1"
     expr: phase(pos) == 'endgame'
-    note: no queens and no pieces is an endgame, whatever the move number
+    note: no queens and no pieces is an endgame
   - fen: "r1b4r/6k1/8/8/8/8/8/R1B1K2R w - - 0 1"
     expr: phase(pos) == 'endgame'
     note: exactly 26 points of pieces, both sides together, and no queens
   - fen: "r1b1k2r/8/8/8/8/8/8/RNB1KB1R w - - 0 40"
     expr: phase(pos) == 'middlegame'
-    note: 32 points of pieces is too many for an endgame
+    note: 32 points of pieces is too many for an endgame, and 8 pieces too few for the opening
   - fen: "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1"
-    expr: phase(pos) == 'opening'
-    note: a queen on the board means it isn't an endgame; move 1 is the opening, however bare the board
+    expr: phase(pos) == 'middlegame'
+    note: a queen on the board means it isn't an endgame, and 1 piece isn't the opening, at move 1 too

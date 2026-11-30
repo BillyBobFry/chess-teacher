@@ -201,14 +201,27 @@ export function isEndgame(pos: Position): boolean {
 
 export type Phase = "opening" | "middlegame" | "endgame";
 
+/** The opening is over at this many knights, bishops, rooks and queens or fewer, both sides together… */
+const OPENING_MAX_PIECES_LEFT = 10;
+/** …or when either side has fewer than this many of its own pieces, king and pawns included, on its first rank. */
+const OPENING_BACK_RANK_MIN = 4;
+
 /**
- * The game's phase (primitives.md, `phase`): the endgame by `isEndgame`, whatever the move
- * number; otherwise the opening up to move 20, as the core's `development` feature has it,
- * and the middlegame after.
+ * The game's phase (primitives.md, `phase`), from the position alone: the endgame by
+ * `isEndgame`; otherwise the opening while it is neither sparse in pieces nor on a back rank,
+ * as Lichess divides a game (without its "mixedness" test), and the middlegame after.
  */
 export function phaseOf(pos: Position): Phase {
   if (isEndgame(pos)) return "endgame";
-  return pos.fullmoveNumber <= 20 ? "opening" : "middlegame";
+  let pieces = 0;
+  const backRank = { w: 0, b: 0 };
+  pos.squares.forEach((p, s) => {
+    if (!p) return;
+    if (p.type !== "p" && p.type !== "k") pieces += 1;
+    if (relRank(s, p.color) === 0) backRank[p.color] += 1;
+  });
+  const sparse = Math.min(backRank.w, backRank.b) < OPENING_BACK_RANK_MIN;
+  return pieces <= OPENING_MAX_PIECES_LEFT || sparse ? "middlegame" : "opening";
 }
 
 /**

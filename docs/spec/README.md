@@ -93,9 +93,9 @@ Done:
   after the opponent's reply. One lesson a move: diagnosis's first, then the packs' order; the
   rest go to the review. Each rule teaches at most twice a game, or its own `max_per_game`. A
   rule is its own principle on the progress pages (ADR 0002).
-- **Version 5** of the contract adds `phase` (opening, middlegame, endgame, by the core's own
-  definitions), the engine's expected reply (`eval.reply`, `eval.after_reply`; R1, R15) and
-  `max_per_game`.
+- **Version 5** of the contract adds `phase` (the opening ending by material, as in
+  Lichess's `Divider`; the endgame by `king_activity`'s definition), the engine's expected
+  reply (`eval.reply`, `eval.after_reply`; R1, R15) and `max_per_game`.
 - **Limits for packs from outside** (`rules.md`, Limits): size limits refuse a pack, and a
   rule whose estimated cost on a move is over the host's limit is skipped (R16).
 - A rule is given the game (start and moves), from which its `before`, `after`, `move`,
@@ -190,8 +190,8 @@ Not done, or not known:
 
 - **Only built-in packs.** Nothing lets a player or a coach load a pack of their own yet; the
   loader and the limits are ready for one.
-- **A rule's squares aren't marked** on a board yet, and the progress pages show a rule by its
-  title only (its text is about one move).
+- **A rule's squares aren't marked** on a board yet (Next steps). The progress pages show a
+  rule by its title only, on purpose: its text is about one move, and a rule has no summary.
 - **The detail gap is half closed.** A rule gives the squares to point at and named facts,
   which is what a lesson's copy needs. A feature still gives only its number.
 - **Old path.** `detectMistake` and the feature lessons it makes are kept for games saved
@@ -206,21 +206,22 @@ Not done, or not known:
 
 ## Open questions for William
 
-Questions 1 to 8 of the last round were answered (2026-11-30) and are built: diagnosis wins,
+Questions 1 to 8 of the first round were answered (2026-11-30) and are built: diagnosis wins,
 then the packs' order (R17); no decided-position cutoff, rules scope themselves by `phase`
 (R7); each rule at most twice a game, host-counted (R6); `engine` keeps no default (R8); a rule
 is its own principle with its pack's text (ADR 0002); rules see the expected reply (R1, R15);
-limits for untrusted packs (R16). Still open:
+limits for untrusted packs (R16).
 
-1. **Ordering rules on one move** (R17): "the largest drop" can't tell them apart; is the
-   packs' order (material, pieces, opening) right, or should a rule carry a priority?
-2. **The reveal of a rule's lesson** says "Their reply, …, shows what your move allowed", as a
-   diagnosed lesson that waits for the reply does. For a habit rule (`castling_delayed`) the
-   reply shows nothing in particular: should a rule's lesson open with its title instead?
-3. **Marking a rule's squares** on the board (UX-101 wants a shape as well as a colour).
-4. **A one-line summary** for a rule on the progress pages, which its move-bound text can't be.
-5. **The opening's end.** `phase` takes the `development` feature's move 20, which is late;
-   a development-based end (most pieces out) would be another spec version.
+The second round was answered the same day and is built: the packs' order stays, on purpose
+for now (R17); a rule's reveal opens with its title; the engine's better line shows only
+beside a rule with `engine: required`; the progress pages show a rule by its title only, with
+no summary; the opening ends by material, as Lichess's (R18); and pack text is UX-32's
+exception (`docs/design/ux-principles.md`). Marking a rule's squares waits (Next steps).
+Still open:
+
+1. **The endgame.** Lichess's endgame is at most 6 knights, bishops, rooks and queens; ours
+   (`king_activity`'s, and `phase`'s) is no queens and at most 26 points of pieces. Keep
+   ours, or follow Lichess here too (R18)?
 
 ## Next steps
 
@@ -229,3 +230,5 @@ limits for untrusted packs (R16). Still open:
 2. Before packs from outside: an import path, and decide on the mutation check (R12), which
    stays an authoring and CI tool.
 3. Fix F4 and S11 in the board, as one small change to the core's output on illegal FENs.
+4. Mark a rule's squares on the board in its reveal, with a shape as well as a colour
+   (UX-101). The lesson keeps them already (`RuleLesson.squares`).

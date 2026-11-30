@@ -26,13 +26,14 @@ On every move the player makes (`userMove` in `packages/core/src/session.ts`):
    text, as a diagnosed lesson is.
 
 **One lesson a move.** A move that ends the game isn't judged: there is no reply to wait
-for. Otherwise, when `diagnose` finds a lesson on the same move, diagnosis's is
-taught. Among several rules, the first in the order of the packs, and of the rules in each, is
-taught. (Every rule on one move sees the same engine drop, so the drop can't choose between
-them.) The others are lessons too, but go to the end-of-game review, as lessons revealed at
-the same moment do (`deferred`). So do they all when the teaching opponent is still pursuing
-a lesson from an earlier move at least as big (concept §4): a rule's lesson is shown on the very next
-reply, and would cut that one short.
+for. Otherwise, when `diagnose` finds a lesson on the same move, diagnosis's is taught.
+Among several rules, the first in the order of the packs, and of the rules in each, is
+taught. That order is deliberate, for now (R17): every rule on one move sees the same engine
+drop, so the drop can't choose between them, and no rule carries a priority yet. The others
+are lessons too, but go to the end-of-game review, as lessons revealed at the same moment do
+(`deferred`). So do they all when the teaching opponent is still pursuing a lesson from an
+earlier move at least as big (concept §4): a rule's lesson is shown on the very next reply,
+and would cut that one short.
 
 **No host cutoff for decided positions.** Diagnosis doesn't teach in positions already won or
 lost; the host applies no such rule to rules, which may fire in a won position. A rule scopes
@@ -99,11 +100,13 @@ facts can't disagree with each other (finding R2):
 | `opp`     | `side`       | The other side.                                                                                            |
 | `eval`    | `Eval`       | The engine's verdict. Bound only in a rule with `requires: [engine_eval]`; such a rule runs only with one. |
 
-`before` and `after` have a **phase** (`phase(pos)`, version 5 of the primitives):
-`'endgame'` when there are no queens and at most 26 points of pieces, both sides together
-(the definition the `king_activity` feature uses); otherwise `'opening'` up to move 20 (the
-`development` feature's) and `'middlegame'` after. It is how a rule says where it applies:
-`same_piece_twice` and `castling_delayed` say `phase(before) != 'endgame'`.
+`before` and `after` have a **phase** (`phase(pos)`, version 5 of the primitives), read from
+the pieces alone: `'endgame'` when there are no queens and at most 26 points of pieces, both
+sides together (the definition the `king_activity` feature uses); otherwise `'middlegame'`
+once at most 10 knights, bishops, rooks and queens are left or either side has fewer than 4
+pieces on its back rank (as Lichess divides a game), and `'opening'` before that. It is how
+a rule says where it applies: `same_piece_twice` and `castling_delayed` say
+`phase(before) != 'endgame'`.
 
 `before` and `after` are read with the primitives (`primitives.md`), exactly as `pos` is in a
 measure: `count(before, me, 'b')`, `settled_balance(after, me)`.
@@ -410,7 +413,12 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   reply as what happened, and explained with the move (naming a better move only when the
   move cost at least the app's threshold for a mistake, 70 cp) and the rule's title and text,
   rendered as plain text with `{move}` and the facts filled in (a `piece_type` by its
-  localised name). It has no coach's explanation.
+  localised name). The reveal opens with the rule's title, not with the reply: for a habit
+  like `castling_delayed` the reply shows nothing in particular. The engine's better line is
+  set beside what happened only for a rule with `engine: required`: a rule that ignores the
+  engine teaches its own advice, and a line of the engine's beside it (Nd5, beside advice to
+  castle) reads as the advice. The lead sentence still names the better move when the move
+  cost at least 70 cp, as above. It has no coach's explanation.
 - **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,
   titled from its pack.
 

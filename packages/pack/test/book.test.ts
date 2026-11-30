@@ -38,6 +38,7 @@ describe("a book of rules", () => {
         squares: ["h5"],
         facts: {},
         text: { "en-GB": expect.objectContaining({ title: "Develop before you bring the queen out" }) },
+        engine: "ignored",
         maxPerGame: null,
       },
     ]);
@@ -48,6 +49,10 @@ describe("a book of rules", () => {
         facts: { move_number: { type: "int", value: 10 } },
         maxPerGame: 1,
       },
+    ]);
+    const hangs = { start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1", moves: ["g1f3"] };
+    expect(b.judge({ ...hangs, eval: { before: 0, after: -250, best: "g1e2" } })).toMatchObject([
+      { rule: "chess-teacher/material/hanging_piece", engine: "required" },
     ]);
   });
 

@@ -696,7 +696,9 @@ describe("lessons from pack rules", () => {
   async function ruleGame(): Promise<SessionState> {
     const level: Engine = { analyse: () => Promise.resolve([]), play: () => Promise.resolve("b8c6") };
     const rules: RuleJudge = {
-      judge: () => [{ rule: RULE, packVersion: 1, squares: ["h5"], facts: {}, text, maxPerGame: null }],
+      judge: () => [
+        { rule: RULE, packVersion: 1, squares: ["h5"], facts: {}, text, engine: "ignored", maxPerGame: null },
+      ],
     };
     const engines = { analyst: level, opponent: level, rules };
     const s = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"] };

@@ -35,7 +35,7 @@ defs:
     doc: >-
       No queens, and at most 26 points of pieces other than pawns on the board, both sides
       together (a rook and a bishop each is 16; two rooks and a bishop each is 26). The spec's
-      `phase` (version 5) is this definition, so rules can use it too.
+      endgame (`phase`, version 5) is this definition, so rules can use it too.
     params: []
     returns: bool
     body: phase(pos) == 'endgame'

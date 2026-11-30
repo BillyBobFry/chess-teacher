@@ -194,6 +194,14 @@ Messages use named placeholders and plural variants; never concatenate fragments
 sentence from parts, because word order differs by language. Spelling and vocabulary follow the
 locale (colour and color), never one hardcoded variant.
 
+Two exceptions. React Aria's own built-in strings are localised through its `I18nProvider`
+([`components.md`](components.md)). Text from a loaded principle pack (a rule's title and
+teaching text) comes from the pack, by locale ([`rules.md`](../spec/rules.md), Text): packs are
+written outside the app, by us, a coach or an LLM, and loaded at run time, while the catalogue
+is compiled into the app, so pack text can't be in it. It is shown only as plain text, never
+as markup or through a catalogue message, in the player's locale where the pack has it and in
+en-GB otherwise. The pack loader refuses an em dash or an emoji in it (UX-31).
+
 **UX-33 Numbers, dates and lists use Intl.** Format dates, numbers, lists and plurals with `Intl`,
 passing the active locale (`getLocale()`), never hand-built and never the browser default by
 accident. A count inside a sentence is a plural message, not a number glued to a word ("3
