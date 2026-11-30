@@ -388,8 +388,12 @@ export async function userMove(state: SessionState, move: string, engines: Engin
   });
   // One lesson a move: diagnosis's if it found one, else the first rule in the packs' order.
   // (Every rule on a move sees the same engine drop, so the drop can't choose between them.)
-  // The others go to the review once the reply lands, as lessons revealed together do.
-  let taught = dossier !== null;
+  // The others go to the review once the reply lands, as lessons revealed together do. So do
+  // they all when the opponent is pursuing a bigger lesson from earlier (concept §4): a rule's
+  // lesson lands on the very next reply, and would cut that one short.
+  const pursued = activeLesson(s);
+  let taught =
+    dossier !== null || (pursued !== null && lessonGap(pursued) > (best?.score ?? userScore) - userScore);
   for (const rule of (broken ?? []).filter(
     (r) => ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
   )) {

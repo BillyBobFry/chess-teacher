@@ -326,6 +326,15 @@ describe("limits on what a pack may cost", () => {
     }
   });
 
+  it("bounds a list it can't see the length of: in a map, or from a method", () => {
+    const inMap = (body: string, v: string) => `{'a': range(0, 64)}['a'].exists(${v}, ${body})`;
+    const split = (body: string, v: string) => `move.san.split('').exists(${v}, ${body})`;
+    for (const shape of [inMap, split]) {
+      const when = `move.piece == 'q' && ${shape(shape(shape("true", "a"), "b"), "c")}`;
+      expect(loadPack(v5({ when })).skipped.map((r) => r.id)).toEqual(["queen_out"]);
+    }
+  });
+
   it("refuses a regular expression, which no estimate could bound", () => {
     const when = "move.piece == 'q' && move.san.matches('^(Q+Q+)+h$')";
     expect(errorOf(() => loadPack(v5({ when })))?.message).toMatch(/matches isn't allowed/);
@@ -368,10 +377,19 @@ describe("limits on what a pack may cost", () => {
 });
 
 describe("a rule's own count", () => {
-  it("may say how many lessons it gives a game, a whole number from 1", () => {
+  it("may say how many lessons it gives a game, a whole number from 1, from version 5", () => {
     expect(loadPack(v5({ max_per_game: 1 })).rules[0]?.source.max_per_game).toBe(1);
     expect(errorOf(() => loadPack(v5({ max_per_game: 0 })))?.code).toBe("invalid_pack");
+    expect(errorOf(() => loadPack(rulePack({ max_per_game: 1 })))?.message).toMatch(/needs .*@5/);
   });
+});
+
+it("refuses text that names a bool fact, which no locale has words for", () => {
+  const rule = {
+    facts: { took: { type: "bool", value: "move.captured != null" } },
+    text: { "en-GB": { title: "Queen out", text: "{move}: {took}." } },
+  };
+  expect(errorOf(() => loadPack(v5(rule)))?.message).toMatch(/\{took\} is a bool/);
 });
 
 describe("loading without the examples", () => {

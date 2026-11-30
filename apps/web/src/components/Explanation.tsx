@@ -1,5 +1,7 @@
 import {
   CONSEQUENCE,
+  DEFAULT_CONFIG,
+  lessonGap,
   diagnosisFacts,
   facts,
   lessonBestSan,
@@ -51,12 +53,14 @@ export function Explanation({ lesson, coachConcept }: { lesson: Lesson; coachCon
 
 /**
  * The lead sentence: the move played and the better move, each previewing its board. A rule
- * can teach a move the engine liked best, which then has no better move.
+ * can teach a move that cost little or nothing, and then names no better move: the rule's
+ * advice is the point, not a move the engine slightly preferred.
  */
 function Lead({ lesson }: { lesson: Lesson }) {
   const orientation = orientationOf(lesson.userColour);
   const { yours, better } = lessonMoves(lesson);
-  if (lesson.bestMove === lesson.userMove) {
+  const costly = lesson.bestMove !== lesson.userMove && lessonGap(lesson) >= DEFAULT_CONFIG.threshold;
+  if (lesson.source === "rule" && !costly) {
     return (
       <p className="lead">
         <ParaglideMessage

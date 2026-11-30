@@ -16,6 +16,7 @@ import {
   userMove,
   type Candidate,
   type Claim,
+  type Dossier,
   type Engine,
   type Engines,
   type FiredRule,
@@ -192,7 +193,45 @@ describe("one lesson a move", () => {
   });
 });
 
+/** A dossier on `move` in `fen` (White's), for a diagnosed lesson made by hand. */
+const dossierOn = (fen: string, move: string): Dossier => ({
+  fenBefore: fen,
+  user: "w",
+  userMove: move,
+  bestMove: "g1f3",
+  winBefore: 54,
+  winAfter: 24,
+  balanceBefore: 0,
+  kind: "positional",
+  claims: [],
+  concept: null,
+  secondary: null,
+});
+/** A punishment that takes a piece later in its line, not with the first reply. */
+const lostLater: Claim = {
+  kind: "punishment",
+  outcome: { line: ["b8c6"], side: "b", mates: false, balanceEnd: -3, captures: [], key: null, motifs: [] },
+  lost: 3,
+};
+
 describe("a rule's lesson bound for the review", () => {
+  it("goes there when the opponent is pursuing a bigger lesson from an earlier move", async () => {
+    // A blunder on move 1 (it cost 600) still waits to be punished; 2. Qh5 costs only 20.
+    const earlier = lessonFromDossier(
+      1,
+      0,
+      { ...dossierOn(STANDARD_START, "e2e4"), kind: "loses_material", claims: [lostLater] },
+      { best: 300, user: -300 },
+      DEFAULT_CONFIG,
+    );
+    const e = { ...quiet("b8c6", LINES), rules: judge(() => [fired("p/early_queen")]) };
+    const made = await userMove({ ...opening(), lessons: [earlier] }, "d1h5", e);
+    expect(made.state.lessons.map((l) => [l.source, l.deferred])).toEqual([
+      ["diagnosis", false],
+      ["rule", true],
+    ]);
+  });
+
   it("leaves diagnosis's lesson on the same move waiting when it lands on its own", async () => {
     const e = { ...quiet("b8c6", LINES), rules: judge(() => [fired("p/early_queen")]) };
     const made = (await userMove(opening(), "d1h5", e)).state;
@@ -200,35 +239,10 @@ describe("a rule's lesson bound for the review", () => {
     if (!ruled) throw new Error("expected a lesson");
     // As if diagnosis had found 2. Qh5 lost material later in its line: it taught the move,
     // and the rule's lesson only goes to the review. 2... Nc6 takes nothing.
-    const lost: Claim = {
-      kind: "punishment",
-      outcome: {
-        line: ["b8c6"],
-        side: "b",
-        mates: false,
-        balanceEnd: -3,
-        captures: [],
-        key: null,
-        motifs: [],
-      },
-      lost: 3,
-    };
     const diagnosed = lessonFromDossier(
       2,
       made.line,
-      {
-        fenBefore: before,
-        user: "w",
-        userMove: "d1h5",
-        bestMove: "g1f3",
-        winBefore: 54,
-        winAfter: 24,
-        balanceBefore: 0,
-        kind: "loses_material",
-        claims: [lost],
-        concept: null,
-        secondary: null,
-      },
+      { ...dossierOn(before, "d1h5"), kind: "loses_material", claims: [lostLater] },
       { best: 30, user: -300 },
       DEFAULT_CONFIG,
     );

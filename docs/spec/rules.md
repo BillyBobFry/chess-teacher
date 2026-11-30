@@ -29,7 +29,9 @@ On every move the player makes (`userMove` in `packages/core/src/session.ts`):
 taught. Among several rules, the first in the order of the packs, and of the rules in each, is
 taught. (Every rule on one move sees the same engine drop, so the drop can't choose between
 them.) The others are lessons too, but go to the end-of-game review, as lessons revealed at
-the same moment do (`deferred`).
+the same moment do (`deferred`). So do they all when the teaching opponent is still pursuing
+a bigger lesson from an earlier move (concept §4): a rule's lesson is shown on the very next
+reply, and would cut that one short.
 
 **No host cutoff for decided positions.** Diagnosis doesn't teach in positions already won or
 lost; the host applies no such rule to rules, which may fire in a won position. A rule scopes
@@ -221,7 +223,8 @@ already says `lesson`, and none has to be read again to know what it meant.
 A rule carries its own title and teaching text, by locale, in the pack. `en-GB`, the app's
 source locale, is required; others are optional, and a host falls back to `en-GB` where a
 locale is missing. In the text, `{move}` is the move in SAN and `{name}` is the fact `name`;
-the loader refuses a placeholder that is neither, and a fact named `move`. The loader also refuses an em dash or an
+the loader refuses a placeholder that is neither, a fact named `move`, and a placeholder
+naming a `bool` fact ("true" is no word in any locale). The loader also refuses an em dash or an
 emoji, which the app's copy rules forbid (`docs/design/ux-principles.md`, Copy).
 
 **Not in the Paraglide catalogue.** The catalogue (`apps/web/messages/`) is compiled into the
@@ -374,7 +377,7 @@ entries; a string by its length, and joining two costs both. `matches` is refuse
 expression can take exponential time on a short string, which no estimate bounds. A rule estimated
 above 500,000 units (about one simple step each; 30 to 130 ns a unit on a desktop) is skipped:
 the rest of its pack loads, and the loader names the rule and its estimate, which the app
-logs. Our costliest rule, `hanging_piece`, is about 79,000. The estimate is an upper bound
+logs. Our costliest rule, `hanging_piece`, is about 87,000. The estimate is an upper bound
 worked out before anything runs, as CEL's own implementations offer: our CEL library can't
 meter work while it runs. Three comprehensions over 64 numbers nested in each other are
 skipped; two are not.
@@ -401,9 +404,11 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   pack's version, its squares and facts, and the pack's text by locale, so it reads as it was
   taught whether or not the app still has the pack. It waits for the opponent's reply; the
   teaching opponent plays the reply the engine expected (the one `eval.reply` gave), with no
-  new analysis, and doesn't warn that it has spotted something. It is revealed with that reply as what happened, and explained with the
-  move and the rule's title and text, rendered as plain text with `{move}` and the facts
-  filled in (a `piece_type` by its localised name). It has no coach's explanation.
+  new analysis, and doesn't warn that it has spotted something. It is revealed with that
+  reply as what happened, and explained with the move (naming a better move only when the
+  move cost at least the app's threshold for a mistake, 70 cp) and the rule's title and text,
+  rendered as plain text with `{move}` and the facts filled in (a `piece_type` by its
+  localised name). It has no coach's explanation.
 - **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,
   titled from its pack.
 

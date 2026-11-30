@@ -37,9 +37,41 @@ export const MAX_LIST = 1200;
 
 const scalar = (cost: number): Estimate => ({ cost, size: 0, elem: 0 });
 
+/** What the estimate can't see into is taken to be as long as any list can be, all the way down. */
+const unknown = (cost: number): Estimate => ({ cost, size: MAX_LIST, elem: MAX_LIST });
+
+/** An element of a list or map whose elements are `elem` long: deeper than that, unknown. */
+const element = (elem: number): Estimate => ({ cost: 1, size: elem, elem: elem > 0 ? MAX_LIST : 0 });
+
+/** Functions that give back no list, map or long string: the primitives', and CEL's own. */
+const SCALAR_CALLS = new Set([
+  "size",
+  "int",
+  "uint",
+  "double",
+  "bool",
+  "type",
+  "has",
+  "value",
+  "file",
+  "rank",
+  "fullmove",
+  "king",
+  "opponent",
+  "turn",
+  "square",
+  "rel_rank",
+  "phase",
+]);
+
+/** Methods that give back no list, map or long string. */
+const SCALAR_METHODS = new Set(["size", "contains", "startsWith", "endsWith"]);
+
 /** What a call to a primitive costs beyond its arguments, and how long a list it returns. */
 const PRIMITIVE_COST: Record<string, { cost: number; size: number }> = {
   pieces: { cost: BOARD, size: BOARD },
+  // A map of a piece's side and type.
+  piece_at: { cost: 1, size: 2 },
   count: { cost: BOARD, size: 0 },
   attackers: { cost: BOARD, size: BOARD },
   attacks: { cost: BOARD / 2, size: BOARD },
@@ -75,20 +107,22 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
         elem: Math.max(0, ...items.map((i) => i.size)),
       };
     }
-    case "map":
-      // A comprehension over a map goes through its keys.
+    case "map": {
+      // A comprehension over a map goes through its keys; indexing it gives a value.
+      const entries = ast.args.flatMap(([k, v]) => [at(k), at(v)]);
       return {
-        cost: 1 + ast.args.reduce((t, [k, v]) => t + at(k).cost + at(v).cost, 0),
+        cost: 1 + entries.reduce((t, e) => t + e.cost, 0),
         size: ast.args.length,
-        elem: 0,
+        elem: Math.max(0, ...entries.map((e) => e.size)),
       };
+    }
     case ".":
     case ".?":
       return { cost: 1 + at(ast.args[0]).cost, size: FIELD, elem: 0 };
     case "[]":
     case "[?]": {
       const [list, index] = ast.args.map((n) => at(n));
-      return { cost: 1 + (list?.cost ?? 0) + (index?.cost ?? 0), size: list?.elem ?? 0, elem: 0 };
+      return { ...element(list?.elem ?? 0), cost: 1 + (list?.cost ?? 0) + (index?.cost ?? 0) };
     }
     case "?:": {
       const [cond, yes, no] = ast.args.map((n) => at(n));
@@ -129,7 +163,8 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
       }
       if (name === "max" || name === "min" || name === "sum") return scalar(cost + (given[0]?.size ?? 0));
       const primitive = PRIMITIVE_COST[name];
-      return primitive ? { cost: cost + primitive.cost, size: primitive.size, elem: 0 } : scalar(cost);
+      if (primitive) return { cost: cost + primitive.cost, size: primitive.size, elem: 0 };
+      return SCALAR_CALLS.has(name) ? scalar(cost) : unknown(cost + MAX_LIST);
     }
     case "rcall": {
       const [name, receiver, args] = ast.args;
@@ -141,7 +176,7 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
         return { ...body, cost: 1 + value.cost + body.cost };
       }
       if (COMPREHENSIONS.has(name) && args[0]?.op === "id") {
-        const inner = new Map([...scope, [args[0].args, { cost: 1, size: list.elem, elem: 0 }]]);
+        const inner = new Map([...scope, [args[0].args, element(list.elem)]]);
         const body = args.slice(1).map((n) => at(n, inner));
         const step = 1 + body.reduce((t, b) => t + b.cost, 0);
         const cost = 1 + list.cost + list.size * step;
@@ -149,7 +184,8 @@ export function estimateCost(ast: ASTNode, scope: Scope, defs: ReadonlyMap<strin
         if (name === "map") return { cost, size: list.size, elem: Math.max(0, ...body.map((b) => b.size)) };
         return scalar(cost);
       }
-      return scalar(1 + list.cost + sum(args) + list.size);
+      const cost = 1 + list.cost + sum(args) + list.size;
+      return SCALAR_METHODS.has(name) ? scalar(cost) : unknown(cost + MAX_LIST);
     }
     default:
       // The comparisons and the other arithmetic: both sides, then one step.
