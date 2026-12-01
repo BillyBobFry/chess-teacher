@@ -3,8 +3,8 @@
 # not recorded from any implementation.
 
 pack: chess-teacher/opening
-version: 1
-primitives: chess-teacher/primitives@5
+version: 2
+primitives: chess-teacher/primitives@6
 
 defs:
   holds:
@@ -27,6 +27,22 @@ defs:
     body: >-
       size([1, 6].filter(f, holds(pos, square(f, side == 'w' ? 0 : 7), side, 'n'))) +
       size([2, 5].filter(f, holds(pos, square(f, side == 'w' ? 0 : 7), side, 'b')))
+
+  forced:
+    doc: >-
+      Whether `side`, to move in `pos` with `legal` legal moves, had little say in its move:
+      it was in check, or had at most two moves. The opening rules below judge how a player
+      spends the opening's moves, and a forced move wasn't the player's to spend: blocking a
+      check with a piece that has moved before is no waste of time. `legal` is the rule's
+      `legal_move_count` (version 6), which a def can't read itself.
+    params:
+      - { name: pos, type: position }
+      - { name: side, type: side }
+      - { name: legal, type: int }
+    returns: bool
+    body: >-
+      legal <= 2 ||
+      (king(pos, side) != null && size(attackers(pos, king(pos, side), opponent(side))) > 0)
 
 features:
   - id: development
@@ -68,12 +84,15 @@ rules:
       The queen moves in the first six moves, takes nothing, and at least three of the
       mover's knights and bishops are still at home. "The first six moves" is the FEN's move
       number, so a game set up from a position counts from the number its FEN gives. The
-      engine isn't asked, so this fires on book moves too (the Scandinavian's 3...Qa5).
+      move wasn't forced (`forced`): a queen that blocks a check had to. An early queen is a
+      proxy for lost time, so the engine must agree the move cost at least 30 cp: a book move
+      such as the Scandinavian's 3...Qa5 costs nothing, and is let off.
     severity: lesson
-    engine: ignored
+    engine: required
+    min_drop: 30
     when: >-
       move.piece == 'q' && move.captured == null && fullmove(before) <= 6 &&
-      undeveloped(before, me) >= 3
+      undeveloped(before, me) >= 3 && !forced(before, me, legal_move_count)
     squares: "[move.to]"
     text:
       en-GB:
@@ -83,23 +102,35 @@ rules:
           An early queen gets chased by pieces your opponent develops with tempo.
     examples:
       - moves: [e2e4, e7e5, d1h5]
+        eval: { before: 30, after: -20, best: g1f3 }
         expect: fires
         squares: [h5]
       - moves: [e2e4, d7d5, e4d5, d8d5, b1c3, d5a5]
-        expect: fires
-        squares: [a5]
-        note: a main line of the Scandinavian. With engine ignored, book moves fire too
+        eval: { before: -30, after: -30, best: d5a5 }
+        expect: vetoed
+        note: a main line of the Scandinavian, the engine's own choice
+      - moves: [e2e4, e7e5, d1h5]
+        expect: skipped
+        note: no engine verdict, so the rule can't be asked
+      - moves: [d2d4, e7e5, d4e5, f8b4, d1d2]
+        eval: { before: 50, after: 0, best: c2c3 }
+        expect: quiet
+        note: the queen blocks a check. Forced, however much it cost
       - moves: [e2e4, d7d5, e4d5, d8d5]
+        eval: { before: 50, after: 0, best: g8f6 }
         expect: quiet
         note: the queen takes back a pawn
       - moves: [e2e4, e7e5, g1f3, b8c6, f1c4, f8c5, d1e2]
+        eval: { before: 50, after: 0, best: b1c3 }
         expect: quiet
         note: only two of white's knights and bishops (b1, c1) are still at home
       - start: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 7"
         moves: [d1h5]
+        eval: { before: 30, after: -20, best: g1f3 }
         expect: quiet
         note: the first example's position, but the FEN says move 7
       - moves: [e2e4, e7e5, g1f3]
+        eval: { before: 50, after: 0, best: b1c3 }
         expect: quiet
         note: a knight, not the queen
 
@@ -110,14 +141,18 @@ rules:
       bishop is still at home. It has moved before when one of the mover's earlier moves in
       this game ended on the square it leaves (`history`). Castling is a king move, so a rook
       that castled hasn't moved. A piece driven away is excused: the lesson there is the
-      attacker's tempo.
+      attacker's tempo. So is a forced move (`forced`): a piece that blocks a check had no
+      choice. Moving a piece twice is a proxy for lost time, so the engine must agree the move
+      cost at least 30 cp: a piece that goes again because that is the best move is let off.
     severity: lesson
-    engine: ignored
+    engine: required
+    min_drop: 30
     when: >-
       move.piece in ['n', 'b', 'r', 'q'] && move.captured == null && fullmove(before) <= 10 &&
       phase(before) != 'endgame' &&
       history.exists(h, h.side == me && h.to == move.from) &&
-      size(attackers(before, move.from, opp)) == 0 && undeveloped(before, me) > 0
+      size(attackers(before, move.from, opp)) == 0 && undeveloped(before, me) > 0 &&
+      !forced(before, me, legal_move_count)
     squares: "[move.from, move.to]"
     text:
       en-GB:
@@ -127,36 +162,64 @@ rules:
           Each move in the opening should bring a new piece into the game.
     examples:
       - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        eval: { before: 30, after: 0, best: d2d4 }
         expect: fires
         squares: [f3, g5]
+        note: a drop of exactly min_drop fires
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        eval: { before: 30, after: 1, best: d2d4 }
+        expect: vetoed
+        note: 29 cp is near enough the best move
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        expect: skipped
+        note: no engine verdict, so the rule can't be asked
+      - moves: [e2e4, d7d5, e4d5, g8f6, f1b5, f6d7]
+        eval: { before: -40, after: -100, best: c7c6 }
+        expect: quiet
+        note: the knight's second move blocks a check. Forced, however much it cost
+      - start: "rnbqkbnr/pppp1p1p/8/8/8/1N2p1p1/4P1P1/5BRK w kq - 0 8"
+        moves: [b3a1, g8f6, a1c2]
+        eval: { before: 0, after: -100, best: a1b3 }
+        expect: quiet
+        note: >-
+          white's knight on a1 has two moves, b3 and c2, and nothing else of white's can move:
+          forced, though the f1 bishop is at home
       - moves: [e2e4, g8f6, e4e5, f6d5]
+        eval: { before: 0, after: -50, best: f6d5 }
         expect: quiet
         note: the knight was attacked by the e5 pawn
       - moves: [e2e4, e7e5, g1f3, b8c6, f3e5]
+        eval: { before: 50, after: 0, best: d2d4 }
         expect: quiet
         note: a capture
       - moves: [e2e4, e7e5, g1f3]
+        eval: { before: 50, after: 0, best: b1c3 }
         expect: quiet
         note: the knight's first move
       - moves: [e2e3, e7e5, e3e4]
+        eval: { before: 50, after: 0, best: d2d4 }
         expect: quiet
         note: a pawn moving twice isn't a piece moving twice
       - start: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 2 11"
         moves: [g1f3, a7a6, f3g5]
+        eval: { before: 50, after: 0, best: d2d4 }
         expect: quiet
         note: move 12, past the opening
       - start: "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 4"
         moves: [d2d3, a7a6, c1e3, a6a5, e3g5]
+        eval: { before: 50, after: 0, best: e1g1 }
         expect: quiet
         note: every white knight and bishop is out, so moving one again wastes no one's turn
       - start: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
         moves: [f3g5]
+        eval: { before: 30, after: 0, best: d2d4 }
         expect: quiet
         note: >-
           the first example's move, but the game starts here, so the knight hasn't moved in
           it. History is the game's, not the position's
       - start: "4k3/8/8/8/8/8/8/1N2K1N1 w - - 0 1"
         moves: [g1f3, e8e7, f3g5]
+        eval: { before: 50, after: 0, best: b1c3 }
         expect: quiet
         note: >-
           a set-up endgame (two knights, at most 6 pieces) on move 2: the b1 knight is at home,
@@ -172,13 +235,19 @@ rules:
       (chess.js keeps it), so the rule checks the square too. "Still hasn't castled" is true
       on every move until the king moves, so the rule says it once a game (`max_per_game`),
       which the host counts: a rule keeps nothing between moves (rules.md, How often a rule
-      fires). Needs `castling` (primitives version 4) and `phase` (version 5).
+      fires). A forced move (`forced`) isn't judged: a king in check can't castle, and a
+      player who blocks the check had no say. A king in the centre is a proxy for danger,
+      and a closed centre keeps it safe, so the engine must agree the move cost at least
+      30 cp: once a game, the lesson waits for a move that did. Needs `castling` (primitives
+      version 4), `phase` (5) and `legal_move_count` (6).
     severity: lesson
-    engine: ignored
+    engine: required
+    min_drop: 30
     max_per_game: 1
     when: >-
       fullmove(before) >= 10 && phase(before) != 'endgame' && move.piece != 'k' &&
-      size(castling(before, me)) > 0 && king(before, me) == (me == 'w' ? 'e1' : 'e8')
+      size(castling(before, me)) > 0 && king(before, me) == (me == 'w' ? 'e1' : 'e8') &&
+      !forced(before, me, legal_move_count)
     squares: "me == 'w' ? ['e1'] : ['e8']"
     facts:
       move_number: { type: int, value: fullmove(before) }
@@ -191,47 +260,71 @@ rules:
     examples:
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
         moves: [h2h3]
+        eval: { before: 40, after: 0, best: e1g1 }
         expect: fires
         squares: [e1]
         facts: { move_number: 10 }
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 0 10"
         moves: [h7h6]
+        eval: { before: 40, after: 0, best: e8g8 }
         expect: fires
         squares: [e8]
         note: black, on its tenth move
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 14"
         moves: [h2h3]
+        eval: { before: 40, after: 0, best: e1g1 }
         expect: fires
         facts: { move_number: 14 }
         note: >-
           a game set up at move 14 is told too. That the player hears it once a game is the
           host's count, not the rule's
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
+        moves: [h2h3]
+        eval: { before: 40, after: 20, best: e1g1 }
+        expect: vetoed
+        note: the king can wait a move, the engine says
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
+        moves: [h2h3]
+        expect: skipped
+        note: no engine verdict, so the rule can't be asked
+      - start: "r1bqk2r/pppp1ppp/2n2n2/4p3/1bB1P3/3P1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
+        moves: [c2c3]
+        eval: { before: 0, after: -50, best: c1d2 }
+        expect: quiet
+        note: the pawn blocks a check, and a king in check can't castle. Forced
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
         moves: [e1g1]
+        eval: { before: 50, after: 0, best: c1e3 }
         expect: quiet
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 9"
         moves: [h2h3]
+        eval: { before: 50, after: 0, best: c1e3 }
         expect: quiet
         note: move 9
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w kq - 0 10"
         moves: [h2h3]
+        eval: { before: 50, after: 0, best: c1e3 }
         expect: quiet
         note: white has no right to castle left, so there is nothing to delay
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
         moves: [e1f1]
+        eval: { before: 50, after: 0, best: c1e3 }
         expect: quiet
         note: a king move; it gives up castling, which is another lesson
       - start: "rn2k2q/8/8/8/8/8/8/QN1K1B1R w K - 0 10"
         moves: [h1h2]
+        eval: { before: 50, after: 0, best: f1e2 }
         expect: quiet
         note: >-
           a set-up position whose FEN gives a right the king, on d1, can't use. 7 pieces, so
           not the endgame
       - start: "4k3/pppp4/8/8/8/8/PPPP4/R3K2R w KQ - 0 12"
         moves: [a2a3]
+        eval: { before: 50, after: 0, best: a2a4 }
         expect: quiet
         note: an endgame (two rooks, at most 6 pieces), where the king belongs in the centre
       - start: "3qk3/pppp4/8/8/8/8/PPPP4/3QK2R w K - 0 12"
         moves: [a2a3]
+        eval: { before: 50, after: 0, best: a2a4 }
         expect: quiet
         note: "a queen-and-rook ending is the endgame too, with 3 pieces"

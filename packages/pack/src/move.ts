@@ -69,6 +69,8 @@ export interface MoveFacts {
   history: MoveFact[];
   me: Colour;
   opp: Colour;
+  /** How many legal moves `me` had in `before` (version 6). */
+  legalMoveCount: number;
   eval: EvalFact | null;
 }
 
@@ -136,6 +138,7 @@ function judged(
   uci: string,
   e: EvalInput | null,
 ): MoveFacts {
+  const legalMoveCount = chess.moves().length;
   let best: MoveFact | null = null;
   if (e) {
     if (!(Number.isInteger(e.before) && Number.isInteger(e.after)))
@@ -163,6 +166,7 @@ function judged(
     history,
     me: move.side,
     opp: opposite(move.side),
+    legalMoveCount,
     eval:
       e && best
         ? new EvalFact(BigInt(e.before), BigInt(e.after), BigInt(e.before - e.after), best, reply, afterReply)
