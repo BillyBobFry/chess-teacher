@@ -22,6 +22,12 @@ function book(withPacks = ours) {
 }
 const judge = (b: RuleBook, moves: string[], start = STANDARD_START) => b.judge({ start, moves, eval: null });
 const ids = (b: RuleBook, moves: string[]) => judge(b, moves).map((f) => f.rule);
+// 1. e4 e5 2. Qh5, which the engine says cost 50 cp: early_queen's to teach.
+const queenOut = {
+  start: STANDARD_START,
+  moves: ["e2e4", "e7e5", "d1h5"],
+  eval: { before: 30, after: -20, best: "g1f3" },
+};
 
 describe("a book of rules", () => {
   it("is what a session asks", () => {
@@ -31,19 +37,20 @@ describe("a book of rules", () => {
 
   it("gives each rule the move breaks by its full id, with what a lesson needs", () => {
     const { book: b } = book();
-    expect(judge(b, ["e2e4", "e7e5", "d1h5"])).toEqual([
+    expect(b.judge(queenOut)).toEqual([
       {
         rule: "chess-teacher/opening/early_queen",
-        packVersion: 1,
+        packVersion: 2,
         squares: ["h5"],
         facts: {},
         text: { "en-GB": expect.objectContaining({ title: "Develop before you bring the queen out" }) },
-        engine: "ignored",
+        engine: "required",
         maxPerGame: null,
       },
     ]);
     const start = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10";
-    expect(judge(b, ["h2h3"], start)).toMatchObject([
+    const castleLater = { start, moves: ["h2h3"], eval: { before: 40, after: 0, best: "e1g1" } };
+    expect(b.judge(castleLater)).toMatchObject([
       {
         rule: "chess-teacher/opening/castling_delayed",
         facts: { move_number: { type: "int", value: 10 } },
@@ -78,7 +85,7 @@ describe("a book of rules", () => {
       JSON.stringify({
         pack: "test/failing",
         version: 1,
-        primitives: "chess-teacher/primitives@5",
+        primitives: "chess-teacher/primitives@6",
         rules: [
           {
             id: "bad_fact",
@@ -97,7 +104,7 @@ describe("a book of rules", () => {
       { examples: false },
     );
     const { book: b, errors } = book([failing, ...ours]);
-    expect(ids(b, ["e2e4", "e7e5", "d1h5"])).toEqual(["chess-teacher/opening/early_queen"]);
+    expect(b.judge(queenOut).map((f) => f.rule)).toEqual(["chess-teacher/opening/early_queen"]);
     expect(errors).toEqual([
       { rule: "test/failing/bad_fact", error: expect.objectContaining({ code: "eval_error" }) },
     ]);

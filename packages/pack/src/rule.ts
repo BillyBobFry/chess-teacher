@@ -105,7 +105,13 @@ const RULE_SCOPE: Scope = new Map([["history", { cost: 1, size: MAX_LIST, elem: 
  * `defs`). Its examples are checked separately (`checkExamples`), once the loader knows the
  * rule is cheap enough to run.
  */
-export function compileRule(env: Environment, source: RuleSource, defs: Defs): Rule {
+export function compileRule(
+  env: Environment,
+  source: RuleSource,
+  defs: Defs,
+  /** Whether the pack's version has `legal_move_count` (version 6). */
+  countsLegalMoves: boolean,
+): Rule {
   const where = `rule ${source.id}`;
   const needsEngine = source.engine === "required" || source.requires.includes("engine_eval");
   const ruleEnv = env
@@ -116,6 +122,7 @@ export function compileRule(env: Environment, source: RuleSource, defs: Defs): R
     .registerVariable("history", "list<Move>")
     .registerVariable("me", "string")
     .registerVariable("opp", "string");
+  if (countsLegalMoves) ruleEnv.registerVariable("legal_move_count", "int");
   // `eval` exists only for a rule that says it reads it, so one that forgets is refused here.
   if (source.requires.includes("engine_eval")) ruleEnv.registerVariable("eval", "Eval");
 
@@ -155,6 +162,7 @@ export function compileRule(env: Environment, source: RuleSource, defs: Defs): R
         history: m.history,
         me: m.me,
         opp: m.opp,
+        legal_move_count: BigInt(m.legalMoveCount),
         eval: m.eval,
       };
       try {

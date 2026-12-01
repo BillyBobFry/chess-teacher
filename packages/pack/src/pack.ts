@@ -133,6 +133,7 @@ const CEL_BUILTINS = [
 
 const V4 = "chess-teacher/primitives@4";
 const V5 = "chess-teacher/primitives@5";
+const V6 = "chess-teacher/primitives@6";
 
 /** What each version added to the primitives: a pack written against an earlier one sees none of it. */
 const ADDED_IN: Partial<Record<PrimitivesVersion, readonly string[]>> = {
@@ -372,7 +373,7 @@ export function loadPack(yaml: string, options: LoadOptions = { examples: true }
   for (const r of source.rules) {
     if (ids.has(r.id)) throw new PackError("invalid_pack", `${r.id} is defined twice`);
     ids.add(r.id);
-    const rule = compileRule(explicit, r, defCosts);
+    const rule = compileRule(explicit, r, defCosts, hasVersion(version, V6));
     if (rule.cost > RULE_COST_LIMIT) {
       skipped.push({
         id: r.id,
