@@ -18,7 +18,7 @@ tested, and the app judges every move the player makes with the built-in packs' 
 On every move the player makes (`userMove` in `packages/core/src/session.ts`):
 
 1. The host builds the move's **facts** once: `before`, `after`, `move`, `history`, `me`,
-   `opp`, and `eval` if it has an engine (Inputs, below).
+   `opp`, `legal_move_count`, and `eval` if it has an engine (Inputs, below).
 2. It evaluates every **active rule** on those facts. A rule needing an engine is skipped
    where there is none.
 3. A rule that **fires** gives the squares to point at and its named facts. The host turns it
@@ -47,7 +47,7 @@ A pack may have `features`, `rules` or both (at least one). The schema is
 ```yaml
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@5 # version 4 is the first with rules
+primitives: chess-teacher/primitives@6 # version 4 is the first with rules
 
 defs:
   undeveloped: # a def taking a position can be called by a rule
@@ -90,15 +90,16 @@ A rule is given **a game**, not a position: its start position (FEN) and its mov
 the last of which is the move judged. Everything a rule reads is derived from that, so the
 facts can't disagree with each other (finding R2):
 
-| Variable  | Type         | What it is                                                                                                 |
-| :-------- | :----------- | :--------------------------------------------------------------------------------------------------------- |
-| `before`  | `Position`   | The position the move was played in.                                                                       |
-| `after`   | `Position`   | The position after it.                                                                                     |
-| `move`    | `Move`       | The move (fields below).                                                                                   |
-| `history` | `list<Move>` | The game's moves before it, oldest first, both sides. Empty for the game's first move.                     |
-| `me`      | `side`       | The side that moved: the side to move in `before`.                                                         |
-| `opp`     | `side`       | The other side.                                                                                            |
-| `eval`    | `Eval`       | The engine's verdict. Bound only in a rule with `requires: [engine_eval]`; such a rule runs only with one. |
+| Variable           | Type         | What it is                                                                                                 |
+| :----------------- | :----------- | :--------------------------------------------------------------------------------------------------------- |
+| `before`           | `Position`   | The position the move was played in.                                                                       |
+| `after`            | `Position`   | The position after it.                                                                                     |
+| `move`             | `Move`       | The move (fields below).                                                                                   |
+| `history`          | `list<Move>` | The game's moves before it, oldest first, both sides. Empty for the game's first move.                     |
+| `me`               | `side`       | The side that moved: the side to move in `before`.                                                         |
+| `opp`              | `side`       | The other side.                                                                                            |
+| `legal_move_count` | `int`        | Version 6. How many legal moves `me` had in `before`, the move played among them.                          |
+| `eval`             | `Eval`       | The engine's verdict. Bound only in a rule with `requires: [engine_eval]`; such a rule runs only with one. |
 
 `before` and `after` have a **phase** (`phase(pos)`, version 5 of the primitives), read from
 the pieces alone, as Lichess divides a game: `'endgame'` once at most 6 knights, bishops,
@@ -109,6 +110,13 @@ a rule says where it applies: `same_piece_twice` and `castling_delayed` say
 
 `before` and `after` are read with the primitives (`primitives.md`), exactly as `pos` is in a
 measure: `count(before, me, 'b')`, `settled_balance(after, me)`.
+
+**`legal_move_count`** says whether the move was the player's choice. The primitives know no
+legal moves (their one search needs captures only), but the evaluator does, to refuse an
+illegal move, so it is an input rather than a primitive. With it and the attack model a rule
+can tell a forced move: in check (`attackers` on `me`'s king) or with at most two moves. The
+opening rules share that test as the `forced` def (R20), since a forced move spends no tempo
+the player could have spent otherwise.
 
 **`Move`** fields:
 
@@ -195,6 +203,19 @@ Every rule says one of:
   of `bishop_pair_given_up` pins that). Without an engine verdict it is
   skipped.
 - **`engine: ignored`**: the rule fires on `when` alone, engine or not.
+
+**A heuristic needs the engine.** A rule that stands in for something only the engine can
+measure ("this wastes time", "the king is unsafe in the centre") is wrong whenever the move
+was the best or near it, and must be `engine: required`. A rule that is true whatever the
+score says may ignore the engine. All three opening rules are heuristics and need a 30 cp drop
+(R20); a drop below 30 cp is the best move or near it. The threshold is each rule's
+`min_drop`: raise it to teach less often, lower it to teach more, and pin the new boundary with
+a `fires` and a `vetoed` example.
+
+**Without an engine verdict, such a rule is never taught.** In the app that is a move whose
+analysis gave no line before it (`userMove` passes `eval: null` when the analyst returned no
+candidate move); the app has no setting that turns the engine off. Such a move then gets no
+opening lesson at all. A host with no engine would teach only the rules that ignore it.
 
 **There is no default, on purpose.** Which one most rules want isn't known yet, and the field
 is what a rule's false-positive behaviour hangs on. Making every pack, an LLM's included,
@@ -303,7 +324,8 @@ the same: the loader accepts both versions, and gives a version 3 pack only what
 had (no `castling`, so a def may still be named that; no rules; no position parameters).
 Version 5 adds `phase`, the engine's expected reply (`eval.reply`, `eval.after_reply`) and a
 rule's `max_per_game`; a version 4 pack sees none of the first two, and may name a def
-`phase`. Each new version keeps loading the ones before it the same way.
+`phase`. Version 6 adds the input `legal_move_count`, which a version 5 pack doesn't see. Each
+new version keeps loading the ones before it the same way.
 
 The format is built to grow by **adding**:
 
@@ -334,14 +356,16 @@ The format is built to grow by **adding**:
 
 | Rule                   | Pack          | Engine           | Tier                                                                |
 | :--------------------- | :------------ | :--------------- | :------------------------------------------------------------------ |
-| `early_queen`          | opening.yaml  | ignored          | Composable (`undeveloped`, `fullmove`).                             |
-| `same_piece_twice`     | opening.yaml  | ignored          | Composable, with `history` (an input, not a primitive).             |
-| `castling_delayed`     | opening.yaml  | ignored          | New primitives: `castling` (version 4), `phase` (5). Once a game.   |
+| `early_queen`          | opening.yaml  | required, 30 cp  | Composable (`undeveloped`, `fullmove`); `forced` (version 6).       |
+| `same_piece_twice`     | opening.yaml  | required, 30 cp  | Composable, with `history` (an input); `forced` (version 6).        |
+| `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (version 4), `phase` (5), `forced` (6). Once a game.     |
 | `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).   |
 | `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate. |
 | `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).     |
 
-Each `doc` says exactly what the rule means and what it leaves out. `hanging` is the core's
+Each `doc` says exactly what the rule means and what it leaves out. None of the opening rules
+judges a forced move (`forced`: in check, or at most two legal moves), and each needs the
+engine to agree (R20). `hanging` is the core's
 `hanging` (`features.ts`) written from the primitives, and agrees with it on all 9,356
 swept position-sides (`packages/pack/test/rules.test.ts`).
 
@@ -416,7 +440,9 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   like `castling_delayed` the reply shows nothing in particular. The engine's better line is
   set beside what happened only for a rule with `engine: required`: a rule that ignores the
   engine teaches its own advice, and a line of the engine's beside it (Nd5, beside advice to
-  castle) reads as the advice. The lead sentence still names the better move when the move
+  castle) reads as the advice. Since R20 every built-in rule needs the engine, so every rule's
+  lesson shows the better line, `castling_delayed`'s included: Nd5 can now sit beside advice
+  to castle (an open question, R20). The lead sentence still names the better move when the move
   cost at least 70 cp, as above. It has no coach's explanation.
 - **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,
   titled from its pack.

@@ -392,8 +392,8 @@ Decided with William: every rule says `engine: required` (with `min_drop`) or `e
 ignored`, and the schema has no default. How many rules want the engine's agreement isn't
 known, and it decides a rule's false positives. On the recorded games the engine vetoed
 `hanging_piece` 31 times out of the 48 its `when` held, and `missed_free_piece` 20 out of 28:
-the gate does real work there, while the opening rules fire on book moves without it
-(`early_queen` fires on the Scandinavian's 3...Qa5, an example says so). With the field
+the gate does real work there, while the opening rules fired on book moves without it
+(`early_queen` fired on the Scandinavian's 3...Qa5). R20 put them behind the gate. With the field
 required, a default can be chosen later without changing what any pack means.
 
 ### R9. `[]` isn't a list of squares
@@ -538,3 +538,56 @@ rule first fires at move 10, and it teaches once a game, so its lesson comes lon
 `same_piece_twice` (5, all in the opening) and `early_queen` (2, which doesn't read `phase`)
 are unchanged, as are the other rules. `phase` is still version 5, unreleased, so its meaning
 was changed rather than a version 6 added.
+
+### R20. The opening rules taught a forced move, and the best one
+
+A player was told "Move each piece once in the opening" (`same_piece_twice`) for a knight that
+went back to block a check: the move was forced, and the engine's best. The opening rules are
+heuristics, proxies for "you are losing time" or "your king is unsafe", and with `engine:
+ignored` nothing checked either.
+
+**Resolved** (William, 2026-12-01), in two parts:
+
+- **The engine must agree.** `early_queen`, `same_piece_twice` and `castling_delayed` are
+  `engine: required` with `min_drop: 30`: a move within 30 cp of the best is near enough the
+  best move, and is `vetoed`. 30 is strict on purpose, to start; it is each rule's own
+  `min_drop`, so it can be tuned rule by rule. `hanging_piece`, `missed_free_piece` and
+  `bishop_pair_given_up` already needed the engine and are unchanged.
+- **A forced move isn't judged.** A move made in check, or with at most two legal moves, is
+  `quiet` for all three, engine or not: `!forced(before, me, legal_move_count)`, a def in
+  `opening.yaml`. Check was already expressible (`attackers` on the king); the number of legal
+  moves wasn't, so version 6 adds the input `legal_move_count` (rules.md, Inputs). It is an
+  input, not a primitive: the primitives know no legal moves, and the evaluator already does.
+
+Which rules are heuristics, by whether they are true whatever the engine says:
+
+| Rule                   | Heuristic? | Why                                                                                          |
+| :--------------------- | :--------- | :------------------------------------------------------------------------------------------- |
+| `early_queen`          | Yes        | A queen out early is a tempo risk, not a loss: book lines (3...Qa5) do it at no cost.        |
+| `same_piece_twice`     | Yes        | A second move of a piece is lost time only when another move was better: the player's case.  |
+| `castling_delayed`     | Yes        | A king in the centre is unsafe only when the centre can open; a closed centre keeps it safe. |
+| `hanging_piece`        | No         | Already engine-gated (100 cp).                                                               |
+| `missed_free_piece`    | No         | Already engine-gated (100 cp), and reads `eval.best`.                                        |
+| `bishop_pair_given_up` | No         | Already engine-gated (30 cp).                                                                |
+
+On the eight recorded games (`tools/sim/src/rule-rates.ts`, 320 player moves):
+
+| Rule               | Fired before | Fires now | Vetoed | Quiet (forced) |
+| :----------------- | -----------: | --------: | -----: | -------------: |
+| `early_queen`      |            2 |         0 |      2 |              0 |
+| `same_piece_twice` |            5 |         3 |      2 |              0 |
+| `castling_delayed` |           64 |        35 |     26 |              3 |
+
+What it costs:
+
+- **Without an engine verdict the opening rules are skipped.** In the app that is a move whose
+  analysis gave no line (`eval: null`); there is no engine-off setting. A host with no engine
+  would teach no opening rule.
+- **Every built-in rule now shows the engine's better line** in its reveal (rules.md, How the
+  app runs rules), since that is shown for `engine: required`. For `same_piece_twice` and
+  `early_queen` the better move is the point. For `castling_delayed` it can be a move that
+  isn't castling, beside advice to castle, the case that rule was written to avoid. **Open**,
+  for William: keep it, or key the better line on something other than `engine`.
+- Counting the legal moves costs the facts about 0.15 ms a move (benchmark.md, Rules).
+- `opening.yaml` is version 2 of its pack: its rules mean something else. Lessons already
+  saved keep version 1, as a `RuleLesson` records it.
