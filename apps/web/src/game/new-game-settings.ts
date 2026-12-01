@@ -1,0 +1,63 @@
+/**
+ * The new-game choices, remembered on this device so the next game starts from them (UX-18).
+ * Only the choices are kept, never a game.
+ */
+
+import { OPPONENT_RATING } from "@chess-teacher/contract";
+import { z } from "zod";
+import type { NewGameOptions } from "./useGame.ts";
+
+export type NewGameSettings = NewGameOptions;
+
+/** Bump the version when the shape changes, so old values are ignored rather than misread. */
+export const NEW_GAME_SETTINGS_KEY = "chess-teacher.new-game-settings.v1";
+
+export const DEFAULT_NEW_GAME_SETTINGS: NewGameSettings = {
+  colour: "w",
+  opponentRating: OPPONENT_RATING.default,
+  easy: true,
+};
+
+/** The part of `Storage` this needs, so tests can pass a stand-in. */
+export type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
+
+// Each field falls back on its own, so one bad value doesn't lose the others.
+const StoredSettings = z.object({
+  colour: z.enum(["w", "b", "random"]).catch(DEFAULT_NEW_GAME_SETTINGS.colour),
+  opponentRating: z
+    .number()
+    .int()
+    .min(OPPONENT_RATING.min)
+    .max(OPPONENT_RATING.max)
+    .multipleOf(OPPONENT_RATING.step)
+    .catch(DEFAULT_NEW_GAME_SETTINGS.opponentRating),
+  easy: z.boolean().catch(DEFAULT_NEW_GAME_SETTINGS.easy),
+});
+
+export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSettings {
+  try {
+    const raw = storage?.getItem(NEW_GAME_SETTINGS_KEY);
+    if (raw == null) return DEFAULT_NEW_GAME_SETTINGS;
+    const parsed = StoredSettings.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : DEFAULT_NEW_GAME_SETTINGS;
+  } catch {
+    return DEFAULT_NEW_GAME_SETTINGS;
+  }
+}
+
+export function saveNewGameSettings(storage: SettingsStorage | null, settings: NewGameSettings): void {
+  try {
+    storage?.setItem(NEW_GAME_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Private browsing or a full quota: the next game starts from the defaults instead.
+  }
+}
+
+/** The browser's localStorage, or null where there is none or reading it is blocked. */
+export function browserStorage(): SettingsStorage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}

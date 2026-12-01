@@ -31,7 +31,8 @@
     "stockfish": "19.0.1",
     "stockfish11": "npm:stockfish@11.0.0",
     "tailwind-merge": "3.7.0",
-    "tailwind-variants": "4.0.1"
+    "tailwind-variants": "4.0.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "3.2.1",

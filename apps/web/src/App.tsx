@@ -1,4 +1,4 @@
-import { OPPONENT_RATING, type ConfigResponse } from "@chess-teacher/contract";
+import type { ConfigResponse } from "@chess-teacher/contract";
 import { gameOf, isUserTurn } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,6 +26,7 @@ import { Link } from "./ui/Link.tsx";
 import { Menu, MenuItem, MenuSection, MenuTrigger } from "./ui/Menu.tsx";
 import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
+import { browserStorage, loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { resultText } from "./lib/result.ts";
 import { goBack, hrefOf, navigate, routeOf, usePathname, type Route } from "./lib/router.ts";
@@ -394,8 +395,9 @@ function GameApp({
           {g.error && <Alert className="mb-4">{g.error}</Alert>}
           <NewGame
             busy={g.busy === "engine"}
-            initialRating={saved?.opponentRating ?? OPPONENT_RATING.default}
+            initial={loadNewGameSettings(browserStorage())}
             onStart={async (opts) => {
+              saveNewGameSettings(browserStorage(), opts);
               await g.newGame(opts);
               setChoosing(false);
             }}
