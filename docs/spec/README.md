@@ -83,7 +83,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and six rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 52 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 61 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
   `missed_free_piece` (material).
@@ -93,6 +93,10 @@ Done:
   after the opponent's reply. One lesson a move: diagnosis's first, then the packs' order; the
   rest go to the review. Each rule teaches at most twice a game, or its own `max_per_game`. A
   rule is its own principle on the progress pages (ADR 0002).
+- **Version 6** gives a rule `legal_move_count`, the legal moves the mover had, so a rule
+  can tell a forced move. The opening rules don't judge one (in check, or at most two moves),
+  and need the engine to agree the move cost 30 cp: they are heuristics, and were teaching
+  the best move (R20).
 - **Version 5** of the contract adds `phase` (the opening's end and the endgame's start by
   material, as Lichess's `Divider` divides a game; R18, R19), the engine's expected
   reply (`eval.reply`, `eval.after_reply`; R1, R15) and `max_per_game`.
@@ -101,7 +105,7 @@ Done:
 - A rule is given the game (start and moves), from which its `before`, `after`, `move`,
   `history`, `me` and `opp` are derived, so they can't disagree (R2); `eval` (the engine's
   scores and best move, from the mover's side) only if it declares `requires:
-[engine_eval]`. 25 conformance vectors pin what each input means (`rules.vectors.yaml`).
+[engine_eval]`. 33 conformance vectors pin what each input means (`rules.vectors.yaml`).
 - **`engine` has no default, on purpose.** Every rule says `required` (with `min_drop`) or
   `ignored`, so a default can be chosen later without changing what any pack means (R8).
   `severity` is required for the same reason, with one value, `lesson`.
@@ -220,7 +224,11 @@ exception (`docs/design/ux-principles.md`). Marking a rule's squares waits (Next
 
 The last question, the endgame, was answered the same day and is built: `phase` follows
 Lichess there too (at most 6 knights, bishops, rooks and queens), and `king_activity` keeps its
-own test, renamed `king_can_activate` for what it asks (R19). No question is open.
+own test, renamed `king_can_activate` for what it asks (R19).
+
+Open (R20): every built-in rule now needs the engine, so every rule's reveal shows the
+engine's better line, `castling_delayed`'s too, where a move that isn't castling can sit
+beside advice to castle. Keep it, or key the better line on something other than `engine`?
 
 ## Next steps
 

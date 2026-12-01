@@ -117,11 +117,22 @@ the counts say nothing about real play):
 | Rule                   |     ms | Fires on       |
 | :--------------------- | -----: | :------------- |
 | `early_queen`          | 0.0004 | 13 of 4,410    |
-| `castling_delayed`     | 0.0004 | 53 of 4,410    |
-| `same_piece_twice`     | 0.0011 | 46 of 4,410    |
-| `bishop_pair_given_up` | 0.0050 | 9 of 4,410     |
+| `castling_delayed`     | 0.0004 | 331 of 4,410   |
+| `same_piece_twice`     | 0.0011 | 45 of 4,410    |
+| `bishop_pair_given_up` | 0.0050 | 0 of 4,410     |
 | `hanging_piece`        |   0.14 | 1,049 of 4,410 |
 | `missed_free_piece`    |   0.16 | 78 of 4,410    |
+
+The counts were taken again for R20 (2026-12-01), the timings not. The forced-move test
+(R20) takes 1 of `same_piece_twice`'s and 4 of `castling_delayed`'s; the made-up verdict's
+200 cp drop passes every engine gate. The rest of the difference is older: `castling_delayed`
+holds from move 10 on (R6), not on move 10 alone, and `bishop_pair_given_up` reads the
+expected reply (version 5), which the made-up verdict doesn't give.
+
+**Counting the legal moves** (`legal_move_count`, version 6) adds about 0.15 ms a move to the
+facts: one chess.js move generation, in `before`. Measured on another machine than the table
+above, three runs each: the facts for a whole game cost 0.50 to 0.59 ms a move without it and
+0.64 to 0.71 ms with it; the facts for move 10 alone, 2.9 to 3.0 ms and 3.2 ms.
 
 **Per rule per move: 0.05 ms on average, from 0.0004 ms to 0.16 ms.** A rule that tests the
 move and a few squares costs a microsecond or less. The two material rules cost a hundred
@@ -152,9 +163,9 @@ taught 32 of them). These are firings: the session's one lesson a move and two l
 | :--------------------- | ----: | -------------------: | --------------------------: |
 | `hanging_piece`        |    17 |                   31 |                           5 |
 | `missed_free_piece`    |     8 |                   20 |                           4 |
-| `early_queen`          |     2 |                    0 |                           0 |
-| `same_piece_twice`     |     5 |                    0 |                           0 |
-| `castling_delayed`     |    64 |                    0 |                           7 |
+| `early_queen`          |     0 |                    2 |                           0 |
+| `same_piece_twice`     |     3 |                    2 |                           0 |
+| `castling_delayed`     |    35 |                   26 |                           7 |
 | `bishop_pair_given_up` |     0 |                    1 |                           0 |
 
 `castling_delayed` now holds from move 10 on, on every move the king stays home, and says so
@@ -164,7 +175,9 @@ fires are one game's queen ending (findings, R19).
 
 The 12 `hanging_piece` fires diagnose didn't teach are all in positions already decided
 (findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
-them and their risk: with `engine: ignored`, nothing checks the move was actually bad.
+them and was their risk: since R20 the engine must agree the move cost at least 30 cp, and a
+forced move isn't judged. Before, they fired 2, 5 and 64 times with nothing vetoed; 3 of
+`castling_delayed`'s were forced moves.
 
 **Loading costs more than it did.** A pack's rules run their examples when it loads (52
 games across the six rules now; the timings below were measured at 44). Loading all five
