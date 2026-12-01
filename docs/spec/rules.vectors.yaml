@@ -2,10 +2,11 @@
 #
 # Each vector is a game (`start`, the standard position if left out, and `moves`, the last
 # being the move judged), optionally the engine's verdict (`eval`), and a CEL expression of
-# type bool over the rule variables (`before`, `after`, `move`, `history`, `me`, `opp`, and
-# `eval` when given). An evaluator conforms when every vector without `error` evaluates to
+# type bool over the rule variables (`before`, `after`, `move`, `history`, `me`, `opp`,
+# `legal_move_count`, and `eval` when given). An evaluator conforms when every vector without `error` evaluates to
 # true, and every vector with `error` is refused with that error before any rule runs.
-# Written by hand from rules.md. The engine's `reply` is version 5. packages/pack/test/rule-vectors.test.ts runs them.
+# Written by hand from rules.md. The engine's `reply` is version 5, `legal_move_count` version 6.
+# packages/pack/test/rule-vectors.test.ts runs them.
 
 vectors:
   # The mover and the positions
@@ -98,6 +99,20 @@ vectors:
     eval: { before: 30, after: 20, best: e2e4 }
     expr: eval.reply == null && eval.after_reply == null
     note: no reply given, as after a move that ends the game
+
+  # The legal moves the mover had in `before` (version 6)
+  - moves: [e2e4]
+    expr: legal_move_count == 20
+  - moves: [e2e4, e7e5, d1h5]
+    expr: legal_move_count == 29
+    note: counted in `before`, not after the move
+  - moves: [e2e4, d7d5, e4d5, g8f6, f1b5, f6d7]
+    expr: legal_move_count == 6
+    note: black in check after 3. Bb5+, with six ways out of it
+  - start: "rnbqkbnr/pppp1p1p/8/8/8/1N2p1p1/4P1P1/5BRK w kq - 0 8"
+    moves: [b3a1, g8f6, a1c2]
+    expr: legal_move_count == 2
+    note: white's knight on a1 has b3 and c2, and nothing else of white's can move
 
   # Refused before any rule runs
   - moves: [e2e5]

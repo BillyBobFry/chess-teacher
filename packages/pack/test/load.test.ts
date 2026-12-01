@@ -297,13 +297,32 @@ describe("a pack written against version 4", () => {
 });
 
 /** `rulePack` against the current version, which every new pack is written for. */
-const v5 = (rule: Record<string, unknown> = {}) => rulePack(rule).replace("primitives@4", "primitives@5");
+const v6 = (rule: Record<string, unknown> = {}) => rulePack(rule).replace("primitives@4", "primitives@6");
+
+describe("the legal moves the mover had", () => {
+  it("are counted for a pack written against version 6", () => {
+    const rule = {
+      when: "move.piece == 'q' && legal_move_count == 29",
+      examples: [
+        { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires" },
+        { moves: ["e2e4", "e7e5", "d1g4"], expect: "fires" },
+        { moves: ["e2e4"], expect: "quiet" },
+      ],
+    };
+    expect(loadPack(v6(rule)).rules).toHaveLength(1);
+  });
+
+  it("aren't seen by a pack written against version 5", () => {
+    const v5 = rulePack({ when: "legal_move_count > 2" }).replace("primitives@4", "primitives@5");
+    expect(errorOf(() => loadPack(v5))?.code).toBe("invalid_pack");
+  });
+});
 
 describe("limits on what a pack may cost", () => {
   it("skips a rule that could cost too much on a move, and loads the rest of the pack", () => {
     // Three nested comprehensions over 64 numbers: about a quarter of a million steps a move.
     const nested = "range(0, 64).all(a, range(0, 64).all(b, range(0, 64).all(c, a + b + c >= 0)))";
-    const source = JSON.parse(v5());
+    const source = JSON.parse(v6());
     source.rules.push({ ...source.rules[0], id: "costly", when: `move.piece == 'q' && ${nested}` });
     const loaded = loadPack(JSON.stringify(source));
     expect(loaded.rules.map((r) => r.id)).toEqual(["queen_out"]);
@@ -321,7 +340,7 @@ describe("limits on what a pack may cost", () => {
       "size(s12) > 0",
     );
     for (const costly of [nested, `cel.bind(s0, '${"ab".repeat(40)}', ${doubled})`]) {
-      const loaded = loadPack(v5({ when: `move.piece == 'q' && ${costly}` }));
+      const loaded = loadPack(v6({ when: `move.piece == 'q' && ${costly}` }));
       expect(loaded.skipped.map((r) => r.id)).toEqual(["queen_out"]);
     }
   });
@@ -331,12 +350,12 @@ describe("limits on what a pack may cost", () => {
     const split = (body: string, v: string) => `move.san.split('').exists(${v}, ${body})`;
     for (const shape of [inMap, split]) {
       const when = `move.piece == 'q' && ${shape(shape(shape("true", "a"), "b"), "c")}`;
-      expect(loadPack(v5({ when })).skipped.map((r) => r.id)).toEqual(["queen_out"]);
+      expect(loadPack(v6({ when })).skipped.map((r) => r.id)).toEqual(["queen_out"]);
     }
   });
 
   it("counts a def that grows what it is given at every level it is nested", () => {
-    const source = JSON.parse(v5());
+    const source = JSON.parse(v6());
     source.defs.twice = { params: [{ name: "x", type: "list<int>" }], returns: "list<int>", body: "x + x" };
     const nested = Array.from({ length: 20 }).reduce<string>((e) => `twice(${e})`, "range(0, 64)");
     source.rules[0].when = `move.piece == 'q' && size(${nested}) > 0`;
@@ -345,11 +364,11 @@ describe("limits on what a pack may cost", () => {
 
   it("refuses a regular expression, which no estimate could bound", () => {
     const when = "move.piece == 'q' && move.san.matches('^(Q+Q+)+h$')";
-    expect(errorOf(() => loadPack(v5({ when })))?.message).toMatch(/matches isn't allowed/);
+    expect(errorOf(() => loadPack(v6({ when })))?.message).toMatch(/matches isn't allowed/);
   });
 
   it("counts what a def costs where a rule calls it", () => {
-    const source = JSON.parse(v5({ when: "move.piece == 'q' && grid(before) > 0" }));
+    const source = JSON.parse(v6({ when: "move.piece == 'q' && grid(before) > 0" }));
     source.defs.grid = {
       params: [{ name: "pos", type: "position" }],
       returns: "int",
@@ -359,9 +378,9 @@ describe("limits on what a pack may cost", () => {
   });
 
   it("refuses a pack larger than the limits allow", () => {
-    const tooBig = v5({ doc: "x".repeat(PACK_LIMITS.bytes) });
+    const tooBig = v6({ doc: "x".repeat(PACK_LIMITS.bytes) });
     expect(errorOf(() => loadPack(tooBig))?.message).toMatch(/bytes; a pack may have/);
-    const source = JSON.parse(v5());
+    const source = JSON.parse(v6());
     source.rules = Array.from({ length: PACK_LIMITS.rules + 1 }, (_, i) => ({
       ...source.rules[0],
       id: `r${i}`,
@@ -372,29 +391,29 @@ describe("limits on what a pack may cost", () => {
   it("refuses an expression, a text or a list of examples longer than the limits allow", () => {
     const long = `move.piece == 'q' && ${Array(200).fill("true").join(" && ")}`;
     expect(long.length).toBeGreaterThan(PACK_LIMITS.expression);
-    expect(errorOf(() => loadPack(v5({ when: long })))?.code).toBe("invalid_pack");
+    expect(errorOf(() => loadPack(v6({ when: long })))?.code).toBe("invalid_pack");
     const text = { "en-GB": { title: "Queen out", text: "{move} moves the queen. ".repeat(40) } };
-    expect(errorOf(() => loadPack(v5({ text })))?.code).toBe("invalid_pack");
+    expect(errorOf(() => loadPack(v6({ text })))?.code).toBe("invalid_pack");
     const quiet = { moves: ["e2e4"], expect: "quiet" };
     const examples = [
       { moves: ["e2e4", "e7e5", "d1h5"], expect: "fires" },
       ...Array<typeof quiet>(PACK_LIMITS.examples).fill(quiet),
     ];
-    expect(errorOf(() => loadPack(v5({ examples })))?.code).toBe("invalid_pack");
+    expect(errorOf(() => loadPack(v6({ examples })))?.code).toBe("invalid_pack");
   });
 });
 
 describe("a rule's own count", () => {
   it("may say how many lessons it gives a game, a whole number from 1, from version 5", () => {
-    expect(loadPack(v5({ max_per_game: 1 })).rules[0]?.source.max_per_game).toBe(1);
-    expect(errorOf(() => loadPack(v5({ max_per_game: 0 })))?.code).toBe("invalid_pack");
+    expect(loadPack(v6({ max_per_game: 1 })).rules[0]?.source.max_per_game).toBe(1);
+    expect(errorOf(() => loadPack(v6({ max_per_game: 0 })))?.code).toBe("invalid_pack");
     expect(errorOf(() => loadPack(rulePack({ max_per_game: 1 })))?.message).toMatch(/needs .*@5/);
   });
 });
 
 it("refuses a placeholder in a title, which names the principle across all its lessons", () => {
   const text = { "en-GB": { title: "Not {move}", text: "{move} moves the queen." } };
-  expect(errorOf(() => loadPack(v5({ text })))?.message).toMatch(/no placeholders in a title/);
+  expect(errorOf(() => loadPack(v6({ text })))?.message).toMatch(/no placeholders in a title/);
 });
 
 it("refuses text that names a bool fact, which no locale has words for", () => {
@@ -402,12 +421,12 @@ it("refuses text that names a bool fact, which no locale has words for", () => {
     facts: { took: { type: "bool", value: "move.captured != null" } },
     text: { "en-GB": { title: "Queen out", text: "{move}: {took}." } },
   };
-  expect(errorOf(() => loadPack(v5(rule)))?.message).toMatch(/\{took\} is a bool/);
+  expect(errorOf(() => loadPack(v6(rule)))?.message).toMatch(/\{took\} is a bool/);
 });
 
 describe("loading without the examples", () => {
   it("leaves a rule's examples unrun only when asked", () => {
-    const wrong = v5({
+    const wrong = v6({
       examples: [
         { moves: ["e2e4"], expect: "fires" },
         { moves: ["e2e4"], expect: "quiet" },
