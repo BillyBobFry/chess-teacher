@@ -1,5 +1,6 @@
 import { OPPONENT_RATING } from "@chess-teacher/contract";
 import { useState } from "react";
+import type { NewGameSettings } from "../game/new-game-settings.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
@@ -19,16 +20,16 @@ function playsLike(rating: number): string {
 export function NewGame({
   onStart,
   busy,
-  initialRating,
+  initial,
 }: {
   onStart: (o: NewGameOptions) => void;
   busy: boolean;
-  /** The rating the player chose last time (UX-18). */
-  initialRating: number;
+  /** The choices the player made last time (UX-18). */
+  initial: NewGameSettings;
 }) {
-  const [colour, setColour] = useState<NewGameOptions["colour"]>("w");
-  const [rating, setRating] = useState(initialRating);
-  const [easy, setEasy] = useState(true);
+  const [colour, setColour] = useState(initial.colour);
+  const [rating, setRating] = useState(initial.opponentRating);
+  const [easy, setEasy] = useState(initial.easy);
 
   return (
     <section className="new-game">
