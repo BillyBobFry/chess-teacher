@@ -678,15 +678,18 @@ try {
   });
 
   await step("a pack's rule is taught after the opponent's reply, in the pack's words", async () => {
-    // Move 10 of an Italian, the king still at home, and the player plays 10. h3, not castling:
-    // the built-in castling_delayed rule, loaded and judged in the browser.
+    // Move 10 of an Italian, the king still at home, and the player plays 10. b3, not castling:
+    // the built-in castling_delayed rule, loaded and judged in the browser. It needs the engine
+    // to agree the move cost 30 cp: Stockfish at the app's depth has b3 about 50 cp below
+    // 10. Nd5, under the 70 cp at which diagnosis would teach it instead. (10. h3 costs about
+    // 10 cp, and the engine lets it off.)
     const start = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10";
     await postGame(page, gameBody(newSession({ userColour: "w", startFen: start })));
     await page.goto(`${BASE}/app/`);
     await page.getByText(YOUR_MOVE).waitFor({ timeout: 60_000 });
-    await page.locator("#main-square-h2").click();
-    await page.getByRole("gridcell", { name: /^h3, empty, you can move here$/ }).waitFor({ timeout: 5_000 });
-    await page.locator("#main-square-h3").click();
+    await page.locator("#main-square-b2").click();
+    await page.getByRole("gridcell", { name: /^b3, empty, you can move here$/ }).waitFor({ timeout: 5_000 });
+    await page.locator("#main-square-b3").click();
     // The reveal opens with the rule's title, from its pack.
     await page.getByRole("heading", { name: "Castle early", exact: true }).waitFor({ timeout: 60_000 });
     await page
@@ -699,10 +702,9 @@ try {
     if (titles !== 1) throw new Error(`the rule's title shows ${titles} times in the reveal`);
     if (await page.getByText("Your coach", { exact: true }).count())
       throw new Error("a rule's lesson asked the coach");
-    // castling_delayed ignores the engine, so the engine's better move isn't set beside its advice.
+    // castling_delayed asks the engine, so the engine's better line is set beside what happened.
     await page.getByText("What happened", { exact: true }).waitFor();
-    if (await page.getByText("The better move, then…", { exact: true }).count())
-      throw new Error("a rule that ignores the engine showed the engine's better line");
+    await page.getByText("The better move, then…", { exact: true }).waitFor();
     await shot("6i-rule-lesson", true);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
