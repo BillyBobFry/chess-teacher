@@ -149,6 +149,36 @@ mistake, solved by finding the better move or the opponent's threat. It comes ba
 growing intervals. Test mode (concept §4) checks whether the concept carries over to real
 games. Cheap, because the positions and verified answers already exist.
 
+**Built (Dec 2026): practice mode.** What exists, and how it narrows the above:
+
+- **The exercise.** The position before one of the player's mistakes, from the lessons of
+  their 50 most recent _finished_ games (a game in progress is left out, so practice never
+  shows a lesson before its game does). They find a better move than the one played; finding
+  the opponent's threat is not built. Sessions are 5 positions (`PRACTICE_SESSION_SIZE`),
+  mixed across principles (`practiceBatch`: never two on one principle in a row while another
+  is due), and **unlabelled**: nothing names the principle or the move played until the
+  answer, because either would give it away.
+- **Judging** (`packages/core/src/practice.ts`, on the device, D2): `evaluatePractice`
+  measures the answer, the best move and the move played at the device's analysis depth;
+  `gradePractice` passes an answer within `PRACTICE_MARGIN` (the teaching opponent's
+  near-best margin, 60 cp) of the best and no worse than the move played. A rule's lesson
+  whose rule ignores the engine passes once the rule no longer fires on the answer (asked as a
+  move in its game, `practiceHistory`), unless the answer costs more than the margin beyond
+  the move played.
+- **Retry.** A miss says why (the move played again; no better than it; better but short of
+  the best, with the engine's expected reply; or the rule's own text about the answer), and
+  allows one more try. Then the lesson is shown: its title, the move played, the better move
+  and the explanation's facts.
+- **Scheduling** (`schedulePractice`): a first-try solve waits 1 day, then 2.5 times longer
+  each time, up to 90 days (`PRACTICE_INTERVAL`); a solve at the second try or a miss starts
+  over, due again after 10 minutes. The server keeps one `practice_items` row per lesson
+  offered (architecture §7), made the first time it is offered: no backfill.
+- **Entry points.** A Play section in the account menu, shown once a finished game has a
+  lesson (`MeResponse.hasLessons`), and a card on the progress page's focus. Both start the
+  same mixed session: practice on one principle would cue the answer.
+- **Not built:** the threat question, decoy positions with no mistake, test mode, and
+  exercises written by packs.
+
 ## 5. Data
 
 A lesson keeps what it has now (move, position, better move, lines, scores, status,
@@ -237,5 +267,5 @@ batch.
    where the recipes reach 26–29% on items they weren't tuned on. The annotators are
    also Claude, so some of that agreement may be shared habit rather than insight.
 5. Choosing by clarity, the opponent playing the concept, event triggers.
-6. Interactive questions and the practice deck (UX work first).
+6. Interactive questions and the practice deck (UX work first). Practice mode is built (§4.6).
 7. Guidance PR: `concept.md` §5–§7 and `architecture.md` D14 and §5.
