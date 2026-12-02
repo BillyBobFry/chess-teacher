@@ -224,7 +224,9 @@ Practice items hold only scheduling: the position and its answer stay in the les
 game's state, so an item exists only while its game does (deleting the game deletes it). An
 item is made the first time its lesson is offered, so there is nothing to backfill. The
 client grades the answer with its own engine and reports the result; the server can't check
-it, but it only moves that user's own schedule.
+it, but it only moves that user's own schedule. Because grading happens on the device, each
+practice item carries its whole lesson, better move included; the web app doesn't render
+anything from it that names the principle or the moves until the answer is shown.
 
 Lessons are stored as data from day one: they drive progress tracking and are how the
 teaching gets improved (which principles players rarely find, which explanation versions
