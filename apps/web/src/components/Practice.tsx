@@ -59,10 +59,13 @@ function useAnalysis(): Analysis {
 export function Practice({
   frame,
   onNewGame,
+  onBackToGame,
   onProgress,
 }: {
   frame: (layout: "page" | "game", view: ReactNode) => ReactNode;
   onNewGame: () => void;
+  /** Returns to the game in progress; null when there isn't one. */
+  onBackToGame: (() => void) | null;
   onProgress: () => void;
 }) {
   const { data, isError, isFetching, refetch } = useQuery(practiceQuery);
@@ -97,7 +100,7 @@ export function Practice({
   }
 
   if (data.items.length === 0) {
-    // Playing is what makes positions to practise (UX-17).
+    // Finishing games is what makes positions to practise (UX-17): the one in progress first.
     return page(
       <>
         <p className="max-w-[65ch]">
@@ -107,8 +110,8 @@ export function Practice({
               ? m.practice_empty_done({ when: dueText(data.nextDue) })
               : m.practice_empty_waiting()}
         </p>
-        <Button variant="primary" onPress={onNewGame}>
-          {m.nav_new_game()}
+        <Button variant="primary" onPress={onBackToGame ?? onNewGame}>
+          {onBackToGame ? m.game_back_to_current() : m.nav_new_game()}
         </Button>
       </>,
     );

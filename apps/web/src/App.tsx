@@ -369,6 +369,7 @@ function GameApp({
           </Shell>
         )}
         onNewGame={requestNewGame}
+        onBackToGame={inProgress ? backToGame : null}
         onProgress={() => navigate({ page: "progress" })}
       />
     );
