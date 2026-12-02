@@ -139,22 +139,6 @@ export function createApp(deps: AppDeps) {
 
   const remaining = (used: number) => Math.max(0, env.coachedGamesPerMonth - used);
 
-  /** Whether a finished game has a lesson the review shows: then there is something to practise. */
-  async function hasLessons(userId: string): Promise<boolean> {
-    const [row] = await db
-      .select({ id: games.id })
-      .from(games)
-      .where(
-        and(
-          eq(games.userId, userId),
-          eq(games.finished, true),
-          sql`jsonb_path_exists(${games.state}, '$.lessons[*] ? (@.status != "rewound")')`,
-        ),
-      )
-      .limit(1);
-    return !!row;
-  }
-
   /**
    * Moves must be legal from the start position, on every line; the server can check that much.
    * Each line has its own id, the line being played the latest, and every lesson is on one of them.
@@ -198,8 +182,20 @@ export function createApp(deps: AppDeps) {
 
   // ------------------------------------------------------------------ me
 
+  /** The user's recent games, newest first: the ones progress counts and practice draws on. */
+  const recentGames = (userId: string) =>
+    db
+      .select()
+      .from(games)
+      .where(eq(games.userId, userId))
+      .orderBy(desc(games.updatedAt))
+      .limit(PROGRESS_GAMES);
+
   app.get("/me", async (c) => {
-    const [used, lessons] = await Promise.all([usedThisMonth(c.get("userId")), hasLessons(c.get("userId"))]);
+    const [used, lessons] = await Promise.all([
+      usedThisMonth(c.get("userId")),
+      recentGames(c.get("userId")).then((rows) => practisableOf(rows).length > 0),
+    ]);
     return c.json<MeResponse>({
       user: c.get("user"),
       coachedGames: {
@@ -211,15 +207,6 @@ export function createApp(deps: AppDeps) {
       hasLessons: lessons,
     });
   });
-
-  /** The user's recent games, newest first: the ones progress counts. */
-  const recentGames = (userId: string) =>
-    db
-      .select()
-      .from(games)
-      .where(eq(games.userId, userId))
-      .orderBy(desc(games.updatedAt))
-      .limit(PROGRESS_GAMES);
 
   /** Lessons by principle or concept across the user's recent games (most common first). */
   app.get("/me/progress", async (c) =>
@@ -236,8 +223,8 @@ export function createApp(deps: AppDeps) {
   // ------------------------------------------------------------------ practice
 
   /**
-   * A practice session: positions from the lessons of the user's recent finished games that are
-   * due, mixed across principles. A lesson becomes a practice item the first time it is offered,
+   * A practice session: positions from the lessons of the finished games among the user's recent
+   * games (the ones `/me`'s `hasLessons` reads) that are due, mixed across principles. A lesson becomes a practice item the first time it is offered,
    * due at once; there is nothing to set up beforehand.
    */
   app.get("/me/practice/next", async (c) => {

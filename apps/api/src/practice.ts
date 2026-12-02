@@ -1,6 +1,6 @@
 /**
- * Practice positions (docs/lesson-core-design.md §4.6): the lessons of the user's recent
- * finished games, each the position before a mistake. A game still being played is left out,
+ * Practice positions (docs/lesson-core-design.md §4.6): the lessons of the finished games among
+ * the user's recent ones, each the position before a mistake. A game still being played is left out,
  * so practice never shows a lesson before its game does.
  */
 
