@@ -111,6 +111,9 @@ function GameLessons({
                 gameId={game.id}
                 open={open === key}
                 note={onGameLine ? null : m.principle_earlier_try()}
+                // The server sends the lesson, not how the opponent chose its moves: the game's
+                // review says that.
+                fullStrength={null}
               />
             </li>
           );

@@ -1,4 +1,11 @@
-import { lessonMove, reviewTree, type ReviewLine, type SessionState } from "@chess-teacher/core";
+import {
+  lessonMove,
+  reviewLessons,
+  reviewTree,
+  type Lesson,
+  type ReviewLine,
+  type SessionState,
+} from "@chess-teacher/core";
 import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useEffect, useMemo, useRef } from "react";
@@ -11,6 +18,7 @@ import type { Key } from "../ui/Disclosure.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
 import { BalanceGraph } from "./BalanceGraph.tsx";
 import { ARROW, Board, orientationOf } from "./Board.tsx";
+import { FullStrengthMark } from "./MoveList.tsx";
 import { lessonRowId } from "./Review.tsx";
 import { Stepper } from "./Stepper.tsx";
 
@@ -57,6 +65,8 @@ export function ReplayBoard({
   const total = moves.length;
   const lessons = replay.lessons.filter(({ at }) => at === step || at === step - 1);
   const coming = replay.lessons.some(({ at }) => at === step);
+  // The move just played, if the opponent played it at full strength: undefined if it didn't.
+  const pursued = replay.levelled.get(step - 1);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -147,6 +157,17 @@ export function ReplayBoard({
         )}
         {/* Read out as the replay steps onto a lesson, like the board reads the move. */}
         <div aria-live="polite" className="grid gap-1">
+          {pursued !== undefined && (
+            <FullStrengthNote
+              lesson={pursued}
+              // A lesson undone before it counted has no row in the review to show.
+              onShowLesson={
+                pursued && replay.open !== pursued.id && reviewLessons(state).includes(pursued)
+                  ? () => showLesson(pursued.id)
+                  : null
+              }
+            />
+          )}
           {lessons.map(({ lesson }) => (
             <p key={lesson.id} className="m-0 flex flex-wrap items-baseline gap-x-3">
               <span className="font-semibold">{moveText(lessonMove(lesson), locale)}</span>
@@ -169,5 +190,42 @@ export function ReplayBoard({
         />
       </p>
     </>
+  );
+}
+
+/**
+ * Under the opponent's move played at full strength: the mistake it was punishing, when the
+ * save can tell (`levelledMoves`), and a way to its lesson where there is one to show.
+ */
+export function FullStrengthNote({
+  lesson,
+  onShowLesson,
+}: {
+  lesson: Lesson | null;
+  onShowLesson: (() => void) | null;
+}) {
+  return (
+    <p className="m-0 flex flex-wrap items-baseline gap-x-3">
+      <span className="flex items-baseline gap-2">
+        <FullStrengthMark />
+        <span>
+          {lesson ? (
+            <ParaglideMessage
+              message={m.replay_full_strength}
+              inputs={{ move: moveText(lessonMove(lesson), getLocale()) }}
+              // "7… Bd7" is one thing to read: it doesn't break across lines.
+              markup={{ move: ({ children }) => <span className="whitespace-nowrap">{children}</span> }}
+            />
+          ) : (
+            m.replay_full_strength_unknown()
+          )}
+        </span>
+      </span>
+      {onShowLesson && (
+        <Button variant="link" onPress={onShowLesson}>
+          {m.replay_show_lesson()}
+        </Button>
+      )}
+    </p>
   );
 }

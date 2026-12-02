@@ -79,6 +79,7 @@
   "moves_spoken_white": "(White's move {moveNumber}: {move})",
   "moves_spoken_black": "(Black's move {moveNumber}: {move})",
   "moves_lesson": "(a lesson)",
+  "moves_full_strength": "(played at full strength)",
   "moves_board_before": "Board before {move}",
   "moves_board_after": "Board after {move}",
   "moves_line": "Moves {first} to {last}",
@@ -154,6 +155,8 @@
   "replay_stepper": "Step through the game",
   "replay_start": "Start",
   "replay_show_lesson": "Show lesson",
+  "replay_full_strength": "Your opponent played this at full strength, to punish {#move}{move}{/move}.",
+  "replay_full_strength_unknown": "Your opponent played this at full strength, to punish an earlier mistake.",
   "replay_back_to_game": "Back to the game",
   "replay_keyboard_hint": "{#kbd}←{/kbd} and {#kbd}→{/kbd} step through the moves; {#kbd}Home{/kbd} and {#kbd}End{/kbd} go to the start and the end.",
   "balance_label": "Balance of power",
@@ -231,6 +234,24 @@
   "outcome_superseded": "Overtaken by a later mistake of the same kind",
   "outcome_got_away": "You got away with it: a stronger player would have punished it",
   "outcome_missed": "Missed chance",
+  "review_full_strength": [
+    {
+      "declarations": [
+        "input count",
+        "input first",
+        "input last",
+        "local countPlural = count: plural",
+        "local countValue = count: number",
+        "local firstValue = first: number",
+        "local lastValue = last: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your opponent played move {firstValue} at full strength",
+        "countPlural=other": "Your opponent played {countValue} moves at full strength, from move {firstValue} to {lastValue}"
+      }
+    }
+  ],
   "futures_note_real": "Left: what actually happened in your game. Right: how the better move could have gone (the engine's prediction).",
   "futures_note_predicted": "How each could have gone: the engine's prediction, not moves from your game.",
   "futures_what_happened": "What happened",
