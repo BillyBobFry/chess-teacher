@@ -118,6 +118,55 @@ const YOUR_MOVE = /^Your move$/;
 /** The name of the focused element, as a screen reader would start reading it. */
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent ?? "");
 
+/** What practice reads of a position's lesson. */
+type PracticeLesson = { fenBefore: string; userMove: string; bestMove: string };
+
+/** A UCI move from `fen` as the app writes it: "12. Nf3". */
+const uciText = (fen: string, uci: string) => {
+  const mv = new Game(fen).push(uci);
+  return moveText({ moveNumber: fullmoveOf(mv.before), colour: mv.color, san: mv.san }, "en-GB");
+};
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Plays a UCI move on the practice board by clicking its squares. */
+const playOn = async (page: Page, uci: string) => {
+  await page.locator(`#practice-square-${uci.slice(0, 2)}`).click();
+  await page.locator(`#practice-square-${uci.slice(2, 4)}`).click();
+};
+
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/**
+ * A move surely worse than `avoid`: the most valuable piece moved where a cheaper one takes it.
+ * The first other legal move if there's none.
+ */
+function blunder(fen: string, avoid: string[]): string {
+  const moves = new Game(fen).chess.moves({ verbose: true }).filter((mv) => !avoid.includes(mv.lan));
+  const given = moves
+    .map((mv) => {
+      const takers = new Game(mv.after).chess
+        .moves({ verbose: true })
+        .filter((reply) => reply.to === mv.to && (VALUE[reply.piece] ?? 0) < (VALUE[mv.piece] ?? 0));
+      return { mv, lost: takers.length ? (VALUE[mv.piece] ?? 0) : 0 };
+    })
+    .sort((a, b) => b.lost - a.lost);
+  const move = given[0]?.mv;
+  if (!move) throw new Error("no other legal move to miss with");
+  return move.lan;
+}
+
+/** Fails if `el` overlaps the board or sits under the drawer. */
+async function noOverlap(page: Page, el: ReturnType<Page["locator"]>) {
+  const box = await el.boundingBox();
+  const board = await page.locator('[data-board-id="practice"]').boundingBox();
+  const drawer = await page.getByRole("complementary", { name: "Practice" }).boundingBox();
+  if (!box || !board) throw new Error("Try again or the board isn't shown");
+  if (box.y < board.y + board.height) throw new Error("Try again overlaps the board");
+  const under = drawer && drawer.x < box.x + box.width && box.x < drawer.x + drawer.width;
+  if (under && box.y + box.height > drawer.y) throw new Error("Try again sits under the drawer");
+}
+
 /** The boards a keyboard user can tab to: only the game being played should be one. */
 const tabbableBoards = (page: Page) =>
   page.evaluate(() => [
@@ -447,21 +496,36 @@ try {
     await shot("6b-progress", true);
   });
 
+  // A phone, 375px wide, opens practice before the desktop answers, so it gets the same position.
+  const practicePhone = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    deviceScaleFactor: scale,
+    isMobile: true,
+    hasTouch: true,
+    locale: "en-US",
+    storageState: await context.storageState(),
+  });
+  const practiceMobile = await practicePhone.newPage();
+  await practiceMobile.addInitScript(() => localStorage.removeItem("PARAGLIDE_LOCALE"));
+  practiceMobile.on("pageerror", (e) => errors.push(e.message));
+  practiceMobile.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  let practiced: PracticeLesson | null = null;
+
   await step(
-    "practice from the progress page: no clue before the answer, one more try, then the answer",
+    "practice from the progress page: no clue before the answer, a miss stays until Try again, then the best move",
     async () => {
-      // The session's first position, as the page will be served it: answer it with the move played.
+      // The session's first position, as the page will be served it.
       const first = await page.evaluate(async () => {
         const r = await fetch("/api/me/practice/next");
         if (!r.ok) throw new Error(`GET /api/me/practice/next: ${r.status}`);
-        return ((await r.json()) as { items: { lesson: { userMove: string } }[] }).items[0];
+        return ((await r.json()) as { items: { lesson: PracticeLesson }[] }).items[0];
       });
       if (!first) throw new Error("nothing to practise after a finished game with lessons");
-      const played = first.lesson.userMove;
-      const play = async (uci: string) => {
-        await page.locator(`#practice-square-${uci.slice(0, 2)}`).click();
-        await page.locator(`#practice-square-${uci.slice(2, 4)}`).click();
-      };
+      practiced = first.lesson;
+      const { fenBefore, userMove: played, bestMove } = first.lesson;
+      await practiceMobile.goto(`${BASE}/app/practice`);
+      await practiceMobile.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
+
       await page.getByRole("link", { name: "Start practice" }).click();
       await page.waitForURL(/\/app\/practice$/);
       await page.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
@@ -470,29 +534,78 @@ try {
         .filter({ hasText: /^Find a better move$/ })
         .waitFor({ timeout: 60_000 });
       // Unlabelled until answered: nothing says what the position teaches, or which move was played.
+      const playedText = uciText(fenBefore, played);
       const arrows = page.locator('[data-board-id="practice"] marker[id*="-arrowhead-"]');
       const beforeAnswer: string[] = [];
       const unlabelled = async () => {
         if (await page.getByText("What this position teaches").count())
           throw new Error("the principle shows before the answer");
         if (await arrows.count()) throw new Error("the move played shows on the board before the answer");
-        beforeAnswer.push(await page.locator("body").innerText());
+        if (await page.getByText(/^In the game, /).count())
+          throw new Error("the move played is rated before the answer");
+        const text = await page.locator("body").innerText();
+        if (text.includes(playedText))
+          throw new Error(`the move played, ${playedText}, is named before the answer`);
+        beforeAnswer.push(text);
       };
       await unlabelled();
       await shot("8-practice");
-      await play(played);
+
+      // A move that gives a piece away: a miss, rated on its own, and kept on the board.
+      const miss = blunder(fenBefore, [played, bestMove]);
+      const missText = uciText(fenBefore, miss);
+      await playOn(page, miss);
+      await page
+        .getByRole("status")
+        .filter({ hasText: /^Not quite$/ })
+        .waitFor({ timeout: 60_000 });
+      const tryAgain = page.getByRole("button", { name: "Try again" });
+      if (!(await tryAgain.evaluate((el) => el === document.activeElement)))
+        throw new Error("focus didn't move to Try again");
+      if ((await page.locator('[data-board-id="practice"] .sq-last').count()) !== 2)
+        throw new Error("the miss isn't shown on the board");
+      await page.getByText("The engine's balance of power").waitFor();
+      await page.getByText(/^Your move, /).waitFor();
+      await unlabelled();
+      await noOverlap(page, tryAgain);
+      await shot("8b-practice-retry");
+      await page.emulateMedia({ colorScheme: "dark" });
+      // Colours ease to the new scheme: shoot once they're there.
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("8b-practice-retry-dark");
+      await page.emulateMedia({ colorScheme: null });
+      // The miss, named in the text, previews its board like a lesson's moves.
+      await page
+        .getByRole("button", { name: new RegExp(`^${escape(missText)}`) })
+        .first()
+        .click();
+      await page.getByRole("dialog", { name: missText }).waitFor();
+      await shot("8b2-practice-move-preview");
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+
+      // Try again by keyboard: the board resets, and focus goes back to it for the second try.
+      await tryAgain.focus();
+      await page.keyboard.press("Enter");
       await page
         .getByRole("status")
         .filter({ hasText: /^One more try$/ })
         .waitFor({ timeout: 60_000 });
-      await page.getByText(/is the move played in the game\.$/).waitFor();
+      if ((await page.locator('[data-board-id="practice"] .sq-last').count()) !== 0)
+        throw new Error("the board didn't reset for the second try");
+      if ((await page.evaluate(() => document.activeElement?.getAttribute("role"))) !== "gridcell")
+        throw new Error("focus didn't go back to the board");
       await unlabelled();
-      await shot("8b-practice-retry");
-      await play(played);
+
+      await playOn(page, bestMove);
       await page
         .getByRole("status")
-        .filter({ hasText: /^The answer$/ })
+        .filter({ hasText: /^Well found!$/ })
         .waitFor({ timeout: 60_000 });
+      await page.getByText(/^You chose the best move, .+\.$/).waitFor();
+      await page.getByText(/^In the game, /).waitFor();
+      await page.getByText(/^Your move, /).waitFor();
+      await page.getByText(/^(Improved on the game|The same as the game|Worse than the game)$/).waitFor();
       await page.getByText("What this position teaches").waitFor();
       // The selector finds the arrows when there are some, so their absence before means something.
       await arrows.first().waitFor({ state: "attached" });
@@ -500,10 +613,71 @@ try {
       if (!title) throw new Error("the answer has no lesson title");
       if (beforeAnswer.some((text) => text.includes(title)))
         throw new Error(`the lesson's title, "${title}", shows before the answer`);
-      await shot("8c-practice-answer");
+      await shot("8c-practice-answer", true);
+      await page.emulateMedia({ colorScheme: "dark" });
+      // Colours ease to the new scheme: shoot once they're there.
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("8c-practice-answer-dark", true);
+      await page.emulateMedia({ colorScheme: null });
       await page.getByRole("button", { name: /^(Next position|See how it went)$/ }).click();
       await page.goto(`${BASE}/app/progress`);
       await page.getByRole("heading", { name: "Your progress" }).waitFor();
+    },
+  );
+
+  await step(
+    "practice on a 375px phone, light and dark: Try again under the board, then the answer",
+    async () => {
+      if (!practiced) throw new Error("no position practised");
+      const { fenBefore, userMove: played, bestMove } = practiced;
+      const phoneShot = async (name: string) => {
+        if (await practiceMobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+          throw new Error(`horizontal scroll on phone: ${name}`);
+        await practiceMobile.waitForFunction(() =>
+          document.getAnimations().every((a) => a.playState !== "running"),
+        );
+        await practiceMobile.screenshot({ path: join(outDir, `${name}.png`) });
+        await practiceMobile.emulateMedia({ colorScheme: "dark" });
+        // Colours ease to the new scheme: shoot once they're there.
+        await practiceMobile.waitForFunction(() =>
+          document.getAnimations().every((a) => a.playState !== "running"),
+        );
+        await practiceMobile.screenshot({ path: join(outDir, `${name}-dark.png`) });
+        await practiceMobile.emulateMedia({ colorScheme: null });
+      };
+      await practiceMobile
+        .getByRole("status")
+        .filter({ hasText: /^Find a better move$/ })
+        .waitFor({ timeout: 60_000 });
+      await phoneShot("9-phone-practice");
+      await playOn(practiceMobile, played);
+      await practiceMobile
+        .getByRole("status")
+        .filter({ hasText: /^Not quite$/ })
+        .waitFor({ timeout: 60_000 });
+      await practiceMobile.getByText("Your move is the move played in the game.").waitFor();
+      const tryAgain = practiceMobile.getByRole("button", { name: "Try again" });
+      await noOverlap(practiceMobile, tryAgain);
+      await phoneShot("9b-phone-practice-retry");
+      await tryAgain.tap();
+      await practiceMobile
+        .getByRole("status")
+        .filter({ hasText: /^One more try$/ })
+        .waitFor({ timeout: 60_000 });
+      await playOn(practiceMobile, bestMove);
+      await practiceMobile
+        .getByRole("status")
+        .filter({ hasText: /^Well found!$/ })
+        .waitFor({ timeout: 60_000 });
+      await practiceMobile.getByText(/^You chose the best move, .+\.$/).waitFor();
+      await phoneShot("9c-phone-practice-answer");
+      const handle = practiceMobile.getByRole("button", { name: "Practice", exact: true });
+      await handle.tap();
+      await practiceMobile.getByText(/^In the game, /).waitFor();
+      if (!(await practiceMobile.getByText(/^In the game, /).isVisible()))
+        throw new Error(`the ratings don't show in the open drawer (${uciText(fenBefore, played)})`);
+      await phoneShot("9d-phone-practice-answer-drawer");
+      await practicePhone.close();
     },
   );
 
