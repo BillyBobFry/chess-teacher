@@ -9,6 +9,7 @@ export * from "./find-cause.ts";
 export * from "./game.ts";
 export * from "./lessons.ts";
 export * from "./opponent.ts";
+export * from "./practice.ts";
 export * from "./principles.ts";
 export * from "./reveals.ts";
 export * from "./rules.ts";
