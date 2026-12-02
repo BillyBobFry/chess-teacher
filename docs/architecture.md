@@ -183,7 +183,11 @@ A Hono API on Vercel Functions, Neon Postgres via Drizzle. Endpoint sketch (fina
 ```
 GET  /api/config                                  is Google sign-in / are AI explanations available
 GET|POST /api/auth/*                              Better Auth (sign up, sign in, Google, sign out)
-GET  /api/me                                      user + allowance of coached games
+GET  /api/me                                      user + allowance of coached games + whether
+                                                  there is anything to practise
+GET  /api/me/practice/next                        a practice session: due positions, mixed
+                                                  across principles (lesson-core-design §4.6)
+POST /api/me/practice/:id/result                  how one went; says when it comes back
 GET  /api/games?status=active                     recent unfinished games
 GET  /api/games?status=finished                   recent finished games, with outcome and lesson count
 POST /api/games                                   create a game (session state)
@@ -207,13 +211,20 @@ the cost of anyone faking them.
 
 **Data model (first cut):**
 
-| Table           | Key columns                                                                                                                                                           |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`         | id, email, plan, created_at                                                                                                                                           |
-| `games`         | id, user_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at |
-| `lessons`       | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                    |
-| `explanations`  | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                           |
-| `coached_games` | user_id, period, game_id                                                                                                                                              |
+| Table            | Key columns                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`          | id, email, plan, created_at                                                                                                                                           |
+| `games`          | id, user_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at |
+| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                    |
+| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                           |
+| `coached_games`  | user_id, period, game_id                                                                                                                                              |
+| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                  |
+
+Practice items hold only scheduling: the position and its answer stay in the lesson, in its
+game's state, so an item exists only while its game does (deleting the game deletes it). An
+item is made the first time its lesson is offered, so there is nothing to backfill. The
+client grades the answer with its own engine and reports the result; the server can't check
+it, but it only moves that user's own schedule.
 
 Lessons are stored as data from day one: they drive progress tracking and are how the
 teaching gets improved (which principles players rarely find, which explanation versions
@@ -234,7 +245,7 @@ example.com/api/...   the Hono API
 ```
 
 Each page of the app has its own URL (`/app/`, `/app/games`, `/app/games/:id`,
-`/app/progress`, `/app/licences`; `apps/web/src/lib/router.ts`), so a refresh stays put and
+`/app/progress`, `/app/practice`, `/app/licences`; `apps/web/src/lib/router.ts`), so a refresh stays put and
 the browser's back and forward work; the build rewrites every `/app/*` path to the SPA.
 Visiting `/app` signed out redirects to `/app/sign-in`; the marketing pages' "Sign in" and
 "Start learning" buttons link there. Mobile apps call the same API with token-based
