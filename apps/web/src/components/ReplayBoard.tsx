@@ -1,11 +1,4 @@
-import {
-  lessonMove,
-  reviewLessons,
-  reviewTree,
-  type Lesson,
-  type ReviewLine,
-  type SessionState,
-} from "@chess-teacher/core";
+import { lessonMove, reviewTree, type Lesson, type ReviewLine, type SessionState } from "@chess-teacher/core";
 import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useEffect, useMemo, useRef } from "react";
@@ -143,8 +136,9 @@ export function ReplayBoard({
         onStep={go}
         shortcuts
       />
-      {/* Room for a note held open, so stepping on and off a lesson doesn't move the page (UX-27). */}
-      <div className="grid min-h-12 content-start gap-1">
+      {/* Room for the notes held open, so stepping on and off a lesson doesn't move the page
+          (UX-27): at most a full-strength note (a line) and a lesson's note (two), a gap between. */}
+      <div className="grid min-h-19 content-start gap-1">
         {earlierTry && (
           <p className="m-0 flex flex-wrap items-baseline gap-x-3">
             <span className="text-sm font-semibold text-fg-muted">
@@ -157,17 +151,7 @@ export function ReplayBoard({
         )}
         {/* Read out as the replay steps onto a lesson, like the board reads the move. */}
         <div aria-live="polite" className="grid gap-1">
-          {pursued !== undefined && (
-            <FullStrengthNote
-              lesson={pursued}
-              // A lesson undone before it counted has no row in the review to show.
-              onShowLesson={
-                pursued && replay.open !== pursued.id && reviewLessons(state).includes(pursued)
-                  ? () => showLesson(pursued.id)
-                  : null
-              }
-            />
-          )}
+          {pursued !== undefined && <FullStrengthNote lesson={pursued} />}
           {lessons.map(({ lesson }) => (
             <p key={lesson.id} className="m-0 flex flex-wrap items-baseline gap-x-3">
               <span className="font-semibold">{moveText(lessonMove(lesson), locale)}</span>
@@ -195,37 +179,25 @@ export function ReplayBoard({
 
 /**
  * Under the opponent's move played at full strength: the mistake it was punishing, when the
- * save can tell (`levelledMoves`), and a way to its lesson where there is one to show.
+ * save can tell (`levelledMoves`). One quiet line, with no way to the lesson of its own: the
+ * lesson's row in the review names the same move, and its note shares this space before it.
  */
-export function FullStrengthNote({
-  lesson,
-  onShowLesson,
-}: {
-  lesson: Lesson | null;
-  onShowLesson: (() => void) | null;
-}) {
+export function FullStrengthNote({ lesson }: { lesson: Lesson | null }) {
   return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-3">
-      <span className="flex items-baseline gap-2">
-        <FullStrengthMark />
-        <span>
-          {lesson ? (
-            <ParaglideMessage
-              message={m.replay_full_strength}
-              inputs={{ move: moveText(lessonMove(lesson), getLocale()) }}
-              // "7… Bd7" is one thing to read: it doesn't break across lines.
-              markup={{ move: ({ children }) => <span className="whitespace-nowrap">{children}</span> }}
-            />
-          ) : (
-            m.replay_full_strength_unknown()
-          )}
-        </span>
+    <p className="m-0 flex items-baseline gap-2">
+      <FullStrengthMark />
+      <span>
+        {lesson ? (
+          <ParaglideMessage
+            message={m.replay_full_strength}
+            inputs={{ move: moveText(lessonMove(lesson), getLocale()) }}
+            // "7… Bd7" is one thing to read: it doesn't break across lines.
+            markup={{ move: ({ children }) => <span className="whitespace-nowrap">{children}</span> }}
+          />
+        ) : (
+          m.replay_full_strength_unknown()
+        )}
       </span>
-      {onShowLesson && (
-        <Button variant="link" onPress={onShowLesson}>
-          {m.replay_show_lesson()}
-        </Button>
-      )}
     </p>
   );
 }
