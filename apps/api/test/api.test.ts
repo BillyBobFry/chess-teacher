@@ -218,6 +218,12 @@ describe("games", () => {
     expect(stale.status).toBe(409);
     expect((await stale.json()).stateVersion).toBe(2);
 
+    // Hex and dashes of a UUID's length, but not a UUID: the database would refuse to read it.
+    const notAnId = `/api/games/${"a".repeat(36)}`;
+    expect((await call(notAnId, { cookie })).status).toBe(404);
+    const put = { method: "PUT", cookie, json: { ...newGameBody(state), expectedVersion: 2 } };
+    expect((await call(notAnId, put)).status).toBe(404);
+
     const loaded = await (await call(`/api/games/${created.id}`, { cookie })).json();
     expect(loaded.state.moves).toEqual(["e2e4"]);
     const list = await (await call("/api/games?status=active", { cookie })).json();
@@ -1114,6 +1120,8 @@ describe("practice", () => {
     const [item] = (await next()).items;
     expect((await report(item.id, "nearly")).status).toBe(400);
     expect((await report("not-an-id", "missed")).status).toBe(404);
+    // Hex and dashes of a UUID's length, but not a UUID: the database would refuse to read it.
+    expect((await report("a".repeat(36), "missed")).status).toBe(404);
 
     const other = await signUp("uma@example.com");
     const theirs = await call(`/api/me/practice/${item.id}/result`, {
