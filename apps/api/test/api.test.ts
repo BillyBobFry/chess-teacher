@@ -29,6 +29,7 @@ import {
 } from "@chess-teacher/core";
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
 import { readEnv } from "../src/env.ts";
+import { PROGRESS_GAMES } from "../src/progress.ts";
 import type { LlmClient } from "../src/explain.ts";
 import { createServer } from "../src/server.ts";
 
@@ -1040,6 +1041,25 @@ describe("practice", () => {
     await call("/api/games", { method: "POST", cookie, json: finishedGame });
     expect(await hasLessons()).toBe(true);
     expect((await next()).positions).toBe(practisable.length);
+  });
+
+  it("isn't offered for a lesson whose move was already the best one", async () => {
+    const { call, cookie, next } = await practising("ned@example.com");
+    const lessons = recorded.lessons.map((l) => ({ ...l, bestMove: l.userMove }));
+    expect(lessons.some(isPractisable)).toBe(false);
+    const json = { ...newGameBody({ ...recorded, lessons, resigned: true }), finished: true };
+    expect((await call("/api/games", { method: "POST", cookie, json })).status).toBe(201);
+    expect((await (await call("/api/me", { cookie })).json()).hasLessons).toBe(false);
+    expect(await next()).toEqual({ items: [], positions: 0, nextDue: null });
+  });
+
+  it("only looks as far back as progress does, counting games still being played", async () => {
+    const { call, cookie, next } = await practising("oli@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    for (let i = 0; i < PROGRESS_GAMES; i++)
+      await call("/api/games", { method: "POST", cookie, json: newGameBody() });
+    expect((await (await call("/api/me", { cookie })).json()).hasLessons).toBe(false);
+    expect(await next()).toEqual({ items: [], positions: 0, nextDue: null });
   });
 
   it("serves a session of the positions before the mistakes, each with the moves that led there", async () => {
