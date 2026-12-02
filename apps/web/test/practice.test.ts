@@ -87,12 +87,24 @@ describe("a miss", () => {
 });
 
 describe("a found move", () => {
+  const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
   it("says the player chose the best move when it is the engine's", () => {
-    expect(passWording(found("g1f3"), "g1f3")).toBe("best");
+    expect(passWording(START, found("g1f3"), "g1f3")).toBe("best");
   });
 
   it("otherwise says it is a good move", () => {
-    expect(passWording(found("b1c3"), "g1f3")).toBe("better");
+    expect(passWording(START, found("b1c3"), "g1f3")).toBe("better");
+  });
+
+  it("is the engine's best move when castling, as the board and the engine both write it", () => {
+    expect(passWording("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", found("e1g1"), "e1g1")).toBe("best");
+  });
+
+  it("is the engine's best move when promoting, however the promotion is written", () => {
+    const fen = "8/4P3/8/8/8/8/k7/4K3 w - - 0 1";
+    expect(passWording(fen, found("e7e8q"), "e7e8Q")).toBe("best");
+    expect(passWording(fen, found("e7e8q"), "e7e8n")).toBe("better");
   });
 });
 

@@ -504,7 +504,7 @@ function Answer({
             <p className="m-0">
               <MoveMessage
                 message={
-                  passWording(final, lesson.bestMove) === "best"
+                  passWording(lesson.fenBefore, final, lesson.bestMove) === "best"
                     ? m.practice_correct_best
                     : m.practice_correct_better
                 }
