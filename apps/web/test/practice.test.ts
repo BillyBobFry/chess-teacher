@@ -7,6 +7,7 @@ import {
   practiceRatings,
   type Attempt,
 } from "../src/lib/practice.ts";
+import { m } from "../src/paraglide/messages.js";
 
 const scores = { move: 0, original: -200 };
 const found = (move: string): Attempt => ({
@@ -90,8 +91,41 @@ describe("a found move", () => {
     expect(passWording(found("g1f3"), "g1f3")).toBe("best");
   });
 
-  it("otherwise says it is better than the move played", () => {
+  it("otherwise says it is a good move", () => {
     expect(passWording(found("b1c3"), "g1f3")).toBe("better");
+  });
+});
+
+describe("what an answer is called, and how its ratings compare", () => {
+  const graded = (verdict: Attempt["verdict"], s: Attempt["scores"]): Attempt => ({
+    ...found("b1c3"),
+    verdict,
+    scores: s,
+  });
+  const said = (message: (inputs: { move: string }) => string) => message({ move: "Nc3" });
+
+  it("never call a found move worse than the move played, even scoring a little below it", () => {
+    // A rule's lesson passes within a margin below the move played.
+    const pass = graded({ pass: true }, { move: -150, original: -100 });
+    expect(practiceRatings(pass, "e2e4", true)).toMatchObject({ compared: "same" });
+  });
+
+  it("don't say a found move beats the move played when their ratings read the same", () => {
+    const pass = graded({ pass: true }, { move: 30, original: 0 });
+    expect(practiceRatings(pass, "e2e4", true)).toMatchObject({ compared: "same" });
+    expect(said(m.practice_correct_better)).not.toMatch(/better than/);
+  });
+
+  it("don't say a move short of the best beats the move played when their ratings read the same", () => {
+    const short = graded({ pass: false, why: "short" }, { move: 20, original: 0 });
+    expect(practiceRatings(short, "e2e4", true)).toMatchObject({ compared: "same" });
+    expect(said(m.practice_miss_short)).not.toMatch(/better than/);
+  });
+
+  it("call a move worse than the move played worse", () => {
+    const worse = graded({ pass: false, why: "worse" }, { move: -300, original: 0 });
+    expect(missWording(worse, true)).toBe("worse");
+    expect(practiceRatings(worse, "e2e4", true)).toMatchObject({ compared: "worse" });
   });
 });
 
