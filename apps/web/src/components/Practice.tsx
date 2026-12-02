@@ -2,30 +2,40 @@ import type { PracticeItem } from "@chess-teacher/contract";
 import {
   Game,
   evaluatePractice,
-  fullmoveOf,
   gradePractice,
-  sanOf,
-  turnOf,
   type Engine,
   type Lesson,
   type PracticeResult,
   type RuleJudge,
   type RuleLesson,
 } from "@chess-teacher/core";
-import { lessonTitle, moveText, ruleText } from "@chess-teacher/lesson-text";
+import { lessonTitle, ruleText } from "@chess-teacher/lesson-text";
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Move } from "chess.js";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../api/client.ts";
 import { practiceQuery } from "../api/queries.ts";
 import { getAnalysis } from "../engine/engines.ts";
-import { afterAttempt, missWording, type Attempt, type PracticeStep } from "../lib/practice.ts";
+import { balanceText } from "../lib/balance.ts";
+import { lineMoves, moveTitle } from "../lib/moves.ts";
+import {
+  afterAttempt,
+  missWording,
+  passWording,
+  practiceRatings,
+  type Attempt,
+  type Compared,
+  type PracticeStep,
+} from "../lib/practice.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
-import { ARROW, Board, orientationOf, type BoardArrow } from "./Board.tsx";
+import { ARROW, Board, orientationOf, type BoardArrow, type Orientation } from "./Board.tsx";
 import { Explanation } from "./Explanation.tsx";
 import { GameLayout } from "./GameLayout.tsx";
+import { moveMarkup } from "./MoveButton.tsx";
 
 type Analysis =
   | { status: "starting" }
@@ -195,6 +205,7 @@ function Exercise({
           verdict: gradePractice(lesson, move, e),
           reply: e.reply,
           fired: e.fired,
+          scores: { move: e.move, original: e.original },
         });
         setStep(next);
         if (next.kind === "reveal") {
@@ -211,12 +222,25 @@ function Exercise({
     return true;
   };
 
+  // A move being checked, or a miss until the player asks to try again, stays on the board.
+  const shownMove =
+    step.kind === "checking" ? step.move : step.kind === "retry" ? (step.misses.at(-1)?.move ?? null) : null;
   const board = useMemo(() => {
-    if (step.kind !== "checking") return { fen: lesson.fenBefore, lastMove: null };
+    if (!shownMove) return { fen: lesson.fenBefore, lastMove: null };
     const game = new Game(lesson.fenBefore);
-    const lastMove = game.push(step.move);
+    const lastMove = game.push(shownMove);
     return { fen: game.fen, lastMove };
-  }, [lesson.fenBefore, step]);
+  }, [lesson.fenBefore, shownMove]);
+
+  // Focus follows the step for the keyboard: from the board to Try again, and back to the
+  // board to play the second try. Not on touch, where focus would only scroll (UX-19).
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const boardBox = useRef<HTMLDivElement>(null);
+  const [focusBoard, setFocusBoard] = useState(false);
+  useEffect(() => {
+    if (coarse || !focusBoard || step.kind !== "answer") return;
+    boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus();
+  }, [coarse, focusBoard, step]);
 
   // At the answer, the move played and the better move, as arrows the caption explains (UX-101).
   const arrows: BoardArrow[] = [];
@@ -239,18 +263,20 @@ function Exercise({
           ? step.result === "missed"
             ? m.practice_answer_status()
             : m.practice_found_status()
-          : step.misses.length > 0
-            ? m.practice_retry_status()
-            : m.practice_prompt();
+          : step.kind === "retry"
+            ? m.practice_not_quite_status()
+            : step.misses.length > 0
+              ? m.practice_retry_status()
+              : m.practice_prompt();
 
-  const lastMiss = step.kind === "answer" ? step.misses.at(-1) : undefined;
+  const lastMiss = step.kind === "answer" || step.kind === "retry" ? step.misses.at(-1) : undefined;
 
   return (
     <GameLayout
       expanded={expanded}
       onExpandedChange={setExpanded}
       panelLabel={m.practice_title()}
-      under={step.kind === "reveal" ? "3rem" : "0rem"}
+      under={step.kind === "reveal" || step.kind === "retry" ? "3rem" : "0rem"}
       board={
         <>
           <div
@@ -260,16 +286,32 @@ function Exercise({
           >
             {status}
           </div>
-          <Board
-            id="practice"
-            label={m.practice_board()}
-            fen={board.fen}
-            orientation={orientation}
-            focusable
-            lastMove={board.lastMove}
-            arrows={arrows}
-            onMove={canMove ? onMove : undefined}
-          />
+          <div ref={boardBox} className="contents">
+            <Board
+              id="practice"
+              label={m.practice_board()}
+              fen={board.fen}
+              orientation={orientation}
+              focusable
+              lastMove={board.lastMove}
+              arrows={arrows}
+              onMove={canMove ? onMove : undefined}
+            />
+          </div>
+          {step.kind === "retry" && (
+            // Under the board it acts on, where it shows on a phone without opening the drawer.
+            <Button
+              autoFocus={!coarse}
+              variant="primary"
+              className="self-start"
+              onPress={() => {
+                setFocusBoard(true);
+                setStep({ kind: "answer", misses: step.misses });
+              }}
+            >
+              {m.practice_try_again_button()}
+            </Button>
+          )}
           {step.kind === "reveal" && (
             <p className="muted small m-0">
               {arrows.length > 1 ? m.practice_arrows_both() : m.practice_arrows_played()}
@@ -293,7 +335,8 @@ function Exercise({
           {lastMiss && (
             <div className="max-w-[65ch]">
               <MissText lesson={lesson} attempt={lastMiss} revealed={false} />
-              <p className="mb-0">{m.practice_try_again()}</p>
+              {step.kind === "answer" && <p className="mb-0">{m.practice_try_again()}</p>}
+              <Ratings lesson={lesson} attempt={lastMiss} revealed={false} />
             </div>
           )}
           {step.kind === "reveal" && (
@@ -313,47 +356,112 @@ function Exercise({
   );
 }
 
-/** The answer as a move to show ("12. Nf3"), in the position it was played in. */
-const moveRef = (fen: string, move: string) => ({
-  moveNumber: fullmoveOf(fen),
-  colour: turnOf(fen),
-  san: sanOf(fen, move),
-});
+/**
+ * A move in a practice message (`{#move}…{/move}`), previewing its board like a lesson's
+ * moves. `uci` is played from `fen`.
+ */
+function MoveMessage({
+  message,
+  fen,
+  uci,
+  orientation,
+}: {
+  message: typeof m.practice_miss_worse;
+  fen: string;
+  uci: string;
+  orientation: Orientation;
+}) {
+  const move = lineMoves(fen, [uci])[0];
+  return (
+    <ParaglideMessage
+      message={message}
+      inputs={{ move: move ? moveTitle(move) : uci }}
+      markup={{ move: moveMarkup(move, orientation) }}
+    />
+  );
+}
 
 /**
  * Why an answer isn't a better move: what the engine or the rule made of it. `revealed` once the
- * answer shows what the position teaches, as a rule's own words would before it.
+ * answer shows what the position teaches, as a rule's own words would before it. Before then
+ * nothing names the move played: an answer that is that move is only said to be it.
  */
 function MissText({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attempt; revealed: boolean }) {
   const locale = getLocale();
   const wording = missWording(attempt, revealed);
   if (!wording) return null;
-  const move = moveText(moveRef(lesson.fenBefore, attempt.move), locale);
-  const after = new Game(lesson.fenBefore, [attempt.move]).fen;
-  const reply = attempt.reply ? moveText(moveRef(after, attempt.reply), locale) : null;
+  const orientation = orientationOf(lesson.userColour);
+  const said = (message: typeof m.practice_miss_worse) => (
+    <p className="m-0">
+      <MoveMessage message={message} fen={lesson.fenBefore} uci={attempt.move} orientation={orientation} />
+    </p>
+  );
+  const reply: Move | undefined = attempt.reply
+    ? lineMoves(new Game(lesson.fenBefore, [attempt.move]).fen, [attempt.reply])[0]
+    : undefined;
   switch (wording) {
     case "same_move":
-      return <p className="m-0">{m.practice_miss_same({ move })}</p>;
+      return <p className="m-0">{m.practice_miss_same()}</p>;
     case "same_idea":
-      return <p className="m-0">{m.practice_miss_same_idea({ move })}</p>;
+      return said(m.practice_miss_same_idea);
     case "rule_text":
       // The rule's own text about this move, from its pack: plain text only.
       return lesson.source === "rule" ? (
         <p className="m-0">{ruleText(firedLesson(lesson, attempt), locale)}</p>
       ) : (
-        <p className="m-0">{m.practice_miss_worse({ move })}</p>
+        said(m.practice_miss_worse)
       );
     case "worse":
     case "short":
       return (
         <>
-          <p className="m-0">
-            {wording === "worse" ? m.practice_miss_worse({ move }) : m.practice_miss_short({ move })}
-          </p>
-          {reply && <p className="mb-0">{m.practice_miss_reply({ reply })}</p>}
+          {said(wording === "worse" ? m.practice_miss_worse : m.practice_miss_short)}
+          {reply && (
+            <p className="mb-0">
+              <ParaglideMessage
+                message={m.practice_miss_reply}
+                inputs={{ reply: moveTitle(reply) }}
+                markup={{ reply: moveMarkup(reply, orientation) }}
+              />
+            </p>
+          )}
         </>
       );
   }
+}
+
+const COMPARED: Record<Compared, () => string> = {
+  better: m.practice_compared_better,
+  same: m.practice_compared_same,
+  worse: m.practice_compared_worse,
+};
+
+/**
+ * The engine's balance of power after the answer, and once the answer is shown, after the move
+ * played, with which way the answer moved it (`practiceRatings`).
+ */
+function Ratings({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attempt; revealed: boolean }) {
+  const ratings = practiceRatings(attempt, lesson.userMove, revealed);
+  if (!ratings) return null;
+  const orientation = orientationOf(lesson.userColour);
+  const row = (message: typeof m.practice_rating_yours, uci: string, score: number) => (
+    <div className="flex flex-wrap gap-x-2">
+      <dt className="text-fg-muted">
+        <MoveMessage message={message} fen={lesson.fenBefore} uci={uci} orientation={orientation} />
+      </dt>
+      <dd className="m-0">{balanceText(score)}</dd>
+    </div>
+  );
+  return (
+    <section className="mt-3">
+      <p className="m-0 text-sm font-semibold text-fg-muted">{m.practice_ratings()}</p>
+      <dl className="m-0 mt-1 grid gap-1">
+        {ratings.original !== null && row(m.practice_rating_game, lesson.userMove, ratings.original)}
+        {row(m.practice_rating_yours, attempt.move, ratings.move)}
+      </dl>
+      {ratings.compared && <p className="m-0 mt-1 font-semibold">{COMPARED[ratings.compared]()}</p>}
+    </section>
+  );
 }
 
 /** The rule's lesson as the rule fired on the answer: its text about that move, with its facts. */
@@ -388,12 +496,25 @@ function Answer({
         <div className="max-w-[65ch]">
           {final && <MissText lesson={lesson} attempt={final} revealed />}
           <p className="mb-0">{m.practice_missed()}</p>
+          {final && <Ratings lesson={lesson} attempt={final} revealed />}
         </div>
       ) : (
         final && (
-          <p className="m-0 max-w-[65ch]">
-            {m.practice_correct({ move: moveText(moveRef(lesson.fenBefore, final.move), locale) })}
-          </p>
+          <div className="max-w-[65ch]">
+            <p className="m-0">
+              <MoveMessage
+                message={
+                  passWording(final, lesson.bestMove) === "best"
+                    ? m.practice_correct_best
+                    : m.practice_correct_better
+                }
+                fen={lesson.fenBefore}
+                uci={final.move}
+                orientation={orientationOf(lesson.userColour)}
+              />
+            </p>
+            <Ratings lesson={lesson} attempt={final} revealed />
+          </div>
         )
       )}
       <section className="max-w-[65ch]">
