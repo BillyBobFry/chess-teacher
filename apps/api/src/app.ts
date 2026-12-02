@@ -171,8 +171,11 @@ export function createApp(deps: AppDeps) {
     updatedAt: row.updatedAt.toISOString(),
   });
 
+  // Postgres refuses to compare a uuid column with a string that isn't one, so check first.
+  const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
   async function ownGame(userId: string, id: string) {
-    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    if (!isUuid(id)) return null;
     const [row] = await db
       .select()
       .from(games)
@@ -255,7 +258,7 @@ export function createApp(deps: AppDeps) {
   app.post("/me/practice/:id/result", zValidator("json", PracticeResultBody), async (c) => {
     const userId = c.get("userId");
     const id = c.req.param("id");
-    if (!/^[0-9a-f-]{36}$/.test(id)) return c.json(failure("not_found"), 404);
+    if (!isUuid(id)) return c.json(failure("not_found"), 404);
     const { result } = c.req.valid("json");
     const [item] = await db
       .select()
@@ -327,7 +330,7 @@ export function createApp(deps: AppDeps) {
     const id = c.req.param("id");
     const problem = checkGame(body.state);
     if (problem) return c.json(failure(problem), 400);
-    if (!/^[0-9a-f-]{36}$/.test(id)) return c.json(failure("not_found"), 404);
+    if (!isUuid(id)) return c.json(failure("not_found"), 404);
     // Only saves based on the latest version succeed, so two devices can't overwrite each other.
     const [row] = await db
       .update(games)
