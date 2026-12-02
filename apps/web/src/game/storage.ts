@@ -7,7 +7,7 @@ import type { RevealState, SaveGameBody } from "@chess-teacher/contract";
 import { upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { queryOptions } from "@tanstack/react-query";
 import { api, HttpError } from "../api/client.ts";
-import { activeGamesQuery, queryClient, runMutation } from "../api/queries.ts";
+import { activeGamesQuery, meQuery, queryClient, runMutation } from "../api/queries.ts";
 import { m } from "../paraglide/messages.js";
 
 export interface SavedGame {
@@ -58,7 +58,13 @@ const createGameMutation = {
 
 export const createGame = (game: NewGame) => runMutation(createGameMutation, game);
 
-const saveGame = { mutationFn: ({ id, body }: { id: string; body: SaveGameBody }) => api.saveGame(id, body) };
+const saveGame = {
+  mutationFn: ({ id, body }: { id: string; body: SaveGameBody }) => api.saveGame(id, body),
+  // A finished game's lessons can be practised: the account menu offers practice once there are some.
+  onSuccess: (_: unknown, { body }: { body: SaveGameBody }) => {
+    if (body.finished) void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+  },
+};
 
 export class ConflictError extends Error {}
 

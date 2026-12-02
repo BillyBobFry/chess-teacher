@@ -7,7 +7,7 @@
  * And, beside them, the principle packs' rules (rules.ts), which judge each of the player's moves.
  */
 
-import type { ClassicalEval, Engines, RuleJudge } from "@chess-teacher/core";
+import type { ClassicalEval, Engine, Engines, RuleJudge } from "@chess-teacher/core";
 import { MaiaEngine, UciEngine, type MaiaNetwork, type UciTransport } from "@chess-teacher/engine";
 import { startMaiaNetwork } from "./maia.ts";
 
@@ -101,4 +101,14 @@ export async function getEngines(opponentRating: number): Promise<{ engines: Eng
   // that rating. It assumes the player is rated the same.
   const opponent = new MaiaEngine(network, opponentRating, 1);
   return { engines: { analyst: engine, opponent, classical, ...(judge ? { rules: judge } : {}) }, depth };
+}
+
+/**
+ * What practice needs: the full-strength analyst and the packs' rules. It doesn't wait for the
+ * opponent's network, which practice never plays.
+ */
+export async function getAnalysis(): Promise<{ engine: Engine; depth: number; rules: RuleJudge | null }> {
+  const engines = started();
+  const [{ engine, depth }, rules] = await Promise.all([engines.analyst, engines.rules]);
+  return { engine, depth, rules };
 }
