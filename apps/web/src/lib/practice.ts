@@ -1,5 +1,6 @@
 import type { FiredRule, PracticeResult, PracticeVerdict } from "@chess-teacher/core";
 import { balanceText } from "./balance.ts";
+import { lineMoves } from "./moves.ts";
 
 /** One answer to a practice position, as the engine and the rules judged it. */
 export interface Attempt {
@@ -49,9 +50,12 @@ export function missWording(attempt: Attempt, revealed: boolean): MissWording | 
   return revealed ? "rule_text" : "same_idea";
 }
 
+/** A UCI move from `fen` as the board writes it: chess.js's, with a lowercase promotion. */
+const boardUci = (fen: string, uci: string) => lineMoves(fen, [uci.toLowerCase()])[0]?.lan;
+
 /** How a found move is put: the lesson's better move itself, or another that also does. */
-export const passWording = (attempt: Attempt, bestMove: string): "best" | "better" =>
-  attempt.move === bestMove ? "best" : "better";
+export const passWording = (fen: string, attempt: Attempt, bestMove: string): "best" | "better" =>
+  boardUci(fen, attempt.move) === boardUci(fen, bestMove) ? "best" : "better";
 
 /** How the answer compares with the move played, as the two ratings read. */
 export type Compared = "better" | "same" | "worse";
