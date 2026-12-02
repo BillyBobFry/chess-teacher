@@ -116,10 +116,10 @@ describe("what an answer is called, and how its ratings compare", () => {
   });
   const said = (message: (inputs: { move: string }) => string) => message({ move: "Nc3" });
 
-  it("never call a found move worse than the move played, even scoring a little below it", () => {
+  it("compare nothing when a found move rates below the move played, rather than contradict either", () => {
     // A rule's lesson passes within a margin below the move played.
     const pass = graded({ pass: true }, { move: -150, original: -100 });
-    expect(practiceRatings(pass, "e2e4", true)).toMatchObject({ compared: "same" });
+    expect(practiceRatings(pass, "e2e4", true)).toEqual({ move: -150, original: -100, compared: null });
   });
 
   it("don't say a found move beats the move played when their ratings read the same", () => {
