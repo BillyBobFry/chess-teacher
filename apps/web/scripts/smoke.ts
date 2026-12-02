@@ -574,8 +574,11 @@ try {
       await page.getByText(/^You chose the best move, .+\.$/).waitFor();
       await page.getByText(/^In the game, /).waitFor();
       await page.getByText(/^Your move, /).waitFor();
-      // The best move is never rated worse than the move played.
-      await page.getByText(/^(Improved on the game|About as good as the game)$/).waitFor();
+      // The ratings are a list named by their label.
+      await page.getByLabel("The engine's balance of power", { exact: true }).waitFor();
+      // The best move is never called worse than the move played.
+      if (await page.getByText("Worse than the game").count())
+        throw new Error("the best move is called worse than the move played");
       await page.getByText("What this position teaches").waitFor();
       // The selector finds the arrows when there are some, so their absence before means something.
       await arrows.first().waitFor({ state: "attached" });

@@ -13,7 +13,7 @@ import { lessonTitle, ruleText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Move } from "chess.js";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../api/client.ts";
 import { practiceQuery } from "../api/queries.ts";
 import { getAnalysis } from "../engine/engines.ts";
@@ -452,6 +452,7 @@ const COMPARED: Record<Compared, () => string> = {
  * played, with which way the answer moved it (`practiceRatings`).
  */
 function Ratings({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attempt; revealed: boolean }) {
+  const labelId = useId();
   const ratings = practiceRatings(attempt, lesson.userMove, revealed);
   if (!ratings) return null;
   const orientation = orientationOf(lesson.userColour);
@@ -465,8 +466,11 @@ function Ratings({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attem
   );
   return (
     <section className="mt-3">
-      <p className="m-0 text-sm font-semibold text-fg-muted">{m.practice_ratings()}</p>
-      <dl className="m-0 mt-1 grid gap-1">
+      {/* Names the list without adding a heading to the page outline. */}
+      <p id={labelId} className="m-0 text-sm font-semibold text-fg-muted">
+        {m.practice_ratings()}
+      </p>
+      <dl aria-labelledby={labelId} className="m-0 mt-1 grid gap-1">
         {ratings.original !== null && row(m.practice_rating_game, lesson.userMove, ratings.original)}
         {row(m.practice_rating_yours, attempt.move, ratings.move)}
       </dl>
