@@ -199,6 +199,11 @@ export interface MeResponse {
   user: { id: string; name: string; email: string };
   /** The monthly allowance of coached games: games with an AI explanation (D13). */
   coachedGames: { enabled: boolean; used: number; limit: number; remaining: number };
+  /**
+   * Whether a finished game of the user's has a lesson, so there is something to practise: the
+   * app offers practice only then.
+   */
+  hasLessons: boolean;
 }
 
 export interface ConfigResponse {
@@ -304,4 +309,42 @@ export interface PrincipleDetailResponse {
   progress: PrincipleProgress | null;
   /** The games with a lesson on it, newest first. */
   occurrences: PrincipleGame[];
+}
+
+/**
+ * One position to practise: the position before one of the user's past mistakes, where they
+ * look for a better move (core's practice.ts).
+ */
+export interface PracticeItem {
+  /** The practice item's id, for reporting how it went. */
+  id: string;
+  gameId: string;
+  /**
+   * The core's `Lesson`, brought up to date by the server, as on a principle's page. The client
+   * keeps its title, the move played and the better move hidden until the answer.
+   */
+  lesson: { id: number };
+  /**
+   * The game's start and its moves up to the lesson's position (core's `PracticeHistory`), so a
+   * rule can judge an answer as a move in its game. Null when the save doesn't lead there.
+   */
+  history: { start: string; moves: string[] } | null;
+}
+
+export interface PracticeResponse {
+  /** A session's positions, due now, mixed across principles. Empty when none is due. */
+  items: PracticeItem[];
+  /** Positions the user can practise at all: lessons from their recent finished games. */
+  positions: number;
+  /** When the next position not in `items` is due, or null when none is waiting. */
+  nextDue: string | null;
+}
+
+/** How an exercise went (core's `PracticeResult`). */
+export const PracticeResultBody = z.object({ result: z.enum(["first_try", "second_try", "missed"]) });
+export type PracticeResultBody = z.infer<typeof PracticeResultBody>;
+
+export interface PracticeResultResponse {
+  /** When the position comes back. */
+  dueAt: string;
 }

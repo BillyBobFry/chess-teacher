@@ -34,13 +34,13 @@ type GameRow = typeof games.$inferSelect;
 export const PROGRESS_GAMES = 50;
 
 /** The lessons a saved game has, as any version saved them. */
-const savedLessons = (row: GameRow): Lesson[] => (row.state as { lessons?: Lesson[] }).lessons ?? [];
+export const savedLessons = (row: GameRow): Lesson[] => (row.state as { lessons?: Lesson[] }).lessons ?? [];
 
 /**
  * The principle a lesson teaches, or null when this version of the core doesn't know it. A
  * rule is its own principle, whether or not the app still has its pack (ADR 0002).
  */
-function principleOf(l: Lesson): { source: PrincipleSource; id: string } | null {
+export function principleOf(l: Lesson): { source: PrincipleSource; id: string } | null {
   switch (l.source) {
     case "diagnosis":
       return l.concept && isConceptId(l.concept) ? { source: "diagnosis", id: l.concept } : null;
