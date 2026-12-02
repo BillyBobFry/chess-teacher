@@ -64,6 +64,7 @@ export type Compared = "better" | "same" | "worse";
  * The engine's ratings to show for an answer: its own, and once the answer is shown, the move
  * played's and how the two compare. Before the answer the move played isn't rated, so its
  * rating can't hint at what it was, and an answer that is the move played isn't rated at all.
+ * `compared` is null when there is nothing to compare, or no comparison that reads true.
  */
 export function practiceRatings(
   attempt: Attempt,
@@ -71,11 +72,14 @@ export function practiceRatings(
   revealed: boolean,
 ): { move: number; original: number | null; compared: Compared | null } | null {
   const { move, original } = attempt.scores;
+  // Raw UCI on purpose: it matches how core judges `same_move`, so a move core calls the move
+  // played is the one left unrated here.
   if (!revealed) return attempt.move === played ? null : { move, original: null, compared: null };
   // Two ratings that read the same are the same to the player, whatever the centipawns say.
   const read: Compared =
     balanceText(move) === balanceText(original) ? "same" : move > original ? "better" : "worse";
-  // A found move is never worse: a rule's lesson passes a little below the move played.
-  const compared = attempt.verdict.pass && read === "worse" ? "same" : read;
+  // A rule's lesson passes a little below the move played. Calling that found move worse would
+  // contradict the verdict, and calling it the same would contradict the two ratings, so say nothing.
+  const compared = attempt.verdict.pass && read === "worse" ? null : read;
   return { move, original, compared };
 }
