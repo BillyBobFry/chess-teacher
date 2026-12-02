@@ -11,6 +11,13 @@ const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 // The server doesn't play them out: they're the client's analysis, like the lessons.
 const mateLines = z.array(z.array(uci).max(64).nullable()).max(1200).optional();
 
+// How the opponent chose each move; null for the player's. Optional: saves from version 8 and
+// earlier have none (they kept `opponentModes`, one per opponent's move, which isn't read).
+const modes = z
+  .array(z.enum(["normal", "levelled"]).nullable())
+  .max(1200)
+  .optional();
+
 /**
  * A pack rule's full id, `pack/id` (`chess-teacher/opening/early_queen`): the principle a rule's
  * lesson teaches (docs/gardener/adr/0002-a-rule-is-its-own-principle.md).
@@ -59,11 +66,11 @@ export const SessionStateSchema = z.looseObject({
         }),
     )
     .max(400),
-  opponentModes: z.array(z.enum(["normal", "levelled"])).max(1200),
   analysis: z.looseObject({ fen: z.string() }).nullable(),
   // Optional: saves from version 2 and earlier have neither.
   scores: z.array(z.number().int().nullable()).max(1200).optional(),
   mateLines,
+  modes,
   resigned: z.boolean().optional(),
   // Optional: saves from version 3 and earlier have neither. Each branch is made by going back
   // past a revealed lesson, which then stays on it, so there are never more branches than lessons.
@@ -76,6 +83,7 @@ export const SessionStateSchema = z.looseObject({
         // Optional: saves from version 5 and earlier have none.
         scores: z.array(z.number().int().nullable()).max(1200).optional(),
         mateLines,
+        modes,
       }),
     )
     .max(400)

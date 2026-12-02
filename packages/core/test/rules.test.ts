@@ -347,12 +347,15 @@ describe("the teaching opponent, after a rule's lesson", () => {
   });
 });
 
-describe("going back to a rule's lesson", () => {
-  it("keeps how the opponent chose only the replies still played", async () => {
-    // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. d3 a6: a rule fires on 2. Qh5 and on 3. Bc4. The engine
-    // expected 2... Nc6, so the opponent levels up to play it; it expected nothing after 3. Bc4.
-    const replies = ["e7e5", "g8f6", "a7a6"];
-    const e: Engines = {
+describe("how the opponent chose each move", () => {
+  /**
+   * 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. d3 a6, then `more` replies: a rule fires on 2. Qh5 and on
+   * 3. Bc4, and each is shown on the reply. The engine expected 2... Nc6, so the opponent levels
+   * up to play it; it expected nothing after 3. Bc4.
+   */
+  function rules(more: string[] = []): Engines {
+    const replies = ["e7e5", "g8f6", "a7a6", ...more];
+    return {
       ...quiet("", LINES),
       opponent: {
         analyse: () => Promise.reject(new Error()),
@@ -360,22 +363,58 @@ describe("going back to a rule's lesson", () => {
       },
       rules: judge((q) => (["d1h5", "f1c4"].includes(q.moves.at(-1) ?? "") ? [fired("p/r")] : [])),
     };
+  }
+  async function played(e: Engines): Promise<SessionState> {
     let s = newSession({ userColour: "w" });
     for (const move of ["e2e4", "d1h5", "f1c4", "d2d3"]) {
       s = (await userMove(s, move, e)).state;
       s = (await opponentMove(s, e)).state;
     }
-    expect(s.opponentModes).toEqual(["normal", "levelled", "normal", "normal"]);
+    return s;
+  }
+  const PLAYED = [null, "normal", null, "levelled", null, "normal", null, "normal"];
 
-    const r = rewind(s, 2);
+  it("is known for each of the opponent's moves, and none of the player's", async () => {
+    const s = await played(rules());
+    expect(s.moves).toHaveLength(8);
+    expect(s.modes).toEqual(PLAYED);
+  });
+
+  it("goes with the moves taken back", async () => {
+    const back = takeBack(await played(rules()));
+    expect(back?.moves).toHaveLength(6);
+    expect(back?.modes).toEqual(PLAYED.slice(0, 6));
+  });
+
+  it("goes with the moves rewound, and stays on the line left behind", async () => {
+    const r = rewind(await played(rules()), 2);
     expect(r.moves).toEqual(["e2e4", "e7e5", "d1h5", "b8c6"]);
-    expect(r.opponentModes).toEqual(["normal", "levelled"]);
+    expect(r.modes).toEqual(PLAYED.slice(0, 4));
+    // 3. Bc4's lesson was shown on 3... Nf6, past where play went back to.
+    expect(r.branches).toEqual([expect.objectContaining({ id: 0, modes: PLAYED })]);
+  });
+
+  it("is recorded afresh on the new line, and the line left behind keeps its own", async () => {
+    const e = rules(["d7d6"]);
+    let s = rewind(await played(e), 2);
+    s = (await userMove(s, "g1f3", e)).state;
+    s = (await opponentMove(s, e)).state;
+    expect(s.moves.slice(4)).toEqual(["g1f3", "d7d6"]);
+    expect(s.modes).toEqual([...PLAYED.slice(0, 4), null, "normal"]);
+    expect(s.branches[0]?.modes).toEqual(PLAYED);
+  });
+
+  it("is kept through a save and a load, on the line played and those left behind", async () => {
+    const e = rules(["d7d6"]);
+    let s = rewind(await played(e), 2);
+    s = (await userMove(s, "g1f3", e)).state;
+    s = (await opponentMove(s, e)).state;
+    expect(upgradeSession(JSON.parse(JSON.stringify(s)) as SavedSessionState)).toEqual(s);
   });
 });
 
 describe("saving a game with rule lessons", () => {
-  it("is version 8, and keeps a rule lesson through a save and a load", async () => {
-    expect(SESSION_STATE_VERSION).toBe(8);
+  it("keeps a rule lesson through a save and a load", async () => {
     const made = await userMove(opening(), "d1h5", {
       ...quiet("b8c6", LINES),
       rules: judge(() => [fired("p/early_queen")]),
@@ -387,6 +426,6 @@ describe("saving a game with rule lessons", () => {
   it("brings a version 7 save up to date as it was, with the host's number of lessons a rule", () => {
     const saved: SavedSessionState = { ...opening(), version: 7 };
     delete saved.config.lessonsPerRule;
-    expect(upgradeSession(saved)).toEqual({ ...opening(), version: 8 });
+    expect(upgradeSession(saved)).toEqual({ ...opening(), version: SESSION_STATE_VERSION });
   });
 });

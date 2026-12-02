@@ -11,6 +11,7 @@ import {
   type Lesson,
   type TeachingConfig,
 } from "./lessons.ts";
+import type { OpponentMode } from "./opponent.ts";
 import { SESSION_STATE_VERSION, type Branch, type SessionState } from "./session.ts";
 import type { Detail } from "./text.ts";
 
@@ -31,18 +32,22 @@ type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | 
 /** A session as any version saved it. */
 export type SavedSessionState = Omit<
   SessionState,
-  "config" | "lessons" | "scores" | "mateLines" | "resigned" | "line" | "branches"
+  "config" | "lessons" | "scores" | "mateLines" | "modes" | "resigned" | "line" | "branches"
 > & {
   // Version 7 and earlier had no rules to count.
   config: Omit<TeachingConfig, "lessonsPerRule"> & { lessonsPerRule?: number };
   lessons: (Lesson | LessonV4 | LessonV1)[];
   scores?: (number | null)[];
   mateLines?: (string[] | null)[];
+  modes?: (OpponentMode | null)[];
+  /** Version 8 and earlier: one entry per opponent's move, on the line being played only. */
+  opponentModes?: OpponentMode[];
   resigned?: boolean;
   line?: number;
-  branches?: (Omit<Branch, "scores" | "mateLines"> & {
+  branches?: (Omit<Branch, "scores" | "mateLines" | "modes"> & {
     scores?: (number | null)[];
     mateLines?: (string[] | null)[];
+    modes?: (OpponentMode | null)[];
   })[];
 };
 
@@ -56,7 +61,8 @@ export type SavedSessionState = Omit<
  * Version 4 and earlier had only feature lessons, which didn't say so. Version 5 and earlier
  * kept no evaluations for lines left behind, and version 6 and earlier no mating lines.
  * Version 7 and earlier had no lessons from rules, so the game takes the app's number of
- * lessons a rule may give.
+ * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
+ * saying which moves, so none is known.
  */
 export function upgradeSession(saved: SavedSessionState): SessionState {
   const line = saved.line ?? 0;
@@ -69,22 +75,30 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     return "source" in lined ? lined : { ...lined, source: "features" };
   });
   return {
-    ...saved,
+    ...withoutOpponentModes(saved),
     version: SESSION_STATE_VERSION,
     config: { ...saved.config, lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule },
     lessons,
     // A tab running an older version may have taken moves back without their scores.
     scores: (saved.scores ?? []).slice(0, saved.moves.length),
     mateLines: (saved.mateLines ?? []).slice(0, saved.moves.length),
+    // An older version that loaded a newer save kept its modes, but didn't keep them in step
+    // when it took moves back or played on. Lines left behind stay right: it never changed one,
+    // and made its own without any.
+    modes: saved.version >= 9 ? (saved.modes ?? []).slice(0, saved.moves.length) : [],
     resigned: saved.resigned ?? false,
     line,
     branches: (saved.branches ?? []).map((b) => ({
       ...b,
       scores: (b.scores ?? []).slice(0, b.moves.length),
       mateLines: (b.mateLines ?? []).slice(0, b.moves.length),
+      modes: (b.modes ?? []).slice(0, b.moves.length),
     })),
   };
 }
+
+/** Version 8's modes were one per opponent's move, not per move: kept, they'd be misread. */
+const withoutOpponentModes = ({ opponentModes: _perReply, ...rest }: SavedSessionState) => rest;
 
 function upgradedLesson(old: LessonV1): LessonV4 {
   const { triggerText, ...rest } = old;

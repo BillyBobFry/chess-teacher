@@ -204,7 +204,9 @@ describe("upgradeSession", () => {
       line: 1,
       branches: [{ id: 0, moves: ["e2e4"] }],
     };
-    expect(upgradeSession(saved).branches).toEqual([{ id: 0, moves: ["e2e4"], scores: [], mateLines: [] }]);
+    expect(upgradeSession(saved).branches).toEqual([
+      { id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] },
+    ]);
   });
 
   it("gives a version 6 save no mating lines", () => {
@@ -219,7 +221,47 @@ describe("upgradeSession", () => {
     delete saved.mateLines;
     const upgraded = upgradeSession(saved);
     expect(upgraded.mateLines).toEqual([]);
-    expect(upgraded.branches).toEqual([{ id: 0, moves: ["d2d4"], scores: [10], mateLines: [] }]);
+    expect(upgraded.branches).toEqual([{ id: 0, moves: ["d2d4"], scores: [10], mateLines: [], modes: [] }]);
+  });
+
+  it("knows how the opponent chose none of a version 8 save's moves, and plays on from it", async () => {
+    expect(SESSION_STATE_VERSION).toBe(9);
+    // As version 8 saved it: one mode per opponent's reply, and none on the line left behind.
+    const v8: unknown = JSON.parse(`{
+      "version": 8,
+      "startFen": "${STANDARD_START}",
+      "moves": ["e2e4", "e7e5", "g1f3"],
+      "userColour": "w",
+      "config": ${JSON.stringify(DEFAULT_CONFIG)},
+      "lessons": [],
+      "opponentModes": ["levelled"],
+      "analysis": null,
+      "scores": [20, 15, 25],
+      "mateLines": [null, null, null],
+      "resigned": false,
+      "line": 1,
+      "branches": [{ "id": 0, "moves": ["d2d4", "d7d5"], "scores": [10, 10], "mateLines": [null, null] }]
+    }`);
+    const upgraded = upgradeSession(v8 as SavedSessionState);
+    expect(upgraded.version).toBe(SESSION_STATE_VERSION);
+    expect(upgraded.modes).toEqual([]);
+    expect(upgraded.branches.map((b) => b.modes)).toEqual([[]]);
+    expect(upgraded).not.toHaveProperty("opponentModes");
+
+    const engine: Engine = { analyse: () => Promise.resolve([]), play: () => Promise.resolve("b8c6") };
+    const r = await opponentMove(upgraded, { analyst: engine, opponent: engine });
+    expect(r.state.modes).toEqual([null, null, null, "normal"]);
+  });
+
+  it("knows none from a save an older version wrote over a newer one", () => {
+    // That version kept the newer one's modes, but took moves back and played on without them.
+    const saved: SavedSessionState = {
+      ...newSession({ userColour: "w" }),
+      version: 8,
+      moves: ["d2d4", "d7d5"],
+      modes: [null, "levelled", null, "normal"],
+    };
+    expect(upgradeSession(saved).modes).toEqual([]);
   });
 });
 
@@ -420,9 +462,15 @@ describe("reviewTree", () => {
       line: 3,
       moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"],
       branches: [
-        { id: 0, moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"], scores: [], mateLines: [] },
-        { id: 1, moves: ["e2e4", "e7e5", "d2d4"], scores: [], mateLines: [] },
-        { id: 2, moves: ["e2e4", "c7c5"], scores: [], mateLines: [] },
+        {
+          id: 0,
+          moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"],
+          scores: [],
+          mateLines: [],
+          modes: [],
+        },
+        { id: 1, moves: ["e2e4", "e7e5", "d2d4"], scores: [], mateLines: [], modes: [] },
+        { id: 2, moves: ["e2e4", "c7c5"], scores: [], mateLines: [], modes: [] },
       ],
       lessons: [
         lesson(1, 0, 0), // on line 0, but on the moves it shares with the game's line
@@ -447,8 +495,8 @@ describe("reviewTree", () => {
       line: 2,
       moves: ["e2e4", "e7e5", "f1c4"],
       branches: [
-        { id: 0, moves: ["e2e4", "e7e5", "f1b5"], scores: [], mateLines: [] },
-        { id: 1, moves: ["e2e4", "e7e5", "d1h5"], scores: [], mateLines: [] },
+        { id: 0, moves: ["e2e4", "e7e5", "f1b5"], scores: [], mateLines: [], modes: [] },
+        { id: 1, moves: ["e2e4", "e7e5", "d1h5"], scores: [], mateLines: [], modes: [] },
       ],
       lessons: [lesson(1, 0, 2), lesson(2, 1, 2)],
     };
@@ -480,7 +528,7 @@ describe("lessonsOnLine", () => {
     ...newSession({ userColour: "w" }),
     line: 1,
     moves: ["e2e4", "e7e5", "f1c4", "g8f6"],
-    branches: [{ id: 0, moves: ["e2e4", "e7e5", "f1b5", "a7a6"], scores: [], mateLines: [] }],
+    branches: [{ id: 0, moves: ["e2e4", "e7e5", "f1b5", "a7a6"], scores: [], mateLines: [], modes: [] }],
     lessons: [
       lesson(1, 0, 0), // on the moves both lines share
       lesson(2, 0, 2), // 2. Bb5: only line 0's
@@ -570,7 +618,7 @@ describe("rewind", () => {
     const r = rewind(state, 2);
     const byId = (id: number) => r.lessons.find((l) => l.id === id);
     expect(r.branches).toEqual([
-      { id: 0, moves: state.moves, scores: state.scores, mateLines: state.mateLines },
+      { id: 0, moves: state.moves, scores: state.scores, mateLines: state.mateLines, modes: state.modes },
     ]);
     expect(byId(1)).toMatchObject({ status: "pending", resolvedPly: null, line: r.line });
     expect(byId(2)).toMatchObject({ status: "triggered", line: 0 });
@@ -723,7 +771,7 @@ describe("a missed checkmate", () => {
     const r = await opponentMove(s, engines("b2b3"));
     expect(r.move).toBe("b2b3");
     expect(r.mode).toBe("normal");
-    expect(r.state.opponentModes).toEqual(["normal"]);
+    expect(r.state.modes).toEqual([null, "normal"]);
   });
 
   it("is shown once the opponent's reply has covered the mate", async () => {
