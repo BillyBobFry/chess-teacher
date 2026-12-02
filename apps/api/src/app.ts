@@ -3,7 +3,13 @@
  * Vercel Function in production. Everything lives under /api.
  */
 
-import { CreateGameBody, ExplanationBody, FeedbackBody, SaveGameBody } from "@chess-teacher/contract";
+import {
+  CreateGameBody,
+  ExplanationBody,
+  FeedbackBody,
+  PracticeResultBody,
+  SaveGameBody,
+} from "@chess-teacher/contract";
 import type {
   ApiError,
   ApiErrorCode,
@@ -12,6 +18,8 @@ import type {
   GameRecord,
   GameSummary,
   MeResponse,
+  PracticeResponse,
+  PracticeResultResponse,
   PrincipleDetailResponse,
   ProgressResponse,
 } from "@chess-teacher/contract";
@@ -21,6 +29,9 @@ import {
   facts,
   isGameFen,
   playedLine,
+  practiceBatch,
+  PRACTICE_SESSION_SIZE,
+  schedulePractice,
   upgradeSession,
   variationSan,
   type Lesson,
@@ -34,7 +45,8 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { Auth } from "./auth.ts";
 import type { Db } from "./db/client.ts";
-import { coachedGames, explanations, games, lessonFeedback } from "./db/schema.ts";
+import { coachedGames, explanations, games, lessonFeedback, practiceItems } from "./db/schema.ts";
+import { practisableOf } from "./practice.ts";
 import { isPrinciple, principleDetailOf, progressOf, PROGRESS_GAMES, summaryOf } from "./progress.ts";
 import type { Env } from "./env.ts";
 import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts, type LlmClient } from "./explain.ts";
@@ -127,6 +139,22 @@ export function createApp(deps: AppDeps) {
 
   const remaining = (used: number) => Math.max(0, env.coachedGamesPerMonth - used);
 
+  /** Whether a finished game has a lesson the review shows: then there is something to practise. */
+  async function hasLessons(userId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: games.id })
+      .from(games)
+      .where(
+        and(
+          eq(games.userId, userId),
+          eq(games.finished, true),
+          sql`jsonb_path_exists(${games.state}, '$.lessons[*] ? (@.status != "rewound")')`,
+        ),
+      )
+      .limit(1);
+    return !!row;
+  }
+
   /**
    * Moves must be legal from the start position, on every line; the server can check that much.
    * Each line has its own id, the line being played the latest, and every lesson is on one of them.
@@ -171,7 +199,7 @@ export function createApp(deps: AppDeps) {
   // ------------------------------------------------------------------ me
 
   app.get("/me", async (c) => {
-    const used = await usedThisMonth(c.get("userId"));
+    const [used, lessons] = await Promise.all([usedThisMonth(c.get("userId")), hasLessons(c.get("userId"))]);
     return c.json<MeResponse>({
       user: c.get("user"),
       coachedGames: {
@@ -180,6 +208,7 @@ export function createApp(deps: AppDeps) {
         limit: env.coachedGamesPerMonth,
         remaining: remaining(used),
       },
+      hasLessons: lessons,
     });
   });
 
@@ -202,6 +231,64 @@ export function createApp(deps: AppDeps) {
     const { source, id } = c.req.param();
     if (!isPrinciple(source, id)) return c.json(failure("not_found"), 404);
     return c.json<PrincipleDetailResponse>(principleDetailOf(await recentGames(c.get("userId")), source, id));
+  });
+
+  // ------------------------------------------------------------------ practice
+
+  /**
+   * A practice session: positions from the lessons of the user's recent finished games that are
+   * due, mixed across principles. A lesson becomes a practice item the first time it is offered,
+   * due at once; there is nothing to set up beforehand.
+   */
+  app.get("/me/practice/next", async (c) => {
+    const userId = c.get("userId");
+    const positions = practisableOf(await recentGames(userId));
+    if (positions.length > 0) {
+      await db
+        .insert(practiceItems)
+        .values(positions.map((p) => ({ userId, gameId: p.gameId, lessonId: p.lesson.id, dueAt: now() })))
+        .onConflictDoNothing();
+    }
+    const rows = await db.select().from(practiceItems).where(eq(practiceItems.userId, userId));
+    const byLesson = new Map(rows.map((r) => [`${r.gameId}:${r.lessonId}`, r]));
+    const candidates = positions.flatMap((p) => {
+      const row = byLesson.get(`${p.gameId}:${p.lesson.id}`);
+      return row ? [{ ...p, row, dueAt: row.dueAt.getTime() }] : [];
+    });
+    const items = practiceBatch(candidates, now().getTime(), PRACTICE_SESSION_SIZE);
+    const waiting = candidates.filter((p) => !items.includes(p)).map((p) => p.dueAt);
+    return c.json<PracticeResponse>({
+      items: items.map((p) => ({ id: p.row.id, gameId: p.gameId, lesson: p.lesson, history: p.history })),
+      positions: positions.length,
+      nextDue: waiting.length > 0 ? new Date(Math.min(...waiting)).toISOString() : null,
+    });
+  });
+
+  /** How a practice position went, which says when it comes back. */
+  app.post("/me/practice/:id/result", zValidator("json", PracticeResultBody), async (c) => {
+    const userId = c.get("userId");
+    const id = c.req.param("id");
+    if (!/^[0-9a-f-]{36}$/.test(id)) return c.json(failure("not_found"), 404);
+    const { result } = c.req.valid("json");
+    const [item] = await db
+      .select()
+      .from(practiceItems)
+      .where(and(eq(practiceItems.id, id), eq(practiceItems.userId, userId)));
+    if (!item) return c.json(failure("not_found"), 404);
+    const next = schedulePractice(item.intervalDays, result, now().getTime());
+    const dueAt = new Date(next.dueAt);
+    await db
+      .update(practiceItems)
+      .set({
+        intervalDays: next.intervalDays,
+        dueAt,
+        attempts: sql`${practiceItems.attempts} + 1`,
+        firstTry: sql`${practiceItems.firstTry} + ${result === "first_try" ? 1 : 0}`,
+        lastResult: result,
+        updatedAt: now(),
+      })
+      .where(eq(practiceItems.id, item.id));
+    return c.json<PracticeResultResponse>({ dueAt: dueAt.toISOString() });
   });
 
   // ------------------------------------------------------------------ games

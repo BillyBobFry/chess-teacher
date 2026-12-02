@@ -171,3 +171,35 @@ export const lessonFeedback = pgTable(
   },
   (t) => [uniqueIndex("lesson_feedback_game_lesson_idx").on(t.gameId, t.lessonId)],
 );
+
+/**
+ * Practice (docs/lesson-core-design.md §4.6): one row per lesson the user has been offered to
+ * practise, made when it is first offered, with when it comes back (core's `schedulePractice`).
+ * The lesson itself stays in its game's state; deleting the game deletes the row.
+ */
+export const practiceItems = pgTable(
+  "practice_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    lessonId: integer("lesson_id").notNull(),
+    /** Days it waited last time: 0 when new or just missed. */
+    intervalDays: integer("interval_days").notNull().default(0),
+    dueAt: timestamp("due_at").notNull(),
+    /** How often it has been practised, and how often solved at the first try. */
+    attempts: integer("attempts").notNull().default(0),
+    firstTry: integer("first_try").notNull().default(0),
+    lastResult: text("last_result"), // first_try | second_try | missed
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("practice_items_game_lesson_idx").on(t.gameId, t.lessonId),
+    index("practice_items_user_due_idx").on(t.userId, t.dueAt),
+  ],
+);

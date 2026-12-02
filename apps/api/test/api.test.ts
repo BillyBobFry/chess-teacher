@@ -11,10 +11,13 @@ import {
   STANDARD_START,
   detectMistake,
   diagnosisFacts,
+  isPractisable,
   newSession,
   opponentMove,
   playedLine,
   plyOf,
+  PRACTICE_SESSION_SIZE,
+  practiceHistory,
   squareName,
   userMove,
   type DiagnosedLesson,
@@ -110,7 +113,7 @@ function fakeLlm() {
   return fake;
 }
 
-async function setup(opts: { llm?: LlmClient | null; perMonth?: number } = {}) {
+async function setup(opts: { llm?: LlmClient | null; perMonth?: number; now?: () => Date } = {}) {
   const env = {
     ...readEnv({ FREE_COACHED_GAMES_PER_MONTH: String(opts.perMonth ?? 30) }),
     authUrl: ORIGIN,
@@ -120,6 +123,7 @@ async function setup(opts: { llm?: LlmClient | null; perMonth?: number } = {}) {
     env,
     llm: opts.llm === undefined ? fakeLlm() : opts.llm,
     migrate: true,
+    ...(opts.now ? { now: opts.now } : {}),
   });
   const call = (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers(init.headers);
@@ -1004,5 +1008,101 @@ describe("structured explanations", () => {
     );
     expect(body.output_config?.format?.type).toBe("json_schema");
     expect(r.parts?.headline).toBe("Your move left a weakness");
+  });
+});
+
+describe("practice", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const practisable = recorded.lessons.filter(isPractisable);
+  const finishedGame = { ...newGameBody({ ...recorded, resigned: true }), finished: true };
+
+  /** A server whose clock the test moves on. */
+  async function practising(email: string) {
+    const clock = { at: Date.UTC(2026, 11, 2, 9) };
+    const { call, signUp } = await setup({ llm: null, now: () => new Date(clock.at) });
+    const cookie = await signUp(email);
+    const next = async () => (await call("/api/me/practice/next", { cookie })).json();
+    const report = (id: string, result: string) =>
+      call(`/api/me/practice/${id}/result`, { method: "POST", cookie, json: { result } });
+    return { call, cookie, clock, next, report, signUp };
+  }
+
+  it("is offered once a finished game has a lesson, and not for a game still being played", async () => {
+    const { call, cookie, next } = await practising("pat@example.com");
+    const hasLessons = async () => (await (await call("/api/me", { cookie })).json()).hasLessons;
+    expect(await hasLessons()).toBe(false);
+    expect(await next()).toEqual({ items: [], positions: 0, nextDue: null });
+
+    await call("/api/games", { method: "POST", cookie, json: newGameBody(recorded) });
+    expect(await hasLessons()).toBe(false);
+    expect((await next()).positions).toBe(0);
+
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    expect(await hasLessons()).toBe(true);
+    expect((await next()).positions).toBe(practisable.length);
+  });
+
+  it("serves a session of the positions before the mistakes, each with the moves that led there", async () => {
+    const { call, cookie, next } = await practising("quin@example.com");
+    const game = await (await call("/api/games", { method: "POST", cookie, json: finishedGame })).json();
+    const session = await next();
+    expect(session.items).toHaveLength(Math.min(PRACTICE_SESSION_SIZE, practisable.length));
+    for (const item of session.items) {
+      const lesson = practisable.find((l) => l.id === item.lesson.id);
+      expect(item.gameId).toBe(game.id);
+      expect(item.lesson).toMatchObject({ fenBefore: lesson?.fenBefore, userMove: lesson?.userMove });
+      expect(item.history).toEqual(lesson && practiceHistory(recorded, lesson));
+    }
+    expect(new Set(session.items.map((i: { id: string }) => i.id)).size).toBe(session.items.length);
+  });
+
+  it("brings a position back later once solved, and soon once missed", async () => {
+    const { call, cookie, clock, next, report } = await practising("rae@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    const [solved, missed] = (await next()).items;
+
+    const res = await report(solved.id, "first_try");
+    expect(res.status).toBe(200);
+    expect(new Date((await res.json()).dueAt).getTime()).toBe(clock.at + DAY);
+    expect((await report(missed.id, "missed")).status).toBe(200);
+
+    const served = async () => (await next()).items.map((i: { id: string }) => i.id);
+    expect(await served()).not.toContain(solved.id);
+    expect(await served()).not.toContain(missed.id);
+    clock.at += 60 * 60 * 1000;
+    expect(await served()).toContain(missed.id);
+    expect(await served()).not.toContain(solved.id);
+    clock.at += DAY;
+    expect(await served()).toContain(solved.id);
+  });
+
+  it("says when the next position is due when none is due now", async () => {
+    const { call, cookie, next, report } = await practising("sol@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    for (let session = await next(); session.items.length > 0; session = await next()) {
+      for (const item of session.items) await report(item.id, "first_try");
+    }
+    const done = await next();
+    expect(done.items).toEqual([]);
+    expect(done.positions).toBe(practisable.length);
+    expect(done.nextDue).not.toBeNull();
+  });
+
+  it("refuses a result it can't record, and keeps each user's positions private", async () => {
+    const { call, cookie, next, report, signUp } = await practising("tam@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    const [item] = (await next()).items;
+    expect((await report(item.id, "nearly")).status).toBe(400);
+    expect((await report("not-an-id", "missed")).status).toBe(404);
+
+    const other = await signUp("uma@example.com");
+    const theirs = await call(`/api/me/practice/${item.id}/result`, {
+      method: "POST",
+      cookie: other,
+      json: { result: "missed" },
+    });
+    expect(theirs.status).toBe(404);
+    expect((await (await call("/api/me/practice/next", { cookie: other })).json()).items).toEqual([]);
+    expect((await call("/api/me/practice/next")).status).toBe(401);
   });
 });
