@@ -5,8 +5,8 @@
  */
 
 import { Game, fullmoveOf, plyOf, sanOf, turnOf } from "./game.ts";
-import type { Lesson, LessonStatus } from "./lessons.ts";
-import type { SessionState } from "./session.ts";
+import { CONSEQUENCE, lessonGap, type Lesson, type LessonStatus } from "./lessons.ts";
+import type { Branch, SessionState } from "./session.ts";
 import type { MoveRef } from "./text.ts";
 
 export interface ReviewLine {
@@ -132,4 +132,79 @@ export function lessonsOnLine(s: SessionState, line: number): Lesson[] {
       return at < moves.length && commonPrefix(own, moves) > at;
     })
     .sort((a, b) => a.ply - b.ply || a.id - b.id);
+}
+
+/**
+ * The moves on `line` that the opponent played at full strength (`OpponentMode` "levelled"),
+ * by index in its moves, each with the lesson it was pursuing: the biggest consequence still
+ * pending and not bound for the review (`activeLesson` in session.ts). Empty for saves before
+ * version 9, which didn't record it by move.
+ *
+ * The lesson is null where the save can't tell. It keeps only how each lesson ended, on the
+ * line it ended on, and whether it is bound for the review now, not when the move was played.
+ * So a lesson is named only when it is the one pending candidate, or the biggest one, known
+ * to be pending on these moves and never bound for the review.
+ */
+export function levelledMoves(s: SessionState, line: number): Map<number, Lesson | null> {
+  const lines = new Map<number, Omit<Branch, "id">>([
+    [s.line, s],
+    ...s.branches.map((b): [number, Branch] => [b.id, b]),
+  ]);
+  const levelled = new Map<number, Lesson | null>();
+  const own = lines.get(line);
+  if (!own) return levelled;
+  const start = plyOf(s.startFen);
+  // A lesson recorded on a line the save no longer has sits on the game's own line.
+  const shared = (l: Lesson) => commonPrefix((lines.get(l.line) ?? s).moves, own.moves);
+  own.modes.forEach((mode, at) => {
+    if (mode !== "levelled" || at >= own.moves.length) return;
+    // Every consequence whose mistake came before this move on this line, unless the moves its
+    // line shares with this one show it had ended by then.
+    const candidates = s.lessons.filter((l) => {
+      const from = l.ply - start;
+      if (l.kind !== CONSEQUENCE || from >= at || shared(l) <= from) return false;
+      const ended = l.resolvedPly === null ? null : l.resolvedPly - start;
+      return l.status === "pending" || ended === null || ended > at || shared(l) < ended;
+    });
+    const [biggest] = [...candidates].sort((a, b) => lessonGap(b) - lessonGap(a) || a.id - b.id);
+    // Its line shares this move, and it ended after it. Bound for the review now, it may not
+    // have been yet.
+    const known = (l: Lesson) =>
+      l.status !== "rewound" &&
+      (l.resolvedPly === null || l.resolvedPly - start > at) &&
+      shared(l) > at &&
+      !l.deferred;
+    levelled.set(at, biggest && (candidates.length === 1 || known(biggest)) ? biggest : null);
+  });
+  return levelled;
+}
+
+/** How many of the opponent's moves pursued a lesson, and the first and last move numbers. */
+export interface LevelledStretch {
+  count: number;
+  first: number;
+  last: number;
+}
+
+/**
+ * The opponent's moves played at full strength in pursuit of `lesson`, on the line it was
+ * played out on. Null when there were none, or when the save can't tell which lesson one of
+ * the moves in its time was pursuing (`levelledMoves`), so a count is never short.
+ */
+export function levelledStretch(s: SessionState, lesson: Lesson): LevelledStretch | null {
+  const line = lesson.line === s.line || s.branches.some((b) => b.id === lesson.line) ? lesson.line : s.line;
+  const start = plyOf(s.startFen);
+  const from = lesson.ply - start;
+  const ended = lesson.resolvedPly === null ? Infinity : lesson.resolvedPly - start;
+  const pursuing: number[] = [];
+  for (const [at, pursued] of levelledMoves(s, line)) {
+    if (at <= from || at >= ended) continue;
+    if (pursued === null) return null;
+    if (pursued.id === lesson.id) pursuing.push(at);
+  }
+  const first = pursuing[0];
+  const last = pursuing.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const moveNumber = (at: number) => Math.floor((start + at) / 2) + 1;
+  return { count: pursuing.length, first: moveNumber(first), last: moveNumber(last) };
 }

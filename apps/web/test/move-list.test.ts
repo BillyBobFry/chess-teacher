@@ -33,7 +33,7 @@ const rows = (html: string) =>
 const list = (startFen: string, moves: string[], replay: MoveListReplay | null) =>
   renderToStaticMarkup(createElement(MoveList, { startFen, moves, orientation: "white", replay }));
 
-const review: MoveListReplay = { step: 0, onStep: () => {}, lessons: new Map() };
+const review: MoveListReplay = { step: 0, onStep: () => {}, lessons: new Map(), levelled: new Set() };
 
 describe("MoveList", () => {
   it("names each move with its number and colour, in play and in the review", () => {
@@ -58,6 +58,19 @@ describe("MoveList", () => {
     expect(spoken(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual([
       "(Black's move 1: pawn to e5)",
       "(White's move 2: knight to f3)",
+    ]);
+  });
+});
+
+describe("MoveList in the review", () => {
+  it("says which of the opponent's moves were played at full strength, after the move", () => {
+    const html = list(START, GAME.slice(0, 4), { ...review, levelled: new Set([3]) });
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4)",
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+      "(Black's move 2: knight to c6)",
+      "(played at full strength)",
     ]);
   });
 });

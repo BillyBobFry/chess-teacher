@@ -1,4 +1,11 @@
-import { lessonsOnLine, lineOf, plyOf, type Lesson, type SessionState } from "@chess-teacher/core";
+import {
+  lessonsOnLine,
+  levelledMoves,
+  lineOf,
+  plyOf,
+  type Lesson,
+  type SessionState,
+} from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useCallback, useMemo, useState } from "react";
 import { lineMoves } from "../lib/moves.ts";
@@ -17,6 +24,11 @@ export interface Replay {
   mateLines: (string[] | null)[];
   /** The line's lessons, each with the step its mistake is played from. */
   lessons: { lesson: Lesson; at: number }[];
+  /**
+   * The line's moves the opponent played at full strength, by index, with the lesson each was
+   * pursuing: null where the save can't tell which.
+   */
+  levelled: ReadonlyMap<number, Lesson | null>;
   /** False after a jump of more than one move, which the board shows without sliding pieces. */
   stepped: boolean;
   /** The lesson open in the review. */
@@ -53,6 +65,7 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     const start = plyOf(state.startFen);
     return lessonsOnLine(state, view.line).map((lesson) => ({ lesson, at: lesson.ply - start }));
   }, [state, view.line]);
+  const levelled = useMemo(() => levelledMoves(state, view.line), [state, view.line]);
 
   const go = useCallback(
     (step: number) =>
@@ -88,6 +101,7 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     scores: shown.scores,
     mateLines: shown.mateLines,
     lessons,
+    levelled,
     stepped: view.stepped,
     open,
     go,

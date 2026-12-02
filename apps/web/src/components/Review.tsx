@@ -1,6 +1,7 @@
 import {
   gameOutcome,
   lineOf,
+  levelledStretch,
   playedLine,
   reviewLessons,
   reviewTree,
@@ -64,6 +65,7 @@ export function Review({
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
     [replay.lessons],
   );
+  const levelled = useMemo(() => new Set(replay.levelled.keys()), [replay.levelled]);
   useEffect(() => {
     // Instant, so nothing moves under reduced motion (UX-26). Only on arrival: the player
     // scrolls from there.
@@ -89,7 +91,7 @@ export function Review({
         startFen={state.startFen}
         moves={lineMoves}
         orientation={orientationOf(state.userColour)}
-        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt }}
+        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, levelled }}
       />
       <div className="actions">
         {/* With a game in progress, a new game would resign it; the way on is back to that game. */}
@@ -130,6 +132,7 @@ function Line({
               open={open === item.lesson.id}
               // The tree already shows which try it was in.
               note={null}
+              fullStrength={levelledStretch(state, item.lesson)}
             />
           </li>
         ) : (

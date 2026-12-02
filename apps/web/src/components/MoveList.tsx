@@ -6,6 +6,14 @@ import { Button } from "../ui/Button.tsx";
 import type { Orientation } from "./Board.tsx";
 import { MoveButton } from "./MoveButton.tsx";
 
+/**
+ * Marks a move the opponent played at full strength: a ring, a different shape from a lesson's
+ * dot (UX-36). Its meaning is said in words beside it.
+ */
+export const FullStrengthMark = () => (
+  <span aria-hidden className="size-2.5 shrink-0 rounded-full border-2 border-warning" />
+);
+
 /** The moves of a finished game, as the review's replay steps through them. */
 export interface MoveListReplay {
   /** Moves played on the board: the one before it is marked as being shown. */
@@ -13,6 +21,8 @@ export interface MoveListReplay {
   onStep: (step: number) => void;
   /** Where each lesson's mistake is in the moves, and what kind it is. */
   lessons: ReadonlyMap<number, LessonKind>;
+  /** Where the opponent played at full strength, to punish a lesson's mistake. */
+  levelled: ReadonlySet<number>;
 }
 
 /**
@@ -72,6 +82,7 @@ export function MoveList({
       );
     }
     const lesson = replay.lessons.get(i);
+    const levelled = replay.levelled.has(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
     return (
@@ -84,6 +95,7 @@ export function MoveList({
         >
           <span className="move">{move.san}</span> <span className="sr-only">{spoken}</span>
           {lesson && <span className="sr-only"> {m.moves_lesson()}</span>}
+          {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
         </Button>
         {/* A dot, not just a colour, marks a lesson (UX-36); its colour says which kind. */}
         {lesson && (
@@ -92,6 +104,7 @@ export function MoveList({
             className={`size-2 shrink-0 rounded-full ${lesson === MISSED_CHANCE ? "bg-chance" : "bg-warning"}`}
           />
         )}
+        {levelled && <FullStrengthMark />}
       </span>
     );
   };

@@ -21,6 +21,8 @@ import {
   recordFoundCause,
   resign,
   lessonsOnLine,
+  levelledMoves,
+  levelledStretch,
   lineOf,
   reviewTree,
   rewind,
@@ -42,6 +44,7 @@ import {
   type LessonStatus,
   type ReviewLine,
   type SavedSessionState,
+  type SessionState,
   type TeachingConfig,
 } from "../src/index.ts";
 
@@ -541,6 +544,117 @@ describe("lessonsOnLine", () => {
   it("finds the lessons whose mistake was played on a line, whichever line recorded them", () => {
     expect(ids(1)).toEqual([1, 3]);
     expect(ids(0)).toEqual([1, 2]);
+  });
+});
+
+describe("levelledMoves and levelledStretch", () => {
+  /** A lesson that ended at `resolvedPly`, costing `gap` centipawns. */
+  const ended = (id: number, line: number, ply: number, resolvedPly: number, gap = 300): Lesson => ({
+    ...lesson(id, line, ply, "expired"),
+    resolvedPly,
+    bestScore: 30,
+    userScore: 30 - gap,
+  });
+  // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 Bc5 5. c3 d6, the player as White.
+  const MOVES = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "c2c3", "d7d6"];
+  const game = (lessons: Lesson[], modes: SessionState["modes"]): SessionState => ({
+    ...newSession({ userColour: "w" }),
+    moves: MOVES,
+    lessons,
+    modes,
+  });
+  const ids = (moves: Map<number, Lesson | null>) => [...moves].map(([at, l]) => [at, l?.id ?? null]);
+
+  it("gives each move the opponent played at full strength, with the lesson it was pursuing", () => {
+    // 2. Nf3 was pursued until the reply 3... Nf6 revealed it; 4. d3 until the game ended.
+    const first = ended(1, 0, 2, 6);
+    const second = ended(2, 0, 6, 10);
+    const state = game(
+      [first, second],
+      [null, "normal", null, "levelled", null, "levelled", null, "normal", null, "levelled"],
+    );
+    expect(ids(levelledMoves(state, 0))).toEqual([
+      [3, 1],
+      [5, 1],
+      [9, 2],
+    ]);
+    expect(levelledStretch(state, first)).toEqual({ count: 2, first: 2, last: 3 });
+    expect(levelledStretch(state, second)).toEqual({ count: 1, first: 5, last: 5 });
+  });
+
+  it("names the biggest of two pending lessons only when the save shows it was being pursued", () => {
+    const modes: SessionState["modes"] = [null, "normal", null, "normal", null, "levelled", null, "levelled"];
+    const big = ended(1, 0, 2, 8, 500);
+    const small = ended(2, 0, 4, 8, 200);
+    const state = game([big, small], modes);
+    expect(ids(levelledMoves(state, 0))).toEqual([
+      [5, 1],
+      [7, 1],
+    ]);
+    expect(levelledStretch(state, big)).toEqual({ count: 2, first: 3, last: 4 });
+    expect(levelledStretch(state, small)).toBeNull();
+
+    // Bound for the review: it may have been when the reply came, or only later. No telling.
+    const deferred = { ...big, deferred: true };
+    const unsure = game([deferred, small], modes);
+    expect(ids(levelledMoves(unsure, 0))).toEqual([
+      [5, null],
+      [7, null],
+    ]);
+    expect(levelledStretch(unsure, deferred)).toBeNull();
+  });
+
+  // The game ended on line 1, 3. Bb5; line 0 went 3. Bc4, and 3... Nf6 revealed 3. Bc4.
+  // 2. Nf3, on the moves both share, was pursued on both, and ended on line 1.
+  const branched = (shared: Lesson, own: Lesson): SessionState => ({
+    ...newSession({ userColour: "w" }),
+    line: 1,
+    moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"],
+    modes: [null, "normal", null, "levelled", null, "levelled"],
+    branches: [
+      {
+        id: 0,
+        moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3"],
+        scores: [],
+        mateLines: [],
+        modes: [null, "normal", null, "levelled", null, "levelled"],
+      },
+    ],
+    lessons: [shared, own],
+  });
+
+  it("reads a line left behind by its own moves", () => {
+    const own = ended(2, 0, 4, 6, 500);
+    const state = branched(ended(1, 1, 2, 6, 200), own);
+    expect(ids(levelledMoves(state, 1))).toEqual([
+      [3, 1],
+      [5, 1],
+    ]);
+    expect(ids(levelledMoves(state, 0))).toEqual([
+      [3, 1],
+      [5, 2],
+    ]);
+    expect(levelledStretch(state, own)).toEqual({ count: 1, first: 3, last: 3 });
+
+    // Bigger, but how it fared on line 0 after the lines parted isn't saved.
+    const unknown = branched(ended(1, 1, 2, 6, 900), ended(2, 0, 4, 6, 500));
+    expect(ids(levelledMoves(unknown, 0))).toEqual([
+      [3, 1],
+      [5, null],
+    ]);
+  });
+
+  it("finds none where the save didn't record how the opponent chose its moves", () => {
+    const pursued = ended(1, 0, 2, 10);
+    // The records can stop short of the moves: those past the end are unknown.
+    expect(ids(levelledMoves(game([pursued], [null, "normal", null, "levelled"]), 0))).toEqual([[3, 1]]);
+    // Version 8 kept one per opponent's move, which the upgrade drops; earlier versions none.
+    const saved: SavedSessionState = { ...game([pursued], []), version: 8, opponentModes: ["levelled"] };
+    const old = upgradeSession(saved);
+    expect(ids(levelledMoves(old, 0))).toEqual([]);
+    expect(levelledStretch(old, pursued)).toBeNull();
+    // A line the save doesn't have.
+    expect(ids(levelledMoves(old, 7))).toEqual([]);
   });
 });
 
