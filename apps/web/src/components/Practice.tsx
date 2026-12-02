@@ -247,6 +247,9 @@ function Exercise({
   // board to play the second try. Not on touch, where focus would only scroll (UX-19).
   const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
   const boardBox = useRef<HTMLDivElement>(null);
+  // Set by the first Try again and never cleared: once the player is trying again, every later
+  // answer step (another Try again, or a check that failed) wants the board. The next exercise
+  // remounts this component, so it never takes focus on arrival.
   const [focusBoard, setFocusBoard] = useState(false);
   useEffect(() => {
     if (coarse || !focusBoard || step.kind !== "answer") return;
