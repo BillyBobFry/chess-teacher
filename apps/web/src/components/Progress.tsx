@@ -1,6 +1,6 @@
 import type { PrincipleProgress } from "@chess-teacher/contract";
 import { useQuery } from "@tanstack/react-query";
-import { progressQuery } from "../api/queries.ts";
+import { meQuery, progressQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
@@ -8,10 +8,13 @@ import { getLocale } from "../paraglide/runtime.js";
 import { ActionList, ActionListItem } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { Link } from "../ui/Link.tsx";
 
 /** Which principles keep coming up, and how you're doing with them. Each opens its lessons. */
 export function Progress({ onBack }: { onBack: () => void }) {
   const { data, isError: error } = useQuery(progressQuery);
+  // Practice draws on finished games only, so it's offered once one has a lesson.
+  const canPractise = useQuery(meQuery).data?.hasLessons ?? false;
   const locale = getLocale();
   const list = new Intl.ListFormat(locale, { style: "narrow", type: "unit" });
   // Ids from the server that this version of the core doesn't know are left out.
@@ -35,6 +38,15 @@ export function Progress({ onBack }: { onBack: () => void }) {
               <div className="focus-label">{m.progress_focus()}</div>
               <div className="focus-title">{focus.title}</div>
               {focus.text && <p>{focus.text}</p>}
+              {canPractise && (
+                <>
+                  {/* The general session, mixed across principles: one on this alone would give the answer away. */}
+                  <p className="mt-3">{m.progress_practice()}</p>
+                  <Link variant="secondary" className="mt-2" href={hrefOf({ page: "practice" })}>
+                    {m.progress_practice_start()}
+                  </Link>
+                </>
+              )}
             </div>
           )}
           <ActionList label={m.progress_list()} className="mb-6">

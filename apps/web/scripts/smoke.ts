@@ -434,6 +434,8 @@ try {
   await step("account menu shows the AI allowance", async () => {
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByText(/coached games left this month/).waitFor();
+    // With a finished game's lessons, the menu offers practice, under Play.
+    await page.getByRole("menuitem", { name: "Practice" }).waitFor();
     await shot("6-account");
   });
 
@@ -444,6 +446,52 @@ try {
     if (await page.getByRole("menu").count()) throw new Error("account menu still open");
     await shot("6b-progress", true);
   });
+
+  await step(
+    "practice from the progress page: no clue before the answer, one more try, then the answer",
+    async () => {
+      // The session's first position, as the page will be served it: answer it with the move played.
+      const first = await page.evaluate(async () => {
+        const r = await fetch("/api/me/practice/next");
+        if (!r.ok) throw new Error(`GET /api/me/practice/next: ${r.status}`);
+        return ((await r.json()) as { items: { lesson: { userMove: string } }[] }).items[0];
+      });
+      if (!first) throw new Error("nothing to practise after a finished game with lessons");
+      const played = first.lesson.userMove;
+      const play = async (uci: string) => {
+        await page.locator(`#practice-square-${uci.slice(0, 2)}`).click();
+        await page.locator(`#practice-square-${uci.slice(2, 4)}`).click();
+      };
+      await page.getByRole("link", { name: "Start practice" }).click();
+      await page.waitForURL(/\/app\/practice$/);
+      await page.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
+      await page
+        .getByRole("status")
+        .filter({ hasText: /^Find a better move$/ })
+        .waitFor({ timeout: 60_000 });
+      // Unlabelled until answered: nothing says what the position teaches.
+      if (await page.getByText("What this position teaches").count())
+        throw new Error("the principle shows before the answer");
+      await shot("8-practice");
+      await play(played);
+      await page
+        .getByRole("status")
+        .filter({ hasText: /^One more try$/ })
+        .waitFor({ timeout: 60_000 });
+      await page.getByText(/is the move played in the game\.$/).waitFor();
+      await shot("8b-practice-retry");
+      await play(played);
+      await page
+        .getByRole("status")
+        .filter({ hasText: /^The answer$/ })
+        .waitFor({ timeout: 60_000 });
+      await page.getByText("What this position teaches").waitFor();
+      await shot("8c-practice-answer");
+      await page.getByRole("button", { name: /^(Next position|See how it went)$/ }).click();
+      await page.goto(`${BASE}/app/progress`);
+      await page.getByRole("heading", { name: "Your progress" }).waitFor();
+    },
+  );
 
   await step("a principle's lessons, side by side, and into the game", async () => {
     const principle = page.getByRole("grid", { name: "Your lessons by principle" }).getByRole("row").first();

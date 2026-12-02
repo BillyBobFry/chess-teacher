@@ -1035,5 +1035,78 @@
   "ai_failed": "Your coach couldn't write an explanation this time. It doesn't count towards your allowance.",
   "ai_error": "Your coach couldn't write an explanation for this lesson. Failed attempts don't count towards your allowance.",
   "ai_retry": "Ask your coach again",
-  "ai_show_facts": "Show what the analysis found"
+  "ai_show_facts": "Show what the analysis found",
+  "account_section_play": "Play",
+  "account_practice": "Practice",
+  "practice_title": "Practice",
+  "practice_position": [
+    {
+      "declarations": [
+        "input index",
+        "input total",
+        "local indexValue = index: number",
+        "local totalValue = total: number"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Position {indexValue} of {totalValue}"
+      }
+    }
+  ],
+  "practice_prompt": "Find a better move",
+  "practice_context_white": "This position is from one of your games, where the move played was a mistake. You have the white pieces.",
+  "practice_context_black": "This position is from one of your games, where the move played was a mistake. You have the black pieces.",
+  "practice_board": "Practice board",
+  "practice_engine": "Getting the engine ready…",
+  "practice_checking": "Checking your move…",
+  "practice_retry_status": "One more try",
+  "practice_found_status": "Well found!",
+  "practice_answer_status": "The answer",
+  "practice_correct": "{move} is a better move.",
+  "practice_miss_same": "{move} is the move played in the game.",
+  "practice_miss_worse": "{move} is no better than the move played in the game.",
+  "practice_miss_short": "{move} is better than the move played in the game, but there is a clearly stronger move.",
+  "practice_miss_reply": "The engine expects {reply} in reply.",
+  "practice_try_again": "Try once more from the same position.",
+  "practice_missed": "Not this time. Here is the answer.",
+  "practice_principle": "What this position teaches",
+  "practice_arrows_both": "On the board: the move played in the game, and the better move.",
+  "practice_arrows_played": "On the board: the move played in the game.",
+  "practice_next": "Next position",
+  "practice_finish": "See how it went",
+  "practice_summary": [
+    {
+      "declarations": [
+        "input found",
+        "input total",
+        "local totalPlural = total: plural",
+        "local foundValue = found: number",
+        "local totalValue = total: number"
+      ],
+      "selectors": ["totalPlural"],
+      "match": {
+        "totalPlural=one": "You found a better move in {foundValue} of {totalValue} position.",
+        "totalPlural=other": "You found a better move in {foundValue} of {totalValue} positions."
+      }
+    }
+  ],
+  "practice_summary_first": [
+    {
+      "declarations": ["input count", "local countValue = count: number"],
+      "selectors": [],
+      "match": {
+        "": "{countValue} at the first try."
+      }
+    }
+  ],
+  "practice_summary_note": "Positions you found come back later; the others come back soon.",
+  "practice_to_progress": "See your progress",
+  "practice_empty_none": "Nothing to practice yet. Positions come from the mistakes in your finished games, so finish a game first.",
+  "practice_empty_done": "Nothing to practice right now: you've done every position that's due. The next one comes back {when}.",
+  "practice_empty_waiting": "Nothing to practice right now: you've done every position that's due.",
+  "practice_error": "Practice didn't load. Check your connection and try again.",
+  "practice_engine_error": "The engine didn't start, so your move can't be checked. Reload the page to try again.",
+  "practice_save_error": "How this position went wasn't saved, so it may come back sooner than it should. Check your connection and try again.",
+  "progress_practice": "Practice it with positions from your own games, mixed with your other lessons so the principle isn't a clue.",
+  "progress_practice_start": "Start practice"
 }

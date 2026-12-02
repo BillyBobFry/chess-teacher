@@ -49,6 +49,19 @@ export const meQuery = queryOptions({ queryKey: ["me"], queryFn: api.me });
 
 export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });
 
+/**
+ * A practice session's positions. Fetched afresh for each session, and never again while it
+ * runs: a session that changed under the player would lose their place.
+ */
+export const practiceQuery = queryOptions({
+  queryKey: ["practice"],
+  queryFn: api.practice,
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+});
+
 /** One principle and its lessons across the recent games. */
 export const principleQuery = (source: PrincipleSource, id: string) =>
   queryOptions({ queryKey: ["progress", source, id], queryFn: () => api.principle(source, id) });

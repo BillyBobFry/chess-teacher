@@ -13,6 +13,8 @@ export type Route =
   /** A finished game's review; with `lesson`, that lesson starts open. */
   | { page: "pastGame"; id: string; lesson?: number }
   | { page: "progress" }
+  /** A practice session: positions from the player's past mistakes. */
+  | { page: "practice" }
   /** One principle from the progress page, and the lessons behind it. */
   | { page: "principle"; source: PrincipleSource; id: string }
   | { page: "licences" };
@@ -43,6 +45,8 @@ export function hrefOf(route: Route): string {
     }
     case "progress":
       return `${base()}/progress`;
+    case "practice":
+      return `${base()}/practice`;
     case "principle":
       return `${base()}/progress/${PRINCIPLE_SEGMENT[route.source]}/${encodeURIComponent(route.id)}`;
     case "licences":
@@ -59,6 +63,7 @@ export function routeOf(pathname: string): Route | null {
   if (parts.length === 1) {
     if (parts[0] === "games") return { page: "games" };
     if (parts[0] === "progress") return { page: "progress" };
+    if (parts[0] === "practice") return { page: "practice" };
     if (parts[0] === "licences") return { page: "licences" };
   }
   try {

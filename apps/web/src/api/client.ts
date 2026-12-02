@@ -10,6 +10,9 @@ import type {
   GameRecord,
   GameSummary,
   MeResponse,
+  PracticeResponse,
+  PracticeResultBody,
+  PracticeResultResponse,
   PrincipleDetailResponse,
   PrincipleSource,
   ProgressResponse,
@@ -49,6 +52,12 @@ export const api = {
   progress: () => request<ProgressResponse>("/me/progress"),
   principle: (source: PrincipleSource, id: string) =>
     request<PrincipleDetailResponse>(`/me/progress/${source}/${encodeURIComponent(id)}`),
+  practice: () => request<PracticeResponse>("/me/practice/next"),
+  practiceResult: (id: string, body: PracticeResultBody) =>
+    request<PracticeResultResponse>(`/me/practice/${encodeURIComponent(id)}/result`, {
+      method: "POST",
+      json: body,
+    }),
   activeGames: () => request<GameSummary[]>("/games?status=active"),
   finishedGames: () => request<GameSummary[]>("/games?status=finished"),
   game: (id: string) => request<GameRecord>(`/games/${id}`),

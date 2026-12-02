@@ -14,6 +14,7 @@ import { Licences } from "./components/Licences.tsx";
 import { MoveList } from "./components/MoveList.tsx";
 import { NewGame } from "./components/NewGame.tsx";
 import { PastGame } from "./components/PastGame.tsx";
+import { Practice } from "./components/Practice.tsx";
 import { Principle } from "./components/Principle.tsx";
 import { Progress } from "./components/Progress.tsx";
 import { Reveal } from "./components/Reveal.tsx";
@@ -107,6 +108,7 @@ const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
   games: m.games_title,
   pastGame: m.review_title,
   progress: m.progress_title,
+  practice: m.practice_title,
   principle: m.progress_title,
   licences: m.licences_title,
 };
@@ -300,6 +302,16 @@ function GameApp({
           {userName.slice(0, 1).toUpperCase() || "?"}
         </Button>
         <Menu label={m.account_menu()}>
+          {/* Hidden, not disabled, until there is something to practise (UX-54). */}
+          {g.me?.hasLessons && (
+            <MenuSection
+              header={
+                <span className="block text-sm font-semibold text-fg-muted">{m.account_section_play()}</span>
+              }
+            >
+              <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>
+            </MenuSection>
+          )}
           <MenuSection
             header={
               <>
@@ -345,6 +357,20 @@ function GameApp({
           <Progress onBack={() => goBack(PLAY)} />
         </main>
       </Shell>
+    );
+  }
+
+  if (route.page === "practice") {
+    return (
+      <Practice
+        frame={(layout, view) => (
+          <Shell nav={nav} layout={layout}>
+            {view}
+          </Shell>
+        )}
+        onNewGame={requestNewGame}
+        onProgress={() => navigate({ page: "progress" })}
+      />
     );
   }
 
