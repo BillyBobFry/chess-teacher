@@ -71,7 +71,7 @@ describe("takeBack", () => {
           if (!after) continue;
           const back = defined(takeBack(after), "a takeback");
           expect(back.moves).toEqual(p.before.moves);
-          expect(back.opponentModes).toEqual(p.before.opponentModes);
+          expect(back.modes).toEqual(p.before.modes);
           expect(back.scores).toEqual(p.before.scores);
           expect(back.mateLines).toEqual(p.before.mateLines);
           expect(isUserTurn(back)).toBe(true);
@@ -138,6 +138,7 @@ describe("takeBack", () => {
             moves: after.moves,
             scores: after.scores,
             mateLines: after.mateLines,
+            modes: after.modes,
           });
           expect(back.line).not.toBe(after.line);
           // The review still shows what really happened after each of those mistakes.

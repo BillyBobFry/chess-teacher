@@ -253,6 +253,25 @@ describe("games", () => {
     expect((await post(older)).status).toBe(201);
   });
 
+  it("rejects malformed opponent's modes, and accepts a version 8 save that has none", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("mo@example.com");
+    const post = (state: object) =>
+      call("/api/games", { method: "POST", cookie, json: newGameBody(state as SessionState) });
+    const base = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"] };
+    expect((await post({ ...base, modes: [null, "levelled"] })).status).toBe(201);
+    const tooMany = Array.from({ length: 1201 }, () => null);
+    for (const modes of [["fast"], "levelled", [null, 1], tooMany]) {
+      expect((await post({ ...base, modes })).status).toBe(400);
+    }
+    const branches = [{ id: 0, moves: ["d2d4"], modes: ["sometimes"] }];
+    expect((await post({ ...base, line: 1, branches })).status).toBe(400);
+    const v8: Partial<SessionState> = { ...base, version: 8 };
+    delete v8.modes;
+    const left = [{ id: 0, moves: ["d2d4"] }];
+    expect((await post({ ...v8, opponentModes: ["normal"], line: 1, branches: left })).status).toBe(201);
+  });
+
   it("checks the moves of every line left behind, and that each lesson is on a line", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("fay@example.com");
@@ -660,7 +679,15 @@ describe("a principle's lessons", () => {
       moves: recorded.moves.slice(0, later.ply - plyOf(recorded.startFen)),
       lessons: recorded.lessons.map((l) => ({ ...l, line: 0 })),
       line: 1,
-      branches: [{ id: 0, moves: recorded.moves, scores: recorded.scores, mateLines: recorded.mateLines }],
+      branches: [
+        {
+          id: 0,
+          moves: recorded.moves,
+          scores: recorded.scores,
+          mateLines: recorded.mateLines,
+          modes: recorded.modes,
+        },
+      ],
     };
     await call("/api/games", { method: "POST", cookie, json: newGameBody(branched) });
 

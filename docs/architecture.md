@@ -125,10 +125,15 @@ interface SessionState {
   userColour: "w" | "b";
   config: TeachingConfig;
   lessons: Lesson[]; // pending ones included, with their trigger conditions
-  opponentModes: ("normal" | "levelled")[];
   line: number; // the id of the line being played; each lesson records its line
   scores: (number | null)[]; // the engine's evaluation after each move, from the player's side
-  branches: { id: number; moves: string[]; scores: (number | null)[] }[]; // lines left behind by going back past a revealed lesson
+  modes: ("normal" | "levelled" | null)[]; // how the opponent chose each move; null for the player's
+  branches: {
+    id: number;
+    moves: string[];
+    scores: (number | null)[];
+    modes: ("normal" | "levelled" | null)[];
+  }[]; // lines left behind by going back past a revealed lesson
 }
 
 function step(

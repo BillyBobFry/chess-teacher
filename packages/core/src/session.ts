@@ -47,8 +47,10 @@ import type { MoveRef, Trigger } from "./text.ts";
  * 7: the engine's line for each evaluation that is a forced mate (`mateLines`).
  * 8: lessons from pack rules (`source: "rule"`), and how many lessons a rule may give a game
  *    (`TeachingConfig.lessonsPerRule`).
+ * 9: how the opponent chose each move, indexed like the moves (`modes`), on every line. It was
+ *    one entry per opponent's move (`opponentModes`), on the line being played only.
  */
-export const SESSION_STATE_VERSION = 8;
+export const SESSION_STATE_VERSION = 9;
 
 /**
  * A line of play the game left behind: the player went back to before a lesson they had been
@@ -63,6 +65,8 @@ export interface Branch {
   scores: (number | null)[];
   /** The engine's mating lines, as `SessionState.mateLines`; empty before version 7. */
   mateLines: (string[] | null)[];
+  /** How the opponent chose its moves, as `SessionState.modes`; empty before version 9. */
+  modes: (OpponentMode | null)[];
 }
 
 export interface SessionState {
@@ -73,7 +77,12 @@ export interface SessionState {
   userColour: Colour;
   config: TeachingConfig;
   lessons: Lesson[];
-  opponentModes: OpponentMode[];
+  /**
+   * How the opponent chose each of its moves. Indexed like `moves`; null for the player's moves,
+   * and for the opponent's moves in a game saved before version 9, which didn't keep them by
+   * move. It can be shorter than `moves`: the moves past its end are null too.
+   */
+  modes: (OpponentMode | null)[];
   /** Analysis of the current position, if already done (saves re-analysing on resume). */
   analysis: { fen: string; candidates: Candidate[] } | null;
   /** Strategic lessons not taught because the classical evaluation disagreed. */
@@ -124,7 +133,7 @@ export function newSession(opts: {
     userColour: opts.userColour,
     config: { ...DEFAULT_CONFIG, ...opts.config },
     lessons: [],
-    opponentModes: [],
+    modes: [],
     analysis: null,
     scores: [],
     mateLines: [],
@@ -166,8 +175,8 @@ function recordScore(s: SessionState, score: number, pv: string[]): void {
 }
 
 /**
- * Moves taken back or rewound take their evaluations, and how the opponent chose its replies
- * among them, with them. Call it after updating the lessons' statuses. If a revealed lesson's
+ * Moves taken back or rewound take their records (evaluations, mating lines, how the opponent
+ * chose them) with them. Call it after updating the lessons' statuses. If a revealed lesson's
  * real moves are among those going, the line is kept as a branch first, so the review can still
  * show what happened, and play goes on as a new line: only the player's going back past a
  * lesson they were shown makes one.
@@ -187,10 +196,6 @@ function backTo(s: SessionState, moves: number): void {
       }
     }
   }
-  // Every opponent's reply among the moves going was logged in opponentModes.
-  const theirFirst = turnOf(s.startFen) === s.userColour ? 1 : 0;
-  const replies = s.moves.slice(moves).filter((_, i) => (moves + i) % 2 === theirFirst).length;
-  s.opponentModes = s.opponentModes.slice(0, Math.max(0, s.opponentModes.length - replies));
   Object.assign(s, firstMoves(s, moves));
   s.analysis = null;
 }
@@ -204,12 +209,13 @@ function firstMoves(line: LineRecords, moves: number): LineRecords {
     moves: line.moves.slice(0, moves),
     scores: line.scores.slice(0, moves),
     mateLines: line.mateLines.slice(0, moves),
+    modes: line.modes.slice(0, moves),
   };
 }
 
 /** The line being played, as a branch holds it. */
 function currentLine(s: SessionState): Branch {
-  return { id: s.line, moves: s.moves, scores: s.scores, mateLines: s.mateLines };
+  return { id: s.line, moves: s.moves, scores: s.scores, mateLines: s.mateLines, modes: s.modes };
 }
 
 /**
@@ -489,7 +495,8 @@ export async function opponentMove(
   const fenBeforeReply = game.fen;
   game.push(move);
   s.moves.push(move);
-  s.opponentModes.push(mode);
+  while (s.modes.length < s.moves.length - 1) s.modes.push(null);
+  s.modes[s.moves.length - 1] = mode;
   // A game over needs no engine to score; otherwise the user's next turn analyses it.
   if (game.isGameOver()) recordScore(s, scoreAfter(game, [], s.userColour), []);
   s.analysis = null;

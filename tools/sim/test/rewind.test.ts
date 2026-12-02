@@ -58,6 +58,7 @@ describe("rewind", () => {
         moves: state.moves,
         scores: state.scores,
         mateLines: state.mateLines,
+        modes: state.modes,
       },
     ]);
     expect(rewound.line).not.toBe(state.line);

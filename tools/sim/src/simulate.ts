@@ -117,7 +117,8 @@ async function playGame(
     levelUp,
     plies: state.moves.length,
     levelledShare:
-      state.opponentModes.filter((m) => m === "levelled").length / Math.max(1, state.opponentModes.length),
+      state.modes.filter((m) => m === "levelled").length /
+      Math.max(1, state.modes.filter((m) => m !== null).length),
     msPerUserMove: userTime / Math.max(1, userMoves),
     lessons: state.lessons.map((l) => ({
       game: n,
