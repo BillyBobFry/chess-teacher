@@ -10,6 +10,7 @@ import {
   lessonFromDossier,
   newSession,
   opponentMove,
+  rewind,
   showsBetterLine,
   startUserTurn,
   takeBack,
@@ -343,6 +344,32 @@ describe("the teaching opponent, after a rule's lesson", () => {
     const e = { ...quiet("b8c6", LINES), rules: judge(() => [fired("p/early_queen")]) };
     const made = await userMove(opening({ easy: true }), "d1h5", e);
     expect(made.events).toEqual([{ kind: "created", lessonId: 1 }]);
+  });
+});
+
+describe("going back to a rule's lesson", () => {
+  it("keeps how the opponent chose only the replies still played", async () => {
+    // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. d3 a6: a rule fires on 2. Qh5 and on 3. Bc4. The engine
+    // expected 2... Nc6, so the opponent levels up to play it; it expected nothing after 3. Bc4.
+    const replies = ["e7e5", "g8f6", "a7a6"];
+    const e: Engines = {
+      ...quiet("", LINES),
+      opponent: {
+        analyse: () => Promise.reject(new Error()),
+        play: () => Promise.resolve(replies.shift() ?? ""),
+      },
+      rules: judge((q) => (["d1h5", "f1c4"].includes(q.moves.at(-1) ?? "") ? [fired("p/r")] : [])),
+    };
+    let s = newSession({ userColour: "w" });
+    for (const move of ["e2e4", "d1h5", "f1c4", "d2d3"]) {
+      s = (await userMove(s, move, e)).state;
+      s = (await opponentMove(s, e)).state;
+    }
+    expect(s.opponentModes).toEqual(["normal", "levelled", "normal", "normal"]);
+
+    const r = rewind(s, 2);
+    expect(r.moves).toEqual(["e2e4", "e7e5", "d1h5", "b8c6"]);
+    expect(r.opponentModes).toEqual(["normal", "levelled"]);
   });
 });
 

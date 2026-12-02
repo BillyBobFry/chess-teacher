@@ -166,10 +166,11 @@ function recordScore(s: SessionState, score: number, pv: string[]): void {
 }
 
 /**
- * Moves taken back or rewound take their evaluations with them. Call it after updating the
- * lessons' statuses. If a revealed lesson's real moves are among those going, the line is kept
- * as a branch first, so the review can still show what happened, and play goes on as a new
- * line: only the player's going back past a lesson they were shown makes one.
+ * Moves taken back or rewound take their evaluations, and how the opponent chose its replies
+ * among them, with them. Call it after updating the lessons' statuses. If a revealed lesson's
+ * real moves are among those going, the line is kept as a branch first, so the review can still
+ * show what happened, and play goes on as a new line: only the player's going back past a
+ * lesson they were shown makes one.
  */
 function backTo(s: SessionState, moves: number): void {
   const start = plyOf(s.startFen);
@@ -186,6 +187,10 @@ function backTo(s: SessionState, moves: number): void {
       }
     }
   }
+  // Every opponent's reply among the moves going was logged in opponentModes.
+  const theirFirst = turnOf(s.startFen) === s.userColour ? 1 : 0;
+  const replies = s.moves.slice(moves).filter((_, i) => (moves + i) % 2 === theirFirst).length;
+  s.opponentModes = s.opponentModes.slice(0, Math.max(0, s.opponentModes.length - replies));
   Object.assign(s, firstMoves(s, moves));
   s.analysis = null;
 }
@@ -632,9 +637,6 @@ export function takeBack(state: SessionState): SessionState | null {
   if (index < 0) return null;
   const s = clone(state);
   const ply = plyOf(s.startFen) + index;
-  // Every move taken back after the user's own was an opponent's reply, logged in opponentModes.
-  const replies = s.moves.length - index - 1;
-  s.opponentModes = s.opponentModes.slice(0, Math.max(0, s.opponentModes.length - replies));
   for (const l of s.lessons) {
     if (l.line !== s.line || l.status === "triggered" || l.status === "rewound") continue;
     if (l.ply >= ply) {
