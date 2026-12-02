@@ -58,19 +58,15 @@ describe("LessonRow", () => {
 });
 
 describe("FullStrengthNote", () => {
-  const note = (lesson: Lesson | null, onShowLesson: (() => void) | null) =>
-    renderToStaticMarkup(createElement(FullStrengthNote, { lesson, onShowLesson }));
+  const note = (lesson: Lesson | null) => renderToStaticMarkup(createElement(FullStrengthNote, { lesson }));
 
-  it("names the mistake the opponent's move was punishing, with a way to its lesson", () => {
-    const html = note(mistake(), () => {});
-    expect(text(html)).toBe("Your opponent played this at full strength, to punish 2. Ng5. Show lesson");
-    expect(html).toMatch(/<button[^>]*>Show lesson<\/button>/);
+  it("names the mistake the opponent's move was punishing, and leaves its lesson to the note beside it", () => {
+    const html = note(mistake());
+    expect(text(html)).toBe("Played at full strength, to punish 2. Ng5.");
+    expect(html).not.toContain("<button");
   });
 
-  it("says less when the save can't tell which mistake it was, and offers no lesson", () => {
-    expect(text(note(null, null))).toBe(
-      "Your opponent played this at full strength, to punish an earlier mistake.",
-    );
-    expect(text(note(mistake(), null))).not.toContain("Show lesson");
+  it("says less when the save can't tell which mistake it was", () => {
+    expect(text(note(null))).toBe("Played at full strength, to punish an earlier mistake.");
   });
 });

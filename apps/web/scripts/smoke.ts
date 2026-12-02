@@ -420,6 +420,8 @@ try {
       await shot("5b-replay", true);
       // With the lesson closed, the note under the board opens it again.
       await row.click();
+      // The opponent's move just before it was played at full strength, to punish an earlier one.
+      await boardSide.getByText(/^Played at full strength, to punish /).waitFor();
       await boardSide.getByRole("button", { name: "Show lesson" }).click();
       await page
         .locator(".review")
