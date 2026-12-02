@@ -27,3 +27,17 @@ export function afterAttempt(misses: Attempt[], attempt: Attempt): PracticeStep 
   if (attempts.length < TRIES) return { kind: "answer", misses: attempts };
   return { kind: "reveal", attempts, result: "missed" };
 }
+
+/** How a miss is put to the player: one of the core's reasons, or the same idea as before. */
+export type MissWording = "same_move" | "worse" | "short" | "rule_text" | "same_idea";
+
+/**
+ * How to put a miss. A rule's own words about the move name the principle, so they wait for the
+ * answer; until then the miss only says it breaks the same idea as the move played.
+ */
+export function missWording(attempt: Attempt, revealed: boolean): MissWording | null {
+  if (attempt.verdict.pass) return null;
+  if (attempt.verdict.why !== "rule") return attempt.verdict.why;
+  if (!attempt.fired) return "worse";
+  return revealed ? "rule_text" : "same_idea";
+}

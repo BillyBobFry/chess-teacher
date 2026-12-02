@@ -1067,6 +1067,7 @@
   "practice_miss_worse": "{move} is no better than the move played in the game.",
   "practice_miss_short": "{move} is better than the move played in the game, but there is a clearly stronger move.",
   "practice_miss_reply": "The engine expects {reply} in reply.",
+  "practice_miss_same_idea": "{move} still breaks the same idea as the move played in the game.",
   "practice_try_again": "Try once more from the same position.",
   "practice_missed": "Not this time. Here is the answer.",
   "practice_principle": "What this position teaches",

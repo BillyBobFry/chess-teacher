@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api/client.ts";
 import { practiceQuery } from "../api/queries.ts";
 import { getAnalysis } from "../engine/engines.ts";
-import { afterAttempt, type Attempt, type PracticeStep } from "../lib/practice.ts";
+import { afterAttempt, missWording, type Attempt, type PracticeStep } from "../lib/practice.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
@@ -292,7 +292,7 @@ function Exercise({
           )}
           {lastMiss && (
             <div className="max-w-[65ch]">
-              <MissText lesson={lesson} attempt={lastMiss} />
+              <MissText lesson={lesson} attempt={lastMiss} revealed={false} />
               <p className="mb-0">{m.practice_try_again()}</p>
             </div>
           )}
@@ -320,19 +320,25 @@ const moveRef = (fen: string, move: string) => ({
   san: sanOf(fen, move),
 });
 
-/** Why an answer isn't a better move: what the engine or the rule made of it. */
-function MissText({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
+/**
+ * Why an answer isn't a better move: what the engine or the rule made of it. `revealed` once the
+ * answer shows what the position teaches, as a rule's own words would before it.
+ */
+function MissText({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attempt; revealed: boolean }) {
   const locale = getLocale();
-  if (attempt.verdict.pass) return null;
+  const wording = missWording(attempt, revealed);
+  if (!wording) return null;
   const move = moveText(moveRef(lesson.fenBefore, attempt.move), locale);
   const after = new Game(lesson.fenBefore, [attempt.move]).fen;
   const reply = attempt.reply ? moveText(moveRef(after, attempt.reply), locale) : null;
-  switch (attempt.verdict.why) {
+  switch (wording) {
     case "same_move":
       return <p className="m-0">{m.practice_miss_same({ move })}</p>;
-    case "rule":
+    case "same_idea":
+      return <p className="m-0">{m.practice_miss_same_idea({ move })}</p>;
+    case "rule_text":
       // The rule's own text about this move, from its pack: plain text only.
-      return attempt.fired && lesson.source === "rule" ? (
+      return lesson.source === "rule" ? (
         <p className="m-0">{ruleText(firedLesson(lesson, attempt), locale)}</p>
       ) : (
         <p className="m-0">{m.practice_miss_worse({ move })}</p>
@@ -342,9 +348,7 @@ function MissText({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
       return (
         <>
           <p className="m-0">
-            {attempt.verdict.why === "worse"
-              ? m.practice_miss_worse({ move })
-              : m.practice_miss_short({ move })}
+            {wording === "worse" ? m.practice_miss_worse({ move }) : m.practice_miss_short({ move })}
           </p>
           {reply && <p className="mb-0">{m.practice_miss_reply({ reply })}</p>}
         </>
@@ -382,7 +386,7 @@ function Answer({
     <>
       {step.result === "missed" ? (
         <div className="max-w-[65ch]">
-          {final && <MissText lesson={lesson} attempt={final} />}
+          {final && <MissText lesson={lesson} attempt={final} revealed />}
           <p className="mb-0">{m.practice_missed()}</p>
         </div>
       ) : (

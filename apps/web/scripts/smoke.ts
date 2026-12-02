@@ -469,9 +469,16 @@ try {
         .getByRole("status")
         .filter({ hasText: /^Find a better move$/ })
         .waitFor({ timeout: 60_000 });
-      // Unlabelled until answered: nothing says what the position teaches.
-      if (await page.getByText("What this position teaches").count())
-        throw new Error("the principle shows before the answer");
+      // Unlabelled until answered: nothing says what the position teaches, or which move was played.
+      const arrows = page.locator('[data-board-id="practice"] marker[id*="-arrowhead-"]');
+      const beforeAnswer: string[] = [];
+      const unlabelled = async () => {
+        if (await page.getByText("What this position teaches").count())
+          throw new Error("the principle shows before the answer");
+        if (await arrows.count()) throw new Error("the move played shows on the board before the answer");
+        beforeAnswer.push(await page.locator("body").innerText());
+      };
+      await unlabelled();
       await shot("8-practice");
       await play(played);
       await page
@@ -479,6 +486,7 @@ try {
         .filter({ hasText: /^One more try$/ })
         .waitFor({ timeout: 60_000 });
       await page.getByText(/is the move played in the game\.$/).waitFor();
+      await unlabelled();
       await shot("8b-practice-retry");
       await play(played);
       await page
@@ -486,6 +494,12 @@ try {
         .filter({ hasText: /^The answer$/ })
         .waitFor({ timeout: 60_000 });
       await page.getByText("What this position teaches").waitFor();
+      // The selector finds the arrows when there are some, so their absence before means something.
+      await arrows.first().waitFor({ state: "attached" });
+      const title = (await page.getByRole("heading", { level: 2 }).first().textContent())?.trim() ?? "";
+      if (!title) throw new Error("the answer has no lesson title");
+      if (beforeAnswer.some((text) => text.includes(title)))
+        throw new Error(`the lesson's title, "${title}", shows before the answer`);
       await shot("8c-practice-answer");
       await page.getByRole("button", { name: /^(Next position|See how it went)$/ }).click();
       await page.goto(`${BASE}/app/progress`);

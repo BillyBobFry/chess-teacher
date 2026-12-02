@@ -1,5 +1,6 @@
+import type { FiredRule } from "@chess-teacher/core";
 import { describe, expect, it } from "vitest";
-import { afterAttempt, type Attempt } from "../src/lib/practice.ts";
+import { afterAttempt, missWording, type Attempt } from "../src/lib/practice.ts";
 
 const found = (move: string): Attempt => ({ move, verdict: { pass: true }, reply: null, fired: null });
 const missed = (move: string): Attempt => ({
@@ -35,5 +36,36 @@ describe("a practice position", () => {
       attempts: [missed("a2a3"), missed("h2h3")],
       result: "missed",
     });
+  });
+});
+
+describe("a miss", () => {
+  const fired: FiredRule = {
+    rule: "chess-teacher/opening/early_queen",
+    packVersion: 1,
+    squares: [],
+    facts: {},
+    text: { "en-GB": { title: "Develop before the queen", text: "The queen came out early." } },
+    engine: "ignored",
+    maxPerGame: null,
+  };
+  const brokeTheRule = (move: string): Attempt => ({
+    move,
+    verdict: { pass: false, why: "rule" },
+    reply: null,
+    fired,
+  });
+
+  it("doesn't quote the rule it broke before the answer, as its words name the principle", () => {
+    expect(missWording(brokeTheRule("e1e2"), false)).toBe("same_idea");
+  });
+
+  it("quotes the rule it broke once the answer is shown", () => {
+    expect(missWording(brokeTheRule("e1e2"), true)).toBe("rule_text");
+  });
+
+  it("says how it compares with the move played, whether or not the answer is shown", () => {
+    expect(missWording(missed("a2a3"), false)).toBe("worse");
+    expect(missWording(missed("a2a3"), true)).toBe("worse");
   });
 });
