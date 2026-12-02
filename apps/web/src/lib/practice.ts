@@ -69,7 +69,9 @@ export function practiceRatings(
   const { move, original } = attempt.scores;
   if (!revealed) return attempt.move === played ? null : { move, original: null, compared: null };
   // Two ratings that read the same are the same to the player, whatever the centipawns say.
-  const compared =
+  const read: Compared =
     balanceText(move) === balanceText(original) ? "same" : move > original ? "better" : "worse";
+  // A found move is never worse: a rule's lesson passes a little below the move played.
+  const compared = attempt.verdict.pass && read === "worse" ? "same" : read;
   return { move, original, compared };
 }

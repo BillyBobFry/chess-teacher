@@ -605,7 +605,7 @@ try {
       await page.getByText(/^You chose the best move, .+\.$/).waitFor();
       await page.getByText(/^In the game, /).waitFor();
       await page.getByText(/^Your move, /).waitFor();
-      await page.getByText(/^(Improved on the game|The same as the game|Worse than the game)$/).waitFor();
+      await page.getByText(/^(Improved on the game|About as good as the game|Worse than the game)$/).waitFor();
       await page.getByText("What this position teaches").waitFor();
       // The selector finds the arrows when there are some, so their absence before means something.
       await arrows.first().waitFor({ state: "attached" });
