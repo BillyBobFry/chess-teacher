@@ -1108,6 +1108,6 @@
   "practice_error": "Practice didn't load. Check your connection and try again.",
   "practice_engine_error": "The engine didn't start, so your move can't be checked. Reload the page to try again.",
   "practice_save_error": "How this position went wasn't saved, so it may come back sooner than it should. Check your connection and try again.",
-  "progress_practice": "Practice it with positions from your own games, mixed with your other lessons so the principle isn't a clue.",
+  "progress_practice": "Practice positions from your own games, mixed across your lessons.",
   "progress_practice_start": "Start practice"
 }
