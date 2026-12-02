@@ -135,27 +135,6 @@ const playOn = async (page: Page, uci: string) => {
   await page.locator(`#practice-square-${uci.slice(2, 4)}`).click();
 };
 
-const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
-/**
- * A move surely worse than `avoid`: the most valuable piece moved where a cheaper one takes it.
- * The first other legal move if there's none.
- */
-function blunder(fen: string, avoid: string[]): string {
-  const moves = new Game(fen).chess.moves({ verbose: true }).filter((mv) => !avoid.includes(mv.lan));
-  const given = moves
-    .map((mv) => {
-      const takers = new Game(mv.after).chess
-        .moves({ verbose: true })
-        .filter((reply) => reply.to === mv.to && (VALUE[reply.piece] ?? 0) < (VALUE[mv.piece] ?? 0));
-      return { mv, lost: takers.length ? (VALUE[mv.piece] ?? 0) : 0 };
-    })
-    .sort((a, b) => b.lost - a.lost);
-  const move = given[0]?.mv;
-  if (!move) throw new Error("no other legal move to miss with");
-  return move.lan;
-}
-
 /** Fails if `el` overlaps the board or sits under the drawer. */
 async function noOverlap(page: Page, el: ReturnType<Page["locator"]>) {
   const box = await el.boundingBox();
@@ -551,21 +530,20 @@ try {
       await unlabelled();
       await shot("8-practice");
 
-      // A move that gives a piece away: a miss, rated on its own, and kept on the board.
-      const miss = blunder(fenBefore, [played, bestMove]);
-      const missText = uciText(fenBefore, miss);
-      await playOn(page, miss);
+      // The move played again: always a miss, kept on the board, and not rated before the answer.
+      await playOn(page, played);
       await page
         .getByRole("status")
         .filter({ hasText: /^Not quite$/ })
         .waitFor({ timeout: 60_000 });
+      await page.getByText("Your move is the move played in the game.").waitFor();
       const tryAgain = page.getByRole("button", { name: "Try again" });
       if (!(await tryAgain.evaluate((el) => el === document.activeElement)))
         throw new Error("focus didn't move to Try again");
       if ((await page.locator('[data-board-id="practice"] .sq-last').count()) !== 2)
         throw new Error("the miss isn't shown on the board");
-      await page.getByText("The engine's balance of power").waitFor();
-      await page.getByText(/^Your move, /).waitFor();
+      if (await page.getByText("The engine's balance of power").count())
+        throw new Error("the move played is rated before the answer");
       await unlabelled();
       await noOverlap(page, tryAgain);
       await shot("8b-practice-retry");
@@ -574,15 +552,6 @@ try {
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
       await shot("8b-practice-retry-dark");
       await page.emulateMedia({ colorScheme: null });
-      // The miss, named in the text, previews its board like a lesson's moves.
-      await page
-        .getByRole("button", { name: new RegExp(`^${escape(missText)}`) })
-        .first()
-        .click();
-      await page.getByRole("dialog", { name: missText }).waitFor();
-      await shot("8b2-practice-move-preview");
-      await page.keyboard.press("Escape");
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
 
       // Try again by keyboard: the board resets, and focus goes back to it for the second try.
       await tryAgain.focus();
@@ -605,7 +574,8 @@ try {
       await page.getByText(/^You chose the best move, .+\.$/).waitFor();
       await page.getByText(/^In the game, /).waitFor();
       await page.getByText(/^Your move, /).waitFor();
-      await page.getByText(/^(Improved on the game|About as good as the game|Worse than the game)$/).waitFor();
+      // The best move is never rated worse than the move played.
+      await page.getByText(/^(Improved on the game|About as good as the game)$/).waitFor();
       await page.getByText("What this position teaches").waitFor();
       // The selector finds the arrows when there are some, so their absence before means something.
       await arrows.first().waitFor({ state: "attached" });
@@ -619,6 +589,16 @@ try {
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
       await shot("8c-practice-answer-dark", true);
       await page.emulateMedia({ colorScheme: null });
+      // The found move, named in the text, previews its board like a lesson's moves.
+      const bestText = uciText(fenBefore, bestMove);
+      await page
+        .getByRole("button", { name: new RegExp(`^${escape(bestText)}`) })
+        .first()
+        .click();
+      await page.getByRole("dialog", { name: bestText }).waitFor();
+      await shot("8b2-practice-move-preview");
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
       await page.getByRole("button", { name: /^(Next position|See how it went)$/ }).click();
       await page.goto(`${BASE}/app/progress`);
       await page.getByRole("heading", { name: "Your progress" }).waitFor();
