@@ -193,6 +193,15 @@ function Exercise({
 
   const canMove = step.kind === "answer" && analysis.status === "ready";
 
+  // A check can outlive the position, when the player leaves practice while the engine thinks.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
   const onMove = (move: string): boolean => {
     if (step.kind !== "answer" || analysis.status !== "ready") return false;
     const misses = step.misses;
@@ -200,6 +209,7 @@ function Exercise({
     setStep({ kind: "checking", move, misses });
     evaluatePractice(lesson, item.history, move, analysis).then(
       (e) => {
+        if (!live.current) return;
         const next = afterAttempt(misses, {
           move,
           verdict: gradePractice(lesson, move, e),
@@ -215,6 +225,7 @@ function Exercise({
       },
       (err: unknown) => {
         console.error("Checking a practice move failed", err);
+        if (!live.current) return;
         setCheckFailed(true);
         setStep({ kind: "answer", misses });
       },
@@ -234,7 +245,7 @@ function Exercise({
 
   // Focus follows the step for the keyboard: from the board to Try again, and back to the
   // board to play the second try. Not on touch, where focus would only scroll (UX-19).
-  const coarse = matchMedia("(pointer: coarse)").matches;
+  const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
   const boardBox = useRef<HTMLDivElement>(null);
   const [focusBoard, setFocusBoard] = useState(false);
   useEffect(() => {
