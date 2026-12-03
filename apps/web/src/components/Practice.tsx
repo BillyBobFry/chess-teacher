@@ -7,9 +7,8 @@ import {
   type Lesson,
   type PracticeResult,
   type RuleJudge,
-  type RuleLesson,
 } from "@chess-teacher/core";
-import { lessonTitle, ruleText } from "@chess-teacher/lesson-text";
+import { lessonTitle } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Move } from "chess.js";
@@ -17,15 +16,18 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { api } from "../api/client.ts";
 import { practiceQuery } from "../api/queries.ts";
 import { getAnalysis } from "../engine/engines.ts";
-import { balanceText } from "../lib/balance.ts";
 import { lineMoves, moveTitle } from "../lib/moves.ts";
 import {
   afterAttempt,
+  attemptOf,
+  betterMoveOf,
+  missRating,
   missWording,
-  passWording,
-  practiceRatings,
+  practiceComparison,
+  practiceHeadline,
+  revealedBetter,
   type Attempt,
-  type Compared,
+  type ComparisonRow,
   type PracticeStep,
 } from "../lib/practice.ts";
 import { m } from "../paraglide/messages.js";
@@ -35,7 +37,7 @@ import { Button } from "../ui/Button.tsx";
 import { ARROW, Board, orientationOf, type BoardArrow, type Orientation } from "./Board.tsx";
 import { Explanation } from "./Explanation.tsx";
 import { GameLayout } from "./GameLayout.tsx";
-import { moveMarkup } from "./MoveButton.tsx";
+import { MoveButton, moveMarkup } from "./MoveButton.tsx";
 
 type Analysis =
   | { status: "starting" }
@@ -210,13 +212,7 @@ function Exercise({
     evaluatePractice(lesson, item.history, move, analysis).then(
       (e) => {
         if (!live.current) return;
-        const next = afterAttempt(misses, {
-          move,
-          verdict: gradePractice(lesson, move, e),
-          reply: e.reply,
-          fired: e.fired,
-          scores: { move: e.move, original: e.original },
-        });
+        const next = afterAttempt(misses, attemptOf(move, gradePractice(lesson, move, e), e));
         setStep(next);
         if (next.kind === "reveal") {
           onAnswered(next.result);
@@ -257,26 +253,24 @@ function Exercise({
   }, [coarse, focusBoard, step]);
 
   // At the answer, the move played and the better move, as arrows the caption explains (UX-101).
+  // The board, the caption and the words all present the same better move.
+  const better =
+    step.kind === "reveal" ? revealedBetter(lesson.fenBefore, step.attempts, betterMoveOf(lesson)) : null;
   const arrows: BoardArrow[] = [];
   if (step.kind === "reveal") {
     arrows.push({ from: lesson.userMove.slice(0, 2), to: lesson.userMove.slice(2, 4), color: ARROW.yours });
-    if (lesson.bestMove !== lesson.userMove)
-      arrows.push({
-        from: lesson.bestMove.slice(0, 2),
-        to: lesson.bestMove.slice(2, 4),
-        color: ARROW.better,
-      });
+    if (better !== null)
+      arrows.push({ from: better.slice(0, 2), to: better.slice(2, 4), color: ARROW.better });
   }
 
+  // Plain text only: a live region announces its content, and a control in it would be read out.
   const status =
     analysis.status === "starting"
       ? m.practice_engine()
       : step.kind === "checking"
         ? m.practice_checking()
         : step.kind === "reveal"
-          ? step.result === "missed"
-            ? m.practice_answer_status()
-            : m.practice_found_status()
+          ? practiceHeadline(lesson.fenBefore, step, better)
           : step.kind === "retry"
             ? m.practice_not_quite_status()
             : step.misses.length > 0
@@ -347,16 +341,16 @@ function Exercise({
             </p>
           )}
           {lastMiss && (
-            <div className="max-w-[65ch]">
-              <MissText lesson={lesson} attempt={lastMiss} revealed={false} />
-              {step.kind === "answer" && <p className="mb-0">{m.practice_try_again()}</p>}
-              <Ratings lesson={lesson} attempt={lastMiss} revealed={false} />
+            <div className="flex max-w-[65ch] flex-col gap-3">
+              <MissText lesson={lesson} attempt={lastMiss} />
+              <MissRating lesson={lesson} attempt={lastMiss} />
             </div>
           )}
           {step.kind === "reveal" && (
             <Answer
               lesson={lesson}
               step={step}
+              better={better}
               onNext={onNext}
               last={index + 1 >= total}
               saveFailed={report.isError}
@@ -395,14 +389,25 @@ function MoveMessage({
   );
 }
 
+/** A move on its own, previewing its board like a lesson's moves. `uci` is played from `fen`. */
+function MoveName({ fen, uci, orientation }: { fen: string; uci: string; orientation: Orientation }) {
+  const move = lineMoves(fen, [uci])[0];
+  return move ? (
+    <MoveButton move={move} orientation={orientation}>
+      {moveTitle(move)}
+    </MoveButton>
+  ) : (
+    uci
+  );
+}
+
 /**
- * Why an answer isn't a better move: what the engine or the rule made of it. `revealed` once the
- * answer shows what the position teaches, as a rule's own words would before it. Before then
- * nothing names the move played: an answer that is that move is only said to be it.
+ * Why an answer isn't a better move, with the engine's expected reply to it where there is one.
+ * Before the answer nothing names the move played or the principle: an answer that is the move
+ * played is only said to be it, and one that breaks the rule again only makes the same mistake.
  */
-function MissText({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attempt; revealed: boolean }) {
-  const locale = getLocale();
-  const wording = missWording(attempt, revealed);
+function MissText({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
+  const wording = missWording(attempt);
   if (!wording) return null;
   const orientation = orientationOf(lesson.userColour);
   const said = (message: typeof m.practice_miss_worse) => (
@@ -410,88 +415,76 @@ function MissText({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Atte
       <MoveMessage message={message} fen={lesson.fenBefore} uci={attempt.move} orientation={orientation} />
     </p>
   );
+  if (wording === "same_move") return <p className="m-0">{m.practice_miss_same()}</p>;
+  if (wording === "same_idea") return said(m.practice_miss_same_idea);
+  const move: Move | undefined = lineMoves(lesson.fenBefore, [attempt.move])[0];
   const reply: Move | undefined = attempt.reply
     ? lineMoves(new Game(lesson.fenBefore, [attempt.move]).fen, [attempt.reply])[0]
     : undefined;
-  switch (wording) {
-    case "same_move":
-      return <p className="m-0">{m.practice_miss_same()}</p>;
-    case "same_idea":
-      return said(m.practice_miss_same_idea);
-    case "rule_text":
-      // The rule's own text about this move, from its pack: plain text only.
-      return lesson.source === "rule" ? (
-        <p className="m-0">{ruleText(firedLesson(lesson, attempt), locale)}</p>
-      ) : (
-        said(m.practice_miss_worse)
-      );
-    case "worse":
-    case "short":
-      return (
-        <>
-          {said(wording === "worse" ? m.practice_miss_worse : m.practice_miss_short)}
-          {reply && (
-            <p className="mb-0">
-              <ParaglideMessage
-                message={m.practice_miss_reply}
-                inputs={{ reply: moveTitle(reply) }}
-                markup={{ reply: moveMarkup(reply, orientation) }}
-              />
-            </p>
-          )}
-        </>
-      );
-  }
+  if (!move || !reply) return said(wording === "worse" ? m.practice_miss_worse : m.practice_miss_short);
+  return (
+    <p className="m-0">
+      <ParaglideMessage
+        message={wording === "worse" ? m.practice_miss_worse_reply : m.practice_miss_short_reply}
+        inputs={{ move: moveTitle(move), reply: moveTitle(reply) }}
+        markup={{ move: moveMarkup(move, orientation), reply: moveMarkup(reply, orientation) }}
+      />
+    </p>
+  );
 }
 
-const COMPARED: Record<Compared, () => string> = {
-  better: m.practice_compared_better,
-  same: m.practice_compared_same,
-  worse: m.practice_compared_worse,
-};
-
 /**
- * The engine's balance of power after the answer, and once the answer is shown, after the move
- * played, with which way the answer moved it (`practiceRatings`).
+ * Moves the engine rated, one under another so they fit a phone: what each is, then the move and
+ * its rating. Named as the engine's, since the ratings are (UX-103).
  */
-function Ratings({ lesson, attempt, revealed }: { lesson: Lesson; attempt: Attempt; revealed: boolean }) {
+function EngineRatings({
+  lesson,
+  rows,
+  children,
+}: {
+  lesson: Lesson;
+  rows: { label: string; move: string; facts: string[] }[];
+  children?: ReactNode;
+}) {
   const labelId = useId();
-  const ratings = practiceRatings(attempt, lesson.userMove, revealed);
-  if (!ratings) return null;
   const orientation = orientationOf(lesson.userColour);
-  const row = (message: typeof m.practice_rating_yours, uci: string, score: number) => (
-    <div className="flex flex-wrap gap-x-2">
-      <dt className="text-fg-muted">
-        <MoveMessage message={message} fen={lesson.fenBefore} uci={uci} orientation={orientation} />
-      </dt>
-      <dd className="m-0">{balanceText(score)}</dd>
-    </div>
-  );
   return (
-    <section className="mt-3">
+    <section>
       {/* Names the list without adding a heading to the page outline. */}
       <p id={labelId} className="m-0 text-sm font-semibold text-fg-muted">
-        {m.practice_ratings()}
+        {m.practice_engine_view()}
       </p>
-      <dl aria-labelledby={labelId} className="m-0 mt-1 grid gap-1">
-        {ratings.original !== null && row(m.practice_rating_game, lesson.userMove, ratings.original)}
-        {row(m.practice_rating_yours, attempt.move, ratings.move)}
+      <dl aria-labelledby={labelId} className="m-0 mt-1 grid gap-2">
+        {rows.map((row) => (
+          <div key={row.label}>
+            <dt className="text-sm text-fg-muted">{row.label}</dt>
+            <dd className="m-0">
+              <MoveName fen={lesson.fenBefore} uci={row.move} orientation={orientation} />
+              {row.facts.map((fact) => ` · ${fact}`).join("")}
+            </dd>
+          </div>
+        ))}
       </dl>
-      {ratings.compared && <p className="m-0 mt-1 font-semibold">{COMPARED[ratings.compared]()}</p>}
+      {children}
     </section>
   );
 }
 
-/** The rule's lesson as the rule fired on the answer: its text about that move, with its facts. */
-const firedLesson = (lesson: RuleLesson, attempt: Attempt): RuleLesson =>
-  attempt.fired
-    ? { ...lesson, userMove: attempt.move, facts: attempt.fired.facts, text: attempt.fired.text }
-    : lesson;
+/** A miss's rating before the answer: the player's move only (`missRating`). */
+function MissRating({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
+  const rating = missRating(attempt, lesson.userMove);
+  if (!rating) return null;
+  const facts = rating.versus ? [rating.rating, rating.versus] : [rating.rating];
+  return (
+    <EngineRatings lesson={lesson} rows={[{ label: m.practice_row_yours(), move: attempt.move, facts }]} />
+  );
+}
 
-/** After the answer: how it went, then the lesson it came from, with what it teaches. */
+/** After the answer: how the moves compare, then the lesson it came from, with what it teaches. */
 function Answer({
   lesson,
   step,
+  better,
   last,
   onNext,
   saveFailed,
@@ -500,6 +493,8 @@ function Answer({
 }: {
   lesson: Lesson;
   step: Extract<PracticeStep, { kind: "reveal" }>;
+  /** The better move to present (`revealedBetter`), as the board does. */
+  better: string | null;
   last: boolean;
   onNext: () => void;
   saveFailed: boolean;
@@ -508,37 +503,33 @@ function Answer({
 }) {
   const locale = getLocale();
   const final = step.attempts.at(-1);
+  // Two answers: the comparison is of the last, and the first, a miss, is only named.
+  const first = step.attempts.length > 1 ? step.attempts[0] : undefined;
+  const comparison = final && practiceComparison(lesson.fenBefore, final, lesson.userMove, better);
+  const rows = (rs: ComparisonRow[]) => rs.map((r) => ({ label: r.label, move: r.move, facts: [r.rating] }));
   return (
     <>
-      {step.result === "missed" ? (
+      {comparison && (
         <div className="max-w-[65ch]">
-          {final && <MissText lesson={lesson} attempt={final} revealed />}
-          <p className="mb-0">{m.practice_missed()}</p>
-          {final && <Ratings lesson={lesson} attempt={final} revealed />}
+          <EngineRatings lesson={lesson} rows={rows(comparison.rows)}>
+            {comparison.sentence && <p className="m-0 mt-2">{comparison.sentence}</p>}
+            {first && (
+              <p className="m-0 mt-2 text-sm text-fg-muted">
+                <MoveMessage
+                  message={m.practice_first_try}
+                  fen={lesson.fenBefore}
+                  uci={first.move}
+                  orientation={orientationOf(lesson.userColour)}
+                />
+              </p>
+            )}
+          </EngineRatings>
         </div>
-      ) : (
-        final && (
-          <div className="max-w-[65ch]">
-            <p className="m-0">
-              <MoveMessage
-                message={
-                  passWording(lesson.fenBefore, final, lesson.bestMove) === "best"
-                    ? m.practice_correct_best
-                    : m.practice_correct_better
-                }
-                fen={lesson.fenBefore}
-                uci={final.move}
-                orientation={orientationOf(lesson.userColour)}
-              />
-            </p>
-            <Ratings lesson={lesson} attempt={final} revealed />
-          </div>
-        )
       )}
       <section className="max-w-[65ch]">
         <p className="m-0 text-sm font-semibold text-fg-muted">{m.practice_principle()}</p>
         <h2 className="mt-0 mb-2 text-lg">{lessonTitle(lesson, locale)}</h2>
-        <Explanation lesson={lesson} coachConcept={null} />
+        <Explanation lesson={lesson} coachConcept={null} better={better} />
       </section>
       {saveFailed && (
         <Alert>
