@@ -862,3 +862,70 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   already says no hand-drawn SVG. The balance graph's `<svg>` is a chart, not an icon. The
   unit tests pin behaviour, not classes or pixels.
 - **Bugs seen:** ARCH-039 (the rule sweep times out under load).
+
+## 2026-12-03: tend ARCH-014
+
+- **Base:** origin/main b952352; branch `claude/gardener-arch-014`; PR not opened (no `gh`;
+  William opens it)
+- **Frozen list:** re-derived. The same symbols, at new lines (`session.ts`: `activeLesson`
+  :229, `chanceStillOpen` :258, `startUserTurn` :277, `userMove` :320 with the `diagnose` call
+  at :370, `opponentMove` :528, `hasLanded` :548, `checkConsequences` :572,
+  `sendWaitingToReview` :606; `DEFAULT_CONFIG` `lessons.ts:84`). New since the reference: rule
+  lessons (`ruleLesson` :486, `describeLanded` :560), a lesson path the list doesn't name; not
+  touched here, noted on ARCH-037.
+- **Skipped (open PRs):** not checked (no `gh`); other gardener jobs run in their own worktrees
+- **Did:** ARCH-014, a `decision` item William settled in session on 2026-12-03 (D14: retire the
+  classical check's wiring, keep the check itself for `tools/sim`). Four commits:
+  1. Test only, red: `upgradeSession` forgets `config.verifyStrategic` and `unverified`
+     (`packages/core/test/core.test.ts`). It failed on the unchanged code ("expected { version:
+     10, … } to not have property "unverified"").
+  2. The web app no longer ships Stockfish 11: the lazily started worker and `SCRIPT_11` in
+     `apps/web/src/engine/engines.ts`, its copy in `scripts/copy-stockfish.mjs`, the
+     `stockfish11` dependency (and its `pnpm-lock.yaml` importer entry, edited by hand: pnpm 10
+     isn't installable here), the `/app/stockfish11/` cache route in `scripts/build-vercel.mjs`,
+     the ignore entries, and the Licences link and sentence (en-GB and en-US). The sentence had
+     to go with the files it linked to; the rest of the message is unchanged.
+  3. The core and tools: `TeachingConfig.verifyStrategic` (and its line in `DEFAULT_CONFIG`),
+     `SessionState.unverified` and `Engines.classical` go. Saved shape: no version bump.
+     `SavedSessionState` still admits both old fields and `upgradeSession` drops them from a
+     save of any version; nothing reads them, and an older tab reading a newer save never read
+     them either, so there is nothing for a version to tell apart (as `opponentModes` is
+     dropped). `tools/sim`: `simulate.ts --verify` goes (now "Unknown option"); `near-miss.ts`
+     and `audit-real-games.ts` lose the always-0 "rejected by today's check" count, and
+     `audit-real-games.ts` its rebuild of rejected lessons and its Stockfish 11 process;
+     `bench/teacher-current.ts` runs the check unconditionally (it ran with
+     `DEFAULT_CONFIG.verifyStrategic`, always true); `near-miss.ts` and `validate-lessons.ts`
+     say their feature-lesson reports are empty on games played now.
+  4. These records, and the README's commands: `--verify` goes, and `validate-lessons.ts` is
+     marked as feature lessons only.
+
+  165 non-test lines changed across commits 2 to 4 (50 added, 115 removed); nothing moved.
+
+- **Proven:** with i18n generated, `tsc --noEmit` passes in every package, app and tool (board,
+  contract, core, engine, lesson-text, pack, api, web, sim) before and after; `eslint .` and
+  `prettier --check .` pass before and after. Vitest: baseline 820 passed, 1 skipped; final
+  821 passed, 1 skipped (the new test the only addition), run per directory because the
+  whole suite exceeds 580s on the shared cores; the `packages/pack/test/rules.test.ts` sweep
+  timed out at 60s under load (the known flake) and passed alone. Commit 1's test is
+  unchanged since. A production `vite build` of `apps/web` emits `stockfish/` only, and no
+  `stockfish11` string; `UciEngine.evalTrace` is still bundled (a class method `tools/sim`
+  uses). Frozen declaration diff (`packages/core/src`,
+  `packages/engine/src`): `validate.ts` and `eval-trace.ts` are byte-identical; the one frozen
+  declaration that differs is `DEFAULT_CONFIG`, which loses `verifyStrategic: true` and nothing
+  else (every threshold unchanged; no core code read the field). The other differences are
+  wiring and saved shapes, not frozen: `Engines`, `TeachingConfig`, `SessionState`,
+  `SavedSessionState`, `upgradeSession`, `withoutOpponentModes` renamed `withoutRetired`, and
+  the new `configOf`. Fixtures diff (`tools/sim/fixtures`, `tools/sim/games`,
+  `packages/engine/test/fixtures`): empty. Not run: `pnpm check` and `pnpm smoke` (pnpm 10 not
+  installable here); William runs the smoke test.
+- **Left deliberately:** the check itself (`validate.ts`, `ClassicalEval`, `EvalTrace`,
+  `parseEvalTrace`, `UciEngine.evalTrace`) and `tools/sim`'s own Stockfish 11 dependency;
+  `FeatureLesson.verification`, which old saves hold; the recorded games, whose config still
+  says `verifyStrategic: true` (harmless, never edited); the docs that still describe the check
+  as gating lessons (`README.md` status and test list, `docs/architecture.md` D14 and §14,
+  `docs/concept.md`): ARCH-012, whose Needs now records this ship; the frozen-list reference
+  and drift checks: ARCH-037.
+- **Bugs seen:** not in the code. In the dev setup: after a `vite build`, `pnpm i18n` in
+  `apps/web` can leave `src/paraglide/messages.js` re-exporting `virtual:paraglide/…` modules
+  (the Vite plugin's output), so plain Vitest fails six web test files with "Cannot find package
+  'virtual:paraglide/…'"; deleting `src/paraglide` and compiling again fixes it.

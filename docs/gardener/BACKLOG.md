@@ -275,7 +275,12 @@ skill's `references/tiers.md`).
   built, and describe what the LLM is sent for a diagnosed lesson.
 - **Tier:** T0
 - **Status:** proposed
-- **Needs:** ARCH-014 (what D14 becomes)
+- **Needs:** ARCH-014 (what D14 becomes): shipped on `claude/gardener-arch-014` (2026-12-03).
+  D14's check is kept for `tools/sim` only: live play neither runs nor ships it. Also stale
+  since: `docs/architecture.md` §14 (line 392, `pnpm sim -- --verify`, which no longer exists),
+  §6 (line 172, "Stockfish 11 for its classical evaluation (D14), loaded on first use"), and
+  `README.md:9` (the status says strategic lessons are checked against Stockfish 11's classical
+  evaluation before they're taught)
 - **Evidence:** a read-only comparison of the docs with the code on origin/main 7f729e3,
   2026-11-27; drift check 14. New on 4419a85, 2026-11-29: diagnosis now teaches a forced mate let
   go however decided the game already is (`packages/core/src/diagnose.ts:123` to `:129`, the
@@ -323,9 +328,17 @@ skill's `references/tiers.md`).
   (the web worker and build copy, `verifyStrategic`, `unverified`, `--verify`) while keeping the
   frozen check itself for `tools/sim`. Either way the stale tool reports need a note or a fix.
 - **Tier:** FROZEN (the check); the wiring around it is T1
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-03, decision D14: retire the
+  wiring, keep the frozen check for `tools/sim`). One frozen exception, per D14: `DEFAULT_CONFIG`
+  lost `verifyStrategic: true`; every other frozen declaration is unchanged.
 - **Needs:** none
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; `references/frozen-code.md` section 2.
+  Re-read on origin/main b952352, 2026-12-03: still true (`engines.ts` :50 to :58, :103;
+  `session.ts:90`; `lessons.ts:75`, `:100`). Shipped on `claude/gardener-arch-014`, PR not
+  opened. The web app no longer starts or ships Stockfish 11 (worker, build copy, dependency,
+  cache route and Licences entry gone); `verifyStrategic`, `unverified`, `Engines.classical` and
+  `--verify` are gone, and `upgradeSession` drops the setting and the count from old saves
+  without a version bump. `validate.ts` and `parseEvalTrace` are unchanged.
 
 ## ARCH-015: `docs/architecture.md` §3 to §8 describe an earlier server, types and layout
 
@@ -835,7 +848,11 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** none
 - **Evidence:** re-derived with `references/frozen-code.md` ("Re-derive") on origin/main
-  4419a85, 2026-11-29; the ledger entry lists every anchor.
+  4419a85, 2026-11-29; the ledger entry lists every anchor. Wider on b952352, 2026-12-03 (the
+  ARCH-014 tend): section 2's note on the web app starting Stockfish 11, `Engines.classical`,
+  `verifyStrategic` and `unverified` is now history, as is `references/drift-checks.md` :168 to
+  :170; `DEFAULT_CONFIG` no longer has `verifyStrategic`. Rule lessons (`ruleLesson`,
+  `describeLanded`, `session.ts:486`, `:560`) are a lesson path the list doesn't name.
 
 ## ARCH-038: Move-text helpers live in a component file
 
