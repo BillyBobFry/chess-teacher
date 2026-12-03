@@ -1090,24 +1090,170 @@
   "practice_checking": "Checking your move…",
   "practice_retry_status": "One more try",
   "practice_not_quite_status": "Not quite",
-  "practice_found_status": "Well found!",
-  "practice_answer_status": "The answer",
-  "practice_correct_best": "You chose the best move, {#move}{move}{/move}.",
-  "practice_correct_better": "Your move, {#move}{move}{/move}, is a good one: it does what the move played in the game didn't.",
-  "practice_miss_same": "Your move is the move played in the game.",
-  "practice_miss_worse": "{#move}{move}{/move} is no better than the move played in the game.",
-  "practice_miss_short": "{#move}{move}{/move} is no worse than the move played in the game, but there is a clearly stronger move.",
-  "practice_miss_reply": "The engine expects {#reply}{reply}{/reply} in reply.",
-  "practice_miss_same_idea": "{#move}{move}{/move} still breaks the same idea as the move played in the game.",
-  "practice_try_again": "Try once more from the same position.",
+  "practice_correct_best": "You chose the best move, {move}.",
+  "practice_correct_better": "Your move, {move}, is a good one.",
+  "practice_answer": "The answer is {move}.",
+  "practice_missed_no_answer": "Not this time. Here is what this position teaches.",
+  "practice_miss_same": "That is the move you played in the game. Look for a different one.",
+  "practice_miss_worse": "{#move}{move}{/move} doesn't help.",
+  "practice_miss_worse_reply": "{#move}{move}{/move} doesn't help: the engine expects {#reply}{reply}{/reply} in reply.",
+  "practice_miss_short": "{#move}{move}{/move} helps, but there is a clearly stronger move.",
+  "practice_miss_short_reply": "{#move}{move}{/move} helps, but not enough: the engine expects {#reply}{reply}{/reply} in reply.",
+  "practice_miss_same_idea": "{#move}{move}{/move} makes the same kind of mistake as the game move.",
+  "practice_versus_better": "Better than the game move",
+  "practice_versus_no_worse": "No worse than the game move",
+  "practice_versus_no_better": "No better than the game move",
   "practice_try_again_button": "Try again",
-  "practice_ratings": "The engine's balance of power",
-  "practice_rating_yours": "Your move, {#move}{move}{/move}",
-  "practice_rating_game": "In the game, {#move}{move}{/move}",
-  "practice_compared_better": "Improved on the game",
-  "practice_compared_same": "About as good as the game",
-  "practice_compared_worse": "Worse than the game",
-  "practice_missed": "Not this time. Here is the answer.",
+  "practice_engine_view": "What the engine thinks",
+  "practice_row_best": "Best move",
+  "practice_row_yours": "Your move",
+  "practice_row_game": "In the game",
+  "practice_row_best_yours": "Best move (your move)",
+  "practice_row_game_yours": "In the game (your move)",
+  "practice_compare_best_gain": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is the best move: about a pawn better than the game move.",
+        "countPlural=other": "Your move is the best move: about {countValue} pawns better than the game move."
+      }
+    }
+  ],
+  "practice_compare_best": "Your move is the best move.",
+  "practice_compare_game_short": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is the one you played in the game, about a pawn short of the best move.",
+        "countPlural=other": "Your move is the one you played in the game, about {countValue} pawns short of the best move."
+      }
+    }
+  ],
+  "practice_compare_game": "Your move is the one you played in the game.",
+  "practice_compare_better_short": [
+    {
+      "declarations": [
+        "input gain",
+        "input gap",
+        "local gainPlural = gain: plural",
+        "local gapPlural = gap: plural",
+        "local gainValue = gain: number",
+        "local gapValue = gap: number"
+      ],
+      "selectors": ["gainPlural", "gapPlural"],
+      "match": {
+        "gainPlural=one, gapPlural=one": "Your move is about a pawn better than the game move, and about a pawn short of the best move.",
+        "gainPlural=one, gapPlural=other": "Your move is about a pawn better than the game move, and about {gapValue} pawns short of the best move.",
+        "gainPlural=other, gapPlural=one": "Your move is about {gainValue} pawns better than the game move, and about a pawn short of the best move.",
+        "gainPlural=other, gapPlural=other": "Your move is about {gainValue} pawns better than the game move, and about {gapValue} pawns short of the best move."
+      }
+    }
+  ],
+  "practice_compare_better_level": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is about a pawn better than the game move, and about as good as the best move.",
+        "countPlural=other": "Your move is about {countValue} pawns better than the game move, and about as good as the best move."
+      }
+    }
+  ],
+  "practice_compare_better": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is about a pawn better than the game move.",
+        "countPlural=other": "Your move is about {countValue} pawns better than the game move."
+      }
+    }
+  ],
+  "practice_compare_better_clearly": "Your move is better than the game move.",
+  "practice_compare_same_short": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is about as good as the game move, and about a pawn short of the best move.",
+        "countPlural=other": "Your move is about as good as the game move, and about {countValue} pawns short of the best move."
+      }
+    }
+  ],
+  "practice_compare_same_level": "Your move is about as good as the game move and the best move.",
+  "practice_compare_same": "Your move is about as good as the game move.",
+  "practice_compare_worse_short": [
+    {
+      "declarations": [
+        "input gain",
+        "input gap",
+        "local gainPlural = gain: plural",
+        "local gapPlural = gap: plural",
+        "local gainValue = gain: number",
+        "local gapValue = gap: number"
+      ],
+      "selectors": ["gainPlural", "gapPlural"],
+      "match": {
+        "gainPlural=one, gapPlural=one": "Your move is about a pawn worse than the game move, and about a pawn short of the best move.",
+        "gainPlural=one, gapPlural=other": "Your move is about a pawn worse than the game move, and about {gapValue} pawns short of the best move.",
+        "gainPlural=other, gapPlural=one": "Your move is about {gainValue} pawns worse than the game move, and about a pawn short of the best move.",
+        "gainPlural=other, gapPlural=other": "Your move is about {gainValue} pawns worse than the game move, and about {gapValue} pawns short of the best move."
+      }
+    }
+  ],
+  "practice_compare_worse": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is about a pawn worse than the game move.",
+        "countPlural=other": "Your move is about {countValue} pawns worse than the game move."
+      }
+    }
+  ],
+  "practice_compare_worse_clearly": "Your move is worse than the game move.",
+  "practice_compare_short": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your move is about a pawn short of the best move.",
+        "countPlural=other": "Your move is about {countValue} pawns short of the best move."
+      }
+    }
+  ],
+  "practice_compare_level": "Your move is about as good as the best move.",
+  "practice_first_try": "Your first try was {#move}{move}{/move}.",
   "practice_principle": "What this position teaches",
   "practice_arrows_both": "On the board: the move played in the game, and the better move.",
   "practice_arrows_played": "On the board: the move played in the game.",

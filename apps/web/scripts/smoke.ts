@@ -124,6 +124,13 @@ const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.
 /** What practice reads of a position's lesson. */
 type PracticeLesson = { fenBefore: string; userMove: string; bestMove: string };
 
+/**
+ * Practice's headline once the answer shows. Found: the best move or another good one. Missed:
+ * the answer, or none when there is no better move to present.
+ */
+const PRACTICE_ANSWERED =
+  /^(You chose the best move, |Your move, .+, is a good one\.$|The answer is |Not this time)/;
+
 /** A UCI move from `fen` as the app writes it: "12. Nf3". */
 const uciText = (fen: string, uci: string) => {
   const mv = new Game(fen).push(uci);
@@ -600,7 +607,7 @@ try {
         if (await page.getByText("What this position teaches").count())
           throw new Error("the principle shows before the answer");
         if (await arrows.count()) throw new Error("the move played shows on the board before the answer");
-        if (await page.getByText(/^In the game, /).count())
+        if (await page.getByText(/^In the game/).count())
           throw new Error("the move played is rated before the answer");
         const text = await page.locator("body").innerText();
         if (text.includes(playedText))
@@ -616,13 +623,14 @@ try {
         .getByRole("status")
         .filter({ hasText: /^Not quite$/ })
         .waitFor({ timeout: 60_000 });
-      await page.getByText("Your move is the move played in the game.").waitFor();
+      await page.getByText("That is the move you played in the game. Look for a different one.").waitFor();
       const tryAgain = page.getByRole("button", { name: "Try again" });
       if (!(await tryAgain.evaluate((el) => el === document.activeElement)))
         throw new Error("focus didn't move to Try again");
       if ((await page.locator('[data-board-id="practice"] .sq-last').count()) !== 2)
         throw new Error("the miss isn't shown on the board");
-      if (await page.getByText("The engine's balance of power").count())
+      // The move played again isn't rated, so its rating can't be read off the player's.
+      if (await page.getByText("What the engine thinks").count())
         throw new Error("the move played is rated before the answer");
       await unlabelled();
       await noOverlap(page, tryAgain);
@@ -647,18 +655,29 @@ try {
       await unlabelled();
 
       await playOn(page, bestMove);
+      await page.getByText("What this position teaches").waitFor({ timeout: 60_000 });
+      // The page decides what the answer presents: a rule's lesson may present no better move, and
+      // the engine's best can be graded a miss. Only a headline naming it as chosen has a best row.
+      const headline = page.getByRole("status").filter({ hasText: PRACTICE_ANSWERED });
+      await headline.waitFor();
+      const said = (await headline.textContent()) ?? "";
+      if (said.startsWith("You chose the best move, ")) {
+        // The found move is the best move, so it shows once, as both, above the move played.
+        await page.getByText("Best move (your move)", { exact: true }).waitFor();
+        if (await page.getByText("Your move", { exact: true }).count())
+          throw new Error("the best move, found, shows twice");
+      } else if (await page.getByText(/^Best move/).count())
+        throw new Error(`a best move shows where the answer presents none ("${said}")`);
       await page
-        .getByRole("status")
-        .filter({ hasText: /^Well found!$/ })
-        .waitFor({ timeout: 60_000 });
-      await page.getByText(/^You chose the best move, .+\.$/).waitFor();
-      await page.getByText(/^In the game, /).waitFor();
-      await page.getByText(/^Your move, /).waitFor();
+        .getByText(/^In the game/)
+        .first()
+        .waitFor();
       // The ratings are a list named by their label.
-      await page.getByLabel("The engine's balance of power", { exact: true }).waitFor();
-      // The best move is never called worse than the move played.
-      if (await page.getByText("Worse than the game").count())
-        throw new Error("the best move is called worse than the move played");
+      await page.getByLabel("What the engine thinks", { exact: true }).waitFor();
+      // A found move is never called worse than the move played; a miss may truly be.
+      const found = !/^(The answer is |Not this time)/.test(said);
+      if (found && (await page.getByText(/^Your move is (about [^,]+ )?worse than the game move/).count()))
+        throw new Error("a found move is called worse than the move played");
       await page.getByText("What this position teaches").waitFor();
       // The selector finds the arrows when there are some, so their absence before means something.
       await arrows.first().waitFor({ state: "attached" });
@@ -717,7 +736,9 @@ try {
         .getByRole("status")
         .filter({ hasText: /^Not quite$/ })
         .waitFor({ timeout: 60_000 });
-      await practiceMobile.getByText("Your move is the move played in the game.").waitFor();
+      await practiceMobile
+        .getByText("That is the move you played in the game. Look for a different one.")
+        .waitFor();
       const tryAgain = practiceMobile.getByRole("button", { name: "Try again" });
       await noOverlap(practiceMobile, tryAgain);
       await phoneShot("9b-phone-practice-retry");
@@ -729,14 +750,14 @@ try {
       await playOn(practiceMobile, bestMove);
       await practiceMobile
         .getByRole("status")
-        .filter({ hasText: /^Well found!$/ })
+        .filter({ hasText: PRACTICE_ANSWERED })
         .waitFor({ timeout: 60_000 });
-      await practiceMobile.getByText(/^You chose the best move, .+\.$/).waitFor();
       await phoneShot("9c-phone-practice-answer");
       const handle = practiceMobile.getByRole("button", { name: "Practice", exact: true });
       await handle.tap();
-      await practiceMobile.getByText(/^In the game, /).waitFor();
-      if (!(await practiceMobile.getByText(/^In the game, /).isVisible()))
+      const gameRow = practiceMobile.getByText(/^In the game/).first();
+      await gameRow.waitFor();
+      if (!(await gameRow.isVisible()))
         throw new Error(`the ratings don't show in the open drawer (${uciText(fenBefore, played)})`);
       await phoneShot("9d-phone-practice-answer-drawer");
       await practicePhone.close();
