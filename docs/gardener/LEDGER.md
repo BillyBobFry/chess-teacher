@@ -810,3 +810,55 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 - **Left deliberately:** the other `futures_*` keys, which only the futures use. A new locale
   would need the two keys under their new names; there are only the two English ones today.
 - **Bugs seen:** none.
+
+## 2026-12-03: tend ARCH-029
+
+- **Base:** origin/main b952352; branch `claude/gardener-arch-029` (the name William gave, not
+  the skill's `-<n>-<slug>` form); PR not opened (William opens it after review)
+- **Frozen list:** re-derived; every symbol in the reference is still there, at new lines
+  (`judgeLine` claims.ts:146, `diagnose` diagnose.ts:90, `detectMistake` lessons.ts:261,
+  `activeLesson` session.ts:229, `startUserTurn` :277, `userMove` :320, `opponentMove` :528,
+  `hasLanded` :548, `checkConsequences` :572, `sendWaitingToReview` :606, and the rest).
+  `activeLesson` and `hasLanded` are now functions, not consts, and `rankConcepts` is no longer
+  exported. New since the reference: `packages/core/src/rules.ts`, `practice.ts`, `saved.ts` and
+  `packages/pack` (its `moveFacts`, `packages/pack/src/move.ts:186`, shares a name with the
+  frozen core one); whether the rules path is frozen is for William and the next survey. This item
+  touches no file under `packages/`.
+- **Skipped (open PRs):** none checked (no `gh`); a parallel tend job (ARCH-028) works in another
+  worktree on other files.
+- **Did:** ARCH-029, T1 refactor, approved by William in session 2026-12-03; his approval
+  answers the item's question (a primitive's own mark counts as an icon). No tests-first item,
+  so the tier's two commits, plus a third for these records:
+  1. Tests only (no source change): `apps/web/test/checkbox.test.ts` (22 lines) renders
+     `Checkbox` to markup: a native checkbox inside its label, named by the label's text and
+     checked only when selected, the label carrying `data-selected` only when selected. No
+     class or markup-slicing assertions (UX-38): appearance is left to the smoke test, whose
+     new-game step now unticks and reticks the warning checkbox by its label and checks it
+     each time by role and name, with a screenshot.
+  2. The refactor: `ui/Checkbox.tsx` draws the tick with Lucide's `Check` in place of the
+     hand-drawn `<svg>`, `aria-hidden`, same 14px (`size-3.5`), in `on-primary` through
+     `currentColor` (`text-on-primary`), shown only when selected; `strokeWidth={3.75}` keeps
+     the old 2.5-of-16 line weight on Lucide's 24-unit grid, with a comment saying so. Non-test
+     lines: 7 added, 6 removed, nothing moved.
+  3. These records, an extra commit beyond the tier's two.
+- **Proven:** baseline on origin/main: i18n generated, `tsc --noEmit` passes in all nine
+  packages, apps and tools; `eslint .` and `prettier --check .` pass; `vitest run` had 1
+  failure, 819 passed, 1 skipped, in 1281s, with another tend job's Vitest on the same machine:
+  the rule sweep in `packages/pack/test/rules.test.ts` timed out (69s against 60s). That file
+  alone passes, 72 tests, the sweep in 23.5s, so main is green; filed as ARCH-039. On commit 1:
+  the web tests pass (114, the 2 new ones against the unrefactored code), web `tsc`, `eslint .`
+  and `prettier --check .` pass. On commit 2: the same two tests pass unchanged; i18n, `tsc` in
+  all nine, `eslint .` and `prettier --check .` pass; `vitest run` passes, 822 passed, 1
+  skipped (`packages/engine/test/node.test.ts`, no native Stockfish, as in the baseline), in
+  278s. The rendered tick is Lucide's (`lucide-check`, `stroke="currentColor"`,
+  `stroke-width="3.75"`). Headless Chromium screenshots of the old and new tick side by side on
+  a stand-in page with the theme's primary and on-primary colours, light and dark: same shape,
+  size and weight. `pnpm check` and `pnpm smoke` were not run (no pnpm 10 here): William runs
+  the smoke test, which now ticks the checkbox, so the tick has not yet been seen in the built
+  app. No frozen file touched, so no declaration proof; recordings untouched (`git diff --name-only`
+  over `tools/sim/fixtures`, `tools/sim/games` and `packages/engine/test/fixtures`
+  prints nothing). `db:check` not needed: no schema change.
+- **Left deliberately:** `docs/design/components.md` (Icons) is guidance and unchanged: it
+  already says no hand-drawn SVG. The balance graph's `<svg>` is a chart, not an icon. The
+  unit tests pin behaviour, not classes or pixels.
+- **Bugs seen:** ARCH-039 (the rule sweep times out under load).
