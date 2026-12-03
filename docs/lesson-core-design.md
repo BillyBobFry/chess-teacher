@@ -157,7 +157,8 @@ games. Cheap, because the positions and verified answers already exist.
   the opponent's threat is not built. Sessions are 5 positions (`PRACTICE_SESSION_SIZE`),
   mixed across principles (`practiceBatch`: never two on one principle in a row while another
   is due). Positions practised before come first, longest waiting first, as the reviews the
-  schedule is for. New positions follow, all as if due together whichever game they come from,
+  schedule is for, unless that would repeat the last principle. New positions follow (none while
+  five or more reviews are due), all as if due together whichever game they come from,
   in a random order spread across games. They are **unlabelled**:
   nothing names the principle or the move played until the answer, because either would give
   it away.
