@@ -724,12 +724,18 @@ skill's `references/tiers.md`).
   the `--sq-marked` colour are dead CSS that reads as if the board still marks lesson squares.
 - **Proposed move:** remove `--sq-marked` and the `.sq-lesson` rule with its comment. Wait for
   William's answer to ARCH-031: if he wants lesson squares marked, keep them for that feature.
-- **Tier:** T1 (only the smoke test covers `apps/web` styles)
-- **Status:** proposed
+- **Tier:** T0 (deleting dead code, mechanical; was T1 because only the smoke test covers
+  `apps/web` styles, but nothing drew the style)
+- **Status:** shipped (approved by William in session, 2026-12-03, with ARCH-031's answer:
+  lesson squares dropped)
 - **Needs:** ARCH-031
 - **Evidence:** `git grep 'sq-lesson\|sq-marked'` on `claude/gardener-arch-26-board-marked`,
   2026-11-29, finds only `styles.css`; the class came from `Board.tsx`'s `lesson` mark. Left out
-  of ARCH-026 because the item names `Board.tsx` and the catalogues only.
+  of ARCH-026 because the item names `Board.tsx` and the catalogues only. Re-read on
+  origin/main b952352, 2026-12-03: the same grep finds only `styles.css:11` and `:97` to `:100`;
+  `Board.tsx:43`'s `Mark` (`last`, `selected`, `target`, `capture`) is the only source of
+  `sq-${kind}` (`:249`), and the dark theme (`styles.css:18`) and `theme.css` do not set
+  `--sq-marked`. Shipped on `claude/gardener-arch-031-032` (second commit).
 
 ## ARCH-033: The lesson benchmark drops the new `missed_mate` concept without a word
 

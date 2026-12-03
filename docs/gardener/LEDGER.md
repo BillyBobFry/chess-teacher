@@ -986,3 +986,29 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   contract type or code reads the column. ADR 0001 and 0002, which mention the column, are not
   rewritten; neither said a lesson with no concept had one.
 - **Bugs seen:** none new.
+
+## 2026-12-03: tend ARCH-032
+
+- **Base:** origin/main b952352; branch `claude/gardener-arch-031-032` (second commit, after
+  ARCH-031's); PR not opened
+- **Frozen list:** unchanged; this item touches `apps/web/src/styles.css` only, none of it
+  frozen
+- **Skipped (open PRs):** none
+- **Did:** ARCH-032, T0 refactor (deleting dead code, mechanical), approved by William in session 2026-12-03. Removed the
+  `--sq-marked` colour and the `.sq-lesson` rule with its comment from
+  `apps/web/src/styles.css`: 5 non-test lines removed, none moved. No tests-first commit:
+  nothing drew the style, so there is no behaviour to pin.
+- **Proven:** `git grep -i 'sq-lesson\|sq-marked\|lesson squares'` outside `docs/gardener/`
+  finds nothing; `Board.tsx`'s `Mark` type cannot make `sq-lesson`; neither theme (the
+  `prefers-color-scheme: dark` block, `theme.css`) sets `--sq-marked`. In `apps/web`:
+  `paraglide-js compile` then `npx tsc --noEmit` pass. At the root: `npx eslint .`,
+  `npx prettier --check .` pass. `npx vitest run` timed out whole under load, so it ran per
+  package, covering all 35 test files: 820 passed, 1 skipped. Two 60s timeouts under load
+  passed alone: `tools/sim/test/takeback.test.ts` (3 passed) and the rule sweep in
+  `packages/pack/test/rules.test.ts` (64s alone, with `--testTimeout=300000`); `api.test.ts`
+  ran in two halves by `describe`. pnpm 10 is not installable here, so `pnpm check` was run as
+  its parts; `vite build` transformed the CSS
+  but stopped on the missing Maia model (`fetch-maia` not run), unrelated. `pnpm smoke` and the
+  light and dark look: not run here, left to William. No recorded data changed.
+- **Left deliberately:** nothing of the item.
+- **Bugs seen:** none.
