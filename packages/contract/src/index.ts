@@ -88,6 +88,8 @@ export const SessionStateSchema = z.looseObject({
     )
     .max(400)
     .optional(),
+  // Optional: saves from version 9 and earlier didn't count rewinds.
+  rewinds: z.number().int().min(0).max(400).optional(),
 });
 
 export const RevealSchema = z.object({
@@ -139,8 +141,12 @@ export interface GameSummary {
   finished: boolean;
   /** For a finished game; null while it's being played. */
   outcome: GameOutcome | null;
+  /** The opponent rating chosen for the game. */
+  opponentRating: number;
   /** Lessons the review shows. */
   lessons: number;
+  /** Times the player rewound to before a lesson's mistake (core's `rewindsOf`). */
+  rewinds: number;
   updatedAt: string;
 }
 

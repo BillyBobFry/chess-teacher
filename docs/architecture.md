@@ -134,6 +134,7 @@ interface SessionState {
     scores: (number | null)[];
     modes: ("normal" | "levelled" | null)[];
   }[]; // lines left behind by going back past a revealed lesson
+  rewinds: number; // how many times the player rewound; undoing a move doesn't count
 }
 
 function step(
@@ -189,7 +190,7 @@ GET  /api/me/practice/next                        a practice session: due positi
                                                   across principles (lesson-core-design §4.6)
 POST /api/me/practice/:id/result                  how one went; says when it comes back
 GET  /api/games?status=active                     recent unfinished games
-GET  /api/games?status=finished                   recent finished games, with outcome and lesson count
+GET  /api/games?status=finished                   recent finished games, with outcome, opponent rating, lesson count and rewind count
 POST /api/games                                   create a game (session state)
 GET  /api/games/:id                               load a game (resume on any device)
 PUT  /api/games/:id                               save { state, reveal, finished, expectedVersion };

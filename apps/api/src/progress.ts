@@ -21,6 +21,7 @@ import {
   playedLine,
   reviewLessons,
   reviewTree,
+  rewindsOf,
   upgradeSession,
   type Lesson,
   type ReviewLine,
@@ -64,7 +65,7 @@ const titlesOf = (l: Lesson): Record<string, string> | undefined =>
     ? Object.fromEntries(Object.entries(l.text).map(([locale, copy]) => [locale, copy.title]))
     : undefined;
 
-/** A game for a list: the same in every saved version, so it's read as saved. */
+/** A game for a list: read as saved, as only its count of rewinds differs between versions. */
 export function summaryOf(row: GameRow): GameSummary {
   const s = row.state as SavedSessionState;
   return {
@@ -73,7 +74,9 @@ export function summaryOf(row: GameRow): GameSummary {
     moves: s.moves.length,
     finished: row.finished,
     outcome: row.finished ? gameOutcome({ ...s, resigned: s.resigned ?? false }) : null,
+    opponentRating: row.opponentRating,
     lessons: reviewLessons(s).length,
+    rewinds: rewindsOf(s),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
