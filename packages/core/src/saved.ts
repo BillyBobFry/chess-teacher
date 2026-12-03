@@ -34,8 +34,9 @@ export type SavedSessionState = Omit<
   SessionState,
   "config" | "lessons" | "scores" | "mateLines" | "modes" | "resigned" | "line" | "branches" | "rewinds"
 > & {
-  // Version 7 and earlier had no rules to count.
-  config: Omit<TeachingConfig, "lessonsPerRule"> & { lessonsPerRule?: number };
+  // Version 7 and earlier had no rules to count. Saves from before the classical check was
+  // retired say whether to run it.
+  config: Omit<TeachingConfig, "lessonsPerRule"> & { lessonsPerRule?: number; verifyStrategic?: boolean };
   lessons: (Lesson | LessonV4 | LessonV1)[];
   scores?: (number | null)[];
   mateLines?: (string[] | null)[];
@@ -50,6 +51,8 @@ export type SavedSessionState = Omit<
     modes?: (OpponentMode | null)[];
   })[];
   rewinds?: number;
+  /** Strategic lessons the classical check turned down, which older games counted. */
+  unverified?: number;
 };
 
 /**
@@ -64,6 +67,8 @@ export type SavedSessionState = Omit<
  * Version 7 and earlier had no lessons from rules, so the game takes the app's number of
  * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
  * saying which moves, so none is known. Version 9 and earlier didn't count rewinds (`rewindsOf`).
+ * The classical check's setting and count are dropped from a save of any version: nothing reads
+ * them since the check was retired, so the version stays the same.
  */
 export function upgradeSession(saved: SavedSessionState): SessionState {
   const line = saved.line ?? 0;
@@ -76,9 +81,12 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     return "source" in lined ? lined : { ...lined, source: "features" };
   });
   return {
-    ...withoutOpponentModes(saved),
+    ...withoutRetired(saved),
     version: SESSION_STATE_VERSION,
-    config: { ...saved.config, lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule },
+    config: {
+      ...configOf(saved),
+      lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule,
+    },
     lessons,
     // A tab running an older version may have taken moves back without their scores.
     scores: (saved.scores ?? []).slice(0, saved.moves.length),
@@ -108,8 +116,14 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
 export const rewindsOf = (saved: Pick<SavedSessionState, "version" | "branches" | "rewinds">): number =>
   saved.version >= 10 && saved.rewinds !== undefined ? saved.rewinds : (saved.branches ?? []).length;
 
-/** Version 8's modes were one per opponent's move, not per move: kept, they'd be misread. */
-const withoutOpponentModes = ({ opponentModes: _perReply, ...rest }: SavedSessionState) => rest;
+/**
+ * Version 8's modes were one per opponent's move, not per move: kept, they'd be misread. The
+ * classical check's count is no longer read.
+ */
+const withoutRetired = ({ opponentModes: _perReply, unverified: _rejected, ...rest }: SavedSessionState) =>
+  rest;
+
+const configOf = ({ config: { verifyStrategic: _check, ...config } }: SavedSessionState) => config;
 
 function upgradedLesson(old: LessonV1): LessonV4 {
   const { triggerText, ...rest } = old;

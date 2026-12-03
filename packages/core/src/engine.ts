@@ -55,8 +55,6 @@ export interface Engine {
 export interface Engines {
   analyst: Engine;
   opponent: Engine;
-  /** Optional second opinion on strategic lessons (see validate.ts). */
-  classical?: ClassicalEval;
   /** The principle packs' rules, judged on each of the player's moves; none without it (rules.ts). */
   rules?: RuleJudge;
 }

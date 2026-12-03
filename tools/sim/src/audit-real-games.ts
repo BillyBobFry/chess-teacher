@@ -3,16 +3,14 @@
  *
  * Replays real Lichess games through the teaching core from each player's side (the other
  * side's moves are the real ones, not the teaching opponent's), and analyses every position
- * with a deep Stockfish as the reference. Writes every move either flags (a lesson, a
- * lesson the classical check rejected, or a drop in winning chances), so the teacher's
- * output can be judged against what actually went wrong.
+ * with a deep Stockfish as the reference. Writes every move either flags (a lesson, or a drop
+ * in winning chances), so the teacher's output can be judged against what actually went wrong.
  *
  * Usage: pnpm --filter @chess-teacher/sim exec tsx src/audit-real-games.ts \
  *          --pool games.jsonl --per-band 10 --out ../../reports/audit
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { Chess } from "chess.js";
@@ -24,7 +22,6 @@ import {
   describeAwaited,
   describeReply,
   describeConsequence,
-  detectMistake,
   gameOf,
   lessonGap,
   newSession,
@@ -32,7 +29,6 @@ import {
   turnOf,
   userMove,
   variationSan,
-  verifyLesson,
   Game,
   type Candidate,
   type Colour,
@@ -54,9 +50,6 @@ const { values: args } = parseArgs({
     out: { type: "string", default: "reports/audit" },
   },
 });
-
-const require = createRequire(import.meta.url);
-const SF11 = `node ${require.resolve("stockfish11/src/stockfish.asm.js")}`;
 
 interface PoolGame {
   band: string;
@@ -101,7 +94,6 @@ interface MoveRow {
   /** Second and third choices, to see whether the best move was the only good one. */
   refAlternatives: string;
   lesson: LessonRow | null;
-  rejected: LessonRow | null;
 }
 
 interface LessonRow {
@@ -135,12 +127,11 @@ async function teacherPass(
   moves: string[],
   userColour: Colour,
   ref: RefPly[],
-  engines: Engines & { analystEngine: NodeUciEngine },
+  engines: Engines,
 ): Promise<MoveRow[]> {
   let state: SessionState = newSession({ userColour });
   const rows: MoveRow[] = [];
   const lessonByPly = new Map<number, Lesson>();
-  const rejectedByPly = new Map<number, { lesson: Lesson; reason: string }>();
 
   for (let i = 0; i < moves.length; i++) {
     const move = moves[i] ?? "";
@@ -148,27 +139,10 @@ async function teacherPass(
     if (game.isGameOver()) break;
     if (game.turn === userColour) {
       state = (await startUserTurn(state, engines)).state;
-      const cands = state.analysis?.candidates ?? [];
-      const unverifiedBefore = state.unverified ?? 0;
-      const fenBefore = game.fen;
       const before = state.lessons.length;
       state = (await userMove(state, move, engines)).state;
       const created = state.lessons.length > before ? state.lessons[state.lessons.length - 1] : undefined;
       if (created) lessonByPly.set(i, created);
-      else if ((state.unverified ?? 0) > unverifiedBefore) {
-        // Rebuild the lesson the classical check turned down, to see what it would have said.
-        const after = new Game(fenBefore);
-        after.push(move);
-        const afterCands = await engines.analystEngine.analyse(after.fen, {
-          depth: state.config.analysisDepth,
-          multipv: 1,
-        });
-        const l = detectMistake(0, 0, fenBefore, move, after, cands, afterCands, state.config);
-        if (l && engines.classical) {
-          const v = await verifyLesson(l, engines.classical);
-          rejectedByPly.set(i, { lesson: l, reason: v.reason });
-        }
-      }
     } else {
       // The real opponent's move, then the same consequence check the session runs.
       const replyFrom = gameOf(state).fen;
@@ -214,8 +188,7 @@ async function teacherPass(
     const winAfter = winPct(afterScore);
     const drop = best.move === move ? 0 : Math.max(0, winBefore - winAfter);
     const lesson = lessonByPly.get(i);
-    const rejected = rejectedByPly.get(i);
-    if (drop < 8 && !lesson && !rejected) continue;
+    if (drop < 8 && !lesson) continue;
     const san = new Chess(r.fen).move(move).san;
     rows.push({
       ply: i,
@@ -234,7 +207,6 @@ async function teacherPass(
       lesson: lesson
         ? lessonRow(lesson, lesson.source === "features" ? (lesson.verification ?? "") : "")
         : null,
-      rejected: rejected ? lessonRow(rejected.lesson, rejected.reason) : null,
     });
   }
   return rows;
@@ -253,8 +225,7 @@ async function main() {
 
   const refEngine = await NodeUciEngine.start(findStockfish(), { threads: 5, hashMb: 256 });
   const analyst = await NodeUciEngine.start(findStockfish());
-  const classical = await NodeUciEngine.start(SF11);
-  const engines = { analyst, opponent: analyst, classical, analystEngine: analyst };
+  const engines = { analyst, opponent: analyst };
 
   mkdirSync(args.out ?? "reports/audit", { recursive: true });
   const all: { game: PoolGame; index: number; side: Colour; rows: MoveRow[] }[] = [];
@@ -268,7 +239,7 @@ async function main() {
     console.log(`game ${index + 1}/${chosen.length} (${g.band}) done`);
     writeFileSync(join(args.out ?? "", "audit.json"), JSON.stringify(all, null, 1));
   }
-  await Promise.all([refEngine.close(), analyst.close(), classical.close()]);
+  await Promise.all([refEngine.close(), analyst.close()]);
   writeFileSync(join(args.out ?? "", "audit.md"), report(all));
 }
 
@@ -276,7 +247,7 @@ function report(all: { game: PoolGame; index: number; side: Colour; rows: MoveRo
   const md: string[] = ["# Teacher audit on real Lichess games", ""];
   const stats = new Map<
     string,
-    { mistakes: number; caught: number; lessons: number; onFine: number; strategic: number; rejected: number }
+    { mistakes: number; caught: number; lessons: number; onFine: number; strategic: number }
   >();
   for (const s of all) {
     const st = stats.get(s.game.band) ?? {
@@ -285,7 +256,6 @@ function report(all: { game: PoolGame; index: number; side: Colour; rows: MoveRo
       lessons: 0,
       onFine: 0,
       strategic: 0,
-      rejected: 0,
     };
     for (const r of s.rows) {
       if (r.drop >= 20) {
@@ -297,16 +267,14 @@ function report(all: { game: PoolGame; index: number; side: Colour; rows: MoveRo
         if (r.drop < 10) st.onFine += 1;
         if (r.lesson.feature !== "material" && r.lesson.feature !== "mate") st.strategic += 1;
       }
-      if (r.rejected) st.rejected += 1;
     }
     stats.set(s.game.band, st);
   }
   md.push(
-    "| Band (Lichess) | Mistakes+blunders (≥20% drop) | …with a lesson | Lessons | Lessons on moves losing <10% | Strategic lessons | Rejected by classical check |",
-    "|---|---|---|---|---|---|---|",
+    "| Band (Lichess) | Mistakes+blunders (≥20% drop) | …with a lesson | Lessons | Lessons on moves losing <10% | Strategic lessons |",
+    "|---|---|---|---|---|---|",
     ...[...stats].map(
-      ([b, s]) =>
-        `| ${b} | ${s.mistakes} | ${s.caught} | ${s.lessons} | ${s.onFine} | ${s.strategic} | ${s.rejected} |`,
+      ([b, s]) => `| ${b} | ${s.mistakes} | ${s.caught} | ${s.lessons} | ${s.onFine} | ${s.strategic} |`,
     ),
     "",
   );
@@ -333,10 +301,6 @@ function report(all: { game: PoolGame; index: number; side: Colour; rows: MoveRo
         );
         if (r.lesson.trigger) md.push(`- Trigger: ${r.lesson.trigger}`);
         md.push("", "```", r.lesson.text, "```");
-      } else if (r.rejected) {
-        md.push(
-          `- *Rejected lesson:* ${r.rejected.feature} / ${r.rejected.principle}; ${r.rejected.verification}`,
-        );
       } else {
         md.push("- *No lesson.*");
       }

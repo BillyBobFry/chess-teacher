@@ -6,6 +6,9 @@
  * `classicalVerdict`. Writes a report with every lesson, the verdict and its reasons, so
  * the kept and rejected lessons can be judged by a chess player.
  *
+ * It checks feature lessons only, which games no longer make (they diagnose their lessons), so
+ * on games played now its report is empty. It is kept with the check, which tools still call.
+ *
  * Usage: pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --out ../../reports
  */
 
