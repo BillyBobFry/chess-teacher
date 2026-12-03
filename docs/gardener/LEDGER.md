@@ -929,3 +929,40 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   `apps/web` can leave `src/paraglide/messages.js` re-exporting `virtual:paraglide/…` modules
   (the Vite plugin's output), so plain Vitest fails six web test files with "Cannot find package
   'virtual:paraglide/…'"; deleting `src/paraglide` and compiling again fixes it.
+
+## 2026-12-03: fix ARCH-002
+
+- **Base:** origin/main b952352; branch `fix/feedback-null-concept`; PR not opened (no push)
+- **Frozen list:** not re-derived: this item touches no core file, only the API's feedback
+  route, its schema and a migration.
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-002, a `bug`, which tend leaves alone; William approved fixing it in session
+  2026-12-03 and decided how: make `lesson_feedback.principle` nullable and store NULL. Still
+  true on b952352: `feedbackLabels` wrote `String(lesson.concept)` (`apps/api/src/app.ts:558`).
+  Three commits:
+  1. Red test in `apps/api/test/api.test.ts` ("files a rating on a diagnosed lesson with no
+     concept under no principle"): saves a recorded game whose first lesson has no concept,
+     rates it through the API and reads the stored row. It failed on the unchanged code with
+     `principle: "null"`.
+  2. The fix. `schema.ts` drops `.notNull()` on `principle`; `feedbackLabels` returns
+     `principle: string | null` and passes `lesson.concept` through. Migration
+     `0007_lesson_feedback_principle_nullable` (made by `drizzle-kit generate`) drops NOT NULL,
+     then sets `principle = NULL` where it was `'null'`. `docs/architecture.md` says so; the
+     glossary's pointer moved to `app.ts:559`.
+  3. These records.
+- **Proven:** the red test failed before the fix and passes after it, with the other feedback
+  tests and the rule-rating test. The migration on PGlite (a one-off script, not committed):
+  migrated to 0006, inserted a `'null'` row and a `hanging_piece` row, applied the real folder:
+  the first became NULL, the second was unchanged, and the column is nullable. The `db:check`
+  equivalent: `drizzle-kit generate` says "No schema changes" with the migration in place, and
+  `drizzle-kit check` says "Everything's fine". i18n generated (web and lesson-text);
+  `tsc --noEmit` in `apps/api` (nothing depends on it), `eslint .` and `prettier --check .`
+  pass. Vitest, every one of the 35 files: the whole run didn't fit in 580s beside other jobs,
+  so it ran by package and `api.test.ts` by describe block: 821 passed, 1 skipped. Two
+  60s timeouts under load, neither touched by this change: `tools/sim/test/takeback.test.ts`
+  passed alone; `packages/pack/test/rules.test.ts` (the rule sweep) timed out alone too and
+  passed with `--testTimeout=400000`. Smoke not run here (William runs it).
+- **Left deliberately:** no contract change: the feedback route answers `{ ok: true }` and no
+  contract type or code reads the column. ADR 0001 and 0002, which mention the column, are not
+  rewritten; neither said a lesson with no concept had one.
+- **Bugs seen:** none new.
