@@ -182,18 +182,21 @@ export function schedulePractice(
 }
 
 /**
- * A session's positions: those due, longest waiting first. Positions due together (a new game's
- * lessons all are) come in a random order spread across games: the game least used so far in the
- * session, then not the last one's game, so a session isn't one game's first mistakes in move
- * order. Never two on the same principle in a row while another principle is due. Mixed, so
- * neither the game nor the principle is a clue to the answer. `random` is there for tests.
+ * A session's positions: those due. Ones practised before come first, longest waiting first:
+ * they are the reviews the schedule is for. Then the new ones (`attempts` 0), all as if due
+ * together, since a lesson is only given a time when it is first offered: one left over from an
+ * earlier game hasn't waited for anything. Positions due together come in a random order spread
+ * across games: the game least used so far in the session, then not the last one's game, so a
+ * session isn't one game's first mistakes in move order. Never two on the same principle in a
+ * row while another principle is due. Mixed, so neither the game nor the principle is a clue to
+ * the answer. `random` is there for tests.
  */
-export function practiceBatch<T extends { principle: string; gameId: string; dueAt: number }>(
-  items: readonly T[],
-  now: number,
-  size: number,
-  random: () => number = Math.random,
-): T[] {
+export function practiceBatch<
+  T extends { principle: string; gameId: string; dueAt: number; attempts: number },
+>(items: readonly T[], now: number, size: number, random: () => number = Math.random): T[] {
+  // Reviews by due time, then the new ones, all tied.
+  const waited = (a: T, b: T) =>
+    a.attempts === 0 ? (b.attempts === 0 ? 0 : 1) : b.attempts === 0 ? -1 : a.dueAt - b.dueAt;
   const due = items.filter((item) => item.dueAt <= now).map((item) => ({ item, key: random() }));
   const uses = new Map<string, number>();
   const batch: T[] = [];
@@ -203,7 +206,7 @@ export function practiceBatch<T extends { principle: string; gameId: string; due
     const repeats = (item: T, of: keyof T) => (last !== undefined && item[of] === last[of] ? 1 : 0);
     due.sort(
       (a, b) =>
-        a.item.dueAt - b.item.dueAt ||
+        waited(a.item, b.item) ||
         used(a.item) - used(b.item) ||
         repeats(a.item, "gameId") - repeats(b.item, "gameId") ||
         repeats(a.item, "principle") - repeats(b.item, "principle") ||
@@ -212,7 +215,7 @@ export function practiceBatch<T extends { principle: string; gameId: string; due
     const [first] = due;
     if (first === undefined) break;
     // The first spreads games but repeats the principle: take the next in order that changes
-    // it, which may spread games less, or be due later when none due with the first does.
+    // it, which may spread games less, or come later in order when none tied with it does.
     const next = repeats(first.item, "principle")
       ? Math.max(
           0,

@@ -243,7 +243,7 @@ export function createApp(deps: AppDeps) {
     const byLesson = new Map(rows.map((r) => [`${r.gameId}:${r.lessonId}`, r]));
     const candidates = positions.flatMap((p) => {
       const row = byLesson.get(`${p.gameId}:${p.lesson.id}`);
-      return row ? [{ ...p, row, dueAt: row.dueAt.getTime() }] : [];
+      return row ? [{ ...p, row, dueAt: row.dueAt.getTime(), attempts: row.attempts }] : [];
     });
     const items = practiceBatch(candidates, now().getTime(), PRACTICE_SESSION_SIZE);
     const waiting = candidates.filter((p) => !items.includes(p)).map((p) => p.dueAt);
