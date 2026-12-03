@@ -37,6 +37,7 @@ const fired = (rule: string, extra: Partial<FiredRule> = {}): FiredRule => ({
   text: { "en-GB": { title: "Develop first", text: "{move} brings the {piece} out." } },
   engine: "ignored",
   maxPerGame: null,
+  advice: null,
   ...extra,
 });
 
@@ -161,6 +162,83 @@ describe("a rule the move breaks", () => {
       return showsBetterLine(lesson);
     };
     expect([await taught("ignored"), await taught("required")]).toEqual([false, true]);
+  });
+});
+
+describe("a rule that advises a move", () => {
+  // Move 10, White's king still at home with castling legal; 10. h3 is the player's move.
+  const start = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10";
+  const afterH3 = new Game(start, ["h2h3"]).fen;
+  const castle = fired("p/castling_delayed", {
+    engine: "required",
+    squares: ["e1"],
+    advice: { moves: ["e1g1"], margin: 30 },
+  });
+
+  /**
+   * Engines whose best move before 10. h3 is `best`, whose search among the castling moves
+   * gives `castling`, and which score 10. h3 at `user` from White's side.
+   */
+  function scored(best: Candidate, castling: Candidate, user: number) {
+    /** The moves each search was restricted to, for searches that were. */
+    const searched: (readonly string[])[] = [];
+    const engines: Engines = {
+      analyst: {
+        analyse: (fen, opts) => {
+          if (fen === start && opts.moves) searched.push(opts.moves);
+          if (fen === start) return Promise.resolve([opts.moves ? castling : best]);
+          if (fen === afterH3) return Promise.resolve([{ move: "d7d6", score: -user, pv: ["d7d6"] }]);
+          return Promise.resolve([]);
+        },
+        play: () => Promise.reject(new Error("the analyst doesn't play")),
+      },
+      opponent: { analyse: () => Promise.reject(new Error()), play: () => Promise.resolve("d7d6") },
+      rules: judge(() => [castle]),
+    };
+    return { engines, searched };
+  }
+  const developing = (score: number): Candidate => ({ move: "c1e3", score, pv: ["c1e3", "c5e3"] });
+  const castling = (score: number): Candidate => ({ move: "e1g1", score, pv: ["e1g1", "d7d6"] });
+  /** The rules' lessons on 10. h3 (diagnosis may dig into the drop, and teaches its own). */
+  const lessonsAfterH3 = async (e: Engines) =>
+    (await userMove(newSession({ userColour: "w", startFen: start }), "h2h3", e)).state.lessons.filter(
+      (l) => l.source === "rule",
+    );
+
+  it("isn't taught when the engine rates the advice more than the rule's margin below the best move", async () => {
+    // 10. h3 cost 80 against 10. Be3, but castling, 31 below Be3, isn't what it should have been.
+    const { engines } = scored(developing(100), castling(69), 20);
+    expect(await lessonsAfterH3(engines)).toEqual([]);
+  });
+
+  it("is taught with the advised move as the better one when the engine rates it within the margin", async () => {
+    const { engines, searched } = scored(developing(60), castling(30), 0);
+    const [lesson, ...rest] = await lessonsAfterH3(engines);
+    expect(rest).toEqual([]);
+    expect(lesson).toMatchObject({
+      source: "rule",
+      rule: "p/castling_delayed",
+      bestMove: "e1g1",
+      bestScore: 30,
+      userScore: 0,
+      bestLine: ["e1g1", "d7d6"],
+    });
+    if (!lesson) throw new Error("no lesson");
+    expect(showsBetterLine(lesson)).toBe(true);
+    // One more search, among the castling moves only.
+    expect(searched).toEqual([["e1g1"]]);
+  });
+
+  it("isn't taught when the move cost less than the margin against the advised move", async () => {
+    // 10. h3 cost 30 against 10. Be3, but only 20 against castling.
+    const { engines } = scored(developing(60), castling(50), 30);
+    expect(await lessonsAfterH3(engines)).toEqual([]);
+  });
+
+  it("asks the engine nothing more when its best move is the advice", async () => {
+    const { engines, searched } = scored(castling(40), castling(40), 0);
+    expect(await lessonsAfterH3(engines)).toMatchObject([{ bestMove: "e1g1", bestScore: 40 }]);
+    expect(searched).toEqual([]);
   });
 });
 
