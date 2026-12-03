@@ -8,7 +8,7 @@ import { z } from "zod";
 import { PACK_LIMITS } from "./limits.ts";
 
 /** The version of docs/spec/primitives.md a pack is written against. */
-export const PRIMITIVES_VERSION = "chess-teacher/primitives@6";
+export const PRIMITIVES_VERSION = "chess-teacher/primitives@7";
 /**
  * The versions a pack may be written against. Each only adds, so an older pack still loads
  * and means what it did (docs/spec/rules.md, Versioning and reversibility).
@@ -17,6 +17,7 @@ export const PRIMITIVES_VERSIONS = [
   "chess-teacher/primitives@3",
   "chess-teacher/primitives@4",
   "chess-teacher/primitives@5",
+  "chess-teacher/primitives@6",
   PRIMITIVES_VERSION,
 ] as const;
 export type PrimitivesVersion = (typeof PRIMITIVES_VERSIONS)[number];
@@ -138,6 +139,12 @@ const Text = z.strictObject({
   text: z.string().min(1).max(PACK_LIMITS.text),
 });
 
+/**
+ * Moves a rule may advise instead of the one played (docs/spec/rules.md, `advice`): `castle`,
+ * any castling move legal for the mover.
+ */
+const ADVICE = ["castle"] as const;
+
 /** Capabilities a rule may need from its host beyond the board (docs/spec/rules.md). */
 export const CAPABILITIES = ["engine_eval"] as const;
 
@@ -181,6 +188,13 @@ const Rule = z.discriminatedUnion("engine", [
     engine: z.literal("required"),
     /** It fires only if the move loses at least this much (centipawns) against the best move. */
     min_drop: z.number().int().positive(),
+    /**
+     * Version 7: the move the rule tells the player to play instead. The host teaches the rule
+     * only if the engine rates that move at most `min_drop` below its best, and the move played
+     * at least `min_drop` below it, and shows it as the better move. It needs the engine, so a
+     * rule that ignores the engine can't give it.
+     */
+    advice: z.enum(ADVICE).optional(),
   }),
 ]);
 

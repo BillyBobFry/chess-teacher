@@ -1,6 +1,6 @@
 # Board primitives
 
-Version `chess-teacher/primitives@6`. A principle pack (`packs.md`) sees a position only
+Version `chess-teacher/primitives@7`. A principle pack (`packs.md`) sees a position only
 through these functions, so this page is the whole contract between a pack and whatever
 evaluates it. It was written from what the core's board did; where that behaviour looked
 accidental, the last section says so and says what this spec chose instead.
@@ -11,7 +11,8 @@ needed. Version 3 adds `settled_balance`, a capture search, so that `material` c
 (finding C1). Version 4 adds `castling`, and rules (`rules.md`): the inputs a rule sees about
 a move, which are part of this contract too. Version 5 adds `phase`, and the engine's expected
 reply to a rule's inputs. Version 6 adds no function: it gives a rule the number of legal
-moves the mover had (`legal_move_count`, `rules.md`). Each version only adds: a pack written against an earlier version means the
+moves the mover had (`legal_move_count`, `rules.md`). Version 7 adds no function either: it
+lets a rule advise a move (`advice`, `rules.md`). Each version only adds: a pack written against an earlier version means the
 same under a later one. `primitives.vectors.yaml` holds conformance vectors for the functions
 added since version 1, one CEL assertion each, for any evaluator to run
 (`packages/pack/test/vectors.test.ts` runs ours).

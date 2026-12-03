@@ -47,7 +47,7 @@ A pack may have `features`, `rules` or both (at least one). The schema is
 ```yaml
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@6 # version 4 is the first with rules
+primitives: chess-teacher/primitives@7 # version 4 is the first with rules
 
 defs:
   undeveloped: # a def taking a position can be called by a rule
@@ -61,6 +61,7 @@ rules:
     severity: lesson # required; the only value so far
     engine: ignored # required, no default: ignored | required
     # min_drop: 100           # required with engine: required, forbidden otherwise
+    # advice: castle          # optional, only with engine: required (Advice, below)
     # requires: [engine_eval] # optional; needed to read `eval`
     # max_per_game: 1         # optional; lessons a game, if not the host's number
     when: >- # CEL, bool: true when the move breaks the rule
@@ -176,7 +177,7 @@ Evaluating a rule on a move gives one of:
 | Outcome   | When                                                                                    |
 | :-------- | :-------------------------------------------------------------------------------------- |
 | `fires`   | `when` is true and, for `engine: required`, the engine agrees. Gives squares and facts. |
-| `quiet`   | `when` is false.                                                                        |
+| `quiet`   | `when` is false, or the rule advises a move (`advice`) and none is legal in `before`.   |
 | `vetoed`  | `when` is true, but the engine's `drop` is below `min_drop`.                            |
 | `skipped` | The rule needs an engine verdict and the host gave none. Nothing else is evaluated.     |
 
@@ -225,6 +226,33 @@ Had it defaulted, every pack written in the meantime would silently change meani
 `engine: required` does not bind `eval`: the gate is the host's, outside the expression. A
 rule that reads `eval` (its best move, its scores) declares `requires: [engine_eval]`, and the
 loader refuses one that reads `eval` without it. `missed_free_piece` does both.
+
+## `advice`: a rule that says what to play instead
+
+A rule may advise a move of its own: `castle early` tells the player to castle, not just that
+their move was wrong. It says so with **`advice`** (version 7), whose only value so far is
+**`castle`**: any castling move legal for `me` in `before`. Only a rule with `engine: required`
+may give it, because the advice is checked by the engine, within the rule's `min_drop`:
+
+- **No legal advised move, no lesson.** With the king's way blocked or through check, the rule
+  is `quiet` (an example of `castling_delayed` pins that): there is nothing to advise yet.
+- **The engine must rate the advice.** When the rule fires, the host gives the advised moves
+  and the margin (`min_drop`) beside it. The host teaches the rule only if the best of the
+  advised moves is rated **at most `min_drop` below the engine's best move**, and the move played
+  **at least `min_drop` below that advised move**. Otherwise it isn't taught, as if vetoed, and
+  doesn't count towards the rule's lessons a game; diagnosis and the other rules go on as usual.
+- **The better move is the advice.** A taught lesson's better move, line and score are the
+  advised move's, so the reveal never sets another move beside advice to castle (R20).
+
+Checking the advice is the host's, not the pack's: a pack's examples give the engine's verdict
+on the move played, not on another, so the pack can only say which moves it advises. Our host
+asks the engine once more, among the advised moves only (`searchmoves`), when the rule is about
+to be taught and the move's analysis didn't already score one of them; never otherwise.
+
+**Why the rule's `min_drop`.** By the rule's own measure, a move less than `min_drop` below the
+best is the best move or near it (above): the same line that says the move played was a
+mistake says whether the advice was a good move. The boundary goes to the advice (R20):
+exactly `min_drop` below the best still stands. One number, tuned rule by rule.
 
 ## `severity`
 
@@ -324,7 +352,8 @@ the same: the loader accepts both versions, and gives a version 3 pack only what
 had (no `castling`, so a def may still be named that; no rules; no position parameters).
 Version 5 adds `phase`, the engine's expected reply (`eval.reply`, `eval.after_reply`) and a
 rule's `max_per_game`; a version 4 pack sees none of the first two, and may name a def
-`phase`. Version 6 adds the input `legal_move_count`, which a version 5 pack doesn't see. Each
+`phase`. Version 6 adds the input `legal_move_count`, which a version 5 pack doesn't see.
+Version 7 adds a rule's `advice`, which a version 6 pack may not give. Each
 new version keeps loading the ones before it the same way.
 
 The format is built to grow by **adding**:
@@ -354,14 +383,14 @@ The format is built to grow by **adding**:
 
 ## The rules in our packs
 
-| Rule                   | Pack          | Engine           | Tier                                                                |
-| :--------------------- | :------------ | :--------------- | :------------------------------------------------------------------ |
-| `early_queen`          | opening.yaml  | required, 30 cp  | Composable (`undeveloped`, `fullmove`); `forced` (version 6).       |
-| `same_piece_twice`     | opening.yaml  | required, 30 cp  | Composable, with `history` (an input); `forced` (version 6).        |
-| `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (version 4), `phase` (5), `forced` (6). Once a game.     |
-| `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).   |
-| `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate. |
-| `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).     |
+| Rule                   | Pack          | Engine           | Tier                                                                  |
+| :--------------------- | :------------ | :--------------- | :-------------------------------------------------------------------- |
+| `early_queen`          | opening.yaml  | required, 30 cp  | Composable (`undeveloped`, `fullmove`); `forced` (version 6).         |
+| `same_piece_twice`     | opening.yaml  | required, 30 cp  | Composable, with `history` (an input); `forced` (version 6).          |
+| `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (4), `phase` (5), `forced` (6), `advice` (7). Once a game. |
+| `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).     |
+| `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate.   |
+| `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).       |
 
 Each `doc` says exactly what the rule means and what it leaves out. None of the opening rules
 judges a forced move (`forced`: in check, or at most two legal moves), and each needs the
@@ -422,7 +451,9 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   `packages/pack`'s `RuleBook`, so the core carries no CEL, YAML or Zod. `userMove` asks it
   beside `diagnose`, with the analysis the move has had already: the best move and its score
   before the move, the score after it and the engine's line after it, whose first move is
-  `eval.reply`. No extra engine call. `RuleBook` replays the game as it goes, so judging a move
+  `eval.reply`. No extra engine call, but for a rule with `advice` about to be taught: one
+  search among its advised moves, unless that analysis scored one already (Advice, above).
+  `RuleBook` replays the game as it goes, so judging a move
   late in a game costs one move's replay, not the game's.
 - **Built-in packs only.** The app loads `material`, `pieces` and `opening` when the engines
   start, in that order, which is the order their rules win in (material first, the most
@@ -437,13 +468,14 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   move cost at least the app's threshold for a mistake, 70 cp) and the rule's title and text,
   rendered as plain text with `{move}` and the facts filled in (a `piece_type` by its
   localised name). The reveal opens with the rule's title, not with the reply: for a habit
-  like `castling_delayed` the reply shows nothing in particular. The engine's better line is
-  set beside what happened only for a rule with `engine: required`: a rule that ignores the
-  engine teaches its own advice, and a line of the engine's beside it (Nd5, beside advice to
-  castle) reads as the advice. Since R20 every built-in rule needs the engine, so every rule's
-  lesson shows the better line, `castling_delayed`'s included: Nd5 can now sit beside advice
-  to castle (an open question, R20). The lead sentence still names the better move when the move
-  cost at least 70 cp, as above. It has no coach's explanation.
+  like `castling_delayed` the reply shows nothing in particular. A better line is set beside
+  what happened only for a rule with `engine: required`, and it is always one the rule stands
+  behind (`showsBetterLine`): for a rule with `advice`, the advised move's line, so
+  `castling_delayed` shows castling, never Nd5 beside advice to castle (R20); for a rule that
+  advises no move, the engine's best, offered as a better move, not as the rule's advice. A
+  rule that ignores the engine shows none: no line of the engine's stands behind its advice.
+  The lead sentence still names the better move when the move cost at least 70 cp against it,
+  as above. It has no coach's explanation.
 - **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,
   titled from its pack.
 

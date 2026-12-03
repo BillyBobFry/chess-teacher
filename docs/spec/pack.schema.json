@@ -18,7 +18,8 @@
         "chess-teacher/primitives@3",
         "chess-teacher/primitives@4",
         "chess-teacher/primitives@5",
-        "chess-teacher/primitives@6"
+        "chess-teacher/primitives@6",
+        "chess-teacher/primitives@7"
       ]
     },
     "doc": {
@@ -508,6 +509,10 @@
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "maximum": 9007199254740991
+              },
+              "advice": {
+                "type": "string",
+                "enum": ["castle"]
               }
             },
             "required": ["id", "severity", "when", "text", "examples", "engine", "min_drop"],

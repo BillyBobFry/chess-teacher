@@ -19,6 +19,8 @@ export interface FiredRule {
   text: Record<string, { title: string; text: string }>;
   engine: "required" | "ignored";
   maxPerGame: number | null;
+  /** The moves the rule advises and how near the engine's best they must be (`min_drop`). */
+  advice: { moves: string[]; margin: number } | null;
 }
 
 /** What went wrong: a rule that couldn't be evaluated on a move, or a move that couldn't be judged. */
@@ -70,6 +72,10 @@ export class RuleBook {
           text: rule.source.text,
           engine: rule.source.engine,
           maxPerGame: rule.source.max_per_game ?? null,
+          advice:
+            result.advised && rule.source.engine === "required"
+              ? { moves: result.advised, margin: rule.source.min_drop }
+              : null,
         });
       }
     }

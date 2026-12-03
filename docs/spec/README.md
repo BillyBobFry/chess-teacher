@@ -93,6 +93,10 @@ Done:
   after the opponent's reply. One lesson a move: diagnosis's first, then the packs' order; the
   rest go to the review. Each rule teaches at most twice a game, or its own `max_per_game`. A
   rule is its own principle on the progress pages (ADR 0002).
+- **Version 7** lets a rule advise a move (`advice: castle`, rules.md, Advice). The host
+  teaches it only when the engine rates the advice within the rule's `min_drop` of its best
+  move, and the move played at least `min_drop` below the advice, and the lesson's better
+  line is then the advice's. `castling_delayed` advises castling (R20).
 - **Version 6** gives a rule `legal_move_count`, the legal moves the mover had, so a rule
   can tell a forced move. The opening rules don't judge one (in check, or at most two moves),
   and need the engine to agree the move cost 30 cp: they are heuristics, and were teaching
@@ -226,9 +230,11 @@ The last question, the endgame, was answered the same day and is built: `phase` 
 Lichess there too (at most 6 knights, bishops, rooks and queens), and `king_activity` keeps its
 own test, renamed `king_can_activate` for what it asks (R19).
 
-Open (R20): every built-in rule now needs the engine, so every rule's reveal shows the
-engine's better line, `castling_delayed`'s too, where a move that isn't castling can sit
-beside advice to castle. Keep it, or key the better line on something other than `engine`?
+R20 was answered (2026-12-03) and is built: a rule that advises a move says so (`advice`,
+version 7). `castling_delayed` advises castling, so it is taught only when castling is legal,
+the engine rates it within the rule's 30 cp of its best move, and the move played cost at
+least 30 cp against it. Its better line is then the castle, never another move beside advice
+to castle. A rule that advises no move of its own still shows the engine's better move.
 
 ## Next steps
 

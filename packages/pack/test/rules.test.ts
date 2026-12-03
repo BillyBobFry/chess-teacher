@@ -105,6 +105,7 @@ describe("same_piece_twice judges only a move the player chose and the engine sa
       outcome: "fires",
       squares: ["f3", "g5"],
       facts: {},
+      advised: null,
     });
   });
 

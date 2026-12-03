@@ -206,7 +206,7 @@ export interface RuleLesson extends LessonCommon {
   facts: Record<string, RuleFact>;
   /** Title and text by locale, as the pack had them; `en-GB` is always there. */
   text: Record<string, RuleText>;
-  /** The rule's `engine`: only a rule that asks the engine shows its better line (`showsBetterLine`). */
+  /** The rule's `engine`: only a rule that asks the engine shows a better line (`showsBetterLine`). */
   engine: FiredRule["engine"];
 }
 
@@ -214,8 +214,13 @@ export type Lesson = FeatureLesson | DiagnosedLesson | RuleLesson;
 
 export const lessonGap = (l: Lesson): number => l.bestScore - l.userScore;
 /**
- * Whether the lesson sets the engine's better line beside what happened. A rule that ignores
- * the engine teaches its own advice (castle early), which the engine's move needn't follow.
+ * Whether the lesson sets its better line beside what happened. A rule that ignores the engine
+ * has no line the engine vouches for, so it shows none. A rule that advises a move (castle)
+ * shows that move's line, never another the engine prefers: it is taught only when the engine
+ * rates the advice within the rule's margin of its best move (`FiredRule.advice`). A rule that
+ * advises no move of its own (don't bring the queen out) shows the engine's best move, offered
+ * as a better move, not as the rule's advice: the player's move cost at least the rule's
+ * `min_drop` against it.
  */
 export const showsBetterLine = (l: Lesson): boolean => l.source !== "rule" || l.engine === "required";
 export const lessonMoveNumber = (l: Lesson): number => fullmoveOf(l.fenBefore);

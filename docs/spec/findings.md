@@ -585,9 +585,16 @@ What it costs:
   would teach no opening rule.
 - **Every built-in rule now shows the engine's better line** in its reveal (rules.md, How the
   app runs rules), since that is shown for `engine: required`. For `same_piece_twice` and
-  `early_queen` the better move is the point. For `castling_delayed` it can be a move that
-  isn't castling, beside advice to castle, the case that rule was written to avoid. **Open**,
-  for William: keep it, or key the better line on something other than `engine`.
+  `early_queen` the better move is the point. For `castling_delayed` it could be a move that
+  isn't castling, beside advice to castle, the case that rule was written to avoid: a player
+  told to castle after 11...f5 was shown the engine's top move, not castling, which the
+  engine hadn't rated better at all. **Resolved** (William, 2026-12-03): a rule that advises
+  a move says so (`advice: castle`, version 7; rules.md, Advice). `castling_delayed` is then
+  taught only when castling is legal, the engine rates it within the rule's `min_drop` (30
+  cp) of its best move, and the move played cost at least `min_drop` against castling; its
+  better line is the castle. That costs one more search, among the castling moves only, and
+  only when the rule is about to be taught and the analysis the move had didn't already
+  score a castle. `opening.yaml` is version 3 of its pack.
 - Counting the legal moves costs the facts about 0.15 ms a move (benchmark.md, Rules).
 - `opening.yaml` is version 2 of its pack: its rules mean something else. Lessons already
   saved keep version 1, as a `RuleLesson` records it.

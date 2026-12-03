@@ -29,9 +29,20 @@ export interface Candidate {
   pv: string[];
 }
 
+/** How deep to analyse, how many lines to give, and, if given, the only moves to consider. */
+export interface AnalyseOptions {
+  depth: number;
+  multipv: number;
+  /**
+   * Search only these moves (UCI `searchmoves`): what the engine makes of a rule's advice
+   * when it isn't the engine's own best move. All legal moves when left out.
+   */
+  moves?: readonly string[];
+}
+
 export interface Engine {
   /** Analyse a position. Returns up to `multipv` candidates, best first. */
-  analyse(fen: string, opts: { depth: number; multipv: number }): Promise<Candidate[]>;
+  analyse(fen: string, opts: AnalyseOptions): Promise<Candidate[]>;
   /**
    * Pick a move to play (respecting any strength limit the engine was created with).
    * `history` is the game's positions before `fen`, oldest first: a human-like engine (Maia)

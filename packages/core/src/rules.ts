@@ -49,6 +49,14 @@ export interface FiredRule {
   engine: "required" | "ignored";
   /** How many lessons the rule may give a game, or null for the host's number (`TeachingConfig`). */
   maxPerGame: number | null;
+  /**
+   * What the rule tells the player to play instead, for a rule that advises a move (castle):
+   * the advised moves legal before the move, in UCI, and how far below the engine's best move
+   * (centipawns, the rule's `min_drop`) the engine may rate them for the advice to stand. The
+   * session asks the engine about them and teaches the rule only if one is that good. Null for
+   * a rule that advises no move of its own.
+   */
+  advice: { moves: string[]; margin: number } | null;
 }
 
 export interface RuleJudge {

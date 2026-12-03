@@ -1,4 +1,4 @@
-# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@6.
+# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@7.
 #
 # Each vector is a CEL expression of type bool over `pos` (the FEN, or the start position if
 # none is given), `me` and `opp` (`side`, or "w"). An evaluator conforms when every vector

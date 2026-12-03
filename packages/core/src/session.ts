@@ -392,7 +392,8 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     }
   }
 
-  // The packs' rules, asked with the analysis the move has had already: no engine time.
+  // The packs' rules, asked with the analysis the move has had already: no engine time, but
+  // for a rule that fires advising a move that analysis didn't score (`advisedMove`).
   const reply = after[0]?.pv[0];
   // A move that ends the game has no reply to wait for: a mate is no habit to correct.
   const broken = game.isGameOver()
@@ -415,7 +416,14 @@ export async function userMove(state: SessionState, move: string, engines: Engin
   for (const rule of (broken ?? []).filter(
     (r) => ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
   )) {
-    const lesson = ruleLesson(s, rule, { fenBefore, move, game, best, after, userScore });
+    // A rule that advises a move is taught with it, and only if the engine thinks it good.
+    let better = best;
+    if (rule.advice) {
+      const advised = await advisedMove(s, engines, rule.advice, { fenBefore, cands, userScore });
+      if (!advised) continue;
+      better = advised;
+    }
+    const lesson = ruleLesson(s, rule, { fenBefore, move, game, best: better, after, userScore });
     lesson.deferred = taught;
     taught = true;
     s.lessons.push(lesson);
@@ -443,6 +451,33 @@ const awaitsMaterial = (l: Lesson): boolean => {
  */
 const ruleLessons = (s: SessionState, rule: string): number =>
   s.lessons.filter((l) => l.source === "rule" && l.rule === rule && l.status !== "rewound").length;
+
+/**
+ * The best of the moves a rule advises, if the engine rates it at most the rule's margin below
+ * its best move and the player's move cost at least that margin against it; otherwise null, and
+ * the rule isn't taught. One more search, among the advised moves only, unless the analysis
+ * the move had already scored one of them.
+ */
+async function advisedMove(
+  s: SessionState,
+  engines: Engines,
+  advice: NonNullable<FiredRule["advice"]>,
+  m: { fenBefore: string; cands: Candidate[]; userScore: number },
+): Promise<Candidate | null> {
+  const best = m.cands[0];
+  if (!best || advice.moves.length === 0) return null;
+  const [advised] = m.cands.some((c) => advice.moves.includes(c.move))
+    ? m.cands.filter((c) => advice.moves.includes(c.move))
+    : await engines.analyst.analyse(m.fenBefore, {
+        depth: s.config.analysisDepth,
+        multipv: 1,
+        moves: advice.moves,
+      });
+  if (!advised || !advice.moves.includes(advised.move)) return null;
+  const nearBest = best.score - advised.score <= advice.margin;
+  const costly = advised.score - m.userScore >= advice.margin;
+  return nearBest && costly ? advised : null;
+}
 
 /** A rule's lesson on the player's move, from the analysis `userMove` already has. */
 function ruleLesson(
