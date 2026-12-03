@@ -337,6 +337,12 @@ language-specific (N is S in German), so a new locale either localises them or s
 figurines (♘f3) in that formatter. A move's accessible name reads it in words from the catalogue
 ("knight to f3").
 
+**UX-107 Marks are explained on press.** A mark that carries meaning, like the review move list's
+lesson dots and full-strength ring, has a legend the player presses open (`ui/Popover`), never a
+hover tooltip, so touch can read it too (UX-23). The legend shows the same mark components as the
+place it explains, `aria-hidden`, beside words that carry the meaning (UX-36), and lists only the
+kinds of mark on screen.
+
 ## Known gaps
 
 Parts of the current UI don't meet these rules yet. Fix them when you touch that code, not as
