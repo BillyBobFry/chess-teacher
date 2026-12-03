@@ -683,9 +683,14 @@ skill's `references/tiers.md`).
 - **Proposed move:** for William: drop "lesson squares" from UX-101, or keep it if marking a
   lesson's squares is a feature he wants (then file the feature).
 - **Tier:** T0 (docs only)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-03: drop lesson squares from
+  UX-101; marking a lesson's squares is not a wanted feature)
 - **Needs:** none
 - **Evidence:** UX-101 read on origin/main b853252, 2026-11-29, while tending ARCH-026.
+  Re-read on origin/main b952352, 2026-12-03: UX-101 still names lesson squares
+  (`ux-principles.md:315`), and `docs/spec/README.md:246` plans the mark as a next step citing
+  UX-101; `Board.tsx:43`'s `Mark` has no lesson mark. Shipped on
+  `claude/gardener-arch-031-032` (first commit).
 
 ## ARCH-032: The lesson-square style outlived its mark
 

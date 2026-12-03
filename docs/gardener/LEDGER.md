@@ -774,3 +774,24 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   (`currentHint`, `hints(lesson)[attempts - 1]`) and `recordFoundCause` in `session.ts` stay
   where they are.
 - **Bugs seen:** none.
+
+## 2026-12-03: decision ARCH-031
+
+- **Base:** origin/main b952352; branch `claude/gardener-arch-031-032` (first commit); PR not
+  opened
+- **Frozen list:** unchanged; docs only
+- **Skipped (open PRs):** none
+- **Did:** ARCH-031, T0 guidance, William's decision in session 2026-12-03: lesson squares are
+  dropped. UX-101 (`docs/design/ux-principles.md`) now lists last move, selection, legal
+  targets and arrows. `docs/spec/README.md`'s next step 4 (mark a rule's squares on the board
+  in its reveal, citing UX-101) is removed with it. Docs only.
+- **Proven:** `npx prettier --check .` passes. `git grep -i 'lesson squares'` outside
+  `docs/gardener/` finds only the comment on `.sq-lesson` in `apps/web/src/styles.css`.
+  `git grep -i squares -- docs/`, every hit read: `docs/spec/README.md` (Not done, and the
+  second round's answers) and `docs/spec/rules.md` (Not done) said marking a rule's squares
+  was still to come; all three now say it is not done by decision (ARCH-031). The other hits
+  are chess squares or `RuleLesson.squares` as data.
+- **Left deliberately:** the `.sq-lesson` style and `--sq-marked` colour: ARCH-032, the next
+  commit. `RuleLesson.squares` stays in the core: it is lesson data, not a board mark. No ADR:
+  the backlog records the decision.
+- **Bugs seen:** none.

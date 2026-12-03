@@ -198,8 +198,9 @@ Not done, or not known:
 
 - **Only built-in packs.** Nothing lets a player or a coach load a pack of their own yet; the
   loader and the limits are ready for one.
-- **A rule's squares aren't marked** on a board yet (Next steps). The progress pages show a
-  rule by its title only, on purpose: its text is about one move, and a rule has no summary.
+- **A rule's squares are not marked** on the board, by decision (ARCH-031). The progress
+  pages show a rule by its title only, on purpose: its text is about one move, and a rule has
+  no summary.
 - **The detail gap is half closed.** A rule gives the squares to point at and named facts,
   which is what a lesson's copy needs. A feature still gives only its number.
 - **Old path.** `detectMistake` and the feature lessons it makes are kept for games saved
@@ -224,7 +225,8 @@ The second round was answered the same day and is built: the packs' order stays,
 for now (R17); a rule's reveal opens with its title; the engine's better line shows only
 beside a rule with `engine: required`; the progress pages show a rule by its title only, with
 no summary; the opening ends by material, as Lichess's (R18); and pack text is UX-32's
-exception (`docs/design/ux-principles.md`). Marking a rule's squares waits (Next steps).
+exception (`docs/design/ux-principles.md`). A rule's squares are not marked on the board, by
+decision (ARCH-031).
 
 The last question, the endgame, was answered the same day and is built: `phase` follows
 Lichess there too (at most 6 knights, bishops, rooks and queens), and `king_activity` keeps its
@@ -243,5 +245,3 @@ to castle. A rule that advises no move of its own still shows the engine's bette
 2. Before packs from outside: an import path, and decide on the mutation check (R12), which
    stays an authoring and CI tool.
 3. Fix F4 and S11 in the board, as one small change to the core's output on illegal FENs.
-4. Mark a rule's squares on the board in its reveal, with a shape as well as a colour
-   (UX-101). The lesson keeps them already (`RuleLesson.squares`).
