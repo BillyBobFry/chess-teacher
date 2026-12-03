@@ -649,11 +649,13 @@ skill's `references/tiers.md`).
   does, draw it with Lucide's `Check` at the same size and in `on-primary`, shown only when
   selected, and look at it in light and dark. If not, reject this item.
 - **Tier:** T1 (`ui/` is covered only by the smoke test; a visual check in light and dark)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session 2026-12-03, which answers the question
+  above: the mark counts as an icon)
 - **Needs:** none
 - **Evidence:** `git grep '<svg' apps/web/src` on origin/main ea03d9c, 2026-11-28 lists
   `Checkbox.tsx:36` and `BalanceGraph.tsx:93` only. Same two on origin/main c0a6cb6, 2026-11-29,
-  the graph's now at `:113`.
+  the graph's now at `:113`. Same two, same lines, on origin/main b952352, 2026-12-03. Shipped on
+  branch `claude/gardener-arch-029`.
 
 ## ARCH-030: Text after a wrapped line of moves drops to a line of its own
 
@@ -856,3 +858,22 @@ skill's `references/tiers.md`).
 - **Needs:** none
 - **Evidence:** `git grep -n 'shortLineText\|moveTitle' apps/web` on origin/main 4419a85,
   2026-11-29. Shipped on branch `claude/gardener-arch-38-move-text-helpers`.
+
+## ARCH-039: The rule sweep "with an engine" times out when the machine is busy
+
+- **Concept:** (tests)
+- **Kind:** bug
+- **Files:** `packages/pack/test/rules.test.ts:53`, `vitest.config.ts:6` (`testTimeout: 60_000`)
+- **Why it matters:** "every rule on every move of the seeded random games > with an engine"
+  takes 23.5s alone, but 69s when another full Vitest run shares the machine, so it fails the
+  60s timeout and `pnpm check` goes red on unchanged code. The next person reads a failure that
+  says nothing about their change.
+- **Proposed move:** for William: give the sweep its own timeout, or make it cheaper (for
+  example, judge each position's rules once for both passes). Not a refactor.
+- **Tier:** T0 (the test is its own pin)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** baseline `vitest run` on origin/main b952352, 2026-12-03, while tending ARCH-029,
+  with a second tend job's Vitest running on the same four cores: 1 failed (`TestTimeoutError`,
+  69.0s), 819 passed, 1 skipped, in 1281s. The file alone passes (72 tests), the sweep in
+  23459ms.
