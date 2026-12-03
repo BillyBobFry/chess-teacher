@@ -312,9 +312,9 @@ it in a menu when there is room.
 made. The board is usable with a keyboard and a screen reader: a square can be reached and a move
 made without a pointer, and the position and the last move can be read out.
 
-**UX-101 Board marks are never colour alone.** Last move, selection, legal targets, lesson squares and
-arrows each differ by shape or pattern as well as colour (a dot for a move, a ring for a capture),
-and arrows are always explained by a caption in text ("What happened", "The better move, then…").
+**UX-101 Board marks are never colour alone.** Last move, selection, legal targets and arrows each
+differ by shape or pattern as well as colour (a dot for a move, a ring for a capture), and arrows
+are always explained by a caption in text ("What happened", "The better move, then…").
 
 **UX-102 Engine time is visible.** Whenever play waits on the engine, the status line above the board
 says what is happening within 100ms (UX-11), and it is a live region (`role="status"`). The board
