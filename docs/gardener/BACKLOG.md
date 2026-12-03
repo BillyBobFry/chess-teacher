@@ -614,22 +614,26 @@ skill's `references/tiers.md`).
 
 - **Concept:** engine line
 - **Kind:** refactor
-- **Files:** `apps/web/src/components/MoveButton.tsx:114`, `apps/web/src/components/Futures.tsx:87`;
-  `futures_before`, `futures_step` in `apps/web/messages/en-GB.json:244`, `:245` and `en-US.json`
+- **Files:** `apps/web/src/components/MoveButton.tsx:114`, `apps/web/src/components/Futures.tsx:99`;
+  `futures_before`, `futures_step` in `apps/web/messages/en-GB.json:273`, `:274` and `en-US.json`
 - **Why it matters:** Every `Stepper` shows its position as "Before the move" or "Move n of m",
   but the keys are named for the futures. Someone rewording `futures_before` for the futures
   ("Before your move") also changes the coach's line popover without knowing it, and a
   translator can't tell the key is shared.
 - **Proposed move:** Rename the two keys to `stepper_before` and `stepper_step`, beside
-  `stepper_start` and the other stepper keys (`en-GB.json:240` to `:243`), in every locale and at
+  `stepper_start` and the other stepper keys (`en-GB.json:269` to `:272`), in every locale and at
   both call sites. Same text; keys only.
 - **Tier:** T0 (`apps/web/test/messages.test.ts` checks keys and placeholders; typecheck finds
   every `m.` call)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-03)
 - **Needs:** none
 - **Evidence:** `git grep futures_before` on origin/main ea03d9c, 2026-11-28: the two call sites
   above, nowhere else. Same result on origin/main c0a6cb6, 2026-11-29, with the line numbers
   above.
+  Re-read on origin/main b952352, 2026-12-03: still the two call sites only (`MoveButton.tsx:114`,
+  `Futures.tsx:99`), the keys at `en-GB.json:273`, `:274`, right after the stepper keys (`:269` to
+  `:272`). Shipped on branch `claude/gardener-arch-028`, one commit on origin/main b952352; the PR
+  number is added here when the PR is opened.
 
 ## ARCH-029: The checkbox's tick is hand-drawn SVG, where the icon guidance says Lucide
 
