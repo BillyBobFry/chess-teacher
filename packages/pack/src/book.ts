@@ -72,10 +72,7 @@ export class RuleBook {
           text: rule.source.text,
           engine: rule.source.engine,
           maxPerGame: rule.source.max_per_game ?? null,
-          advice:
-            result.advised && rule.source.engine === "required"
-              ? { moves: result.advised, margin: rule.source.min_drop }
-              : null,
+          advice: result.advice,
         });
       }
     }

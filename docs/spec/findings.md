@@ -578,6 +578,11 @@ On the eight recorded games (`tools/sim/src/rule-rates.ts`, 320 player moves):
 | `same_piece_twice` |            5 |         3 |      2 |              0 |
 | `castling_delayed` |           64 |        35 |     26 |              3 |
 
+These count the pack's firings, before the host's advice check: `rule-rates.ts` counts what
+the rules say, not lessons. Since `advice: castle` (below), a firing of `castling_delayed` is
+taught only if the engine rates castling near its best move, so its count overstates how
+often it is taught.
+
 What it costs:
 
 - **Without an engine verdict the opening rules are skipped.** In the app that is a move whose
