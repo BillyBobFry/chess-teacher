@@ -291,6 +291,22 @@ describe("upgradeSession", () => {
     };
     expect(upgradeSession(saved).rewinds).toBe(0);
   });
+
+  it("forgets the classical check's setting and count, which nothing reads", () => {
+    // As earlier saves have them: every config said whether to run the check, and older
+    // games counted the lessons it turned down.
+    const saved: unknown = JSON.parse(
+      JSON.stringify({
+        ...newSession({ userColour: "w" }),
+        config: { ...DEFAULT_CONFIG, verifyStrategic: true },
+        unverified: 1,
+      }),
+    );
+    const upgraded = upgradeSession(saved as SavedSessionState);
+    expect(upgraded).not.toHaveProperty("unverified");
+    expect(upgraded.config).not.toHaveProperty("verifyStrategic");
+    expect(upgraded.config).toEqual(DEFAULT_CONFIG);
+  });
 });
 
 describe("mating lines", () => {
