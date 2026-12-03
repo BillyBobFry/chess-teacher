@@ -188,8 +188,11 @@ export function schedulePractice(
  * earlier game hasn't waited for anything. Positions due together come in a random order spread
  * across games: the game least used so far in the session, then not the last one's game, so a
  * session isn't one game's first mistakes in move order. Never two on the same principle in a
- * row while another principle is due. Mixed, so neither the game nor the principle is a clue to
- * the answer. `random` is there for tests.
+ * row while another principle is due; that wins over reviews first, so a new position can come
+ * ahead of reviews that would repeat the last principle. Mixed, so neither the game nor the
+ * principle is a clue to the answer. While five or more reviews are due, no new position is
+ * offered: a missed one is due again in ten minutes, so a player who keeps missing sees new ones
+ * later, on purpose. `random` is there for tests.
  */
 export function practiceBatch<
   T extends { principle: string; gameId: string; dueAt: number; attempts: number },
