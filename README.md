@@ -50,9 +50,9 @@ pnpm build        # production build in Vercel's format (.vercel/output)
 pnpm serve        # serve that build locally on :3000, API included
 pnpm smoke <dir>  # build, then the end-to-end browser test (needs Playwright + Chromium)
 pnpm sim -- --games 12 --compare --out ../../reports   # simulations (needs native Stockfish)
-pnpm sim -- --games 12 --verify                        # …with the classical-evaluation check
 pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --out ../../reports
-                                                       # kept/rejected strategic lessons, for grading
+                                                       # kept/rejected strategic feature lessons, for grading
+                                                       # (empty on games played now: they diagnose)
 ```
 
 ## Deploying (Vercel + Neon)
