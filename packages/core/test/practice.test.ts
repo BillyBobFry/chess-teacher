@@ -264,11 +264,13 @@ describe("when a position comes back", () => {
 
 describe("a practice session", () => {
   const now = 1_000_000;
-  const item = (id: string, principle: string, dueAt: number, gameId = id) => ({
+  // A position practised before, unless `attempts` says it is new.
+  const item = (id: string, principle: string, dueAt: number, gameId = id, attempts = 1) => ({
     id,
     principle,
     dueAt,
     gameId,
+    attempts,
   });
   // A seeded generator (mulberry32), so a test can try many orders and repeat any of them.
   const seeded = (seed: number) => () => {
@@ -304,12 +306,12 @@ describe("a practice session", () => {
 
   // A new game's lessons all fall due together, in the order they were played.
   const newGames = [
-    item("g1a", "p1", now, "g1"),
-    item("g1b", "p2", now, "g1"),
-    item("g2a", "p3", now, "g2"),
-    item("g2b", "p4", now, "g2"),
-    item("g3a", "p5", now, "g3"),
-    item("g3b", "p6", now, "g3"),
+    item("g1a", "p1", now, "g1", 0),
+    item("g1b", "p2", now, "g1", 0),
+    item("g2a", "p3", now, "g2", 0),
+    item("g2b", "p4", now, "g2", 0),
+    item("g3a", "p5", now, "g3", 0),
+    item("g3b", "p6", now, "g3", 0),
   ];
 
   it("spreads positions due together across games", () => {
@@ -329,6 +331,24 @@ describe("a practice session", () => {
           .map((i) => i.id)
           .slice(0, 2),
       ).toEqual(["old1", "old2"]);
+    }
+  });
+
+  it("spreads an earlier game's new positions with a later game's", () => {
+    const items = [
+      ...["a1", "a2", "a3", "a4"].map((id, i) => item(id, `a${i}`, now - 1000, "gA", 0)),
+      ...["b1", "b2", "b3", "b4"].map((id, i) => item(id, `b${i}`, now, "gB", 0)),
+    ];
+    for (const seed of seeds) {
+      const games = practiceBatch(items, now, 5, seeded(seed)).map((i) => i.gameId);
+      games.slice(1).forEach((g, i) => expect(g).not.toBe(games[i]));
+    }
+  });
+
+  it("puts positions practised before ahead of new ones", () => {
+    const items = [...newGames.map((i) => ({ ...i, dueAt: now - 100 })), item("seen", "q", now - 10, "g9")];
+    for (const seed of seeds) {
+      expect(practiceBatch(items, now, 5, seeded(seed))[0]?.id).toBe("seen");
     }
   });
 
