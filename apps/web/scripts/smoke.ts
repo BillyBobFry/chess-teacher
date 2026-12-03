@@ -536,9 +536,8 @@ try {
       await shot("5c-move-marks-legend");
       await page.keyboard.press("Escape");
       await legend.waitFor({ state: "detached" });
-      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
-      if (focused !== "What do the marks mean?")
-        throw new Error(`closing the legend left focus on "${focused}", not its trigger`);
+      if (!(await about.evaluate((el) => el === document.activeElement)))
+        throw new Error(`closing the legend left focus on "${await focusedText(page)}", not its trigger`);
     },
   );
 
