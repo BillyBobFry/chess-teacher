@@ -135,6 +135,64 @@ const playOn = async (page: Page, uci: string) => {
   await page.locator(`#practice-square-${uci.slice(2, 4)}`).click();
 };
 
+/** The practice session `page` is served when it next opens practice. */
+const practiceServed = (page: Page) =>
+  page
+    .waitForResponse((r) => r.url().endsWith("/api/me/practice/next") && r.request().method() === "GET")
+    .then(async (r) => {
+      if (!r.ok()) throw new Error(`GET /api/me/practice/next: ${r.status()}`);
+      return ((await r.json()) as { items: { lesson: PracticeLesson }[] }).items.map((i) => i.lesson);
+    });
+
+const PIECE_NAMES: Record<string, string> = {
+  p: "pawn",
+  n: "knight",
+  b: "bishop",
+  r: "rook",
+  q: "queen",
+  k: "king",
+};
+
+/**
+ * The lesson whose position the practice board shows, read from the board's square
+ * descriptions: the session's order is random, so only the board says which one it is.
+ */
+async function shownLesson(page: Page, lessons: PracticeLesson[]) {
+  const shown = new Map(
+    await page
+      .getByRole("grid", { name: "Practice board" })
+      .getByRole("gridcell")
+      .evaluateAll((cells) =>
+        cells.map((c) => [c.getAttribute("data-square") ?? "", c.textContent?.split(", ")[1] ?? ""] as const),
+      ),
+  );
+  const matches = lessons.filter((lesson) => {
+    const ranks = lesson.fenBefore.split(" ")[0].split("/");
+    return ranks.every((rank, i) => {
+      let file = 0;
+      for (const ch of rank) {
+        const gap = Number(ch);
+        const named = gap
+          ? Array.from({ length: gap }, () => "empty")
+          : [`${ch === ch.toUpperCase() ? "white" : "black"} ${PIECE_NAMES[ch.toLowerCase()]}`];
+        for (const name of named) {
+          if (shown.get(`${"abcdefgh"[file]}${8 - i}`) !== name) return false;
+          file++;
+        }
+      }
+      return true;
+    });
+  });
+  // The same recorded game played twice gives the same position twice: either will do, as
+  // long as they ask for the same moves.
+  const [lesson] = matches;
+  const same = (l: PracticeLesson) =>
+    l.fenBefore === lesson?.fenBefore && l.userMove === lesson.userMove && l.bestMove === lesson.bestMove;
+  if (!lesson || !matches.every(same))
+    throw new Error(`${matches.length} of the session's ${lessons.length} positions match the board`);
+  return lesson;
+}
+
 /** Fails if `el` overlaps the board or sits under the drawer. */
 async function noOverlap(page: Page, el: ReturnType<Page["locator"]>) {
   const box = await el.boundingBox();
@@ -475,7 +533,7 @@ try {
     await shot("6b-progress", true);
   });
 
-  // A phone, 375px wide, opens practice before the desktop answers, so it gets the same position.
+  // A phone, 375px wide, opens practice before the desktop answers, so its positions are still due.
   const practicePhone = await browser.newContext({
     viewport: { width: 375, height: 812 },
     deviceScaleFactor: scale,
@@ -488,30 +546,28 @@ try {
   await practiceMobile.addInitScript(() => localStorage.removeItem("PARAGLIDE_LOCALE"));
   practiceMobile.on("pageerror", (e) => errors.push(e.message));
   practiceMobile.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  let practiced: PracticeLesson | null = null;
+  let phoneLessons: PracticeLesson[] = [];
 
   await step(
     "practice from the progress page: no clue before the answer, a miss stays until Try again, then the best move",
     async () => {
-      // The session's first position, as the page will be served it.
-      const first = await page.evaluate(async () => {
-        const r = await fetch("/api/me/practice/next");
-        if (!r.ok) throw new Error(`GET /api/me/practice/next: ${r.status}`);
-        return ((await r.json()) as { items: { lesson: PracticeLesson }[] }).items[0];
-      });
-      if (!first) throw new Error("nothing to practise after a finished game with lessons");
-      practiced = first.lesson;
-      const { fenBefore, userMove: played, bestMove } = first.lesson;
+      // Each page is served its own session, in its own random order.
+      const phoneServed = practiceServed(practiceMobile);
       await practiceMobile.goto(`${BASE}/app/practice`);
       await practiceMobile.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
+      phoneLessons = await phoneServed;
 
+      const served = practiceServed(page);
       await page.getByRole("link", { name: "Start practice" }).click();
       await page.waitForURL(/\/app\/practice$/);
       await page.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
+      const lessons = await served;
+      if (!lessons.length) throw new Error("nothing to practise after a finished game with lessons");
       await page
         .getByRole("status")
         .filter({ hasText: /^Find a better move$/ })
         .waitFor({ timeout: 60_000 });
+      const { fenBefore, userMove: played, bestMove } = await shownLesson(page, lessons);
       // Unlabelled until answered: nothing says what the position teaches, or which move was played.
       const playedText = uciText(fenBefore, played);
       const arrows = page.locator('[data-board-id="practice"] marker[id*="-arrowhead-"]');
@@ -611,8 +667,6 @@ try {
   await step(
     "practice on a 375px phone, light and dark: Try again under the board, then the answer",
     async () => {
-      if (!practiced) throw new Error("no position practised");
-      const { fenBefore, userMove: played, bestMove } = practiced;
       const phoneShot = async (name: string) => {
         if (await practiceMobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
           throw new Error(`horizontal scroll on phone: ${name}`);
@@ -632,6 +686,7 @@ try {
         .getByRole("status")
         .filter({ hasText: /^Find a better move$/ })
         .waitFor({ timeout: 60_000 });
+      const { fenBefore, userMove: played, bestMove } = await shownLesson(practiceMobile, phoneLessons);
       await phoneShot("9-phone-practice");
       await playOn(practiceMobile, played);
       await practiceMobile
