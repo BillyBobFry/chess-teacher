@@ -384,7 +384,7 @@ gain ≥ 0.10 pawns, rank in the top two gains, and aren't dwarfed (> 3×) by an
 
 - "Did this lesson make sense? 👍 👎" on every explanation (in the reveal and the review),
   with an optional comment on 👎, stored in `lesson_feedback` with the lesson's feature
-  and principle for analysis.
+  and principle for analysis (no principle, NULL, for a diagnosed lesson with no concept).
 - A per-principle progress page (`GET /api/me/progress`): lessons by principle across the
   last 50 games, how often the user found the cause themselves, fixed a weakness in time,
   and how many of their last five games it came up in. Reachable from the account menu
