@@ -52,13 +52,17 @@ skill's `references/tiers.md`).
 - **Proposed move:** For William: store the mistake kind, an empty string or make the column
   nullable (a migration). Not fixed in any refactor PR.
 - **Tier:** T0 (`api.test.ts` covers feedback)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-03: make the column nullable)
 - **Needs:** none
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, while tracing "concept" through the API.
   Still true on ea03d9c, 2026-11-28, unchanged by ARCH-001. Re-read on origin/main c0a6cb6,
   2026-11-29: the route now writes `String(lesson.concept)` at `apps/api/src/app.ts:336`; the
   field is `lessons.ts:179`, and `principleOf` (`apps/api/src/progress.ts:39` to `:44`) still
-  skips these lessons for progress.
+  skips these lessons for progress. Re-read on origin/main b952352, 2026-12-03: still true,
+  `String(lesson.concept)` in `feedbackLabels` (`apps/api/src/app.ts:558`). William's decision,
+  2026-12-03: make `lesson_feedback.principle` nullable and store NULL, converting existing
+  `'null'` rows. Shipped on branch `fix/feedback-null-concept` (migration
+  `0007_lesson_feedback_principle_nullable`), PR not opened.
 
 ## ARCH-003: The coach's explanation parts: one schema in the contract, used to parse the LLM's output
 
