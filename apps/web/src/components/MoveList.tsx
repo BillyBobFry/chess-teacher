@@ -112,12 +112,13 @@ export function MoveList({
     else if (item.bottom > view.bottom) box.scrollTop += item.bottom - view.bottom;
   }, [step]);
 
+  // In a list rather than a sentence, so it can take a full 44px target (UX-23).
+  const size = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+
   /** `empty` stands in for White's move when the game started with Black to move. */
   const cell = (i: number | null, empty: string) => {
     const move = i === null ? undefined : played[i];
     if (!move || i === null) return <span>{empty}</span>;
-    // In a list rather than a sentence, so it can take a full 44px target (UX-23).
-    const size = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
     if (!replay) {
       return (
         <span>
@@ -159,11 +160,14 @@ export function MoveList({
   return (
     <>
       {/* Press to open, not a hover tooltip, so touch can read it too (UX-23). Outside the
-          scrolling list, so it stays at its head. */}
+          scrolling list, so it stays at its head. On its own line, so it takes a full 44px
+          target too. */}
       {marks && (marks.mistake || marks.chance || marks.fullStrength) && (
         <p className="m-0 mb-1">
           <PopoverTrigger>
-            <Button variant="link">{m.moves_marks_about()}</Button>
+            <Button variant="link" className={size}>
+              {m.moves_marks_about()}
+            </Button>
             <Popover label={m.moves_marks_label()}>
               <p className="m-0 mb-2 font-semibold">{m.moves_marks_label()}</p>
               <MoveMarksLegend {...marks} />

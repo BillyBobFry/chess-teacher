@@ -141,6 +141,20 @@ describe("MoveMarksLegend", () => {
     ]);
   });
 
+  it("shows each meaning beside the list's own mark for it", () => {
+    const html = renderToStaticMarkup(
+      createElement(MoveMarksLegend, { mistake: true, chance: true, fullStrength: true }),
+    );
+    const marks = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(
+      ([, item = ""]) => /<span aria-hidden="true" class="([^"]*)"/.exec(item)?.[1]?.split(" ") ?? [],
+    );
+    expect(marks).toEqual([
+      expect.arrayContaining(["bg-warning"]),
+      expect.arrayContaining(["bg-chance"]),
+      expect.arrayContaining(["border-warning"]),
+    ]);
+  });
+
   it("explains only the marks the game has", () => {
     expect(legend({ mistake: false, chance: true, fullStrength: false })).toEqual([
       "A lesson: a chance you missed",
