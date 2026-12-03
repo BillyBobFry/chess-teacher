@@ -228,7 +228,6 @@ describe("upgradeSession", () => {
   });
 
   it("knows how the opponent chose none of a version 8 save's moves, and plays on from it", async () => {
-    expect(SESSION_STATE_VERSION).toBe(9);
     // As version 8 saved it: one mode per opponent's reply, and none on the line left behind.
     const v8: unknown = JSON.parse(`{
       "version": 8,
@@ -265,6 +264,32 @@ describe("upgradeSession", () => {
       modes: [null, "levelled", null, "normal"],
     };
     expect(upgradeSession(saved).modes).toEqual([]);
+  });
+
+  it("counts each line a version 9 save left behind as a rewind", () => {
+    expect(SESSION_STATE_VERSION).toBe(10);
+    const saved: SavedSessionState = {
+      ...newSession({ userColour: "w" }),
+      version: 9,
+      line: 2,
+      branches: [
+        { id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] },
+        { id: 1, moves: ["d2d4"], scores: [], mateLines: [], modes: [] },
+      ],
+    };
+    delete saved.rewinds;
+    expect(upgradeSession(saved).rewinds).toBe(2);
+    // An older version kept a newer save's count, but didn't add its own rewinds to it.
+    expect(upgradeSession({ ...saved, rewinds: 0 }).rewinds).toBe(2);
+  });
+
+  it("keeps a version 10 save's own count, which an undo past a lesson doesn't add to", () => {
+    const saved: SavedSessionState = {
+      ...newSession({ userColour: "w" }),
+      line: 1,
+      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] }],
+    };
+    expect(upgradeSession(saved).rewinds).toBe(0);
   });
 });
 
@@ -737,6 +762,27 @@ describe("rewind", () => {
     expect(byId(1)).toMatchObject({ status: "pending", resolvedPly: null, line: r.line });
     expect(byId(2)).toMatchObject({ status: "triggered", line: 0 });
     expect(byId(3)).toMatchObject({ status: "fixed", line: 0 });
+  });
+
+  it("counts each rewind the player chose, but not an undo, even one past a lesson shown", () => {
+    const state = {
+      ...newSession({ userColour: "w" }),
+      moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"],
+      // Revealed on the last move, so an undo goes back past it too.
+      lessons: [{ ...lesson(1, 0, 2), resolvedPly: 5 }],
+    };
+    expect(state.rewinds).toBe(0);
+    const once = rewind(state, 1);
+    expect(once.rewinds).toBe(1);
+    const replayed = {
+      ...once,
+      moves: state.moves,
+      lessons: [...once.lessons, { ...lesson(2, once.line, 2), resolvedPly: 4 }],
+    };
+    expect(rewind(replayed, 2).rewinds).toBe(2);
+    const undone = takeBack(state);
+    expect(undone?.branches).toHaveLength(1);
+    expect(undone?.rewinds).toBe(0);
   });
 });
 

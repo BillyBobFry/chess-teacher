@@ -328,6 +328,15 @@
   "games_lost": "Lost",
   "games_drawn": "Drawn",
   "games_ended": "Ended",
+  "games_opponent_rating": [
+    {
+      "declarations": ["input rating", "local ratingValue = rating: number useGrouping=false"],
+      "selectors": [],
+      "match": {
+        "": "Opponent rating {ratingValue}"
+      }
+    }
+  ],
   "games_lessons": [
     {
       "declarations": [
@@ -339,6 +348,20 @@
       "match": {
         "countPlural=one": "{countValue} lesson",
         "countPlural=other": "{countValue} lessons"
+      }
+    }
+  ],
+  "games_rewinds": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} rewind",
+        "countPlural=other": "{countValue} rewinds"
       }
     }
   ],

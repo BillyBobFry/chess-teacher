@@ -13,7 +13,9 @@ const game = (summary: Partial<GameSummary>): GameSummary => ({
   moves: 40,
   finished: true,
   outcome: "won",
+  opponentRating: 1400,
   lessons: 2,
+  rewinds: 1,
   updatedAt: "2026-11-15T12:00:00Z",
   ...summary,
 });
@@ -32,19 +34,23 @@ function pageText(element: ReactElement, load: (client: QueryClient) => void): s
 const WHEN = String.raw`\d{1,2} Nov 2026, \d{2}:\d{2}`;
 
 describe("a game's line", () => {
-  it("lists the date, then the player's colour, the result and the lessons, in the games list", () => {
+  it("lists the date, then the player's colour, the result, the opponent rating, the lessons and the rewinds, in the games list", () => {
     const text = pageText(
       createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
       (c) =>
         c.setQueryData(finishedGamesQuery.queryKey, [
           game({ id: "g1" }),
-          game({ id: "g2", userColour: "b", outcome: "drawn", lessons: 1 }),
-          game({ id: "g3", outcome: null, lessons: 0 }),
+          game({ id: "g2", userColour: "b", outcome: "drawn", opponentRating: 1000, lessons: 1, rewinds: 3 }),
+          game({ id: "g3", outcome: null, opponentRating: 600, lessons: 0, rewinds: 0 }),
         ]),
     );
     expect(text).toMatch(
       new RegExp(
-        `${WHEN} As White · Won · 2 lessons ${WHEN} As Black · Drawn · 1 lesson ${WHEN} As White · 0 lessons`,
+        [
+          `${WHEN} As White · Won · Opponent rating 1400 · 2 lessons · 1 rewind`,
+          `${WHEN} As Black · Drawn · Opponent rating 1000 · 1 lesson · 3 rewinds`,
+          `${WHEN} As White · Opponent rating 600 · 0 lessons · 0 rewinds`,
+        ].join(" "),
       ),
     );
   });

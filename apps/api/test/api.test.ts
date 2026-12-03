@@ -362,11 +362,15 @@ describe("games", () => {
     expect((await call(principle, { cookie })).status).toBe(200);
   });
 
-  it("lists finished games with their outcome and lessons", async () => {
+  it("lists finished games with their outcome, opponent rating, lessons and rewinds", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("gus@example.com");
     await call("/api/games", { method: "POST", cookie, json: newGameBody() });
-    const finished = { ...newGameBody({ ...recorded, resigned: true }), finished: true };
+    const finished = {
+      ...newGameBody({ ...recorded, resigned: true, rewinds: 2 }),
+      opponentRating: 1400,
+      finished: true,
+    };
     const done = await (await call("/api/games", { method: "POST", cookie, json: finished })).json();
     const list = await (await call("/api/games?status=finished", { cookie })).json();
     expect(list).toHaveLength(1);
@@ -374,8 +378,40 @@ describe("games", () => {
       id: done.id,
       finished: true,
       outcome: "lost",
+      opponentRating: 1400,
       lessons: recorded.lessons.filter((l) => l.status !== "rewound").length,
+      rewinds: 2,
     });
+  });
+
+  it("counts each line a version 9 save left behind as a rewind, in the list", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("ivy@example.com");
+    const v9: Partial<SessionState> = {
+      ...newSession({ userColour: "w" }),
+      version: 9,
+      moves: ["d2d4"],
+      line: 1,
+      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] }],
+    };
+    delete v9.rewinds;
+    await call("/api/games", {
+      method: "POST",
+      cookie,
+      json: { ...newGameBody(v9 as SessionState), finished: true },
+    });
+    const list = await (await call("/api/games?status=finished", { cookie })).json();
+    expect(list[0]).toMatchObject({ opponentRating: 1100, rewinds: 1 });
+  });
+
+  it("rejects a rewind count that isn't a count", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("rex@example.com");
+    const post = (state: object) =>
+      call("/api/games", { method: "POST", cookie, json: newGameBody(state as SessionState) });
+    for (const rewinds of [-1, 1.5, "2", 401]) {
+      expect((await post({ ...newSession({ userColour: "w" }), rewinds })).status).toBe(400);
+    }
   });
 
   it("keeps each user's games private", async () => {

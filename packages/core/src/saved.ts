@@ -32,7 +32,7 @@ type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | 
 /** A session as any version saved it. */
 export type SavedSessionState = Omit<
   SessionState,
-  "config" | "lessons" | "scores" | "mateLines" | "modes" | "resigned" | "line" | "branches"
+  "config" | "lessons" | "scores" | "mateLines" | "modes" | "resigned" | "line" | "branches" | "rewinds"
 > & {
   // Version 7 and earlier had no rules to count.
   config: Omit<TeachingConfig, "lessonsPerRule"> & { lessonsPerRule?: number };
@@ -49,6 +49,7 @@ export type SavedSessionState = Omit<
     mateLines?: (string[] | null)[];
     modes?: (OpponentMode | null)[];
   })[];
+  rewinds?: number;
 };
 
 /**
@@ -62,7 +63,7 @@ export type SavedSessionState = Omit<
  * kept no evaluations for lines left behind, and version 6 and earlier no mating lines.
  * Version 7 and earlier had no lessons from rules, so the game takes the app's number of
  * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
- * saying which moves, so none is known.
+ * saying which moves, so none is known. Version 9 and earlier didn't count rewinds (`rewindsOf`).
  */
 export function upgradeSession(saved: SavedSessionState): SessionState {
   const line = saved.line ?? 0;
@@ -94,8 +95,18 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
       mateLines: (b.mateLines ?? []).slice(0, b.moves.length),
       modes: (b.modes ?? []).slice(0, b.moves.length),
     })),
+    rewinds: rewindsOf(saved),
   };
 }
+
+/**
+ * How many times the player rewound, as any version saved it. Version 9 and earlier didn't
+ * count, so each line left behind counts as one: a rewind leaves one, and so does undoing past
+ * a lesson shown, which is rarer. An older version that loaded a newer save kept its count, but
+ * didn't add its own rewinds to it.
+ */
+export const rewindsOf = (saved: Pick<SavedSessionState, "version" | "branches" | "rewinds">): number =>
+  saved.version >= 10 && saved.rewinds !== undefined ? saved.rewinds : (saved.branches ?? []).length;
 
 /** Version 8's modes were one per opponent's move, not per move: kept, they'd be misread. */
 const withoutOpponentModes = ({ opponentModes: _perReply, ...rest }: SavedSessionState) => rest;

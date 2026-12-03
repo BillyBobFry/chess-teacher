@@ -52,7 +52,12 @@ export function Games({
         <ActionList label={m.games_list()} className="mb-4">
           {games.map((g) => {
             const when = gameDate(g, locale);
-            const facts = [...gameFacts(g), m.games_lessons({ count: g.lessons })];
+            const facts = [
+              ...gameFacts(g),
+              m.games_opponent_rating({ rating: g.opponentRating }),
+              m.games_lessons({ count: g.lessons }),
+              m.games_rewinds({ count: g.rewinds }),
+            ];
             return (
               <ActionListItem
                 key={g.id}

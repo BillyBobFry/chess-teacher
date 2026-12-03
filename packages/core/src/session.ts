@@ -49,8 +49,9 @@ import type { MoveRef, Trigger } from "./text.ts";
  *    (`TeachingConfig.lessonsPerRule`).
  * 9: how the opponent chose each move, indexed like the moves (`modes`), on every line. It was
  *    one entry per opponent's move (`opponentModes`), on the line being played only.
+ * 10: how many times the player rewound (`rewinds`).
  */
-export const SESSION_STATE_VERSION = 9;
+export const SESSION_STATE_VERSION = 10;
 
 /**
  * A line of play the game left behind: the player went back to before a lesson they had been
@@ -106,6 +107,8 @@ export interface SessionState {
   line: number;
   /** Lines left behind, oldest first. */
   branches: Branch[];
+  /** How many times the player rewound to before a lesson's mistake. Undoing a move doesn't count. */
+  rewinds: number;
 }
 
 export type GameEventKind = "created" | "warning" | "triggered" | "chanceGone" | "fixed" | "expired";
@@ -140,6 +143,7 @@ export function newSession(opts: {
     resigned: false,
     line: 0,
     branches: [],
+    rewinds: 0,
   };
 }
 
@@ -619,6 +623,7 @@ export function rewind(state: SessionState, lessonId: number): SessionState {
     }
   }
   backTo(s, target.ply - plyOf(s.startFen));
+  s.rewinds += 1;
   return s;
 }
 
