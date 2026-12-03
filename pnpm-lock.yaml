@@ -144,9 +144,6 @@ importers:
       stockfish:
         specifier: 19.0.1
         version: 19.0.1
-      stockfish11:
-        specifier: npm:stockfish@11.0.0
-        version: stockfish@11.0.0
       tailwind-merge:
         specifier: 3.7.0
         version: 3.7.0

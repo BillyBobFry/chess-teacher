@@ -3,19 +3,17 @@
  * - Stockfish at full strength for analysis, and for the opponent's moves while it punishes
  *   a mistake (the WASM "lite, single-threaded" build).
  * - Maia-3 for the opponent's normal moves, at the game's rating (maia.ts).
- * - Stockfish 11's classical evaluation, the second opinion on strategic lessons.
  * And, beside them, the principle packs' rules (rules.ts), which judge each of the player's moves.
  */
 
-import type { ClassicalEval, Engine, Engines, RuleJudge } from "@chess-teacher/core";
+import type { Engine, Engines, RuleJudge } from "@chess-teacher/core";
 import { MaiaEngine, UciEngine, type MaiaNetwork, type UciTransport } from "@chess-teacher/engine";
 import { startMaiaNetwork } from "./maia.ts";
 
 const SCRIPT = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`;
-const SCRIPT_11 = `${import.meta.env.BASE_URL}stockfish11/stockfish.js`;
 
-function workerTransport(script = SCRIPT): UciTransport {
-  const worker = new Worker(script);
+function workerTransport(): UciTransport {
+  const worker = new Worker(SCRIPT);
   return {
     send: (command) => worker.postMessage(command),
     onLine: (handler) => {
@@ -45,18 +43,6 @@ async function startAnalyst(): Promise<{ engine: UciEngine; depth: number }> {
   const ms = performance.now() - t;
   return { engine, depth: ms > 1500 ? 10 : 12 };
 }
-
-/**
- * Stockfish 11's classical evaluation, the second opinion on strategic lessons. Started on
- * first use (most games need it a few times at most), so its 3.7 MB only loads when needed.
- */
-let classicalEngine: Promise<UciEngine> | null = null;
-const classical: ClassicalEval = {
-  evalTrace: async (fen) => {
-    classicalEngine ??= UciEngine.start(workerTransport(SCRIPT_11));
-    return (await classicalEngine).evalTrace(fen);
-  },
-};
 
 function started(): {
   analyst: Promise<{ engine: UciEngine; depth: number }>;
@@ -100,7 +86,7 @@ export async function getEngines(opponentRating: number): Promise<{ engines: Eng
   // Temperature 1: Maia samples its move as it was trained to, so it errs like a player of
   // that rating. It assumes the player is rated the same.
   const opponent = new MaiaEngine(network, opponentRating, 1);
-  return { engines: { analyst: engine, opponent, classical, ...(judge ? { rules: judge } : {}) }, depth };
+  return { engines: { analyst: engine, opponent, ...(judge ? { rules: judge } : {}) }, depth };
 }
 
 /**

@@ -36,7 +36,6 @@ export function Licences({ onBack }: { onBack: () => void }) {
             gpl: external(`${base}stockfish/COPYING.txt`),
             stockfish: external("https://github.com/official-stockfish/Stockfish"),
             stockfishjs: external("https://github.com/nmrugg/stockfish.js"),
-            licence11: external(`${base}stockfish11/COPYING.txt`),
           }}
         />
       </p>
