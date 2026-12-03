@@ -774,3 +774,39 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   (`currentHint`, `hints(lesson)[attempts - 1]`) and `recordFoundCause` in `session.ts` stay
   where they are.
 - **Bugs seen:** none.
+
+## 2026-12-03: tend ARCH-028
+
+- **Base:** origin/main b952352; branch `claude/gardener-arch-028`; PR not opened
+- **Frozen list:** re-derived; the 20 frozen entry points are all still exported from
+  `packages`. `activeLesson` and `hasLanded` are now functions (`session.ts:229`, `:548`), no
+  longer `const`s; with `session.ts` moved on (`chanceStillOpen` :258, `startUserTurn` :277,
+  `userMove` :320, `opponentMove` :528, `checkConsequences` :572, `sendWaitingToReview` :606).
+  The core has had many commits since the ARCH-019 entry (practice, rules, review); new lesson
+  paths among them were not audited in this run, as this item touches no frozen file: only
+  `apps/web` components and the message catalogues.
+- **Skipped (open PRs):** not checked (no `gh`); this run touches four non-doc files.
+- **Did:** ARCH-028, T0 refactor, approved by William in session 2026-12-03. The keys
+  `futures_before` and `futures_step` became `stepper_before` and `stepper_step` in `en-GB.json`
+  and `en-US.json` (same text, same place, right after `stepper_end`), and at both call sites,
+  the futures' stepper (`Futures.tsx:99`) and the line popover's (`MoveButton.tsx:114`). 6 non-test
+  lines changed (4 catalogue lines (2 keys in each of 2 catalogues) renamed, 2 call sites);
+  nothing moved.
+- **Proven:** `paraglide-js compile` for `apps/web` and `packages/lesson-text`; the generated
+  messages hold `stepper_before` and no `futures_before`. `npx tsc --noEmit` passes in every app,
+  package and tool; `npx eslint .` and `npx prettier --check .` pass (pnpm 10 is not available
+  on this machine, so not `pnpm check`). The whole `npx vitest run` ran past its 580s limit under other
+  jobs' load, so it ran in parts, covering all 35 test files: `apps/web` 112 passed; `apps/api` 61
+  passed (`api.test.ts` in three `-t` groups by `describe`, 16, 15 and 22, plus `env.test.ts`'s
+  8); `packages/board` 23, `packages/core` 121, `packages/lesson-text` 3; `packages/engine` with
+  `tools/sim` 46 passed, 1 skipped; `packages/pack` 382 passed, then `rules.test.ts` 71 passed
+  and its "with an engine" sweep over its 60s test timeout (62s and 77s, as on main under load),
+  passing alone with `--testTimeout=400000` (103s run). 820 passed, 1 skipped in all. Main's
+  baseline was not measured on this tree: the 822 passed, 1 skipped figure came from another
+  job's run, so the 2-test gap is unexplained. This change adds and removes no tests. Smoke test
+  left to William. No frozen file touched;
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing. `db:check` not needed: no schema change.
+- **Left deliberately:** the other `futures_*` keys, which only the futures use. A new locale
+  would need the two keys under their new names; there are only the two English ones today.
+- **Bugs seen:** none.

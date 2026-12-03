@@ -270,8 +270,8 @@
   "stepper_back": "Back",
   "stepper_forward": "Forward",
   "stepper_end": "End",
-  "futures_before": "Before the move",
-  "futures_step": [
+  "stepper_before": "Before the move",
+  "stepper_step": [
     {
       "declarations": [
         "input step",

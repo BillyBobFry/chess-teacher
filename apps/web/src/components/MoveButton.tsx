@@ -111,7 +111,7 @@ function LineSteps({ moves, orientation }: { moves: [Move, ...Move[]]; orientati
           label={m.moves_line_stepper()}
           step={step}
           total={moves.length}
-          position={step === 0 ? m.futures_before() : m.futures_step({ step, total: moves.length })}
+          position={step === 0 ? m.stepper_before() : m.stepper_step({ step, total: moves.length })}
           onStep={setStep}
           shortcuts={false}
         />

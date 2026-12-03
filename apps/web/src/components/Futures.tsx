@@ -96,7 +96,7 @@ export function Futures({ lesson, played }: { lesson: Lesson; played?: string[] 
           label={withBetter ? m.futures_stepper() : m.futures_stepper_yours()}
           step={step}
           total={plies}
-          position={step === 0 ? m.futures_before() : m.futures_step({ step, total: plies })}
+          position={step === 0 ? m.stepper_before() : m.stepper_step({ step, total: plies })}
           onStep={setStep}
           shortcuts={false}
         />
