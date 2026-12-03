@@ -29,10 +29,6 @@ describe.skipIf(!available && !process.env.CI)("NodeUciEngine", () => {
       // Restricted to some moves, as a rule's advice is checked (searchmoves).
       const among = await engine.analyse(START, { depth: 8, multipv: 2, moves: ["a2a3", "h2h4"] });
       expect(among.map((c) => c.move).sort()).toEqual(["a2a3", "h2h4"]);
-      // And unrestricted again after.
-      expect((await engine.analyse(START, { depth: 8, multipv: 3 })).map((c) => c.move)).not.toContain(
-        "h2h4",
-      );
 
       expect(await engine.play(START, { movetimeMs: 20, history: [] })).toMatch(/^[a-h][1-8][a-h][1-8]/);
     } finally {

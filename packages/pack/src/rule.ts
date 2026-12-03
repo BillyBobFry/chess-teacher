@@ -23,8 +23,11 @@ export type RuleResult =
       outcome: "fires";
       squares: string[];
       facts: Record<string, FactValue>;
-      /** The moves the rule advises, legal before the move (`advice`); null if it advises none. */
-      advised: string[] | null;
+      /**
+       * The moves the rule advises, legal before the move (`advice`), and how near the engine's
+       * best they must be (`min_drop`); null if it advises none.
+       */
+      advice: { moves: string[]; margin: number } | null;
     }
   /** `when` was false, or the rule advises a move and none is legal. */
   | { outcome: "quiet" }
@@ -173,9 +176,12 @@ export function compileRule(
       };
       try {
         if (when(context) !== true) return { outcome: "quiet" };
-        const advised = source.engine === "required" && source.advice === "castle" ? m.castles : null;
+        const advice =
+          source.engine === "required" && source.advice === "castle"
+            ? { moves: m.castles, margin: source.min_drop }
+            : null;
         // Advice the player can't follow isn't advice: castle when castling is legal.
-        if (advised?.length === 0) return { outcome: "quiet" };
+        if (advice?.moves.length === 0) return { outcome: "quiet" };
         if (source.engine === "required" && m.eval && m.eval.drop < BigInt(source.min_drop))
           return { outcome: "vetoed" };
         const named: Record<string, FactValue> = {};
@@ -184,7 +190,7 @@ export function compileRule(
           outcome: "fires",
           squares: squares ? squareList(squares(context)) : [],
           facts: named,
-          advised,
+          advice,
         };
       } catch (err) {
         throw unwrap(err);

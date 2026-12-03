@@ -235,6 +235,46 @@ describe("a rule that advises a move", () => {
     expect(await lessonsAfterH3(engines)).toEqual([]);
   });
 
+  it("is taught when the advice is exactly the margin below the best move", async () => {
+    const { engines } = scored(developing(60), castling(30), 0);
+    expect(await lessonsAfterH3(engines)).toMatchObject([{ bestMove: "e1g1", bestScore: 30 }]);
+  });
+
+  it("is taught when the move cost exactly the margin against the advice, not a centipawn less", async () => {
+    expect(await lessonsAfterH3(scored(developing(60), castling(50), 20).engines)).toMatchObject([
+      { bestMove: "e1g1", bestScore: 50, userScore: 20 },
+    ]);
+    expect(await lessonsAfterH3(scored(developing(60), castling(50), 21).engines)).toEqual([]);
+  });
+
+  it("rates the advice no better than the engine's best move", async () => {
+    // A search among the castling moves alone can score castling above the full search's best.
+    const { engines } = scored(developing(60), castling(75), 0);
+    expect(await lessonsAfterH3(engines)).toMatchObject([{ bestMove: "e1g1", bestScore: 60 }]);
+  });
+
+  it("doesn't count a move it wasn't taught on against the rule's lessons a game", async () => {
+    let castlingScore = 69;
+    const e: Engines = {
+      analyst: {
+        analyse: (fen, opts) => {
+          if (opts.moves) return Promise.resolve([castling(castlingScore)]);
+          if (fen.split(" ")[1] === "w") return Promise.resolve([developing(100)]);
+          return Promise.resolve([{ move: "a7a6", score: -20, pv: ["a7a6"] }]);
+        },
+        play: () => Promise.reject(new Error("the analyst doesn't play")),
+      },
+      opponent: { analyse: () => Promise.reject(new Error()), play: () => Promise.resolve("a7a6") },
+      rules: judge(() => [{ ...castle, maxPerGame: 1 }]),
+    };
+    let s = (await userMove(newSession({ userColour: "w", startFen: start }), "h2h3", e)).state;
+    expect(s.lessons).toEqual([]);
+    s = (await opponentMove(s, e)).state;
+    castlingScore = 90;
+    s = (await userMove(s, "a2a3", e)).state;
+    expect(s.lessons).toMatchObject([{ source: "rule", rule: "p/castling_delayed", bestMove: "e1g1" }]);
+  });
+
   it("asks the engine nothing more when its best move is the advice", async () => {
     const { engines, searched } = scored(castling(40), castling(40), 0);
     expect(await lessonsAfterH3(engines)).toMatchObject([{ bestMove: "e1g1", bestScore: 40 }]);

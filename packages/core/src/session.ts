@@ -474,9 +474,12 @@ async function advisedMove(
         moves: advice.moves,
       });
   if (!advised || !advice.moves.includes(advised.move)) return null;
-  const nearBest = best.score - advised.score <= advice.margin;
-  const costly = advised.score - m.userScore >= advice.margin;
-  return nearBest && costly ? advised : null;
+  // A search among the advised moves alone can score one above the full search's best move (a
+  // different search, not a better move): it is no better than the best, so cap it there.
+  const score = Math.min(advised.score, best.score);
+  const nearBest = best.score - score <= advice.margin;
+  const costly = score - m.userScore >= advice.margin;
+  return nearBest && costly ? { ...advised, score } : null;
 }
 
 /** A rule's lesson on the player's move, from the analysis `userMove` already has. */
