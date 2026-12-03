@@ -1,9 +1,9 @@
-import { Game } from "@chess-teacher/core";
+import { CONSEQUENCE, Game, MISSED_CHANCE } from "@chess-teacher/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LineButton, MoveButton } from "../src/components/MoveButton.tsx";
-import { MoveList, type MoveListReplay } from "../src/components/MoveList.tsx";
+import { MoveList, MoveMarksLegend, type MoveListReplay } from "../src/components/MoveList.tsx";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 // 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. O-O
@@ -71,6 +71,49 @@ describe("MoveList in the review", () => {
       "(White's move 2: knight to f3)",
       "(Black's move 2: knight to c6)",
       "(played at full strength)",
+    ]);
+  });
+
+  it("says which kind of lesson a move's dot marks", () => {
+    const lessons = new Map([
+      [0, CONSEQUENCE],
+      [2, MISSED_CHANCE],
+    ] as const);
+    const html = list(START, GAME.slice(0, 3), { ...review, lessons });
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4)",
+      "(a lesson: a mistake)",
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+      "(a lesson: a missed chance)",
+    ]);
+  });
+
+  it("offers to explain the marks only when the list has some", () => {
+    const about = "What do the dots mean?";
+    expect(text(list(START, GAME, { ...review, levelled: new Set([3]) }))).toContain(about);
+    expect(text(list(START, GAME, review))).not.toContain(about);
+    expect(text(list(START, GAME, null))).not.toContain(about);
+  });
+});
+
+describe("MoveMarksLegend", () => {
+  const legend = (kinds: { mistake: boolean; chance: boolean; fullStrength: boolean }) =>
+    [...renderToStaticMarkup(createElement(MoveMarksLegend, kinds)).matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(
+      ([, item = ""]) => text(item),
+    );
+
+  it("says what each mark in the list means, in words", () => {
+    expect(legend({ mistake: true, chance: true, fullStrength: true })).toEqual([
+      "A lesson: a mistake you made",
+      "A lesson: a chance you missed",
+      "Your opponent played this move at full strength, to punish a mistake",
+    ]);
+  });
+
+  it("explains only the marks the game has", () => {
+    expect(legend({ mistake: false, chance: true, fullStrength: false })).toEqual([
+      "A lesson: a chance you missed",
     ]);
   });
 });

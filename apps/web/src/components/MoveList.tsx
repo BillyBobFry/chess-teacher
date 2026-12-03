@@ -1,8 +1,9 @@
-import { MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { CONSEQUENCE, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import type { Orientation } from "./Board.tsx";
 import { MoveButton } from "./MoveButton.tsx";
 
@@ -13,6 +14,43 @@ import { MoveButton } from "./MoveButton.tsx";
 export const FullStrengthMark = () => (
   <span aria-hidden className="size-2.5 shrink-0 rounded-full border-2 border-warning" />
 );
+
+/** Marks a lesson's move: a dot, not just a colour (UX-36); its colour says which kind. */
+export const LessonMark = ({ kind }: { kind: LessonKind }) => (
+  <span
+    aria-hidden
+    className={`size-2 shrink-0 rounded-full ${kind === MISSED_CHANCE ? "bg-chance" : "bg-warning"}`}
+  />
+);
+
+/**
+ * What each mark in the review's move list means, with the same marks beside the words, so the
+ * two can't drift apart. Only the kinds of mark the game has.
+ */
+export function MoveMarksLegend({
+  mistake,
+  chance,
+  fullStrength,
+}: {
+  mistake: boolean;
+  chance: boolean;
+  fullStrength: boolean;
+}) {
+  // A box one text line high, so each mark sits centred on its label's first line.
+  const item = (mark: ReactNode, label: string) => (
+    <li className="flex gap-2">
+      <span className="flex h-5 w-2.5 shrink-0 items-center justify-center">{mark}</span>
+      <span>{label}</span>
+    </li>
+  );
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+      {mistake && item(<LessonMark kind={CONSEQUENCE} />, m.moves_mark_mistake())}
+      {chance && item(<LessonMark kind={MISSED_CHANCE} />, m.moves_mark_chance())}
+      {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
+    </ul>
+  );
+}
 
 /** The moves of a finished game, as the review's replay steps through them. */
 export interface MoveListReplay {
@@ -94,39 +132,62 @@ export function MoveList({
           onPress={() => replay.onStep(i + 1)}
         >
           <span className="move">{move.san}</span> <span className="sr-only">{spoken}</span>
-          {lesson && <span className="sr-only"> {m.moves_lesson()}</span>}
+          {lesson && (
+            <span className="sr-only">
+              {" "}
+              {lesson === MISSED_CHANCE ? m.moves_lesson_chance() : m.moves_lesson_mistake()}
+            </span>
+          )}
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
         </Button>
-        {/* A dot, not just a colour, marks a lesson (UX-36); its colour says which kind. */}
-        {lesson && (
-          <span
-            aria-hidden
-            className={`size-2 shrink-0 rounded-full ${lesson === MISSED_CHANCE ? "bg-chance" : "bg-warning"}`}
-          />
-        )}
+        {lesson && <LessonMark kind={lesson} />}
         {levelled && <FullStrengthMark />}
       </span>
     );
   };
 
+  const kinds = new Set(replay?.lessons.values());
+  const marks = replay && {
+    mistake: kinds.has(CONSEQUENCE),
+    chance: kinds.has(MISSED_CHANCE),
+    fullStrength: replay.levelled.size > 0,
+  };
+
   return (
-    // In the review the list scrolls on its own, so stepping never scrolls a lesson being read.
-    <div
-      ref={list}
-      className={replay ? "moves max-h-80 overflow-y-auto overscroll-contain" : "moves"}
-      aria-label={m.panel_moves()}
-    >
-      {rows.length === 0 && <p className="muted">{m.moves_empty()}</p>}
-      <ol>
-        {rows.map(([n, w, b]) => (
-          <li key={n}>
-            <span className="n">{n}.</span>
-            {cell(w, "…")}
-            {cell(b, "")}
-          </li>
-        ))}
-      </ol>
-      <div ref={end} />
-    </div>
+    <>
+      {/* Press to open, not a hover tooltip, so touch can read it too (UX-23). Outside the
+          scrolling list, so it stays at its head. */}
+      {marks && (marks.mistake || marks.chance || marks.fullStrength) && (
+        <p className="m-0 mb-1">
+          <PopoverTrigger>
+            <Button variant="link" className="pointer-coarse:min-h-11">
+              {m.moves_marks_about()}
+            </Button>
+            <Popover label={m.moves_marks_label()}>
+              <p className="m-0 mb-2 font-semibold">{m.moves_marks_label()}</p>
+              <MoveMarksLegend {...marks} />
+            </Popover>
+          </PopoverTrigger>
+        </p>
+      )}
+      {/* In the review the list scrolls on its own, so stepping never scrolls a lesson being read. */}
+      <div
+        ref={list}
+        className={replay ? "moves max-h-80 overflow-y-auto overscroll-contain" : "moves"}
+        aria-label={m.panel_moves()}
+      >
+        {rows.length === 0 && <p className="muted">{m.moves_empty()}</p>}
+        <ol>
+          {rows.map(([n, w, b]) => (
+            <li key={n}>
+              <span className="n">{n}.</span>
+              {cell(w, "…")}
+              {cell(b, "")}
+            </li>
+          ))}
+        </ol>
+        <div ref={end} />
+      </div>
+    </>
   );
 }

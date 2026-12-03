@@ -7,7 +7,8 @@
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
  *   end → resign a game and review it →
- *   replay it, step by step, along the balance of power and from a lesson →
+ *   replay it, step by step, along the balance of power and from a lesson, and read what its
+ *   move list's marks mean →
  *   a principle's lessons from the progress page, and on into a game's review →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
  *   back and forward move between pages → sign out and back in → licences → a forced mate's
@@ -25,8 +26,10 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  CONSEQUENCE,
   Game,
   MATE_SCORE,
+  MISSED_CHANCE,
   fullmoveOf,
   lessonMove,
   newSession,
@@ -514,6 +517,24 @@ try {
         .getByRole("button", { expanded: true })
         .filter({ hasText: mistake })
         .waitFor();
+      // The move list's marks are explained in words, pressed open rather than hovered (UX-23).
+      await page.locator(".review").getByRole("button", { name: "What do the dots mean?" }).click();
+      const legend = page.getByRole("dialog", { name: "What the dots mean" });
+      await legend.waitFor();
+      const meanings = {
+        [CONSEQUENCE]: "A lesson: a mistake you made",
+        [MISSED_CHANCE]: "A lesson: a chance you missed",
+      };
+      const fullStrength = "Your opponent played this move at full strength, to punish a mistake";
+      const entries = (await legend.getByRole("listitem").allTextContents()).map((t) => t.trim());
+      for (const expected of [meanings[lesson.kind], fullStrength])
+        if (!entries.includes(expected)) throw new Error(`the legend lacks "${expected}": ${entries}`);
+      const known = [...Object.values(meanings), fullStrength];
+      if (entries.some((e) => !known.includes(e)) || new Set(entries).size !== entries.length)
+        throw new Error(`the legend reads ${entries}`);
+      await shot("5c-move-marks-legend");
+      await page.keyboard.press("Escape");
+      await legend.waitFor({ state: "detached" });
     },
   );
 
