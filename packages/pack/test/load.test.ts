@@ -403,6 +403,47 @@ describe("limits on what a pack may cost", () => {
   });
 });
 
+describe("a rule's advice", () => {
+  const v7 = (rule: Record<string, unknown>) => rulePack(rule).replace("primitives@4", "primitives@7");
+  const castles = {
+    engine: "required",
+    min_drop: 30,
+    advice: "castle",
+    when: "move.piece == 'p' && fullmove(before) >= 2",
+    examples: [
+      {
+        moves: ["g1f3", "g8f6", "e2e3", "e7e6", "f1e2", "f8e7", "a2a3"],
+        eval: { before: 40, after: 0, best: "e1g1" },
+        expect: "fires",
+      },
+      {
+        moves: ["g1f3", "g8f6", "e2e3", "e7e6", "f1e2", "f8e7", "a2a3"],
+        eval: { before: 40, after: 20, best: "e1g1" },
+        expect: "vetoed",
+      },
+      {
+        moves: ["e2e4", "e7e5", "d2d4"],
+        eval: { before: 40, after: 0, best: "g1f3" },
+        expect: "quiet",
+        note: "no castling move is legal: nothing to advise",
+      },
+    ],
+  };
+
+  it("may advise castling, with the engine's agreement, from version 7", () => {
+    expect(loadPack(v7(castles)).rules[0]?.source).toMatchObject({ advice: "castle" });
+    expect(
+      errorOf(() => loadPack(rulePack(castles).replace("primitives@4", "primitives@6")))?.message,
+    ).toMatch(/advice needs .*@7/);
+  });
+
+  it("needs the engine: its margin is the rule's min_drop", () => {
+    const ignored: Record<string, unknown> = { ...castles, engine: "ignored" };
+    delete ignored.min_drop;
+    expect(errorOf(() => loadPack(v7(ignored)))?.code).toBe("invalid_pack");
+  });
+});
+
 describe("a rule's own count", () => {
   it("may say how many lessons it gives a game, a whole number from 1, from version 5", () => {
     expect(loadPack(v6({ max_per_game: 1 })).rules[0]?.source.max_per_game).toBe(1);

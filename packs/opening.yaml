@@ -292,6 +292,13 @@ rules:
         eval: { before: 0, after: -50, best: c1d2 }
         expect: quiet
         note: the pawn blocks a check, and a king in check can't castle. Forced
+      - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/4P3/2NP1N2/PPP2PPP/R1BQKB1R w KQkq - 0 10"
+        moves: [h2h3]
+        eval: { before: 50, after: 0, best: f1e2 }
+        expect: quiet
+        note: >-
+          the bishop on f1 and the queen on d1 are in the way, so castling isn't legal: there is
+          nothing to advise yet
       - start: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10"
         moves: [e1g1]
         eval: { before: 50, after: 0, best: c1e3 }

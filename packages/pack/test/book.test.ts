@@ -40,12 +40,13 @@ describe("a book of rules", () => {
     expect(b.judge(queenOut)).toEqual([
       {
         rule: "chess-teacher/opening/early_queen",
-        packVersion: 2,
+        packVersion: 3,
         squares: ["h5"],
         facts: {},
         text: { "en-GB": expect.objectContaining({ title: "Develop before you bring the queen out" }) },
         engine: "required",
         maxPerGame: null,
+        advice: null,
       },
     ]);
     const start = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10";
@@ -55,11 +56,22 @@ describe("a book of rules", () => {
         rule: "chess-teacher/opening/castling_delayed",
         facts: { move_number: { type: "int", value: 10 } },
         maxPerGame: 1,
+        advice: { moves: ["e1g1"], margin: 30 },
       },
     ]);
     const hangs = { start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1", moves: ["g1f3"] };
     expect(b.judge({ ...hangs, eval: { before: 0, after: -250, best: "g1e2" } })).toMatchObject([
       { rule: "chess-teacher/material/hanging_piece", engine: "required" },
+    ]);
+  });
+
+  it("gives the moves a rule advises, the legal ones, with the margin the engine must rate them within", () => {
+    const { book: b } = book();
+    // Both ways to castle are open: the session asks the engine about each.
+    const start = "r3k2r/pppqbppp/2npbn2/4p3/4P3/2NPBN2/PPPQBPPP/R3K2R w KQkq - 0 10";
+    const both = b.judge({ start, moves: ["h2h3"], eval: { before: 40, after: 0, best: "e1g1" } });
+    expect(both.map((f) => [f.rule, f.advice])).toEqual([
+      ["chess-teacher/opening/castling_delayed", { moves: ["e1g1", "e1c1"], margin: 30 }],
     ]);
   });
 
