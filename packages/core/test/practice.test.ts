@@ -339,6 +339,13 @@ describe("a practice session", () => {
     expect(new Set(batch).size).toBe(5);
   });
 
+  it("changes principle before it spreads games", () => {
+    const items = [item("x", "p1", now - 10, "g1"), item("y", "p1", now, "g2"), item("z", "p2", now, "g1")];
+    for (const seed of seeds) {
+      expect(practiceBatch(items, now, 3, seeded(seed)).map((i) => i.id)).toEqual(["x", "z", "y"]);
+    }
+  });
+
   it("varies which of the positions due together comes first", () => {
     const firsts = new Set(seeds.map((seed) => practiceBatch(newGames, now, 5, seeded(seed))[0]?.id));
     expect(firsts.size).toBeGreaterThan(1);
