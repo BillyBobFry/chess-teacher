@@ -548,14 +548,15 @@ export function createApp(deps: AppDeps) {
 
 /**
  * What a rating is filed under: the lesson's feature or kind of mistake, and the principle it
- * teaches (a principle, concept or rule id: ADR 0001, ADR 0002).
+ * teaches (a principle, concept or rule id: ADR 0001, ADR 0002), or null for a diagnosed lesson
+ * with no concept.
  */
-function feedbackLabels(lesson: Lesson): { feature: string; principle: string } {
+function feedbackLabels(lesson: Lesson): { feature: string; principle: string | null } {
   switch (lesson.source) {
     case "features":
       return { feature: String(lesson.feature), principle: String(lesson.principle) };
     case "diagnosis":
-      return { feature: `diagnosis:${lesson.mistake}`, principle: String(lesson.concept) };
+      return { feature: `diagnosis:${lesson.mistake}`, principle: lesson.concept };
     case "rule":
       return { feature: "rule", principle: lesson.rule };
   }

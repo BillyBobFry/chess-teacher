@@ -164,7 +164,8 @@ export const lessonFeedback = pgTable(
     comment: text("comment"),
     /** Copied from the lesson, so ratings can be analysed by feature without unpacking games. */
     feature: text("feature").notNull(),
-    principle: text("principle").notNull(),
+    /** Null for a diagnosed lesson with no concept: it teaches no principle. */
+    principle: text("principle"),
     kind: text("kind").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
