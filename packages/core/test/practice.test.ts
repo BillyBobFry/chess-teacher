@@ -264,7 +264,20 @@ describe("when a position comes back", () => {
 
 describe("a practice session", () => {
   const now = 1_000_000;
-  const item = (id: string, principle: string, dueAt: number) => ({ id, principle, dueAt });
+  const item = (id: string, principle: string, dueAt: number, gameId = id) => ({
+    id,
+    principle,
+    dueAt,
+    gameId,
+  });
+  // A seeded generator (mulberry32), so a test can try many orders and repeat any of them.
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const seeds = Array.from({ length: 50 }, (_, i) => i + 1);
 
   it("has only positions that are due, longest waiting first, up to its size", () => {
     const items = [
@@ -287,5 +300,47 @@ describe("a practice session", () => {
     ];
     const batch = practiceBatch(items, now, 5);
     expect(batch.map((i) => i.id)).toEqual(["a1", "b1", "a2", "c1", "a3"]);
+  });
+
+  // A new game's lessons all fall due together, in the order they were played.
+  const newGames = [
+    item("g1a", "p1", now, "g1"),
+    item("g1b", "p2", now, "g1"),
+    item("g2a", "p3", now, "g2"),
+    item("g2b", "p4", now, "g2"),
+    item("g3a", "p5", now, "g3"),
+    item("g3b", "p6", now, "g3"),
+  ];
+
+  it("spreads positions due together across games", () => {
+    for (const seed of seeds) {
+      const games = practiceBatch(newGames, now, 5, seeded(seed)).map((i) => i.gameId);
+      expect(games).toHaveLength(5);
+      expect(new Set(games.slice(0, 3)).size).toBe(3);
+      games.slice(1).forEach((g, i) => expect(g).not.toBe(games[i]));
+    }
+  });
+
+  it("still puts a position waiting longer ahead of a later one", () => {
+    const items = [...newGames, item("old2", "q2", now - 50, "g1"), item("old1", "q1", now - 90, "g1")];
+    for (const seed of seeds) {
+      expect(
+        practiceBatch(items, now, 5, seeded(seed))
+          .map((i) => i.id)
+          .slice(0, 2),
+      ).toEqual(["old1", "old2"]);
+    }
+  });
+
+  it("fills a session from one game when only one has positions due", () => {
+    const items = ["a", "b", "c", "d", "e", "f"].map((id, i) => item(id, `p${i}`, now, "g1"));
+    const batch = practiceBatch(items, now, 5, seeded(1));
+    expect(batch).toHaveLength(5);
+    expect(new Set(batch).size).toBe(5);
+  });
+
+  it("varies which of the positions due together comes first", () => {
+    const firsts = new Set(seeds.map((seed) => practiceBatch(newGames, now, 5, seeded(seed))[0]?.id));
+    expect(firsts.size).toBeGreaterThan(1);
   });
 });
