@@ -980,9 +980,10 @@ try {
   await step("a pack's rule is taught after the opponent's reply, in the pack's words", async () => {
     // Move 10 of an Italian, the king still at home, and the player plays 10. b3, not castling:
     // the built-in castling_delayed rule, loaded and judged in the browser. It needs the engine
-    // to agree the move cost 30 cp: Stockfish at the app's depth has b3 about 50 cp below
-    // 10. Nd5, under the 70 cp at which diagnosis would teach it instead. (10. h3 costs about
-    // 10 cp, and the engine lets it off.)
+    // to agree the move cost 30 cp: Stockfish at the app's depth has b3 about 40 cp below
+    // 10. Nd5, under the 70 cp at which diagnosis would teach it instead. Castling, which the
+    // rule advises, is within 30 cp of Nd5 and 30 to 36 cp above b3, near the margin. (10. h3
+    // costs about 10 cp, and the engine lets it off.)
     const start = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10";
     await postGame(page, gameBody(newSession({ userColour: "w", startFen: start })));
     await page.goto(`${BASE}/app/`);
@@ -1002,7 +1003,7 @@ try {
     if (titles !== 1) throw new Error(`the rule's title shows ${titles} times in the reveal`);
     if (await page.getByText("Your coach", { exact: true }).count())
       throw new Error("a rule's lesson asked the coach");
-    // castling_delayed asks the engine, so the engine's better line is set beside what happened.
+    // castling_delayed advises castling, so its better line, castling, is set beside what happened.
     await page.getByText("What happened", { exact: true }).waitFor();
     await page.getByText("The better move, then…", { exact: true }).waitFor();
     await shot("6i-rule-lesson", true);

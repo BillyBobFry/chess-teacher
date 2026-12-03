@@ -134,6 +134,7 @@ const CEL_BUILTINS = [
 const V4 = "chess-teacher/primitives@4";
 const V5 = "chess-teacher/primitives@5";
 const V6 = "chess-teacher/primitives@6";
+const V7 = "chess-teacher/primitives@7";
 
 /** What each version added to the primitives: a pack written against an earlier one sees none of it. */
 const ADDED_IN: Partial<Record<PrimitivesVersion, readonly string[]>> = {
@@ -286,6 +287,8 @@ export function loadPack(yaml: string, options: LoadOptions = { examples: true }
     throw new PackError("invalid_pack", `rules and position parameters need ${V4} or later`);
   if (!hasVersion(version, V5) && source.rules.some((r) => r.max_per_game !== undefined))
     throw new PackError("invalid_pack", `max_per_game needs ${V5} or later`);
+  if (!hasVersion(version, V7) && source.rules.some((r) => r.engine === "required" && r.advice !== undefined))
+    throw new PackError("invalid_pack", `advice needs ${V7} or later`);
 
   // Set only while a measure runs: defs read the position they were called in from here.
   let current: Position | null = null;

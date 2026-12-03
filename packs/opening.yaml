@@ -3,8 +3,8 @@
 # not recorded from any implementation.
 
 pack: chess-teacher/opening
-version: 2
-primitives: chess-teacher/primitives@6
+version: 3
+primitives: chess-teacher/primitives@7
 
 defs:
   holds:
@@ -238,11 +238,16 @@ rules:
       fires). A forced move (`forced`) isn't judged: a king in check can't castle, and a
       player who blocks the check had no say. A king in the centre is a proxy for danger,
       and a closed centre keeps it safe, so the engine must agree the move cost at least
-      30 cp: once a game, the lesson waits for a move that did. Needs `castling` (primitives
-      version 4), `phase` (5) and `legal_move_count` (6).
+      30 cp: once a game, the lesson waits for a move that did. And the rule advises
+      castling (`advice`), so castling must be what the player should have played: legal
+      now, rated by the engine within 30 cp of its best move, and at least 30 cp better than
+      the move played. The host checks the last two; castling is then the better move the
+      lesson shows. Needs `castling` (primitives version 4), `phase` (5),
+      `legal_move_count` (6) and `advice` (7).
     severity: lesson
     engine: required
     min_drop: 30
+    advice: castle
     max_per_game: 1
     when: >-
       fullmove(before) >= 10 && phase(before) != 'endgame' && move.piece != 'k' &&

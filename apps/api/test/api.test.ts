@@ -771,7 +771,16 @@ describe("lessons from pack rules", () => {
     const level: Engine = { analyse: () => Promise.resolve([]), play: () => Promise.resolve("b8c6") };
     const rules: RuleJudge = {
       judge: () => [
-        { rule: RULE, packVersion: 1, squares: ["h5"], facts: {}, text, engine: "ignored", maxPerGame: null },
+        {
+          rule: RULE,
+          packVersion: 1,
+          squares: ["h5"],
+          facts: {},
+          text,
+          engine: "ignored",
+          maxPerGame: null,
+          advice: null,
+        },
       ],
     };
     const engines = { analyst: level, opponent: level, rules };

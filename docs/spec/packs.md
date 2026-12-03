@@ -21,7 +21,7 @@ The schema is `pack.schema.json` (JSON Schema, generated from the Zod schema in
 ```yaml
 pack: chess-teacher/pawns # id: lower-case words separated by "/"
 version: 1 # the pack's own version
-primitives: chess-teacher/primitives@6 # the primitives.md version it is written against
+primitives: chess-teacher/primitives@7 # the primitives.md version it is written against
 defs: # optional, in order (see Defs)
   isolated_pawns:
     doc: … # optional

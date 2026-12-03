@@ -4,7 +4,7 @@
  * Platform-independent: transports are supplied by the caller.
  */
 
-import type { Candidate, ClassicalEval, Engine, EvalTrace } from "@chess-teacher/core";
+import type { AnalyseOptions, Candidate, ClassicalEval, Engine, EvalTrace } from "@chess-teacher/core";
 import { parseEvalTrace } from "./eval-trace.ts";
 import { AnalysisCollector } from "./uci.ts";
 
@@ -51,13 +51,14 @@ export class UciEngine implements Engine, ClassicalEval {
     return engine;
   }
 
-  analyse(fen: string, opts: { depth: number; multipv: number }): Promise<Candidate[]> {
+  analyse(fen: string, opts: AnalyseOptions): Promise<Candidate[]> {
     return this.serial(async () => {
       this.setMultipv(opts.multipv);
       const collector = new AnalysisCollector();
       this.listener = (line) => collector.add(line);
       this.transport.send(`position fen ${fen}`);
-      this.transport.send(`go depth ${opts.depth}`);
+      const among = opts.moves?.length ? ` searchmoves ${opts.moves.join(" ")}` : "";
+      this.transport.send(`go depth ${opts.depth}${among}`);
       await this.waitFor((l) => l.startsWith("bestmove"));
       this.listener = null;
       return collector.candidates();

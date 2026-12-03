@@ -19,8 +19,14 @@ import type { FactType, RuleExample, RuleOutcome, RuleSource } from "./schema.ts
 export type FactValue = string | number | boolean;
 
 export type RuleResult =
-  | { outcome: "fires"; squares: string[]; facts: Record<string, FactValue> }
-  /** `when` was false. */
+  | {
+      outcome: "fires";
+      squares: string[];
+      facts: Record<string, FactValue>;
+      /** The moves the rule advises, legal before the move (`advice`); null if it advises none. */
+      advised: string[] | null;
+    }
+  /** `when` was false, or the rule advises a move and none is legal. */
   | { outcome: "quiet" }
   /** `when` was true, but the engine didn't think the move cost enough (`engine: required`). */
   | { outcome: "vetoed" }
@@ -167,11 +173,19 @@ export function compileRule(
       };
       try {
         if (when(context) !== true) return { outcome: "quiet" };
+        const advised = source.engine === "required" && source.advice === "castle" ? m.castles : null;
+        // Advice the player can't follow isn't advice: castle when castling is legal.
+        if (advised?.length === 0) return { outcome: "quiet" };
         if (source.engine === "required" && m.eval && m.eval.drop < BigInt(source.min_drop))
           return { outcome: "vetoed" };
         const named: Record<string, FactValue> = {};
         for (const f of facts) named[f.name] = factValue(f.type, f.value(context));
-        return { outcome: "fires", squares: squares ? squareList(squares(context)) : [], facts: named };
+        return {
+          outcome: "fires",
+          squares: squares ? squareList(squares(context)) : [],
+          facts: named,
+          advised,
+        };
       } catch (err) {
         throw unwrap(err);
       }

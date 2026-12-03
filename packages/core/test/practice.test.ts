@@ -54,6 +54,7 @@ const fired = (engine: FiredRule["engine"]): FiredRule => ({
   text: { "en-GB": { title: "Develop first", text: "{move} brings the queen out." } },
   engine,
   maxPerGame: null,
+  advice: null,
 });
 
 /** A judge that fires the early-queen rule on any queen move, and remembers what it was asked. */

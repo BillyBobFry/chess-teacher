@@ -71,6 +71,8 @@ export interface MoveFacts {
   opp: Colour;
   /** How many legal moves `me` had in `before` (version 6). */
   legalMoveCount: number;
+  /** The castling moves legal for `me` in `before`, in UCI: what a rule advising `castle` advises. */
+  castles: string[];
   eval: EvalFact | null;
 }
 
@@ -139,6 +141,11 @@ function judged(
   e: EvalInput | null,
 ): MoveFacts {
   const legalMoveCount = chess.moves().length;
+  // The king's moves only: a verbose move costs chess.js two FENs, and this runs every move.
+  const castles = chess
+    .moves({ piece: "k", verbose: true })
+    .filter((m) => m.isKingsideCastle() || m.isQueensideCastle())
+    .map((m) => m.lan);
   let best: MoveFact | null = null;
   if (e) {
     if (!(Number.isInteger(e.before) && Number.isInteger(e.after)))
@@ -167,6 +174,7 @@ function judged(
     me: move.side,
     opp: opposite(move.side),
     legalMoveCount,
+    castles,
     eval:
       e && best
         ? new EvalFact(BigInt(e.before), BigInt(e.after), BigInt(e.before - e.after), best, reply, afterReply)

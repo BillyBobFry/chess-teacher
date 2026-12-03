@@ -63,6 +63,7 @@ describe("a miss", () => {
     text: { "en-GB": { title: "Develop before the queen", text: "The queen came out early." } },
     engine: "ignored",
     maxPerGame: null,
+    advice: null,
   };
   const brokeTheRule = (move: string): Attempt => ({
     move,

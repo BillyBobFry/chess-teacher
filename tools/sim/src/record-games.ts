@@ -21,6 +21,7 @@ import {
   opponentMove,
   startUserTurn,
   userMove,
+  type AnalyseOptions,
   type Candidate,
   type Engine,
   type Engines,
@@ -48,9 +49,10 @@ class RecordingEngine implements Engine {
   readonly calls: RecordedCall[] = [];
   constructor(private readonly engine: Engine) {}
 
-  async analyse(fen: string, opts: { depth: number; multipv: number }): Promise<Candidate[]> {
+  async analyse(fen: string, opts: AnalyseOptions): Promise<Candidate[]> {
     const result = await this.engine.analyse(fen, opts);
-    this.calls.push({ op: "analyse", fen, ...opts, result });
+    const { depth, multipv, moves } = opts;
+    this.calls.push({ op: "analyse", fen, depth, multipv, ...(moves ? { moves: [...moves] } : {}), result });
     return result;
   }
 

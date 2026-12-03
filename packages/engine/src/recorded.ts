@@ -5,10 +5,10 @@
  * code, not the engine.
  */
 
-import type { Candidate, Engine } from "@chess-teacher/core";
+import type { AnalyseOptions, Candidate, Engine } from "@chess-teacher/core";
 
 export type RecordedCall =
-  | { op: "analyse"; fen: string; multipv: number; depth: number; result: Candidate[] }
+  | { op: "analyse"; fen: string; multipv: number; depth: number; moves?: string[]; result: Candidate[] }
   | { op: "play"; fen: string; movetimeMs: number; result: string };
 
 export class RecordedEngine implements Engine {
@@ -20,13 +20,13 @@ export class RecordedEngine implements Engine {
     private readonly name = "engine",
   ) {
     for (const c of calls) {
-      if (c.op === "analyse") push(this.analyses, `${c.fen}|${c.multipv}|${c.depth}`, c.result);
+      if (c.op === "analyse") push(this.analyses, analysisKey(c.fen, c), c.result);
       else push(this.plays, c.fen, c.result);
     }
   }
 
-  async analyse(fen: string, opts: { depth: number; multipv: number }): Promise<Candidate[]> {
-    const key = `${fen}|${opts.multipv}|${opts.depth}`;
+  async analyse(fen: string, opts: AnalyseOptions): Promise<Candidate[]> {
+    const key = analysisKey(fen, opts);
     const result = this.analyses.get(key)?.shift();
     if (!result) throw new Error(`${this.name}: no recorded analysis for ${key}`);
     return structuredCloneSafe(result);
@@ -46,6 +46,10 @@ export class RecordedEngine implements Engine {
     return n;
   }
 }
+
+/** A search restricted to some moves is another search than the full one. */
+const analysisKey = (fen: string, opts: AnalyseOptions): string =>
+  `${fen}|${opts.multipv}|${opts.depth}${opts.moves?.length ? `|${opts.moves.join(" ")}` : ""}`;
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   const list = map.get(key);
