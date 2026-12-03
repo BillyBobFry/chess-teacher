@@ -86,8 +86,6 @@ export interface SessionState {
   modes: (OpponentMode | null)[];
   /** Analysis of the current position, if already done (saves re-analysing on resume). */
   analysis: { fen: string; candidates: Candidate[] } | null;
-  /** Strategic lessons not taught because the classical evaluation disagreed. */
-  unverified?: number;
   /**
    * The engine's evaluation after each move, from the user's side, in centipawns (mates as
    * ±(MATE_SCORE − plies)). Indexed like `moves`; null where the position wasn't analysed.

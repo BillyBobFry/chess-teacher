@@ -40,9 +40,10 @@ export interface TeachingConfig {
   threshold: number;
   /**
    * Minimum eval gap for strategic lessons once the opening is under way. Strategic mistakes
-   * cost little per move, so they rarely reach `threshold`; the classical check (not the gap)
-   * is what keeps these lessons honest. Missing in games saved before it existed, which keep
-   * `threshold`.
+   * cost little per move, so they rarely reach `threshold`. Only `detectMistake` reads it, and
+   * live play no longer calls that (it makes diagnosed lessons); in `tools/sim` the classical
+   * check (`verifyLesson`, not the gap) is what keeps these lessons honest. Missing in games
+   * saved before it existed, which keep `threshold`.
    */
   strategicThreshold?: number;
   /** Don't nitpick moves that leave the user clearly winning. */
@@ -71,8 +72,6 @@ export interface TeachingConfig {
   opponentMargin: number;
   /** Opponent: plies of each candidate's line checked for lesson progress. */
   opponentLookahead: number;
-  /** Only teach strategic lessons the classical evaluation agrees with (when available). */
-  verifyStrategic: boolean;
   /**
    * How many lessons one pack rule may give in a game, unless the rule says (`maxPerGame`).
    * A rule keeps nothing between moves, so "still hasn't castled" would otherwise be said on
@@ -97,7 +96,6 @@ export const DEFAULT_CONFIG: TeachingConfig = {
   opponentMultipv: 5,
   opponentMargin: 60,
   opponentLookahead: 4,
-  verifyStrategic: true,
   lessonsPerRule: 2,
 };
 

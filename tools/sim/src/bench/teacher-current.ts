@@ -47,7 +47,7 @@ export async function currentTeacher(): Promise<Teacher> {
         ? []
         : await analyst.analyse(after.fen, { depth: cfg.analysisDepth, multipv: 1 });
       let lesson = detectMistake(1, 0, item.fen, item.played, after, cands, afterCands, cfg);
-      if (lesson && cfg.verifyStrategic) {
+      if (lesson) {
         const v = await verifyLesson(lesson, classical);
         if (v.reason !== "not a strategic feature") {
           if (v.agrees) lesson.verification = v.reason;

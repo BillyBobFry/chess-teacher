@@ -1,7 +1,7 @@
 /**
  * Research: what would a lower eval-gap bar add for strategic lessons?
  *
- * Plays simulated games with one bar for every lesson (`threshold`, 70, classical check on), as
+ * Plays simulated games with one bar for every lesson (`threshold`, 70), as
  * the app did before strategic lessons had their own bar. At every student move it also asks
  * `detectMistake` the same question with the lower strategic bar (`--low`). A
  * "near miss" is a strategic lesson (not material, not mate) whose gap is below the real
@@ -10,7 +10,8 @@
  * and lets a chess player judge whether they are right.
  *
  * It also sorts the lessons the app really taught into tactics/strategy × blunder/missed,
- * to size the "you missed it" vs "you blundered" split.
+ * to size the "you missed it" vs "you blundered" split. That count is of feature lessons, which
+ * games no longer make (they diagnose their lessons), so on games played now it is empty.
  *
  * Usage: pnpm --filter @chess-teacher/sim exec tsx src/near-miss.ts --games 12 --low 35 --out ../../reports
  *   --engine "node /path/to/stockfish.js" if Stockfish isn't installed natively.
@@ -112,12 +113,11 @@ async function main() {
   const student = await NodeUciEngine.start(command, { skill: Number(args["student-skill"]) });
   const require = createRequire(import.meta.url);
   const classical = await NodeUciEngine.start(`node ${require.resolve("stockfish11/src/stockfish.asm.js")}`);
-  const engines: Engines = { analyst, opponent: weak, classical };
+  const engines: Engines = { analyst, opponent: weak };
 
   const nearMisses: NearMiss[] = [];
   const taught: Taught[] = [];
   let userMoves = 0;
-  let strictUnverified = 0;
   let nearMissCandidates = 0;
   const started = performance.now();
 
@@ -169,7 +169,6 @@ async function main() {
       }
     }
     state = finish(state);
-    strictUnverified += state.unverified ?? 0;
     // This report is about the feature lessons; diagnosed lessons are measured by the benchmark.
     for (const lesson of state.lessons)
       if (lesson.source === "features") taught.push({ game: g + 1, lesson, category: categorise(lesson) });
@@ -211,7 +210,6 @@ async function main() {
     "|---|---|---|",
     `| Lessons taught today | ${taught.length} | ${perGame(taught.length)} |`,
     `| …of which strategic | ${taught.filter((t) => t.category === "strategy").length} | ${perGame(taught.filter((t) => t.category === "strategy").length)} |`,
-    `| Strategic lessons today's check rejected | ${strictUnverified} | ${perGame(strictUnverified)} |`,
     `| Near misses found at ${LOW} cp | ${nearMissCandidates} | ${perGame(nearMissCandidates)} |`,
     `| …kept by the classical check | **${kept.length}** | **${perGame(kept.length)}** |`,
     `| …rejected by the classical check | ${rejected.length} | ${perGame(rejected.length)} |`,
