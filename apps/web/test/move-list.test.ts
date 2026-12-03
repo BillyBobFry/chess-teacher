@@ -3,7 +3,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LineButton, MoveButton } from "../src/components/MoveButton.tsx";
-import { MoveList, MoveMarksLegend, type MoveListReplay } from "../src/components/MoveList.tsx";
+import {
+  MoveList,
+  MoveMarksLegend,
+  markKinds,
+  type MarkKinds,
+  type MoveListReplay,
+} from "../src/components/MoveList.tsx";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 // 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. O-O
@@ -90,15 +96,39 @@ describe("MoveList in the review", () => {
   });
 
   it("offers to explain the marks only when the list has some", () => {
-    const about = "What do the dots mean?";
+    const about = "What do the marks mean?";
+    const mistake = new Map([[0, CONSEQUENCE]] as const);
+    expect(text(list(START, GAME, { ...review, lessons: mistake }))).toContain(about);
     expect(text(list(START, GAME, { ...review, levelled: new Set([3]) }))).toContain(about);
     expect(text(list(START, GAME, review))).not.toContain(about);
     expect(text(list(START, GAME, null))).not.toContain(about);
   });
 });
 
+describe("markKinds", () => {
+  const none = { mistake: false, chance: false, fullStrength: false };
+
+  it("finds the kinds of lesson among the game's lessons", () => {
+    const mistakes = new Map([
+      [0, CONSEQUENCE],
+      [4, CONSEQUENCE],
+    ] as const);
+    expect(markKinds({ ...review, lessons: mistakes })).toEqual({ ...none, mistake: true });
+    const chances = new Map([[2, MISSED_CHANCE]] as const);
+    expect(markKinds({ ...review, lessons: chances })).toEqual({ ...none, chance: true });
+  });
+
+  it("finds the moves played at full strength", () => {
+    expect(markKinds({ ...review, levelled: new Set([3]) })).toEqual({ ...none, fullStrength: true });
+  });
+
+  it("finds no marks in a game without lessons", () => {
+    expect(markKinds(review)).toEqual(none);
+  });
+});
+
 describe("MoveMarksLegend", () => {
-  const legend = (kinds: { mistake: boolean; chance: boolean; fullStrength: boolean }) =>
+  const legend = (kinds: MarkKinds) =>
     [...renderToStaticMarkup(createElement(MoveMarksLegend, kinds)).matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(
       ([, item = ""]) => text(item),
     );
@@ -107,7 +137,7 @@ describe("MoveMarksLegend", () => {
     expect(legend({ mistake: true, chance: true, fullStrength: true })).toEqual([
       "A lesson: a mistake you made",
       "A lesson: a chance you missed",
-      "Your opponent played this move at full strength, to punish a mistake",
+      "A move your opponent played at full strength, to punish a mistake",
     ]);
   });
 

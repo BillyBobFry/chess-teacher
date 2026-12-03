@@ -518,14 +518,15 @@ try {
         .filter({ hasText: mistake })
         .waitFor();
       // The move list's marks are explained in words, pressed open rather than hovered (UX-23).
-      await page.locator(".review").getByRole("button", { name: "What do the dots mean?" }).click();
-      const legend = page.getByRole("dialog", { name: "What the dots mean" });
+      const about = page.locator(".review").getByRole("button", { name: "What do the marks mean?" });
+      await about.click();
+      const legend = page.getByRole("dialog", { name: "What the marks mean" });
       await legend.waitFor();
       const meanings = {
         [CONSEQUENCE]: "A lesson: a mistake you made",
         [MISSED_CHANCE]: "A lesson: a chance you missed",
       };
-      const fullStrength = "Your opponent played this move at full strength, to punish a mistake";
+      const fullStrength = "A move your opponent played at full strength, to punish a mistake";
       const entries = (await legend.getByRole("listitem").allTextContents()).map((t) => t.trim());
       for (const expected of [meanings[lesson.kind], fullStrength])
         if (!entries.includes(expected)) throw new Error(`the legend lacks "${expected}": ${entries}`);
@@ -535,6 +536,9 @@ try {
       await shot("5c-move-marks-legend");
       await page.keyboard.press("Escape");
       await legend.waitFor({ state: "detached" });
+      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
+      if (focused !== "What do the marks mean?")
+        throw new Error(`closing the legend left focus on "${focused}", not its trigger`);
     },
   );
 
