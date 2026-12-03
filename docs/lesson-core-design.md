@@ -156,8 +156,10 @@ games. Cheap, because the positions and verified answers already exist.
   shows a lesson before its game does). They find a better move than the one played; finding
   the opponent's threat is not built. Sessions are 5 positions (`PRACTICE_SESSION_SIZE`),
   mixed across principles (`practiceBatch`: never two on one principle in a row while another
-  is due), and **unlabelled**: nothing names the principle or the move played until the
-  answer, because either would give it away.
+  is due). Positions due together, as a new game's lessons all are, come in a random order
+  spread across games, while one waiting longer still comes first. They are **unlabelled**:
+  nothing names the principle or the move played until the answer, because either would give
+  it away.
 - **Judging** (`packages/core/src/practice.ts`, on the device, D2): `evaluatePractice`
   measures the answer, the best move and the move played at the device's analysis depth;
   `gradePractice` passes an answer within `PRACTICE_MARGIN` (the teaching opponent's

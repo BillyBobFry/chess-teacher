@@ -182,28 +182,47 @@ export function schedulePractice(
 }
 
 /**
- * A session's positions: those due, longest waiting first (input order among equals), never two
- * on the same principle in a row while another principle is due. Mixed, so the principle isn't
- * a clue to the answer.
+ * A session's positions: those due, longest waiting first. Positions due together (a new game's
+ * lessons all are) come in a random order spread across games: the game least used so far in the
+ * session, then not the last one's game, so a session isn't one game's first mistakes in move
+ * order. Never two on the same principle in a row while another principle is due. Mixed, so
+ * neither the game nor the principle is a clue to the answer. `random` is there for tests.
  */
-export function practiceBatch<T extends { principle: string; dueAt: number }>(
+export function practiceBatch<T extends { principle: string; gameId: string; dueAt: number }>(
   items: readonly T[],
   now: number,
   size: number,
+  random: () => number = Math.random,
 ): T[] {
-  const due = items
-    .map((item, i) => ({ item, i }))
-    .filter(({ item }) => item.dueAt <= now)
-    .sort((a, b) => a.item.dueAt - b.item.dueAt || a.i - b.i)
-    .map(({ item }) => item);
+  const due = items.filter((item) => item.dueAt <= now).map((item) => ({ item, key: random() }));
+  const uses = new Map<string, number>();
   const batch: T[] = [];
   while (batch.length < size && due.length > 0) {
-    const last = batch.at(-1)?.principle;
-    const next = Math.max(
-      0,
-      due.findIndex((item) => item.principle !== last),
+    const last = batch.at(-1);
+    const used = (item: T) => uses.get(item.gameId) ?? 0;
+    const repeats = (item: T, of: keyof T) => (last !== undefined && item[of] === last[of] ? 1 : 0);
+    due.sort(
+      (a, b) =>
+        a.item.dueAt - b.item.dueAt ||
+        used(a.item) - used(b.item) ||
+        repeats(a.item, "gameId") - repeats(b.item, "gameId") ||
+        repeats(a.item, "principle") - repeats(b.item, "principle") ||
+        a.key - b.key,
     );
-    batch.push(...due.splice(next, 1));
+    const [first] = due;
+    if (first === undefined) break;
+    // Every position due with the first that would spread games repeats the principle: bring
+    // forward one due later instead, if any.
+    const next = repeats(first.item, "principle")
+      ? Math.max(
+          0,
+          due.findIndex(({ item }) => item.dueAt > first.item.dueAt && !repeats(item, "principle")),
+        )
+      : 0;
+    for (const { item } of due.splice(next, 1)) {
+      batch.push(item);
+      uses.set(item.gameId, used(item) + 1);
+    }
   }
   return batch;
 }
