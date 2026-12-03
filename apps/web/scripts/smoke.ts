@@ -3,7 +3,7 @@
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
  *   landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
- *   the new-game dialog → reload and resume →
+ *   the new-game dialog and its settings' checkbox → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
  *   end → resign a game and review it →
@@ -364,6 +364,15 @@ try {
     await page.getByRole("button", { name: "New game" }).click();
     await dialog.getByRole("button", { name: "Start a new game" }).click();
     await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor();
+    // The warning starts ticked; its label unticks and reticks it.
+    const warnText = "Warn me when my opponent spots a weakness";
+    const warn = page.getByRole("checkbox", { name: warnText });
+    if (!(await warn.isChecked())) throw new Error("the warning checkbox doesn't start ticked");
+    await page.getByText(warnText).click();
+    if (await warn.isChecked()) throw new Error("the warning checkbox didn't untick");
+    await page.getByText(warnText).click();
+    if (!(await warn.isChecked())) throw new Error("the warning checkbox didn't tick");
+    await shot("2d-new-game-settings");
     await page.getByRole("button", { name: "Back to the current game" }).click();
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
   });
