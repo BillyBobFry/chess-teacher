@@ -23,19 +23,27 @@ export const LessonMark = ({ kind }: { kind: LessonKind }) => (
   />
 );
 
+/** Which kinds of mark a review's move list shows. */
+export interface MarkKinds {
+  mistake: boolean;
+  chance: boolean;
+  fullStrength: boolean;
+}
+
+export function markKinds({ lessons, levelled }: Pick<MoveListReplay, "lessons" | "levelled">): MarkKinds {
+  const kinds = new Set(lessons.values());
+  return {
+    mistake: kinds.has(CONSEQUENCE),
+    chance: kinds.has(MISSED_CHANCE),
+    fullStrength: levelled.size > 0,
+  };
+}
+
 /**
  * What each mark in the review's move list means, with the same marks beside the words, so the
  * two can't drift apart. Only the kinds of mark the game has.
  */
-export function MoveMarksLegend({
-  mistake,
-  chance,
-  fullStrength,
-}: {
-  mistake: boolean;
-  chance: boolean;
-  fullStrength: boolean;
-}) {
+export function MoveMarksLegend({ mistake, chance, fullStrength }: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
     <li className="flex gap-2">
@@ -146,12 +154,7 @@ export function MoveList({
     );
   };
 
-  const kinds = new Set(replay?.lessons.values());
-  const marks = replay && {
-    mistake: kinds.has(CONSEQUENCE),
-    chance: kinds.has(MISSED_CHANCE),
-    fullStrength: replay.levelled.size > 0,
-  };
+  const marks = replay && markKinds(replay);
 
   return (
     <>
@@ -160,9 +163,7 @@ export function MoveList({
       {marks && (marks.mistake || marks.chance || marks.fullStrength) && (
         <p className="m-0 mb-1">
           <PopoverTrigger>
-            <Button variant="link" className="pointer-coarse:min-h-11">
-              {m.moves_marks_about()}
-            </Button>
+            <Button variant="link">{m.moves_marks_about()}</Button>
             <Popover label={m.moves_marks_label()}>
               <p className="m-0 mb-2 font-semibold">{m.moves_marks_label()}</p>
               <MoveMarksLegend {...marks} />
