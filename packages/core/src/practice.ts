@@ -211,12 +211,12 @@ export function practiceBatch<T extends { principle: string; gameId: string; due
     );
     const [first] = due;
     if (first === undefined) break;
-    // Every position due with the first that would spread games repeats the principle: bring
-    // forward one due later instead, if any.
+    // The first spreads games but repeats the principle: take the next in order that changes
+    // it, which may spread games less, or be due later when none due with the first does.
     const next = repeats(first.item, "principle")
       ? Math.max(
           0,
-          due.findIndex(({ item }) => item.dueAt > first.item.dueAt && !repeats(item, "principle")),
+          due.findIndex(({ item }) => !repeats(item, "principle")),
         )
       : 0;
     for (const { item } of due.splice(next, 1)) {
