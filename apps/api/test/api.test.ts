@@ -645,6 +645,24 @@ describe("lesson feedback", () => {
     const lesson = diagnosed(recorded.lessons[0]!);
     expect(rows[0]).toMatchObject({ rating: 1, comment: null, feature: `diagnosis:${lesson.mistake}` });
   });
+
+  it("files a rating on a diagnosed lesson with no concept under no principle", async () => {
+    const { server, call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("nina@example.com");
+    const state = structuredClone(recorded);
+    const lesson = diagnosed(state.lessons[0]!);
+    lesson.concept = null;
+    const game = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(state) })
+    ).json();
+    const url = `/api/games/${game.id}/lessons/${lesson.id}/feedback`;
+    expect((await call(url, { method: "PUT", cookie, json: { rating: 1 } })).status).toBe(200);
+
+    const { lessonFeedback } = await import("../src/db/schema.ts");
+    expect(await server.db.select().from(lessonFeedback)).toMatchObject([
+      { feature: `diagnosis:${lesson.mistake}`, principle: null },
+    ]);
+  });
 });
 
 describe("progress", () => {
