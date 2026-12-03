@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Checkbox as AriaCheckbox } from "react-aria-components";
 
@@ -33,12 +34,12 @@ export function Checkbox({
           "group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-solid group-data-focus-visible:outline-primary",
         ].join(" ")}
       >
-        <svg
-          viewBox="0 0 16 16"
-          className="hidden size-3.5 fill-none stroke-on-primary stroke-[2.5] group-data-selected:block"
-        >
-          <path d="M3 8.5l3.2 3L13 4.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {/* 3.75 on Lucide's 24-unit grid is the 2.2px line the tick has always had at this size. */}
+        <Check
+          aria-hidden
+          strokeWidth={3.75}
+          className="hidden size-3.5 text-on-primary group-data-selected:block"
+        />
       </span>
       {children}
     </AriaCheckbox>
