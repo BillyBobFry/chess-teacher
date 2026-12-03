@@ -234,9 +234,10 @@ export function createApp(deps: AppDeps) {
     const userId = c.get("userId");
     const positions = practisableOf(await recentGames(userId));
     if (positions.length > 0) {
+      const at = now();
       await db
         .insert(practiceItems)
-        .values(positions.map((p) => ({ userId, gameId: p.gameId, lessonId: p.lesson.id, dueAt: now() })))
+        .values(positions.map((p) => ({ userId, gameId: p.gameId, lessonId: p.lesson.id, dueAt: at })))
         .onConflictDoNothing();
     }
     const rows = await db.select().from(practiceItems).where(eq(practiceItems.userId, userId));
