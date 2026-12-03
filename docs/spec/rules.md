@@ -479,8 +479,8 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
 - **A rule is its own principle** (ADR 0002): the progress pages count it under its full id,
   titled from its pack.
 
-Not done: the squares a rule gives are kept but not yet marked on a board, and nothing lets a
-player or a coach load a pack of their own.
+The squares a rule gives are kept but not marked on the board, by decision (ARCH-031). Not
+done: nothing lets a player or a coach load a pack of their own.
 
 ## Errors
 
