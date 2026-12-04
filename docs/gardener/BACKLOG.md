@@ -108,7 +108,7 @@ skill's `references/tiers.md`).
 
 - **Concept:** configuration
 - **Kind:** refactor
-- **Files:** `apps/api/src/env.ts:31` to `:59`
+- **Files:** `apps/api/src/env.ts:66` to `:88`
 - **Why it matters:** `AGENTS.md` asks for Zod at env vars; `readEnv` reads them by hand. A
   mistyped `FREE_COACHED_GAMES_PER_MONTH` becomes `NaN` silently (`env.ts:58`), and the
   allowance then compares against `NaN` instead of failing at start-up.
@@ -117,9 +117,12 @@ skill's `references/tiers.md`).
   (a behaviour change) is William's call; the refactor itself keeps today's results for valid
   input.
 - **Tier:** T1, with the extra guard for auth and the allowance (`references/tiers.md`)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-03: keep today's results for
+  every input, bad numbers included)
 - **Needs:** ARCH-004
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 13.
+  Re-read on origin/main 6d22bfa, 2026-12-04: still true; `readEnv` is now `env.ts:31` to `:55`
+  and the `NaN` at `:53`. Shipped on `claude/gardener-arch-005`.
 
 ## ARCH-006: Drop `export` from names no other file uses
 
