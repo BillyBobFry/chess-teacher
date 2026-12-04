@@ -1101,8 +1101,14 @@ try {
     const sides = page.getByRole("radiogroup", { name: "You played" });
     await sides.getByRole("radio", { name: "Black: bob" }).check({ force: true });
     await page.getByRole("button", { name: "Analyse and import" }).click();
-    await page.getByText("1 game imported.").waitFor({ timeout: 120_000 });
-    await page.getByText("1 game couldn't be read.").waitFor();
+    await page
+      .locator("main :not(.sr-only)")
+      .getByText("1 game imported.", { exact: true })
+      .waitFor({ timeout: 120_000 });
+    await page
+      .locator("main :not(.sr-only)")
+      .getByText("1 game couldn't be read.", { exact: true })
+      .waitFor();
     await shot("8b-import-done", true);
     await page.emulateMedia({ colorScheme: "dark" });
     await shot("8b-import-done-dark", true);
@@ -1119,7 +1125,11 @@ try {
         force: true,
       });
     await page.getByRole("button", { name: "Analyse and import" }).click();
-    await page.getByText("1 game was already imported.").waitFor({ timeout: 120_000 });
+    await page
+      .locator("main :not(.sr-only)")
+      .getByText("1 game was already imported.", { exact: true })
+      .first()
+      .waitFor({ timeout: 120_000 });
 
     await page.getByRole("link", { name: "See your games" }).click();
     // The list visited before the import shows first, while it is fetched again; the imported
