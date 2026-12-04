@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import {
+  MATE_SCORE,
+  SESSION_STATE_VERSION,
+  STANDARD_START,
+  Game,
+  analyseGame,
+  isPractisable,
+  practiceHistory,
+  reviewTree,
+  upgradeSession,
+  type Candidate,
+  type Engine,
+  type Engines,
+  type SavedSessionState,
+} from "../src/index.ts";
+
+/** 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7#: Black blunders into the scholar's mate. */
+const SCHOLARS = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
+const at = (moves: string[]) => new Game(STANDARD_START, moves).fen;
+
+/**
+ * Engines whose analyst sees `lines` in those positions and a level position anywhere else,
+ * and whose opponent fails the test if it is asked anything: an imported game's opponent
+ * already played its moves.
+ */
+function engines(lines: Record<string, Candidate[]> = {}): Engines & { opponentCalls: number } {
+  const analyst: Engine = {
+    analyse: (fen) => {
+      const seen = lines[fen];
+      if (seen) return Promise.resolve(seen);
+      const [move] = new Game(fen).chess.moves({ verbose: true });
+      return Promise.resolve(move ? [{ move: move.lan, score: 0, pv: [move.lan] }] : []);
+    },
+    play: () => Promise.reject(new Error("the analyst doesn't play")),
+  };
+  const e = {
+    analyst,
+    opponentCalls: 0,
+    opponent: {
+      analyse: () => {
+        e.opponentCalls += 1;
+        return Promise.reject(new Error("an imported game's opponent doesn't move"));
+      },
+      play: () => {
+        e.opponentCalls += 1;
+        return Promise.reject(new Error("an imported game's opponent doesn't move"));
+      },
+    },
+  };
+  return e;
+}
+
+/** The analyst sees 3... Nf6 walk into mate, where 3... g6 holds. */
+const blunder = (): Record<string, Candidate[]> => ({
+  [at(SCHOLARS.slice(0, 5))]: [{ move: "g7g6", score: -30, pv: ["g7g6", "h5f3", "g8f6"] }],
+  [at(SCHOLARS.slice(0, 6))]: [{ move: "h5f7", score: MATE_SCORE - 1, pv: ["h5f7"] }],
+});
+
+const scholars = (moves: string[], e: Engines) =>
+  analyseGame({ startFen: STANDARD_START, moves, userColour: "b" }, e);
+
+describe("analyseGame", () => {
+  it("teaches the blunder at its move, revealed by the reply really played", async () => {
+    const s = await scholars(SCHOLARS, engines(blunder()));
+    expect(s.lessons).toMatchObject([
+      {
+        ply: 5,
+        userMove: "g8f6",
+        bestMove: "g7g6",
+        status: "triggered",
+        resolvedPly: 7,
+        trigger: { kind: "checkmated" },
+      },
+    ]);
+  });
+
+  it("keeps a mistake the opponent didn't punish for the review, as one the player got away with", async () => {
+    // 4. d3 instead of the mate, and the game stops there.
+    const s = await scholars([...SCHOLARS.slice(0, 6), "d2d3"], engines(blunder()));
+    expect(s.lessons).toMatchObject([{ ply: 5, status: "expired", trigger: null }]);
+  });
+
+  it("finds nothing to teach in a game the engine sees no mistake in", async () => {
+    const s = await scholars(SCHOLARS, engines());
+    expect(s.lessons).toEqual([]);
+  });
+
+  it("never asks the opponent for a move", async () => {
+    const e = engines(blunder());
+    await scholars(SCHOLARS, e);
+    expect(e.opponentCalls).toBe(0);
+  });
+
+  it("refuses an illegal move before asking the engine anything", async () => {
+    let asked = 0;
+    const counting: Engines = {
+      ...engines(),
+      analyst: {
+        analyse: () => {
+          asked += 1;
+          return Promise.resolve([]);
+        },
+        play: () => Promise.reject(new Error()),
+      },
+    };
+    // 2... Nc6 is played twice.
+    await expect(scholars(["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "b8c6"], counting)).rejects.toThrow(
+      /b8c6/,
+    );
+    await expect(scholars([...SCHOLARS, "e8e7"], counting)).rejects.toThrow(/e8e7/);
+    expect(asked).toBe(0);
+  });
+
+  it("gives a finished game that saves and reads back like one played in the app", async () => {
+    const s = await scholars(SCHOLARS, engines(blunder()));
+    expect(s).toMatchObject({
+      version: SESSION_STATE_VERSION,
+      moves: SCHOLARS,
+      userColour: "b",
+      rewinds: 0,
+      branches: [],
+      resigned: false,
+    });
+    expect(s.modes.every((m) => m === null)).toBe(true);
+    expect(s.lessons.filter((l) => l.status === "pending")).toEqual([]);
+    expect(upgradeSession(JSON.parse(JSON.stringify(s)) as SavedSessionState)).toEqual(s);
+  });
+
+  it("gives lessons the review and practice can use", async () => {
+    const s = await scholars(SCHOLARS, engines(blunder()));
+    const [lesson] = s.lessons;
+    if (!lesson) throw new Error("expected a lesson");
+    expect(reviewTree(s).items).toEqual([{ kind: "lesson", lesson }]);
+    expect(isPractisable(lesson)).toBe(true);
+    expect(practiceHistory(s, lesson)).toEqual({ start: STANDARD_START, moves: SCHOLARS.slice(0, 5) });
+  });
+
+  it("analyses the player's moves as White too", async () => {
+    // From the position after 3. Qh5 Nf6??, White to play the mate it was given.
+    const start = at(SCHOLARS.slice(0, 6));
+    const s = await analyseGame({ startFen: start, moves: ["d2d3"], userColour: "w" }, engines(blunder()));
+    expect(s.lessons).toMatchObject([{ ply: 6, userMove: "d2d3", bestMove: "h5f7", kind: "missed_chance" }]);
+  });
+});
