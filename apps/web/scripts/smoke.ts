@@ -820,6 +820,14 @@ try {
     await expectTabbableBoards(page, []);
     await page.getByRole("button", { name: "Back to your games" }).click();
     await page.getByRole("heading", { name: "Your games" }).waitFor();
+    // In-app navigation moves focus to the new page's heading, and the tab names the page.
+    await page
+      .waitForFunction(() => document.activeElement?.textContent === "Your games", null, { timeout: 5_000 })
+      .catch(async () => {
+        throw new Error(`expected focus on the page's heading, got "${await focusedText(page)}"`);
+      });
+    if ((await page.title()) !== "Your games | Chess Teacher")
+      throw new Error(`title: ${await page.title()}`);
     // The oldest: the game whose lesson was revealed, so its review shows the coach's explanation.
     await rows.nth(2).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
@@ -872,6 +880,8 @@ try {
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.waitForURL(`${BASE}/app/`);
     await gamePage();
+    // The game page is the app itself: the tab says only its name.
+    if ((await page.title()) !== "Chess Teacher") throw new Error(`title: ${await page.title()}`);
   });
 
   await step("sign out and back in", async () => {
