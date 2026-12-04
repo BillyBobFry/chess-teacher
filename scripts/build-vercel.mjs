@@ -4,7 +4,8 @@
  *   static/            landing page at /, the SPA under /app/
  *   functions/api.func the Hono API, bundled into one file
  *   config.json        routing
- * When DATABASE_URL is set (Vercel + Neon), database migrations run first.
+ * The API's environment variables are checked first (check-env.mjs); then, when DATABASE_URL
+ * is set (Vercel + Neon), database migrations run.
  */
 
 import { execSync } from "node:child_process";
@@ -16,6 +17,8 @@ const root = join(import.meta.dirname, "..");
 const out = join(root, ".vercel", "output");
 const fn = join(out, "functions", "api.func");
 const run = (cmd) => execSync(cmd, { cwd: root, stdio: "inherit" });
+
+run("node scripts/check-env.mjs");
 
 if (process.env.DATABASE_URL) {
   console.log("Applying database migrations…");
