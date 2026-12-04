@@ -7,8 +7,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_CONFIG,
   Game,
+  MATE_SCORE,
   Position,
   STANDARD_START,
+  analyseGame,
   detectMistake,
   diagnosisFacts,
   isPractisable,
@@ -45,6 +47,32 @@ async function stateWithLessons(): Promise<SessionState> {
   return s;
 }
 const recorded = await stateWithLessons();
+
+/**
+ * An imported game, as the core analyses one: 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7#, played
+ * as Black, with an analyst that sees 3... g6 hold and level positions everywhere else.
+ */
+async function importedState(): Promise<SessionState> {
+  const moves = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
+  const at = (n: number) => new Game(STANDARD_START, moves.slice(0, n)).fen;
+  const lines: Record<string, { move: string; score: number; pv: string[] }[]> = {
+    [at(5)]: [{ move: "g7g6", score: -30, pv: ["g7g6", "h5f3", "g8f6"] }],
+    [at(6)]: [{ move: "h5f7", score: MATE_SCORE - 1, pv: ["h5f7"] }],
+  };
+  const analyst: Engine = {
+    analyse: (fen) => {
+      const [move] = new Game(fen).chess.moves({ verbose: true });
+      return Promise.resolve(lines[fen] ?? (move ? [{ move: move.lan, score: 0, pv: [move.lan] }] : []));
+    },
+    play: () => Promise.reject(new Error("the analyst doesn't play")),
+  };
+  const opponent: Engine = {
+    analyse: () => Promise.reject(new Error("an imported game's opponent doesn't move")),
+    play: () => Promise.reject(new Error("an imported game's opponent doesn't move")),
+  };
+  return analyseGame({ startFen: STANDARD_START, moves, userColour: "b" }, { analyst, opponent });
+}
+const imported = await importedState();
 
 /** Recorded games come from `diagnose`, so every lesson in them is a diagnosed lesson. */
 function diagnosed(l: Lesson): DiagnosedLesson {
@@ -152,10 +180,20 @@ async function setup(opts: { llm?: LlmClient | null; perMonth?: number; now?: ()
 }
 
 const newGameBody = (state: SessionState = newSession({ userColour: "w" })) => ({
+  source: "played" as const,
   state,
   opponentRating: 1100,
   reveal: null,
   finished: false,
+});
+
+/** A game imported from a PGN: the server keeps it finished, as it was played. */
+const importBody = (fields: { opponentRating?: number | null; externalId?: string | null } = {}) => ({
+  source: "pgn" as const,
+  state: imported,
+  opponentRating: 1500,
+  externalId: "pgn:scholars",
+  ...fields,
 });
 
 describe("auth", () => {
@@ -376,6 +414,7 @@ describe("games", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       id: done.id,
+      source: "played",
       finished: true,
       outcome: "lost",
       opponentRating: 1400,
@@ -414,6 +453,19 @@ describe("games", () => {
     }
   });
 
+  it("accepts an opponent rating from 0 to 4000, and a played game must have one", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("ray@example.com");
+    const post = (opponentRating: unknown) =>
+      call("/api/games", { method: "POST", cookie, json: { ...newGameBody(), opponentRating } });
+    for (const rating of [0, 4000]) {
+      const res = await post(rating);
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ source: "played", externalId: null, opponentRating: rating });
+    }
+    for (const rating of [-1, 4001, 1500.5, null]) expect((await post(rating)).status).toBe(400);
+  });
+
   it("keeps each user's games private", async () => {
     const { call, signUp } = await setup();
     const alice = await signUp("alice@example.com");
@@ -431,6 +483,111 @@ describe("games", () => {
         })
       ).status,
     ).toBe(404);
+  });
+});
+
+describe("imported games", () => {
+  async function importing(email: string) {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp(email);
+    const post = (as: string, json: object) => call("/api/games", { method: "POST", cookie: as, json });
+    return { call, cookie, post, signUp };
+  }
+
+  it("imports a finished game at an opponent rating from 0 to 4000, or none", async () => {
+    const { call, cookie, post } = await importing("ima@example.com");
+    for (const [i, opponentRating] of [0, 4000, null].entries()) {
+      const res = await post(cookie, importBody({ opponentRating, externalId: `pgn:${i}` }));
+      expect(res.status).toBe(201);
+      const game = await res.json();
+      expect(game).toMatchObject({
+        source: "pgn",
+        externalId: `pgn:${i}`,
+        opponentRating,
+        reveal: null,
+        finished: true,
+      });
+      expect((await (await call(`/api/games/${game.id}`, { cookie })).json()).state).toEqual(imported);
+    }
+    for (const opponentRating of [-1, 4001, 1500.5]) {
+      expect((await post(cookie, importBody({ opponentRating, externalId: "pgn:bad" }))).status).toBe(400);
+    }
+  });
+
+  it("checks an imported game's moves", async () => {
+    const { cookie, post } = await importing("ivo@example.com");
+    const res = await post(cookie, { ...importBody(), state: { ...imported, moves: ["e2e5"] } });
+    expect(await res.json()).toEqual({ error: "illegal_move" });
+  });
+
+  it("refuses the same game twice, saying which game it already is", async () => {
+    const { call, cookie, post, signUp } = await importing("dup@example.com");
+    const first = await (await post(cookie, importBody())).json();
+    const again = await post(cookie, importBody({ opponentRating: 1200 }));
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "already_imported", gameId: first.id });
+    expect(await (await call("/api/games", { cookie })).json()).toHaveLength(1);
+
+    // Another player may import the same game, and a game with nothing to know it by is never a repeat.
+    expect((await post(await signUp("dup2@example.com"), importBody())).status).toBe(201);
+    for (let i = 0; i < 2; i++) expect((await post(cookie, importBody({ externalId: null }))).status).toBe(201);
+  });
+
+  it("lists an imported game with its source, among the finished games", async () => {
+    const { call, cookie, post } = await importing("lis@example.com");
+    const played = await (await post(cookie, { ...newGameBody(recorded), finished: true })).json();
+    const game = await (await post(cookie, importBody({ opponentRating: null }))).json();
+    const list = await (await call("/api/games?status=finished", { cookie })).json();
+    expect(list).toMatchObject([
+      {
+        id: game.id,
+        source: "pgn",
+        userColour: "b",
+        moves: imported.moves.length,
+        finished: true,
+        outcome: "lost",
+        opponentRating: null,
+        lessons: imported.lessons.length,
+      },
+      { id: played.id, source: "played", opponentRating: 1100 },
+    ]);
+    expect(list[0]).not.toHaveProperty("externalId");
+    expect(await (await call("/api/games?status=active", { cookie })).json()).toEqual([]);
+  });
+
+  it("can't be saved over: it stays as it was played", async () => {
+    const { call, cookie, post } = await importing("sav@example.com");
+    const game = await (await post(cookie, importBody({ opponentRating: null }))).json();
+    const res = await call(`/api/games/${game.id}`, {
+      method: "PUT",
+      cookie,
+      json: { ...newGameBody(imported), expectedVersion: game.stateVersion },
+    });
+    expect(res.status).toBe(400);
+    expect(await (await call(`/api/games/${game.id}`, { cookie })).json()).toMatchObject({
+      stateVersion: 1,
+      opponentRating: null,
+      finished: true,
+    });
+  });
+
+  it("counts towards progress and practice like a played game", async () => {
+    const { call, cookie, post } = await importing("pra@example.com");
+    const practisable = imported.lessons.filter(isPractisable);
+    expect(practisable.length).toBeGreaterThan(0);
+    const game = await (await post(cookie, importBody({ opponentRating: null }))).json();
+
+    expect((await (await call("/api/me", { cookie })).json()).hasLessons).toBe(true);
+    const progress = await (await call("/api/me/progress", { cookie })).json();
+    expect(progress).toMatchObject({ games: 1, lessons: imported.lessons.length });
+    const session = await (await call("/api/me/practice/next", { cookie })).json();
+    expect(session.positions).toBe(practisable.length);
+    expect(session.items).toHaveLength(practisable.length);
+    for (const item of session.items) {
+      const lesson = practisable.find((l) => l.id === item.lesson.id);
+      expect(item.gameId).toBe(game.id);
+      expect(item.history).toEqual(lesson && practiceHistory(imported, lesson));
+    }
   });
 });
 
