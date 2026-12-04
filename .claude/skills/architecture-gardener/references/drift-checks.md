@@ -165,9 +165,9 @@ done
 
 This lists exports no other file uses (about 50 on `0c2a6da`). Most only need `export` dropped;
 a package's public types may stay. Used only by tests is not dead. Dropping `export` from a
-frozen declaration is allowed. Not dead, and not the gardener's call: `Engines.classical`,
-`TeachingConfig.verifyStrategic` and `SessionState.unverified`, kept for the classical check
-(D14, see `frozen-code.md`).
+frozen declaration is allowed. `Engines.classical`, `TeachingConfig.verifyStrategic` and
+`SessionState.unverified` went with ARCH-014 (D14); only `saved.ts` still names the last two, to
+drop them from old saves. The classical check itself stays frozen (see `frozen-code.md`).
 
 ## 11. Test and fixture duplication
 

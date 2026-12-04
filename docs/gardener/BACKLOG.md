@@ -312,7 +312,8 @@ skill's `references/tiers.md`).
   decide that `isMate` should keep its own threshold so display code stays free to change (that
   would be a frozen-code change for William, not a gardener move).
 - **Tier:** FROZEN
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-013-037` with ARCH-037 (approved by William in
+  session, 2026-12-03: option (a), `balanceOf` and `MATE_BAND` join the frozen list)
 - **Needs:** none
 - **Evidence:** `git diff 0c2a6da origin/main -- packages/core/src/diagnose.ts` on 7f729e3,
   2026-11-27, while re-deriving the frozen list. Wider on 4419a85, 2026-11-29: `balanceOf` now
@@ -866,7 +867,9 @@ skill's `references/tiers.md`).
   `CONCEPT_FAMILIES`' note; refresh the line anchors, or drop them for symbol names only, since
   they go stale with every change to `session.ts`. Settle ARCH-013 (`balanceOf`) in the same PR.
 - **Tier:** FROZEN
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-013-037` with ARCH-013 (approved by William in
+  session, 2026-12-03: symbol names only, no line anchors; whether the rules path, `practice.ts`
+  and `saved.ts` are frozen is left as his question in the ledger)
 - **Needs:** none
 - **Evidence:** re-derived with `references/frozen-code.md` ("Re-derive") on origin/main
   4419a85, 2026-11-29; the ledger entry lists every anchor. Wider on b952352, 2026-12-03 (the
