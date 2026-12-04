@@ -537,9 +537,17 @@ skill's `references/tiers.md`).
 - **Proposed move:** Move those definitions into `api/queries.ts`, unchanged, and import them.
   Optionally an ESLint rule so only `api/` imports `api/client.ts` (ESLint config is T1).
 - **Tier:** T1 (smoke test only)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-04)
 - **Needs:** none (the smoke test covers saving and feedback)
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, in a read-only pass over `apps/web/src`.
+  Re-read on origin/main ff8eb4e, 2026-12-04: `savedGameQuery` at `storage.ts:26`,
+  `createGameMutation` `:52`, `saveGame` `:61`, the inline mutation at `LessonFeedback.tsx:16`.
+  Rebased onto origin/main 09c5b54 (game import): `savedGameQuery` at `storage.ts:42`,
+  `createGameMutation` `:72`, `importGameMutation` `:86` (new, moved too), `saveGame` `:96`.
+  The smoke test does not cover feedback (`apps/web/scripts/smoke.ts` never sends any), so the
+  tests came first: `apps/web/test/storage.test.ts` (loading, creating, importing, saving). Since
+  November, `Practice.tsx:203` also defines its own mutation (practice results); left for the next survey.
+  Shipped on branch `claude/gardener-arch-022`.
 
 ## ARCH-023: `App.tsx` and `useGame.ts` hold several jobs each
 
