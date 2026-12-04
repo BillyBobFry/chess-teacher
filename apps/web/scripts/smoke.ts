@@ -573,6 +573,12 @@ try {
     await page.getByRole("heading", { name: "Your progress" }).waitFor();
     await page.getByText("Your focus").waitFor();
     if (await page.getByRole("menu").count()) throw new Error("account menu still open");
+    // A page has the app's name, leading home, in its header and the licences in its footer.
+    const home = page.getByRole("banner").getByRole("link", { name: "Chess Teacher" });
+    await home.waitFor();
+    const homeHref = await home.getAttribute("href");
+    if (homeHref !== "/app/") throw new Error(`header link leads to ${homeHref}, not /app/`);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Licences" }).waitFor();
     await shot("6b-progress", true);
   });
 
@@ -904,6 +910,8 @@ try {
   });
 
   await step("licences, from the account menu on a game screen", async () => {
+    // A game screen fills the window: no footer, so the licences are in the menu only.
+    if (await page.getByRole("contentinfo").count()) throw new Error("a game screen has a footer");
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByRole("menuitem", { name: "Licences" }).click();
     await page.getByRole("heading", { name: "Licences" }).waitFor();
