@@ -1435,6 +1435,7 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
 - **Left deliberately:** the rest of ARCH-023 (page titles and focus into `lib/router.ts`, the
   undo shortcuts into a hook, `useGame.ts`), each its own run; the reveal's rules (ARCH-019).
   The header's home link keeps its literal `href="/app/"`, as the move is unchanged.
+
 ## 2026-12-04: tend ARCH-023 (page titles and focus)
 
 - **Base:** origin/main 136f054; branch `claude/gardener-arch-023-title`; PR not opened (no
