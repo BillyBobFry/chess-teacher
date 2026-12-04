@@ -57,7 +57,7 @@ const APPLE = /Mac|iPhone|iPad/.test(navigator.platform);
  * Undo is Cmd/Ctrl+Z; redo is Cmd/Ctrl+Shift+Z or Ctrl+Y. Cmd+Y is left alone: on a Mac it's
  * the browser's History. Text fields and dialogs keep their own shortcuts.
  */
-function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
+export function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
   if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey)) return null;
   const target = e.target;
   if (
