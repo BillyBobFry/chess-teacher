@@ -1,6 +1,6 @@
 import type { Move } from "chess.js";
 import { useId, useState, type ReactNode } from "react";
-import { moveTitle, spokenNumberedMove } from "../lib/moves.ts";
+import { boardAtStep, moveTitle, spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Board, type Orientation } from "./Board.tsx";
 import { Button } from "../ui/Button.tsx";
@@ -91,19 +91,19 @@ function LineSteps({ moves, orientation }: { moves: [Move, ...Move[]]; orientati
   // 0 is before the first move; n is after the nth.
   const [step, setStep] = useState(0);
   const first = moves[0];
-  const shown = moves[step - 1] ?? first;
-  const title = moveTitle(shown);
+  const { fen, lastMove, arrow } = boardAtStep(first.before, moves, step);
+  const title = moveTitle(lastMove ?? first);
   return (
     <>
       <p className="m-0 mb-2 font-semibold">{title}</p>
       <Board
         id={boardId}
         label={step === 0 ? m.moves_board_before({ move: title }) : m.moves_board_after({ move: title })}
-        fen={step === 0 ? first.before : shown.after}
+        fen={fen}
         orientation={orientation}
         focusable={false}
-        lastMove={step === 0 ? null : shown}
-        arrows={step === 0 ? [{ from: first.from, to: first.to, color: MOVE_ARROW }] : []}
+        lastMove={lastMove}
+        arrows={arrow ? [{ from: arrow.from, to: arrow.to, color: MOVE_ARROW }] : []}
         showNotation={false}
       />
       <div className="mt-2">

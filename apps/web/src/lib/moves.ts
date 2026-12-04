@@ -123,6 +123,22 @@ export function playableMoves(fen: string, line: string[]): Move[] {
   return lineMoves(fen, cleanLine(fen, line, line.length));
 }
 
+/**
+ * The board at `step` of a line played from `fenBefore`, as every stepper shows it (UX-58): 0 is
+ * the position before, with the first move to draw as an arrow; n is after the nth move, marked as
+ * the last move. Past the end it stays on the last move, so lines of different lengths step
+ * together.
+ */
+export function boardAtStep(
+  fenBefore: string,
+  line: Move[],
+  step: number,
+): { fen: string; lastMove: Move | null; arrow: Move | null } {
+  const i = Math.min(step, line.length);
+  const last = i > 0 ? line[i - 1] : undefined;
+  return { fen: last?.after ?? fenBefore, lastMove: last ?? null, arrow: i === 0 ? (line[0] ?? null) : null };
+}
+
 /** A lesson's mistake and its better move, both from the position before them. */
 export function lessonMoves(lesson: Lesson): { yours: Move | undefined; better: Move | undefined } {
   return {

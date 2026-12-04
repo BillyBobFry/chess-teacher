@@ -1,7 +1,7 @@
 import { showsBetterLine, type Lesson } from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useMemo, useState } from "react";
-import { lineMoves } from "../lib/moves.ts";
+import { boardAtStep, lineMoves } from "../lib/moves.ts";
 import { ARROW, Board, orientationOf } from "./Board.tsx";
 import { MoveButton } from "./MoveButton.tsx";
 import { m } from "../paraglide/messages.js";
@@ -24,14 +24,8 @@ export function Futures({ lesson, played }: { lesson: Lesson; played?: string[] 
   const orientation = orientationOf(lesson.userColour);
 
   const view = (line: Move[], colour: string) => {
-    const i = Math.min(step, line.length);
-    const last = i > 0 ? line[i - 1] : undefined;
-    const first = line[0];
-    return {
-      fen: last?.after ?? lesson.fenBefore,
-      lastMove: last ?? null,
-      arrows: i === 0 && first ? [{ from: first.from, to: first.to, color: colour }] : [],
-    };
+    const { fen, lastMove, arrow } = boardAtStep(lesson.fenBefore, line, step);
+    return { fen, lastMove, arrows: arrow ? [{ from: arrow.from, to: arrow.to, color: colour }] : [] };
   };
   const a = view(mine, ARROW.yours);
   const b = view(better, ARROW.better);

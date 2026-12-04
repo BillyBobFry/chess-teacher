@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardAtStep,
   findMove,
   lineMoves,
   moveTitle,
@@ -157,5 +158,38 @@ describe("shortLineText", () => {
     const six = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"];
     expect(shown(shortLineText(lineMoves(start, six)))).toBe("1._e4 e5 2._Nf3 Nc6 3._Bc4 Nf6");
     expect(shown(shortLineText(lineMoves(start, [...six, "d2d3"])))).toBe("1._e4 e5 2._Nf3 Nc6 3._Bc4 Nf6 …");
+  });
+});
+
+describe("boardAtStep", () => {
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const line = lineMoves(start, ["e2e4", "e7e5", "g1f3"]);
+  // The board as the player sees it: the position, the move marked as last, the move drawn.
+  const board = (step: number, moves = line) => {
+    const { fen, lastMove, arrow } = boardAtStep(start, moves, step);
+    return { fen, lastMove: lastMove?.san ?? null, arrow: arrow?.san ?? null };
+  };
+
+  it("starts on the position before, with the first move to draw", () => {
+    expect(board(0)).toEqual({ fen: start, lastMove: null, arrow: "e4" });
+  });
+
+  it("then shows the position after each move, marked as the last move, with nothing to draw", () => {
+    expect(board(1)).toEqual({
+      fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+      lastMove: "e4",
+      arrow: null,
+    });
+    expect(board(2)).toEqual({ fen: line[1]?.after, lastMove: "e5", arrow: null });
+    expect(board(3)).toEqual({ fen: line[2]?.after, lastMove: "Nf3", arrow: null });
+  });
+
+  it("stays on the last move past the end, so a shorter line waits for a longer one", () => {
+    expect(board(5)).toEqual(board(3));
+  });
+
+  it("shows an empty line as the position before, with nothing to draw", () => {
+    expect(board(0, [])).toEqual({ fen: start, lastMove: null, arrow: null });
+    expect(board(2, [])).toEqual({ fen: start, lastMove: null, arrow: null });
   });
 });
