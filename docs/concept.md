@@ -6,8 +6,9 @@ pitched at your level; when you make a mistake, the app quietly waits until that
 mistake actually costs you something, then stops the game and helps you work out what
 went wrong, what would have been better, and why.
 
-Status: concept / pre-prototype. This document records the design decisions so far and
-the risks that the first prototype is meant to test.
+Status: written before the first prototype; the app is built since (see the README's
+status). This document records the design decisions and the risks the prototype tested. §5
+says how lessons are made now: by diagnosis.
 
 ---
 
@@ -117,20 +118,41 @@ and will invent plausible-sounding but wrong explanations; a beginner can't catc
 
 ### 5.1 Detecting a mistake
 
-Before each user move, ask the engine for its top N moves with evaluations (MultiPV).
-A move becomes a lesson candidate only if **both**:
+Diagnosis (`diagnose`, `packages/core/src/diagnose.ts`, with `DIAGNOSE_CONFIG`) decides
+whether a move is a mistake worth a lesson. A move that isn't is treated as fine: engines
+often prefer one move over another for reasons no human could articulate, and nitpicking
+every move teaches nothing.
 
-1. it is clearly worse than the best options (evaluation gap above a threshold, roughly
-   0.5 pawns, scaled to the user's level), **and**
-2. the feature comparison (§5.3) finds a concrete difference that explains the gap.
+1. **Scan.** Every move already gets the game's own analysis: the engine's top three moves
+   in the position before it and its best line after it, at the device's analysis depth
+   (12, or 10 on a slow device; architecture §6). Diagnosis reuses these, so the scan costs
+   nothing extra. The move is looked at more closely only when the best move is another
+   one and the move loses at least 35 centipawns against it (`scanGap`). A move that gives
+   checkmate is never a mistake.
+2. **Confirm.** The position before and after the move are searched again at depth 16
+   (`confirmDepth`), because many depth-12 gaps are noise the deeper search doesn't see. If
+   the deeper search's best move is the move played, there is no lesson.
+3. **The drop in winning chances.** Both deep scores become the player's winning chances
+   in percent (`winChance`, Lichess's formula): with the best move, and after the move
+   played. A lesson needs the position not to be decided already, with winning chances
+   between 8% and 92% before the move (`decidedBelow`, `decidedAbove`), and the move to
+   cost at least 8 points of winning chances (`minDrop`). One exception: a forced mate let
+   go (the best move mates, the move played no longer does) is taught however decided the
+   game is and however small the drop. Choosing a slower mate is not a miss.
 
-Otherwise the move is treated as fine. Engines often prefer one move over another for
-reasons no human could articulate; nitpicking every move teaches nothing.
+A confirmed mistake is then probed (`docs/lesson-core-design.md` §4.1): the punishment
+line, the better line, the opponent's threat (a search at depth 12, `threatDepth`, of the
+position with the turn passed to them) and code facts about the move. What they find decides
+the mistake's kind (`MistakeKind`: allowed a mate, lost material, missed a mate, missed
+material, or positional), the verified claims the lesson carries, and its concept (§6). A
+missed mate or missed material is a missed chance; the rest are consequences.
 
-Strategic lessons have a lower bar (0.35 pawns against 0.7 for material) from move 3 on,
-because a strategic mistake costs little per move and rarely reaches the full threshold.
-Below the full threshold a strategic lesson is only taught when the classical evaluation
-check (§12) agrees that its factor explains the gap. Evidence: `reports/near-miss-findings.md`.
+The first design, kept in `tools/sim` but no longer run in play, made a lesson from the
+feature comparison (§5.3), with a lower bar for strategic lessons (0.35 pawns against 0.7
+for material) from move 3 on. Below the full bar, a strategic lesson was only taught when
+Stockfish 11's classical evaluation agreed (architecture D14, now superseded by diagnosis). Evidence for that design:
+`reports/near-miss-findings.md`. §5.2 to §5.4 describe it; lessons made now carry
+verified claims instead of feature differences.
 
 ### 5.2 Simulating the two futures
 
@@ -177,13 +199,33 @@ becomes true, the lesson **triggers** and the game pauses for the reveal.
 
 ### 5.5 The LLM's job
 
-Input: structured facts only — the two moves, the two lines in notation, the feature
-diffs at the divergence point, the triggered consequence, and the named principle.
-Output: a short, plain-English explanation at the user's level, plus the "find the
-cause" prompt and hints.
+For a diagnosed lesson the server sends (`diagnosisPromptFacts`, `apps/api/src/explain.ts`,
+from the core's `diagnosisFacts`):
 
-Guardrails: any move or square the LLM mentions must appear in the facts it was given;
-otherwise fall back to a templated explanation.
+- the move played, the moves really played since it up to the reveal, and what they led
+  to (the trigger);
+- the move number, the player's colour and the position before the move (FEN);
+- the better move, the mistake's kind, and the winning chances with the better move and
+  after the move played;
+- the verified claims, each worded from the message catalogue in British English
+  (`claimText`), and the engine's two predicted lines, labelled as predictions;
+- every concept the app can teach, with its name and meaning.
+
+The lesson's own concept, chosen by the recipes, is not sent. The coach picks the concept
+(one of the ids it was sent) and writes a headline and two short paragraphs, in the
+player's language. It may read the position to understand the claims, but may state only
+what they support. The concept card shows the coach's concept once its explanation is
+ready, and the recipes' choice without one.
+
+Lessons from older games, made from features, are sent their measured facts and their
+principle, without the position. A pack rule's lesson is never sent: it is taught with the
+pack's own text.
+
+Guardrail: every square the LLM mentions must appear in the facts it was given (for a
+diagnosed lesson, or have a piece on it in the position before the move); otherwise the
+explanation is rejected and can be asked for again, up to a limit per request
+(`MAX_ATTEMPTS` in `apps/api/src/app.ts`), and the player can read the templated facts
+meanwhile (architecture D5).
 
 ## 6. The curriculum
 
@@ -203,7 +245,11 @@ progress can be tracked. Starting list:
   don't weaken the pawns in front of your castled king.
 - **Endgame:** activate your king; rooks belong behind passed pawns.
 
-Every lesson maps to exactly one principle.
+A lesson from the first design maps to exactly one principle. A diagnosed lesson names a
+concept instead: a main one and optionally a secondary one, from a few dozen concepts in
+families (`CONCEPT_FAMILIES`, `packages/core/src/concepts.ts`), or none when no recipe
+matches and the claims stand alone (`docs/lesson-core-design.md` §4.2). A pack rule's
+lesson is taught under its rule.
 
 ## 7. Measuring progress
 

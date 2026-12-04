@@ -1012,3 +1012,50 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   light and dark look: not run here, left to William. No recorded data changed.
 - **Left deliberately:** nothing of the item.
 - **Bugs seen:** none.
+
+## 2026-12-04: tend ARCH-012
+
+- **Base:** origin/main 6d22bfa; branch `claude/gardener-arch-012`; PR not opened (no push)
+- **Frozen list:** not re-derived: docs only, no code touched. The frozen constants the docs
+  now quote (`DIAGNOSE_CONFIG`, `winChance`, the `missedMate` exception) were read on 6d22bfa
+  and are quoted, not changed.
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-012, a `guidance` item, which tend leaves alone; William approved it in
+  session 2026-12-03 and decided: mark D14 superseded by diagnosis, its check surviving only
+  in `tools/sim` (after ARCH-014). Still true on 6d22bfa. Docs only:
+  - `docs/architecture.md`: D14 marked superseded, with what replaced it and the old
+    rationale kept as history; §6 drops Stockfish 11 from the engines and says diagnosis
+    confirms at depth 16 on every device; §8 says what a diagnosed lesson sends and that a
+    rule's lesson is never sent; §14's check and `--verify` marked as history.
+  - `docs/concept.md`: §5.1 says how diagnosis decides (the scan reusing the game's
+    analysis at depth 12, or 10 on a slow device, with `scanGap` 35 cp; the confirm at
+    `confirmDepth` 16; winning chances by `winChance`, `decidedBelow` 8, `decidedAbove` 92,
+    `minDrop` 8; the missed-mate exception), then the probes and the mistake kinds, and
+    puts the feature path and its classical check in the past; §5.5 lists what
+    `diagnosisPromptFacts` sends, that the recipes' concept isn't sent and the coach picks
+    one, and the guardrail as the code has it (squares only, plus occupied squares for a
+    diagnosed lesson); §6 says a diagnosed lesson names a concept; the status line.
+  - `docs/lesson-core-design.md`: status line no longer "Not yet built"; §10 steps 2 and 3
+    marked built, citing `diagnose`, `claims.ts`, `claimText` and `chooseConcepts`; §6 says
+    D14's row has gone into the docs.
+  - `README.md`: the status no longer says lessons are checked against Stockfish 11; the
+    recorded games test the recorded scores, not the classical check.
+  - Records: ARCH-012 shipped; the glossary's diagnosis drift note.
+- **Proven:** every claim checked against the code on 6d22bfa: `diagnose` and
+  `DIAGNOSE_CONFIG` (`packages/core/src/diagnose.ts`), `userMove` passing its own analysis
+  as the scan (`session.ts`), `startAnalyst` choosing depth 12 or 10
+  (`apps/web/src/engine/engines.ts`), `lessonFromDossier` (`reveals.ts`), `diagnosisFacts`
+  (`packages/core/src/explain.ts`), `diagnosisPromptFacts`, `explainDiagnosis` and
+  `callModel`'s guardrail (`apps/api/src/explain.ts`), the rule-lesson early return in the
+  explanation route (`apps/api/src/app.ts`), `coachConcept` (`AiExplanation.tsx`,
+  `Explanation.tsx`); `git grep` finds no caller of `verifyLesson` or `classicalVerdict`
+  outside `tools/sim` and tests. `npx prettier --check` on the touched files passes. No
+  code, so no typecheck, lint or Vitest run was needed; smoke left to William.
+- **Left deliberately:** §5.2 to §5.4 of `docs/concept.md` (the feature design, now pointed
+  at as such) and §7's progress wording; `docs/architecture.md` §5 and §8's "Triggered when a
+  lesson is recorded" (ARCH-015); `docs/lesson-core-design.md` §10 step 4, whose LLM
+  narration over the dossier exists (`explainDiagnosis`) but William didn't ask to mark;
+  the historical Stockfish 11 notes in `docs/concept.md` §5.3 and §12;
+  `docs/lesson-core-design.md` §5, which still shows the proposed `Lesson` and `Claim`
+  shapes, not the built `DiagnosedLesson` (`lessons.ts`) and `Claim` (`claims.ts`).
+- **Bugs seen:** none.

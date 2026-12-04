@@ -6,9 +6,10 @@ helping you work out which move caused it.
 - Product concept: [`docs/concept.md`](docs/concept.md)
 - Architecture and decisions: [`docs/architecture.md`](docs/architecture.md)
 
-**Status:** Milestone 4 done: strategic lessons are checked against Stockfish 11's classical
-evaluation before they're taught, every lesson can be rated 👍/👎, and there's a
-per-principle progress page. Earlier: accounts, server-saved games, AI explanations, a
+**Status:** Milestone 4 done, and lessons now come from diagnosis: a deeper search confirms
+each mistake, and the lesson says only what the engine and code verified
+(`docs/concept.md` §5.1). Every lesson can be rated 👍/👎, and there's a per-principle
+progress page. Earlier: accounts, server-saved games, AI explanations, a
 landing page, and a production build for Vercel + Neon. Next: open-source readiness, then
 coached-game bundles (see `docs/concept.md` §9).
 
@@ -87,7 +88,7 @@ pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --o
   was ported from, and are frozen: never edit them to make a test pass.
 - **Recorded games:** 8 games played by a simulated student against the teaching opponent,
   with every engine result recorded, replayed through the core with no engine. They test
-  takeback, rewind and the classical-evaluation check in real positions, and that saving
+  takeback, rewind and the recorded scores in real positions, and that saving
   and reloading the session state as JSON after every step changes nothing.
 - Unit tests for the UCI parser, the eval-breakdown parser, the Stockfish adapter and the
   classical-evaluation verdict rules.

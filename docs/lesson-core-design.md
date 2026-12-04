@@ -1,7 +1,9 @@
 # Lesson core redesign
 
-Status: proposal, Nov 2026. Replaces how lessons are diagnosed, chosen, demonstrated and
-explained. Not yet built. Evidence: `reports/strategy-teacher-audit.md` (30 real Lichess
+Status: proposal, Nov 2026, partly built. Replaces how lessons are diagnosed, chosen,
+demonstrated and explained. Built so far: claims and probes, and concept recipes (§10,
+steps 2 and 3), which make every lesson in play but a pack rule's, and practice mode (§4.6).
+Evidence: `reports/strategy-teacher-audit.md` (30 real Lichess
 games against a deep engine). Measured against the lesson benchmark (§9).
 
 ## 1. Why
@@ -221,7 +223,9 @@ from their stored details.
 | D4: the server never runs Stockfish                      | Unchanged                      | Unchanged for now. Revisited only if the benchmark shows a fixed set of probes isn't enough and the coach needs to query the engine itself |
 
 These go into `concept.md` and `architecture.md` in their own guidance PR once the
-benchmark shows the design works.
+benchmark shows the design works. D14's has (Dec 2026): `architecture.md` marks it
+superseded by diagnosis, and `concept.md` §5.1 and §5.5 say how diagnosis decides and what
+the coach is sent.
 
 ## 7. Engine cost
 
@@ -263,8 +267,14 @@ batch.
 
 1. The benchmark and the baseline.
 2. Claims and probes, with template narration, behind the current `Lesson` shape where
-   possible. Measure.
-3. Concept recipes, most frequent first. Measure.
+   possible. Measure. **Built:** `diagnose` (`packages/core/src/diagnose.ts`) confirms the
+   mistake and runs the probes (`packages/core/src/claims.ts`); a lesson in play is a
+   `DiagnosedLesson` (`source: "diagnosis"`) beside the older feature lesson, and the
+   templates word its claims (`claimText`, `packages/lesson-text`). How it decides:
+   `concept.md` §5.1.
+3. Concept recipes, most frequent first. Measure. **Built:** `chooseConcepts`
+   (`packages/core/src/concepts.ts`) picks the main and secondary concept from the
+   claims, among `CONCEPT_FAMILIES`.
 4. LLM narration over the dossier (needs Will's go-ahead to spend tokens). Measure. A
    first probe with subagents picking the concept from the dossier text alone
    (`src/bench/llm-packets.ts`, `src/bench/llm-eval.ts`): 45% on dev with no tuning,
