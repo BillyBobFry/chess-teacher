@@ -1327,6 +1327,7 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
   different concept (a whole game, no arrow) and stays. `LineSteps` still says "before" or
   "after" by `step === 0` and its title falls back to the first move, as before.
 - **Bugs seen:** none.
+
 ## 2026-12-04: tend ARCH-022
 
 - **Base:** origin/main 09c5b54 (first built on ff8eb4e, then rebased past the game import work);
