@@ -7,12 +7,13 @@ import {
   type PgnProblem,
 } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { errorText } from "../api/errors.ts";
+import { useEffect, useId, useRef, useState } from "react";
 import { getReplayEngines } from "../engine/engines.ts";
 import { importGame } from "../game/storage.ts";
 import {
   importGames,
+  importSummary,
+  outcomeText,
   pgnDate,
   playerName,
   suggestedSide,
@@ -102,29 +103,45 @@ export function ImportGames({
   const [text, setText] = useState("");
   const [stage, setStage] = useState<Stage>({ kind: "edit", error: null });
   const running = useRef<AbortController | null>(null);
-  const listRef = useRef<HTMLOListElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const [focusInvalid, setFocusInvalid] = useState(0);
+  const shownStage = useRef(stage.kind);
 
   // Leaving the page stops the analysis; the games already saved stay saved.
   useEffect(() => () => running.current?.abort(), []);
 
-  // UX-20: pressing Analyse with a side still to choose moves focus to the first one.
+  // UX-20: pressing Read or Analyse with something to fix moves focus to the first field to fix.
   useEffect(() => {
-    if (focusInvalid > 0) listRef.current?.querySelector<HTMLElement>("[data-invalid] input")?.focus();
+    if (focusInvalid > 0)
+      sectionRef.current
+        ?.querySelector<HTMLElement>("[data-invalid] input, [data-invalid] textarea")
+        ?.focus();
   }, [focusInvalid]);
+
+  // Each stage replaces the controls of the one before, focused one included: focus moves to
+  // the new stage's heading rather than dropping to the page.
+  useEffect(() => {
+    if (shownStage.current === stage.kind) return;
+    shownStage.current = stage.kind;
+    const section = sectionRef.current;
+    const heading = section?.querySelector<HTMLElement>("h2") ?? section?.querySelector<HTMLElement>("h1");
+    heading?.focus({ preventScroll: true });
+  }, [stage.kind]);
+
+  const showError = (error: string) => {
+    setStage({ kind: "edit", error });
+    setFocusInvalid((n) => n + 1);
+  };
 
   const read = (pasted: string) => {
     const parsed = parsePgn(pasted);
     switch (parsed.kind) {
       case "empty":
-        return setStage({ kind: "edit", error: m.import_error_empty() });
+        return showError(m.import_error_empty());
       case "too_long":
-        return setStage({ kind: "edit", error: m.import_error_too_long({ max: PGN_LIMITS.games }) });
+        return showError(m.import_error_too_long({ max: PGN_LIMITS.games }));
       case "too_many":
-        return setStage({
-          kind: "edit",
-          error: m.import_error_too_many({ count: parsed.count, max: PGN_LIMITS.games }),
-        });
+        return showError(m.import_error_too_many({ count: parsed.count, max: PGN_LIMITS.games }));
       case "games":
         return setStage({
           kind: "choose",
@@ -142,13 +159,13 @@ export function ImportGames({
   const readFile = async (file: File) => {
     // Bytes are at least characters, so a file within the limit is never refused by this.
     if (file.size > PGN_LIMITS.characters)
-      return setStage({ kind: "edit", error: m.import_error_too_long({ max: PGN_LIMITS.games }) });
+      return showError(m.import_error_too_long({ max: PGN_LIMITS.games }));
     try {
       const content = await file.text();
       setText(content);
       read(content);
     } catch {
-      setStage({ kind: "edit", error: m.import_error_file() });
+      showError(m.import_error_file());
     }
   };
 
@@ -157,12 +174,19 @@ export function ImportGames({
     running.current = controller;
     setStage({ kind: "analysing", rows, progress: null, stopping: false });
     const choices: ImportChoice[] = targets.map((row) => ({ game: row.game, userColour: row.side }));
-    const outcomes = await importGames(choices, {
-      analyse,
-      create: importGame,
-      signal: controller.signal,
-      onProgress: (progress) => setStage((s) => (s.kind === "analysing" ? { ...s, progress } : s)),
-    });
+    let outcomes: ImportOutcome[];
+    try {
+      outcomes = await importGames(choices, {
+        analyse,
+        create: importGame,
+        signal: controller.signal,
+        onProgress: (progress) => setStage((s) => (s.kind === "analysing" ? { ...s, progress } : s)),
+      });
+    } catch (error) {
+      // Each game's own failure is its outcome; this is what nobody foresaw, so the page
+      // still reaches its results rather than analysing for ever.
+      outcomes = targets.map(() => ({ kind: "failed", error }));
+    }
     if (running.current !== controller) return;
     running.current = null;
     const merged = new Map(before);
@@ -174,8 +198,12 @@ export function ImportGames({
   };
 
   return (
-    <section className="max-w-[65ch]">
-      <h1>{m.import_title()}</h1>
+    <section ref={sectionRef} className="max-w-[65ch]">
+      <h1 tabIndex={-1}>{m.import_title()}</h1>
+      {/* Mounted throughout, so a screen reader reads out each change to it. */}
+      <div className="sr-only" role="status">
+        {statusText(stage)}
+      </div>
       <p>{m.import_intro()}</p>
 
       {stage.kind === "edit" && (
@@ -205,7 +233,6 @@ export function ImportGames({
       {stage.kind === "choose" && (
         <Choose
           stage={stage}
-          listRef={listRef}
           locale={locale}
           onChange={(rows) => setStage({ ...stage, rows })}
           onEdit={() => setStage({ kind: "edit", error: null })}
@@ -247,16 +274,35 @@ export function ImportGames({
   );
 }
 
+/**
+ * What the page's status region says: the game being analysed, then the results. Announced by
+ * game, not by move: a move every second would drown everything else.
+ */
+function statusText(stage: Stage): string {
+  switch (stage.kind) {
+    case "analysing": {
+      if (stage.stopping) return m.import_stopping();
+      const games = stage.rows.filter((row) => row.chosen && row.game.ok).length;
+      const p = stage.progress;
+      return m.import_progress_game({ game: p?.game ?? 1, games: p?.games ?? games });
+    }
+    case "done":
+      return importSummary(stage.outcomes.values(), stage.rows.filter((row) => !row.game.ok).length).join(
+        " ",
+      );
+    default:
+      return "";
+  }
+}
+
 function Choose({
   stage,
-  listRef,
   locale,
   onChange,
   onEdit,
   onAnalyse,
 }: {
   stage: Extract<Stage, { kind: "choose" }>;
-  listRef: RefObject<HTMLOListElement | null>;
   locale: Locale;
   onChange: (rows: Row[]) => void;
   onEdit: () => void;
@@ -267,8 +313,8 @@ function Choose({
   const noneChosen = !stage.rows.some((row) => row.chosen && row.game.ok);
   return (
     <>
-      <h2>{m.import_games_heading()}</h2>
-      <ol ref={listRef} className="m-0 list-none border-b border-border p-0">
+      <h2 tabIndex={-1}>{m.import_games_heading()}</h2>
+      <ol className="m-0 list-none border-b border-border p-0">
         {stage.rows.map((row) => {
           const facts = gameFacts(row, locale);
           return (
@@ -340,12 +386,6 @@ function Analysing({ stage, onStop }: { stage: Extract<Stage, { kind: "analysing
     : m.import_progress({ game: 1, games, move: 0, moves: 0 });
   return (
     <div className="flex flex-col gap-3">
-      {/* Announced by game, not by move: a move every second would drown everything else. */}
-      <p className="sr-only" role="status">
-        {stage.stopping
-          ? m.import_stopping()
-          : m.import_progress_game({ game: p?.game ?? 1, games: p?.games ?? games })}
-      </p>
       <p className="m-0 font-semibold tabular-nums" aria-hidden>
         {stage.stopping ? m.import_stopping() : where}
       </p>
@@ -370,37 +410,32 @@ function Results({
   onMore: () => void;
 }) {
   const shown = stage.rows.filter((row) => !row.game.ok || stage.outcomes.has(row.number));
-  const count = (kind: ImportOutcome["kind"]) =>
-    [...stage.outcomes.values()].filter((outcome) => outcome.kind === kind).length;
   const unreadable = stage.rows.filter((row) => !row.game.ok).length;
   const remaining = stage.rows
-    .filter((row) => ["failed", "cancelled"].includes(stage.outcomes.get(row.number)?.kind ?? ""))
+    .filter((row) =>
+      ["failed", "unanalysed", "cancelled"].includes(stage.outcomes.get(row.number)?.kind ?? ""),
+    )
     .filter(isReady);
-  const saved = count("imported") + count("already");
-  const summary = [
-    count("imported") > 0 ? m.import_summary_imported({ count: count("imported") }) : null,
-    count("already") > 0 ? m.import_summary_already({ count: count("already") }) : null,
-    unreadable > 0 ? m.import_summary_unreadable({ count: unreadable }) : null,
-    count("failed") > 0 ? m.import_summary_failed({ count: count("failed") }) : null,
-    count("cancelled") > 0 ? m.import_summary_cancelled({ count: count("cancelled") }) : null,
-  ].filter((line) => line !== null);
+  const saved = [...stage.outcomes.values()].some(
+    (outcome) => outcome.kind === "imported" || outcome.kind === "already",
+  );
+  const summary = importSummary(stage.outcomes.values(), unreadable);
   return (
     <>
-      <h2>{m.import_results_heading()}</h2>
-      <div role="status">
-        {summary.map((line) => (
-          <p key={line} className="my-1">
-            {line}
-          </p>
-        ))}
-      </div>
+      <h2 tabIndex={-1}>{m.import_results_heading()}</h2>
+      {/* The page's status region reads this out. */}
+      {summary.map((line) => (
+        <p key={line} className="my-1">
+          {line}
+        </p>
+      ))}
       <ol className="mt-4 mb-0 list-none border-b border-border p-0">
         {shown.map((row) => (
           <ResultRow key={row.number} row={row} outcome={stage.outcomes.get(row.number)} locale={locale} />
         ))}
       </ol>
       <div className="mt-4 flex flex-wrap gap-2">
-        {saved > 0 && (
+        {saved && (
           <Button variant="primary" onPress={() => navigate({ page: "practice" })}>
             {m.import_practise()}
           </Button>
@@ -427,13 +462,7 @@ function ResultRow({
   const titleId = useId();
   const status = !row.game.ok
     ? problemText(row.game.problem, locale)
-    : outcome?.kind === "imported"
-      ? m.import_outcome_imported()
-      : outcome?.kind === "already"
-        ? m.import_outcome_already()
-        : outcome?.kind === "failed"
-          ? m.import_outcome_failed({ reason: errorText(outcome.error) })
-          : m.import_outcome_cancelled();
+    : outcomeText(outcome ?? { kind: "cancelled" });
   const gameId = outcome?.kind === "imported" || outcome?.kind === "already" ? outcome.gameId : null;
   return (
     <li className="flex flex-col gap-1 border-t border-border py-3">
@@ -441,10 +470,11 @@ function ResultRow({
         {gameTitle(row)}
       </p>
       <p className={`m-0 text-sm ${row.game.ok && gameId ? "text-fg-muted" : "text-warning"}`}>{status}</p>
+      {/* UX-23: on a line of its own, the link's target is the 44px line it sits on. */}
       {gameId && (
         <Link
           variant="link"
-          className="self-start"
+          className="min-h-11 self-start"
           aria-describedby={titleId}
           href={hrefOf({ page: "pastGame", id: gameId })}
         >

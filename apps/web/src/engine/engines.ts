@@ -44,9 +44,9 @@ async function startAnalyst(): Promise<{ engine: UciEngine; depth: number }> {
   return { engine, depth: ms > 1500 ? 10 : 12 };
 }
 
-function started(): {
+/** The analyst and the packs' rules: what analysing a game needs, without its opponent. */
+function startedAnalysis(): {
   analyst: Promise<{ engine: UciEngine; depth: number }>;
-  maia: Promise<MaiaNetwork>;
   rules: Promise<RuleJudge | null>;
 } {
   analyst ??= startAnalyst();
@@ -57,6 +57,15 @@ function started(): {
       console.error("The principle packs' rules didn't load", err);
       return null;
     });
+  return { analyst, rules };
+}
+
+function started(): {
+  analyst: Promise<{ engine: UciEngine; depth: number }>;
+  maia: Promise<MaiaNetwork>;
+  rules: Promise<RuleJudge | null>;
+} {
+  const analysis = startedAnalysis();
   if (!maia) {
     const network = startMaiaNetwork();
     maia = network;
@@ -65,7 +74,7 @@ function started(): {
       if (maia === network) maia = null;
     });
   }
-  return { analyst, maia, rules };
+  return { ...analysis, maia };
 }
 
 /**
@@ -107,10 +116,11 @@ const PLAYED_ALREADY: Engine = {
 
 /**
  * What replaying an imported game needs (the core's `analyseGame`): the analyst and the packs'
- * rules, at this device's depth, as a live game has them. It doesn't wait for the opponent's
- * network: the game's own moves stand in for it.
+ * rules, at this device's depth, as a live game has them. It doesn't start the opponent's
+ * network, a 9 MB download: the game's own moves stand in for it.
  */
 export async function getReplayEngines(): Promise<{ engines: Engines; depth: number }> {
-  const { engine, depth, rules } = await getAnalysis();
+  const engines = startedAnalysis();
+  const [{ engine, depth }, rules] = await Promise.all([engines.analyst, engines.rules]);
   return { engines: { analyst: engine, opponent: PLAYED_ALREADY, ...(rules ? { rules } : {}) }, depth };
 }

@@ -15,6 +15,8 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { HttpError } from "../api/client.ts";
+import { errorText } from "../api/errors.ts";
+import { m } from "../paraglide/messages.js";
 
 export type ReadableGame = Extract<PgnGame, { ok: true }>;
 
@@ -37,8 +39,10 @@ export type ImportOutcome =
   | { kind: "imported"; gameId: string }
   /** The player imported it before: `gameId` is that game. */
   | { kind: "already"; gameId: string }
-  /** Analysed, or not, but not saved. */
+  /** Analysed but not saved. */
   | { kind: "failed"; error: unknown }
+  /** Its analysis on this device failed, so there was nothing to save. */
+  | { kind: "unanalysed"; error: unknown }
   /** Cancelled before its analysis finished. */
   | { kind: "cancelled" };
 
@@ -151,25 +155,60 @@ export async function importGames(
         deps.signal,
       );
     } catch (error) {
-      outcomes.push(error instanceof AnalysisCancelled ? { kind: "cancelled" } : { kind: "failed", error });
+      outcomes.push(
+        error instanceof AnalysisCancelled ? { kind: "cancelled" } : { kind: "unanalysed", error },
+      );
       continue;
     }
-    outcomes.push(await save(await bodyOf(choice, analysed), deps.create));
+    outcomes.push(await save(choice, analysed, deps.create));
   }
   return outcomes;
 }
 
 async function save(
-  body: CreateGameBody,
+  choice: ImportChoice,
+  analysed: SessionState,
   create: (body: CreateGameBody) => Promise<{ id: string }>,
 ): Promise<ImportOutcome> {
   try {
-    return { kind: "imported", gameId: (await create(body)).id };
+    // The id needs crypto.subtle, which plain http other than localhost doesn't have.
+    return { kind: "imported", gameId: (await create(await bodyOf(choice, analysed))).id };
   } catch (error) {
     if (error instanceof HttpError && error.body.error === "already_imported" && error.body.gameId)
       return { kind: "already", gameId: error.body.gameId };
     return { kind: "failed", error };
   }
+}
+
+/** What became of a game, under its title in the results. */
+export function outcomeText(outcome: ImportOutcome): string {
+  switch (outcome.kind) {
+    case "imported":
+      return m.import_outcome_imported();
+    case "already":
+      return m.import_outcome_already();
+    case "failed":
+      return m.import_outcome_failed({ reason: errorText(outcome.error) });
+    case "unanalysed":
+      return m.import_outcome_unanalysed();
+    case "cancelled":
+      return m.import_outcome_cancelled();
+  }
+}
+
+/** The results in a sentence for each outcome there was, with `unreadable` games that didn't read. */
+export function importSummary(outcomes: Iterable<ImportOutcome>, unreadable: number): string[] {
+  const all = [...outcomes];
+  const count = (kind: ImportOutcome["kind"]) => all.filter((outcome) => outcome.kind === kind).length;
+  const lines: [number, (count: { count: number }) => string][] = [
+    [count("imported"), m.import_summary_imported],
+    [count("already"), m.import_summary_already],
+    [unreadable, m.import_summary_unreadable],
+    [count("unanalysed"), m.import_summary_unanalysed],
+    [count("failed"), m.import_summary_failed],
+    [count("cancelled"), m.import_summary_cancelled],
+  ];
+  return lines.filter(([n]) => n > 0).map(([n, line]) => line({ count: n }));
 }
 
 /** A PGN's date ("2026.11.02"), formatted for the locale; null when any part is unknown ("??"). */

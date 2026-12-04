@@ -278,7 +278,8 @@ try {
   });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // With the URL a failed request was to, which the message itself doesn't give.
+  page.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
   const shot = (name: string, full = false) =>
     page.screenshot({ path: join(outDir, `${name}.png`), fullPage: full });
 
@@ -1121,10 +1122,17 @@ try {
     await page.getByText("1 game was already imported.").waitFor({ timeout: 120_000 });
 
     await page.getByRole("link", { name: "See your games" }).click();
-    const newest = page.getByRole("grid", { name: "Finished games" }).getByRole("row").first();
-    await newest.waitFor();
-    if (!/As Black · Lost · Imported/.test((await newest.textContent()) ?? ""))
-      throw new Error(`the imported game reads "${await newest.textContent()}"`);
+    // The list visited before the import shows first, while it is fetched again; the imported
+    // game heads the list once it is.
+    const newest = page
+      .getByRole("grid", { name: "Finished games" })
+      .getByRole("row")
+      .first()
+      .filter({ hasText: "As Black · Lost · Imported" });
+    await newest.waitFor({ timeout: 10_000 }).catch(async () => {
+      const first = page.getByRole("grid", { name: "Finished games" }).getByRole("row").first();
+      throw new Error(`the newest game reads "${await first.textContent()}", not the imported one`);
+    });
     await newest.click();
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
     // The real opponent played the mate: the review says so, and claims nothing about a bot.
@@ -1134,8 +1142,11 @@ try {
     await shot("8c-import-review", true);
   });
 
-  // A failed sign-in is expected to log a 401 in the console; nothing else should.
-  const unexpected = errors.filter((e) => !/401/.test(e));
+  // A failed sign-in is expected to log a 401 in the console, and importing a game again the
+  // 409 that refuses it; nothing else should.
+  const unexpected = errors.filter(
+    (e) => !/401/.test(e) && !/status of 409 \(Conflict\) http:\/\/localhost:\d+\/api\/games$/.test(e),
+  );
 
   const phone = await browser.newContext({
     ...devices["iPhone 13"],

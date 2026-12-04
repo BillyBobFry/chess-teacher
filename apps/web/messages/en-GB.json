@@ -1441,6 +1441,20 @@
       }
     }
   ],
+  "import_summary_unanalysed": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game couldn't be analysed on this device.",
+        "countPlural=other": "{countValue} games couldn't be analysed on this device."
+      }
+    }
+  ],
   "import_summary_failed": [
     {
       "declarations": [
@@ -1472,6 +1486,7 @@
   "import_outcome_imported": "Imported",
   "import_outcome_already": "Already imported",
   "import_outcome_failed": "Not saved. {reason}",
+  "import_outcome_unanalysed": "Couldn't be analysed on this device. Reload the page, then try again.",
   "import_outcome_cancelled": "Not analysed",
   "import_see_review": "See the review",
   "import_practise": "Practise from these games",

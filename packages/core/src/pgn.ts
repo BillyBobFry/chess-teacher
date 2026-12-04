@@ -56,6 +56,8 @@ interface RawGame {
 
 const RESULT = /^(1-0|0-1|1\/2-1\/2|½-½|\*)$/;
 const HEADER = /\[\s*([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\s*\]/y;
+/** A line that starts with a header: where a comment left open ends. */
+const HEADER_LINE = /\n\[\s*[A-Za-z0-9_]+\s+"/;
 const WORD = /[^\s{}()[\];]+/y;
 const VARIANTS_OF_STANDARD = /^(standard|from position)$/i;
 
@@ -81,7 +83,12 @@ function rawGames(text: string): RawGame[] {
     if (/\s/.test(c)) {
       i += 1;
     } else if (c === "{") {
-      skipTo("}");
+      // A comment left open ends at the next line of headers, not with the paste: the games
+      // after it still read.
+      const close = text.indexOf("}", i);
+      const end = close === -1 ? text.length : close;
+      const header = text.slice(i, end).search(HEADER_LINE);
+      i = header !== -1 ? i + header + 1 : end + 1;
     } else if (c === ";" || (c === "%" && lineStart)) {
       skipTo("\n");
     } else if (c === "(") {

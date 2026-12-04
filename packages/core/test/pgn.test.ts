@@ -100,6 +100,39 @@ describe("parsePgn", () => {
     ]);
   });
 
+  it("reads what real exports hold: a byte order mark, escaped quotes, % lines, e.p., marks on castling and promotion, no blank line between games", () => {
+    const games = gamesOf(`\uFEFF% exported by a tool
+[Event "The \\"Open\\""]
+[FEN "4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1"]
+1. e4 dxe3 e.p. *
+[FEN "r3k3/8/8/8/8/8/8/3K4 b q - 0 1"]
+1... O-O-O+ *
+[FEN "k7/4P3/1K6/8/8/8/8/8 w - - 0 1"]
+1. e8=Q# 1-0
+% the end
+`);
+    expect(games).toMatchObject([
+      { ok: true, moves: ["e2e4", "d4e3"], headers: { Event: 'The "Open"' } },
+      { ok: true, moves: ["e8c8"] },
+      { ok: true, moves: ["e7e8q"], headers: { Result: "1-0" } },
+    ]);
+  });
+
+  it("ends a comment left open at the next game's headers, so the games after it still read", () => {
+    const games = gamesOf(`[White "a"]
+
+1. e4 { left open e5 2. Nf3 *
+
+[White "b"]
+
+1. d4 { closed } d5 *
+`);
+    expect(games).toMatchObject([
+      { ok: true, moves: ["e2e4"], headers: { White: "a" } },
+      { ok: true, moves: ["d2d4", "d7d5"], headers: { White: "b" } },
+    ]);
+  });
+
   it("takes the result from the moves when there is no Result header", () => {
     const [game] = gamesOf("1. e4 e5 0-1");
     expect(game).toMatchObject({ ok: true, headers: { Result: "0-1" } });

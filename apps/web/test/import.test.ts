@@ -1,12 +1,14 @@
 import type { CreateGameBody } from "@chess-teacher/contract";
 import { analyseGame, parsePgn, type PgnGame, type PgnHeaders } from "@chess-teacher/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HttpError } from "../src/api/client.ts";
 import { errorText } from "../src/api/errors.ts";
 import {
   importGames,
   importIdOf,
+  importSummary,
   opponentRatingOf,
+  outcomeText,
   suggestedSide,
   type ImportChoice,
   type ImportProgress,
@@ -87,6 +89,7 @@ async function run(
   {
     known = new Map<string, string>(),
     failSave = new Set<number>(),
+    failAnalysis = new Set<number>(),
     controller = new AbortController(),
     onAnalysed = (_n: number) => {},
   } = {},
@@ -96,6 +99,10 @@ async function run(
   const outcomes = await importGames(choices, {
     analyse: async (played, onProgress, signal) => {
       fake.log.push(`analyse ${analysed + 1}`);
+      if (failAnalysis.has(analysed + 1)) {
+        analysed += 1;
+        throw new Error("the engine didn't load");
+      }
       const state = await analyseGame(played, scholarsEngines, undefined, { onProgress, signal });
       analysed += 1;
       onAnalysed(analysed);
@@ -164,6 +171,27 @@ describe("importing games", () => {
     expect(outcomes[1]).toEqual({ kind: "imported", gameId: "game-2" });
   });
 
+  it("says a game whose analysis failed wasn't analysed, not that it wasn't saved, and goes on", async () => {
+    const { outcomes, log } = await run([choice("", "b"), choice("", "w")], { failAnalysis: new Set([1]) });
+    expect(log).toEqual(["analyse 1", "analyse 2", "save 1"]);
+    expect(outcomes[0]).toMatchObject({ kind: "unanalysed" });
+    expect(outcomes[1]).toEqual({ kind: "imported", gameId: "game-1" });
+  });
+
+  it("goes on to the next game when one's id can't be worked out, as without secure crypto", async () => {
+    // crypto.subtle is missing on plain http other than localhost.
+    const digest = vi
+      .spyOn(crypto.subtle, "digest")
+      .mockImplementationOnce(() => Promise.reject(new TypeError("crypto.subtle is undefined")));
+    try {
+      const { outcomes } = await run([choice("", "b"), choice("", "w")]);
+      expect(outcomes[0]).toMatchObject({ kind: "failed" });
+      expect(outcomes[1]).toEqual({ kind: "imported", gameId: "game-1" });
+    } finally {
+      digest.mockRestore();
+    }
+  });
+
   it("keeps the games already saved when cancelled, and analyses no more", async () => {
     const controller = new AbortController();
     const { outcomes, log } = await run([choice("", "b"), choice("", "w"), choice("", "b")], {
@@ -208,5 +236,20 @@ describe("an import refused as already imported", () => {
   it("says so, rather than that something went wrong", () => {
     const text = errorText(new HttpError(409, { error: "already_imported", gameId: "g" }));
     expect(text).toMatch(/already imported/i);
+  });
+});
+
+describe("the results of an import", () => {
+  it("say a game whose analysis failed wasn't analysed, not that it wasn't saved", () => {
+    const outcome = { kind: "unanalysed", error: new Error("the engine didn't load") } as const;
+    expect(outcomeText(outcome)).toBe(
+      "Couldn't be analysed on this device. Reload the page, then try again.",
+    );
+    expect(importSummary([outcome, outcome], 0)).toEqual(["2 games couldn't be analysed on this device."]);
+    expect(importSummary([outcome, { kind: "failed", error: new Error() }], 1)).toEqual([
+      "1 game couldn't be read.",
+      "1 game couldn't be analysed on this device.",
+      "1 game wasn't saved.",
+    ]);
   });
 });
