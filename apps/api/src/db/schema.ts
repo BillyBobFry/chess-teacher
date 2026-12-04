@@ -3,6 +3,8 @@
  * expects); the rest are the app's.
  */
 
+import type { GameSource } from "@chess-teacher/contract";
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -79,7 +81,10 @@ export const verification = pgTable("verification", {
 
 // ---------------------------------------------------------------- app
 
-/** One row per game; `state` is the core's SessionState as JSON (architecture D10). */
+/**
+ * One row per game; `state` is the core's SessionState as JSON (architecture D10). A game is
+ * played here or imported (`source`); an import is made once per player and `externalId`.
+ */
 export const games = pgTable(
   "games",
   {
@@ -87,15 +92,23 @@ export const games = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    source: text("source").$type<GameSource>().notNull().default("played"),
+    externalId: text("external_id"),
     state: jsonb("state").notNull(),
     stateVersion: integer("state_version").notNull().default(1),
-    opponentRating: integer("opponent_rating").notNull(),
+    /** Null only for an imported game whose source gave no rating. */
+    opponentRating: integer("opponent_rating"),
     reveal: jsonb("reveal"),
     finished: boolean("finished").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("games_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [
+    index("games_user_updated_idx").on(t.userId, t.updatedAt),
+    uniqueIndex("games_user_source_external_idx")
+      .on(t.userId, t.source, t.externalId)
+      .where(sql`${t.externalId} is not null`),
+  ],
 );
 
 /** LLM explanations, one per lesson. Also the record of what each explanation cost. */

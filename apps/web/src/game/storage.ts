@@ -22,11 +22,14 @@ export interface SavedGame {
   finished: boolean;
 }
 
+/** A game from the player's account. An imported game's opponent rating may be unknown. */
+export type LoadedGame = Omit<SavedGame, "opponentRating"> & { opponentRating: number | null };
+
 /** A game from the player's account, brought up to date. */
 export const savedGameQuery = (id: string) =>
   queryOptions({
     queryKey: ["games", id],
-    queryFn: async (): Promise<SavedGame> => {
+    queryFn: async (): Promise<LoadedGame> => {
       const g = await api.game(id);
       return {
         version: 1,
@@ -44,14 +47,17 @@ export const savedGameQuery = (id: string) =>
 /** The game in progress, as the server has it now. */
 export async function loadActiveGame(): Promise<SavedGame | null> {
   const [latest] = await queryClient.fetchQuery({ ...activeGamesQuery, staleTime: 0 });
-  return latest ? queryClient.fetchQuery({ ...savedGameQuery(latest.id), staleTime: 0 }) : null;
+  if (!latest) return null;
+  const g = await queryClient.fetchQuery({ ...savedGameQuery(latest.id), staleTime: 0 });
+  // A game in progress is played here, so it has its opponent's rating: an imported one is finished.
+  return g.opponentRating === null ? null : { ...g, opponentRating: g.opponentRating };
 }
 
 type NewGame = Omit<SavedGame, "id" | "stateVersion" | "version">;
 
 const createGameMutation = {
   mutationFn: async (game: NewGame): Promise<SavedGame> => {
-    const g = await api.createGame({ ...game, state: game.state as never });
+    const g = await api.createGame({ ...game, source: "played", state: game.state as never });
     return { ...game, version: 1, id: g.id, stateVersion: g.stateVersion };
   },
 };

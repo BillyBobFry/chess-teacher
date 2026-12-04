@@ -530,7 +530,8 @@ describe("imported games", () => {
 
     // Another player may import the same game, and a game with nothing to know it by is never a repeat.
     expect((await post(await signUp("dup2@example.com"), importBody())).status).toBe(201);
-    for (let i = 0; i < 2; i++) expect((await post(cookie, importBody({ externalId: null }))).status).toBe(201);
+    for (let i = 0; i < 2; i++)
+      expect((await post(cookie, importBody({ externalId: null }))).status).toBe(201);
   });
 
   it("lists an imported game with its source, among the finished games", async () => {

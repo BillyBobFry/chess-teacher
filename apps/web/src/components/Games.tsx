@@ -54,7 +54,8 @@ export function Games({
             const when = gameDate(g, locale);
             const facts = [
               ...gameFacts(g),
-              m.games_opponent_rating({ rating: g.opponentRating }),
+              // An imported game's source may not say how its opponent was rated.
+              ...(g.opponentRating === null ? [] : [m.games_opponent_rating({ rating: g.opponentRating })]),
               m.games_lessons({ count: g.lessons }),
               m.games_rewinds({ count: g.rewinds }),
             ];
