@@ -3,7 +3,7 @@ import { gameOf, isUserTurn } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
 import { Redo2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
@@ -31,7 +31,15 @@ import { SignIn } from "./components/SignIn.tsx";
 import { browserStorage, loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { resultText } from "./lib/result.ts";
-import { goBack, navigate, routeOf, usePathname, type Route } from "./lib/router.ts";
+import {
+  goBack,
+  navigate,
+  routeOf,
+  useFocusOnNavigate,
+  usePageTitle,
+  usePathname,
+  type Route,
+} from "./lib/router.ts";
 import { m } from "./paraglide/messages.js";
 
 const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
@@ -66,34 +74,6 @@ function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
 /** The game (or choosing a new one); every other page leads back to it. */
 const PLAY: Route = { page: "play" };
 
-/** A page's name for the browser tab and history list; the game page is the app itself. */
-const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
-  play: null,
-  games: m.games_title,
-  pastGame: m.review_title,
-  progress: m.progress_title,
-  practice: m.practice_title,
-  import: m.import_title,
-  principle: m.progress_title,
-  licences: m.licences_title,
-};
-
-/**
- * After an in-app navigation, focus moves to the new page's heading (or the page itself), so
- * keyboard and screen reader users start there rather than on a control that has gone.
- */
-function useFocusOnNavigate(pathname: string) {
-  const shown = useRef(pathname);
-  useEffect(() => {
-    if (shown.current === pathname) return;
-    shown.current = pathname;
-    const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
-    if (!target) return;
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus({ preventScroll: true });
-  }, [pathname]);
-}
-
 /** Signed out → sign-in screen; signed in → the page the URL names. */
 export function App() {
   const session = authClient.useSession();
@@ -112,10 +92,7 @@ export function App() {
     if (!isPage) navigate(PLAY, { replace: true });
   }, [isPage]);
 
-  useEffect(() => {
-    const page = signedIn || route.page === "licences" ? PAGE_TITLE[route.page] : null;
-    document.title = page ? m.document_title({ page: page() }) : m.app_name();
-  }, [route.page, signedIn]);
+  usePageTitle(route, signedIn);
 
   useFocusOnNavigate(pathname);
 
