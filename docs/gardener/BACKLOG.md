@@ -565,7 +565,8 @@ skill's `references/tiers.md`).
 - **Tier:** T1 (smoke test only)
 - **Status:** approved by William in session, 2026-12-04, one PR per concept; parts shipped: `Shell` and
   the account menu on branch `claude/gardener-arch-023-shell`; page titles and focus on branch
-  `claude/gardener-arch-023-title` (smoke assertions first); the other concepts are not done
+  `claude/gardener-arch-023-title`; the undo shortcuts on branch `claude/gardener-arch-023-undo`; the
+  other concepts (the drawer, the moves panel) are not done
 - **Needs:** none for pure moves; the smoke test and a look in light and dark for each PR
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On ea03d9c, 2026-11-28,
   `App.tsx` is 544 lines and everything below the imports sits 2 lines lower, the moves panel
@@ -581,6 +582,8 @@ skill's `references/tiers.md`).
   :66, `PAGE_TITLE` :107 to :116, `useFocusOnNavigate` :122 to :132 and its title effect :152
   to :155, undo shortcuts from :234, the drawer :255 to :260, the account menu from :302);
   `useGame.ts` is 390 lines.
+  Re-read on origin/main 136f054, 2026-12-04, for branch `claude/gardener-arch-023-undo`:
+  `App.tsx` is 587 lines, the undo shortcuts at :48 to :64 and :234 to :244.
 
 ## ARCH-024: Small helpers written twice in the web app
 
@@ -1007,3 +1010,27 @@ skill's `references/tiers.md`).
 - **Evidence:** `env.ts` and `app.ts` read on origin/main 8a29877, 2026-12-04;
   `Math.max(0, NaN - 2)` is `NaN`, `NaN <= 0` is `false`, `JSON.stringify` writes `null`.
   Shipped on `fix/env-allowance-validation`.
+
+## ARCH-042: Cmd/Ctrl+Z still undoes a move while a confirm dialog is open
+
+- **Concept:** (structure)
+- **Kind:** bug
+- **Files:** `apps/web/src/game/useUndoShortcuts.ts` (`stepKey`, the `closest("input, textarea,
+select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through React Aria's
+  `Dialog`)
+- **Why it matters:** `stepKey`'s comment says "Text fields and dialogs keep their own
+  shortcuts", but it only skips a native `<dialog>` element. The app's dialogs are React Aria
+  `Dialog`s, which render a `<section role="alertdialog">` (read in
+  `react-aria-components/dist/private/Dialog.mjs`, `dom.section`), so with the resign or new-game
+  confirmation open and focus on one of its buttons, Cmd/Ctrl+Z most likely reaches the game's
+  undo behind the modal. The account menu (`role="menu"`) is not skipped either. Not reproduced
+  in a browser: the agent that saw it had no Chromium.
+- **Proposed move:** For William: decide whether modals and menus should keep the keys (skip
+  `[role="dialog"], [role="alertdialog"]` too, say), with a smoke step that presses Ctrl+Z
+  with the resign confirmation open. Not fixed in the ARCH-023 move.
+- **Tier:** T1
+- **Status:** proposed
+- **Needs:** a look in a browser to confirm
+- **Evidence:** read on origin/main 136f054, 2026-12-04, while moving the undo shortcuts out of
+  `App.tsx` (ARCH-023, branch `claude/gardener-arch-023-undo`), where `stepKey` was
+  `App.tsx:52` to `:64`.
