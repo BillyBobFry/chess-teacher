@@ -563,8 +563,9 @@ skill's `references/tiers.md`).
   components; page titles and focus into `lib/router.ts`; the undo shortcuts into a hook. The
   reveal's rules go with ARCH-019, not here.
 - **Tier:** T1 (smoke test only)
-- **Status:** approved by William in session, 2026-12-04; part: `Shell` and the account menu
-  shipped on branch `claude/gardener-arch-023-shell`
+- **Status:** approved by William in session, 2026-12-04, one PR per concept; parts shipped: `Shell` and
+  the account menu on branch `claude/gardener-arch-023-shell`; page titles and focus on branch
+  `claude/gardener-arch-023-title` (smoke assertions first); the other concepts are not done
 - **Needs:** none for pure moves; the smoke test and a look in light and dark for each PR
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On ea03d9c, 2026-11-28,
   `App.tsx` is 544 lines and everything below the imports sits 2 lines lower, the moves panel
@@ -576,6 +577,10 @@ skill's `references/tiers.md`).
   account menu :302 to :343; both moved to `components/Shell.tsx` and `components/AccountMenu.tsx`,
   with smoke assertions for the header's home link and the page-only footer first, on branch
   `claude/gardener-arch-023-shell`.
+  Re-read on origin/main 136f054, 2026-12-04: `App.tsx` is 587 lines (`stepKey` :52, `Shell`
+  :66, `PAGE_TITLE` :107 to :116, `useFocusOnNavigate` :122 to :132 and its title effect :152
+  to :155, undo shortcuts from :234, the drawer :255 to :260, the account menu from :302);
+  `useGame.ts` is 390 lines.
 
 ## ARCH-024: Small helpers written twice in the web app
 
