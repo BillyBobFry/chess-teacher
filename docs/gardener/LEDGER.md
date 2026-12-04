@@ -1058,4 +1058,57 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   the historical Stockfish 11 notes in `docs/concept.md` §5.3 and §12;
   `docs/lesson-core-design.md` §5, which still shows the proposed `Lesson` and `Claim`
   shapes, not the built `DiagnosedLesson` (`lessons.ts`) and `Claim` (`claims.ts`).
+
+## 2026-12-04: tend ARCH-013 and ARCH-037
+
+- **Base:** origin/main 6d22bfa; branch `claude/gardener-arch-013-037`; PR not opened (no push,
+  no `gh`; William opens it)
+- **Frozen list:** re-derived on 6d22bfa; every symbol in the reference is still there. Changed
+  since the reference was written: `isMate` and `keepsMate` decide by `balanceOf` (ARCH-013);
+  `keepsMate`, the `missedMate` rule in `diagnose` and the `missed_mate` concept (ARCH-037);
+  `activeLesson` and `hasLanded` are functions and `rankConcepts` is no longer exported; the
+  superseding in `userMove` is now `awaitsMaterial`; `material`, `settledBalance`, `VALUES`,
+  `legalCaptures` and the attack helpers moved to `packages/board/src` (88116ea), which the core
+  re-exports and `packages/pack` shares; the D14 wiring went (ARCH-014). `balanceOf` also decides
+  which mating lines `recordScore` saves for the review (not detection; left unlisted).
+- **Skipped (open PRs):** not checked (no `gh`); other gardener jobs run in their own worktrees
+- **Did:** ARCH-013 and ARCH-037, both `guidance`, in one docs-only PR. William approved both in
+  session on 2026-12-03 and chose option (a); a tend run doesn't change guidance, and he
+  approved this one explicitly. In `references/frozen-code.md`: `balanceOf`, `MATE_BAND` and
+  `MATE_SCORE` (which `balanceOf` and the frozen `scoreAfter` read) get a row in section 1;
+  `keepsMate` joins section 3; `diagnose`'s row names the `missedMate` rule and
+  `CONCEPT_FAMILIES`' note names `missed_mate`;
+  every line anchor is gone for symbol names; the re-derive commands grep the new names
+  (`keepsMate`, `isMate`, `missedMate`, `balanceOf`, `MATE_BAND`, the functions `activeLesson`,
+  `hasLanded` and `rankConcepts`) and `packages/board/src`, and log from 6d22bfa; section 2's
+  note says the check's app wiring went with ARCH-014; section 4's board row points at
+  `packages/board/src`; the declaration proof and move diff cover `packages/board/src`. A short
+  "Not yet decided" note lists the paths below without deciding them. In
+  `references/drift-checks.md`, check 10 now says `Engines.classical`,
+  `TeachingConfig.verifyStrategic` and `SessionState.unverified` went with ARCH-014
+  (re-derived on origin/main: only `saved.ts` names the last two, for old saves). Both
+  files were written by a small Python script, because the edit tool refuses `.claude/`
+  paths; William approved the edits to these two files. No code changed.
+- **Question for William (not decided here):** are these frozen?
+  1. The rule lessons: a second path `userMove` creates lessons by (`engines.rules`,
+     `advisedMove` and its margin, `ruleLesson`, `ruleLessons` with `lessonsPerRule`, the
+     `taught`/`deferred` choice between diagnosis and rules), revealed by `hasLanded`'s and
+     `describeLanded`'s `rule` cases (`session.ts`) and `describeReply` (`reveals.ts`); with
+     `packages/core/src/rules.ts` (the `RuleJudge` contract) and `packages/pack` (the rules and
+     their evaluator, which fire on the shared board).
+  2. `packages/core/src/practice.ts`: how an answer to a past mistake is judged
+     (`gradePractice`, `evaluatePractice`, `PRACTICE_MARGIN` read from `DEFAULT_CONFIG`) and
+     scheduled.
+  3. `packages/core/src/saved.ts`: saved-game upgrades (moved there by ARCH-018); not lesson
+     logic, but it decides what an old save's lessons become.
+- **Proven:** the new re-derive commands, run on 6d22bfa, find every listed symbol
+  (`balanceOf` engine.ts, `MATE_BAND` engine.ts, `keepsMate` and `missedMate`, `rankConcepts`,
+  `activeLesson`, `hasLanded`, `VALUES` and `settledBalance` in `packages/board/src`).
+  `npx prettier --check` on the touched files passes. No code, test or recorded data touched,
+  so no typecheck, ESLint or Vitest run was needed beyond `npx eslint .` (passes);
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing.
+- **Left deliberately:** the line anchors elsewhere in the skill (the glossary seed in
+  `references/backlog-formats.md`, the drift-check examples) are outside the frozen list and
+  outside this item.
 - **Bugs seen:** none.
