@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { stepKey } from "../src/App.tsx";
+import { stepKey } from "../src/game/useUndoShortcuts.ts";
 
 /** An element inside `tags` (its own tag first, then its ancestors'), as `closest` sees it. */
 class FakeElement extends EventTarget {
