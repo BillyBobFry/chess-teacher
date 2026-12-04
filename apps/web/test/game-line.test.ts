@@ -9,6 +9,7 @@ import { Principle } from "../src/components/Principle.tsx";
 
 const game = (summary: Partial<GameSummary>): GameSummary => ({
   id: "g1",
+  source: "played",
   userColour: "w",
   moves: 40,
   finished: true,
@@ -34,7 +35,7 @@ function pageText(element: ReactElement, load: (client: QueryClient) => void): s
 const WHEN = String.raw`\d{1,2} Nov 2026, \d{2}:\d{2}`;
 
 describe("a game's line", () => {
-  it("lists the date, then the player's colour, the result, the opponent rating, the lessons and the rewinds, in the games list", () => {
+  it("lists the date, then the player's colour, the result, the opponent rating when known, the lessons and the rewinds, in the games list", () => {
     const text = pageText(
       createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
       (c) =>
@@ -42,6 +43,7 @@ describe("a game's line", () => {
           game({ id: "g1" }),
           game({ id: "g2", userColour: "b", outcome: "drawn", opponentRating: 1000, lessons: 1, rewinds: 3 }),
           game({ id: "g3", outcome: null, opponentRating: 600, lessons: 0, rewinds: 0 }),
+          game({ id: "g4", source: "pgn", outcome: "lost", opponentRating: null, lessons: 1, rewinds: 0 }),
         ]),
     );
     expect(text).toMatch(
@@ -50,6 +52,7 @@ describe("a game's line", () => {
           `${WHEN} As White · Won · Opponent rating 1400 · 2 lessons · 1 rewind`,
           `${WHEN} As Black · Drawn · Opponent rating 1000 · 1 lesson · 3 rewinds`,
           `${WHEN} As White · Opponent rating 600 · 0 lessons · 0 rewinds`,
+          `${WHEN} As White · Lost · 1 lesson · 0 rewinds`,
         ].join(" "),
       ),
     );
