@@ -1291,4 +1291,39 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
   `viewOf` prevents).
 - **Open:** whether `analyseGame` (`session.ts:593`, `pgn.ts`), which creates lessons, should
   be frozen: a question for William, not decided here.
+
+## 2026-12-04: tend ARCH-027
+
+- **Base:** origin/main 09c5b54; branch `claude/gardener-arch-027`; PR not opened
+- **Frozen list:** not re-derived: no frozen file touched (`apps/web/src/lib/moves.ts`,
+  `components/Futures.tsx`, `components/MoveButton.tsx` and two web tests only; none of them
+  names a frozen symbol)
+- **Skipped (open PRs):** not checked (no `gh` here); other jobs' worktrees were left alone
+- **Did:** ARCH-027, T1, approved by William in session 2026-12-04. Three commits:
+  1. Tests only: `apps/web/test/line-steps.test.ts` renders `Futures` and `LineButton` against
+     the code as it was and pins the board each shows at every step (position, move marked as
+     last, arrows with their colour; the popover's label too): before the first move with it as
+     an arrow, then after move n with no arrow; a shorter futures line stays on its last move;
+     an empty line shows the position before. A static render can't press the stepper, so the
+     test mocks `react`'s `useState(0)` to start the steppers at a given step, records `Board`'s
+     props, and renders `Popover` open (the repo's first `vi.mock`).
+  2. The move: `boardAtStep(fenBefore, line, step)` in `lib/moves.ts` returns `fen`, `lastMove`
+     and `arrow` (the first move, at step 0 only); `Futures`' `view` and `LineSteps` call it and
+     keep their own arrow colours (`ARROW.yours`, `ARROW.better`, `MOVE_ARROW`) and labels.
+     Four `boardAtStep` tests in `apps/web/test/moves.test.ts`. 40 non-test lines changed (25
+     added, 15 removed), no moves; test code: 152 lines (commit 1) and 34 (commit 2) added.
+  3. These records.
+- **Proven:** i18n generated (web and lesson-text). Commit 1, before touching the code:
+  `npx tsc --noEmit` in `apps/web`, `npx eslint .`, `npx prettier --check` on the new file pass;
+  `npx vitest run --maxWorkers=2 --testTimeout=60000` in `apps/web`: 120 passed. The new tests
+  fail when either stepper is broken (an arrow at every futures step, the popover marking a
+  last move at step 0: 3 of 6 fail), then pass again on the restored code. Commit 2: the same
+  checks pass, 124 passed, commit 1's test file unchanged. `apps/web` has no dependents to
+  typecheck. Recordings untouched (`git diff --name-only` over `tools/sim/fixtures`,
+  `tools/sim/games` and `packages/engine/test/fixtures` prints nothing). No `pnpm check` (pnpm
+  10 not installable here); smoke and the light and dark look not run here (William runs the
+  smoke on the final tree: it steps both, `apps/web/scripts/smoke.ts:420`, `:422`).
+- **Left deliberately:** the replay's stepping of the game board (`game/useReplay.ts`) is a
+  different concept (a whole game, no arrow) and stays. `LineSteps` still says "before" or
+  "after" by `step === 0` and its title falls back to the first move, as before.
 - **Bugs seen:** none.

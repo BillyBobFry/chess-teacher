@@ -642,12 +642,18 @@ skill's `references/tiers.md`).
 - **Tier:** T1 (web components; the smoke test already steps both, the futures and the line
   popover's "Before the move" and "Move 1 of n" (`apps/web/scripts/smoke.ts:311`, `:313`), so it
   needs no separate tests-first item; the lift brings its own unit test)
-- **Status:** proposed
+- **Status:** shipped (approved by William in session, 2026-12-04)
 - **Needs:** none
 - **Evidence:** both read on origin/main ea03d9c, 2026-11-28, while following e617b12. Re-read on
   origin/main c0a6cb6, 2026-11-29: still two copies; `LineSteps` moved to `MoveButton.tsx:88`
   after ARCH-024 and ARCH-038, and ARCH-038 put the line helpers in `lib/moves.ts` beside where
   this one would go.
+  Re-read on origin/main 09c5b54, 2026-12-04, after ARCH-028 and the review and replay work:
+  still two copies, `view` at `Futures.tsx:26` to `:35` and `LineSteps` at `MoveButton.tsx:88` to
+  `:121`; the replay's own stepping (`game/useReplay.ts`) steps the game board through a whole
+  line with no arrow, so it is not a third copy. Shipped on branch `claude/gardener-arch-027`,
+  three commits on origin/main 09c5b54 (tests, the move, these records); the PR number is added
+  here when the PR is opened.
 
 ## ARCH-028: The line popover borrows the futures' messages for where it is
 
