@@ -1482,3 +1482,67 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
   and the routes use it, not the titles). No pure title function was lifted out of the effect, so
   the move stays unchanged; a plain-TS test of the title rule would need one.
 - **Bugs seen:** none
+
+## 2026-12-04: tend ARCH-023 (the undo shortcuts)
+
+- **Base:** origin/main 136f054; branch `claude/gardener-arch-023-undo`; PR not opened (no push
+  from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md` ("Re-derive at the start of every run"): all 20 entry points, the
+  15 private helpers and constants (`activeLesson` to `missedMate`), every threshold constant,
+  `VALUES`, `material`, `legalCaptures`, `settledBalance` and the rule-lesson symbols
+  (`engines.rules`, `ruleLessons`, `advisedMove`, `ruleLesson`, `hasLanded`, `describeLanded`,
+  `describeReply`, the `rules.ts` and pack names) are still declared where the list puts them.
+  Outside `packages` and `tools`, frozen functions are called only by `apps/web/src/lib/balance.ts`
+  and `lib/practice.ts` (`balanceOf`) and the three tests the ARCH-022 entry names.
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty; `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  shows five commits: the four game import commits the ARCH-022 entry lists, and `8ba89f0`
+  (ARCH-021, lesson and line facts worked out in the core). No difference from the list. The
+  files this change touches (`apps/web/src/App.tsx`, the new `apps/web/src/game/useUndoShortcuts.ts`
+  and `apps/web/test/undo-shortcuts.test.ts`) hold no frozen symbol: the frozen-name `git grep`
+  over them finds only `App.tsx`'s import of `gameOf` and `isUserTurn`, neither on the list.
+  `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is empty, so the
+  declaration proof was not needed. `analyseGame` (`packages/core/src/session.ts:593`) is still
+  not on the frozen list and is untouched here; whether it is frozen is still William's open
+  question from the ARCH-022 entry.
+- **Skipped (open PRs):** not checked (no `gh` here). Other ARCH-023 concepts (`Shell`, the
+  account menu, page titles and focus) are being moved from the same `App.tsx` on other
+  branches at the same time; this branch only deletes the shortcut block and adds one import
+  and one call, so rebases stay mechanical.
+- **Did:** ARCH-023, one concept of several, approved by William in session 2026-12-04 ("do
+  another batch"). The evidence still held on 136f054: `stepKey` at `App.tsx:48` to `:64` and the
+  `keydown` effect at `:234` to `:244`. Commit 1 (tests): `apps/web/test/undo-shortcuts.test.ts`,
+  eleven tests that dispatch a keydown on fake elements (a stubbed `HTMLElement` with
+  `closest`) and assert what it asks for: Ctrl+Z and Cmd+Z undo; Ctrl+Shift+Z and Cmd+Shift+Z
+  redo, whatever the key's case; Ctrl+Y redoes, Cmd+Y, Ctrl+Cmd+Y and Ctrl+Shift+Y do nothing;
+  no modifier, Alt, or another key do nothing; a key already handled does nothing; inside an
+  `input`, `textarea`, `select` or `dialog`, or editable text, nothing; on the page itself,
+  undo. To reach `stepKey`, this commit adds `export` to it in `App.tsx` (one word, on the line
+  commit 2 removes). Commit 2 (move): `stepKey` and the `keydown` effect move unchanged from
+  `App.tsx` into `apps/web/src/game/useUndoShortcuts.ts` (next to `useGame.ts` and
+  `useReplay.ts`), the effect as `useUndoShortcuts(undo, redo)`; `App.tsx` imports and calls it
+  and keeps `const { undo, redo } = g`, which the Undo and Redo buttons use. The test's import
+  moves to the new file; its assertions are unchanged. `--numstat` (non-test): `App.tsx` 2 added,
+  29 removed; `useUndoShortcuts.ts` 34 added. Of those, 28 lines moved unchanged
+  (`git diff --color-moved`); 7 lines changed: the import and the call in `App.tsx`, and in the
+  new file the `react` import, the hook's doc comment and signature, and `export` on `stepKey`
+  (one line removed, one added).
+- **Proven:** i18n generated (web and lesson-text). Commit 1, before the move: `npx vitest run
+test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftKey` and
+  `dialog` taken out by hand (then restored), 2 tests fail, so they do pin it. `npx tsc --noEmit`
+  in `apps/web`, `npx eslint .` and `npx prettier --check .` (whole repo) pass; `apps/web`
+  Vitest (`--maxWorkers=2`) 16 files, 169 of 169. Commit 2, assertions unchanged: the same four
+  pass, Vitest 16 files, 169 of 169. Not run in the agent's sandbox, where pnpm 10 could not be
+  installed: `pnpm check`, `pnpm smoke`, a look in light and dark, and CI. William runs the
+  smoke on the final tree.
+- **Left deliberately:** `APPLE` (the Cmd-or-Ctrl test) stays in `App.tsx`: only the Undo and
+  Redo buttons' shortcut labels in the moves panel read it, so it goes with the moves panel
+  concept. The hook's effect itself (one listener on `window`, `preventDefault`, undo or redo,
+  removed on unmount) is not pinned: the web tests have no DOM or React renderer, and the smoke
+  test never presses Ctrl+Z. The other ARCH-023 concepts and `useGame.ts` are not touched; the
+  reveal's rules go with ARCH-019. ARCH-024's evidence for the text-field check (`App.tsx:50` to
+  `:53`) now lives in `useUndoShortcuts.ts:10` to `:13`; that item is not touched here.
+- **Bugs seen:** filed as ARCH-042 (Cmd/Ctrl+Z most likely still undoes behind a React Aria
+  confirm dialog, which is a `<section>`, not the `<dialog>` `stepKey` skips; not reproduced in
+  a browser).
