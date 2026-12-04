@@ -10,7 +10,17 @@ import { Position, material, opposite, settledBalance, type Colour } from "./boa
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
 import { balanceOf, type Candidate, type Engines } from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
-import { Game, STANDARD_START, cleanLine, fullmoveOf, isLegal, plyOf, sanOf, turnOf } from "./game.ts";
+import {
+  Game,
+  STANDARD_START,
+  cleanLine,
+  fullmoveOf,
+  isGameFen,
+  isLegal,
+  plyOf,
+  sanOf,
+  turnOf,
+} from "./game.ts";
 import {
   CONSEQUENCE,
   DEFAULT_CONFIG,
@@ -556,13 +566,16 @@ function replyPlayed(s: SessionState, game: Game, move: string, mode: OpponentMo
  * the player's moves goes through `userMove` as in a live game, and the opponent's moves are
  * the ones really played, revealing the lessons they punish, so no bot ever moves. A lesson
  * the opponent never punished ends as one the player got away with. Returns the game finished
- * (`finish`), ready for the review and practice. Throws, before asking the engine anything,
- * if a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
+ * (`finish`), ready for the review and practice. `config` goes over the live game's, so a
+ * caller with time to spare can analyse deeper. Throws, before asking the engine anything, if
+ * the start position or a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
  */
 export async function analyseGame(
   played: { startFen: string; moves: readonly string[]; userColour: Colour },
   engines: Engines,
+  config?: Partial<TeachingConfig>,
 ): Promise<SessionState> {
+  if (!isGameFen(played.startFen)) throw new Error(`Illegal startFen: ${played.startFen}`);
   const check = new Game(played.startFen);
   played.moves.forEach((move, i) => {
     if (!isLegal(check.chess, move)) throw new Error(`Illegal move ${i + 1}: ${move}`);
@@ -572,7 +585,7 @@ export async function analyseGame(
   let s = newSession({
     userColour: played.userColour,
     startFen: played.startFen,
-    config: { levelUp: false },
+    config: { ...config, levelUp: false },
   });
   for (const move of played.moves) {
     const game = gameOf(s);
