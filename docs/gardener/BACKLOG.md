@@ -509,13 +509,22 @@ skill's `references/tiers.md`).
   `packages/core/src/session.ts:284` does a similar material test inside frozen code: leave it
   as it is.
 - **Tier:** T1
-- **Status:** proposed
-- **Needs:** ARCH-020
+- **Status:** shipped on branch `claude/gardener-arch-021` (approved by William in session,
+  2026-12-04; PR not opened)
+- **Needs:** ARCH-020 (shipped)
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27, in a read-only pass over `apps/web/src`.
   Grown on 4419a85, 2026-11-29: the reveal also works out "missed mate" itself
   (`apps/web/src/components/Reveal.tsx:60`, beside "missed material" at `:58`), and
   `Explanation.tsx:74` reads the lesson's raw `missed_win` claim for its full line, where every
   other claim comes through `diagnosisFacts`.
+  Re-read on origin/main 09c5b54, 2026-12-04: still true, lines moved (`Reveal.tsx:58-62`;
+  `useReplay.ts:47`, `:65` to `:66`, `:89` to `:93`; `ReplayBoard.tsx:91` to `:95`;
+  `commonPrefix` at `review.ts:25`; `awaitsMaterial` at `session.ts:445`). `BalanceGraph.tsx`
+  now takes each lesson's index from the replay (`replay.lessons[].at`) and subtracts the start
+  ply only from `resolvedPly` (`:56`, `:64`); `Reveal.tsx:156` subtracts it from the player's
+  recent moves, not a lesson's. `Explanation.tsx:119` still reads the raw `missed_win` claim.
+  Shipped: `whereLinesPart` and `lessonIndex` in `packages/core/src/review.ts`, `missesMaterial`
+  and `missesMate` in `packages/core/src/lessons.ts`.
 
 ## ARCH-022: Queries and mutations defined outside `api/queries.ts`
 

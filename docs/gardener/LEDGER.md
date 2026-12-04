@@ -1234,3 +1234,61 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   allowance is capped at 9 digits (review finding: a 309-digit string became `Infinity`, which
   re-broke the quota and `/me`; the test reports a 400-digit value, red first).
 - **Bugs seen:** none new (ARCH-041 is this fix).
+
+## 2026-12-04: tend ARCH-021
+
+- **Base:** origin/main 09c5b54; branch `claude/gardener-arch-021`; PR not opened (no push)
+- **Frozen list:** re-derived on 09c5b54 for the code this change touches; unchanged from
+  `references/frozen-code.md` for it. Since `6d22bfa`, main added `analyseGame` (game import,
+  `packages/core/src/session.ts:593` and `pgn.ts`), a new path that creates lessons; it is in
+  neither the frozen list nor `frozen-code.md`, and this refactor does not touch it. Touched:
+  `lessons.ts`, which holds `OPPORTUNITY_FEATURES`, `LOWER_BAR_FROM_MOVE`, `DEFAULT_CONFIG`,
+  `scoreAfter`, `queensAfter`, `lineValues`, `detectMistake`, `consequenceLanded`,
+  `lostMaterial` and `describeConsequence` (none changed: two declarations added beside
+  `showsBetterLine`), and `review.ts` (nothing frozen). `session.ts`'s `awaitsMaterial`, the
+  similar material test, left as it is.
+- **Skipped (open PRs):** not checked (no `gh` here); other jobs run in parallel on nearby web
+  files, none touched beyond the item's own.
+- **Did:** ARCH-021, T1 refactor, approved by William in session 2026-12-04; its tests-first
+  item ARCH-020 has shipped. Three commits:
+  1. Tests only, in `packages/core/test/core.test.ts` (+21): a try that parts with the game's
+     first move hangs off the start in the review (`reviewTree`, `from: 0`), and
+     `lessonsOnLine` counts a lesson's place from the game's start position (a game set up
+     after 1. e4). They pass on the unchanged code.
+  2. The refactor. `packages/core/src/review.ts`: the private `commonPrefix` exported as
+     `whereLinesPart` (renamed at its four call sites, parameters now `readonly`), and new
+     `lessonIndex(state, lesson)`. `packages/core/src/lessons.ts`: new `missesMaterial` and
+     `missesMate`. Called from `useReplay.ts` (`viewOf`, the lessons' `at`, "Back to the
+     game"), `ReplayBoard.tsx` (the earlier try's fallback, over the moves' `lan` as before)
+     and `Reveal.tsx` (the headline). Unit tests of each in `core.test.ts` (+53), including a
+     feature lesson on material (counted, saved games only) and every diagnosed mistake kind.
+     48 non-test lines added, 26 removed (`ReplayBoard.tsx` +14 −6, of which +7 −1 the import
+     re-wrapped, plus one new name; `useReplay.ts` +9 −10; `Reveal.tsx` +4 −5; `lessons.ts`
+     +11; `review.ts` +10 −5); nothing moved verbatim.
+  3. These records.
+- **Proven:** commit 1: core Vitest 124 of 124 pass on unchanged code; `npx tsc --noEmit` in
+  `packages/core`, `npx eslint`, `npx prettier --check` pass. Commit 2: i18n generated (web and
+  lesson-text); `npx tsc --noEmit` passes in `packages/core`, `apps/web`, `apps/api`,
+  `packages/engine`, `packages/lesson-text`, `packages/pack` and `tools/sim`; `npx eslint .`
+  and `npx prettier --check` on the touched files pass;
+  `npx vitest run --maxWorkers=2 --testTimeout=60000`: `packages/core` 128 of 128 (commit 1's
+  tests unchanged), `apps/web` 114 of 114. Declaration proof (`--rename
+commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMaterial` are new,
+  and `whereLinesPart`'s parameters gained `readonly`; no frozen declaration differs. No
+  recorded data, golden file, vector or pack changed. Smoke, `pnpm check` and a look in a
+  browser not run here (pnpm 10 not installable; William runs the smoke on the final tree).
+  This worktree's copied `node_modules` lacked `packages/core`'s two workspace links
+  (`@chess-teacher/board`, `chess.js`); they were copied from the main checkout before any
+  test ran.
+- **Left deliberately:** `BalanceGraph.tsx:56`, `:64` (`resolvedPly - start`, where a lesson
+  ended) and `Reveal.tsx:156` (the player's recent moves) subtract the start ply from plies that
+  are not a lesson's own: a general ply-to-index helper would be a further item. `review.ts` and
+  `levelledMoves` still subtract `start` themselves inside their loops. `Explanation.tsx:119`
+  reads the raw `missed_win` claim (the growth noted on the item): a different concept, not
+  moved. `GLOSSARY.md`'s mistake-kind row still says `missedMate` and `missedMaterial` are
+  worked out in `Reveal.tsx`: the next survey updates it. No test pins `ReplayBoard`'s
+  fallback (it runs only when the review tree lacks the line shown, which `useReplay`'s
+  `viewOf` prevents).
+- **Open:** whether `analyseGame` (`session.ts:593`, `pgn.ts`), which creates lessons, should
+  be frozen: a question for William, not decided here.
+- **Bugs seen:** none.
