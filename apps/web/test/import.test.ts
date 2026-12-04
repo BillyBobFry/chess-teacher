@@ -1,5 +1,5 @@
 import type { CreateGameBody } from "@chess-teacher/contract";
-import { analyseGame, parsePgn, type PgnGame, type PgnHeaders, type SessionState } from "@chess-teacher/core";
+import { analyseGame, parsePgn, type PgnGame, type PgnHeaders } from "@chess-teacher/core";
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../src/api/client.ts";
 import { errorText } from "../src/api/errors.ts";
@@ -194,13 +194,13 @@ describe("importing games", () => {
       ['[Result "1/2-1/2"]\n[Termination "Normal"]', false],
     ];
     const { bodies } = await run(cases.map(([headers]) => choice(headers, "w", (h) => `${h}\n\n${short()}`)));
-    expect(bodies.map((b) => (b.state as SessionState).resigned)).toEqual(cases.map(([, r]) => r));
+    expect(bodies.map((b) => b.state.resigned)).toEqual(cases.map(([, r]) => r));
   });
 
   it("never records resigning in a game that ended on the board", async () => {
     // Black was mated: the result is the board's, whatever the headers say.
     const { bodies } = await run([choice('[Result "1-0"]\n[Termination "Normal"]', "b")]);
-    expect((bodies[0]?.state as SessionState).resigned).toBe(false);
+    expect(bodies[0]?.state.resigned).toBe(false);
   });
 });
 

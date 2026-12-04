@@ -1,4 +1,4 @@
-import { Label, Radio, RadioGroup as AriaRadioGroup } from "react-aria-components";
+import { FieldError, Label, Radio, RadioGroup as AriaRadioGroup } from "react-aria-components";
 import { tv } from "tailwind-variants";
 
 const focusRing =
@@ -41,21 +41,27 @@ const styles = tv({
   },
 });
 
-/** One choice from a few. Arrow keys move between the options, as for native radios. */
+/**
+ * One choice from a few. Arrow keys move between the options, as for native radios. With no
+ * `value`, nothing is chosen yet; an error then sits between the label and the options (UX-20).
+ */
 export function RadioGroup<T extends string>({
   label,
   value,
   onChange,
   options,
   variant,
+  errorMessage,
   className,
 }: {
   label: string;
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
   /** `isDisabled` rules an option out, e.g. a wrong guess. */
   options: readonly { value: T; label: string; description?: string; isDisabled?: boolean }[];
   variant: "segmented" | "cards";
+  /** Shown, and the group marked invalid, after a submit found nothing chosen (UX-20). */
+  errorMessage?: string;
   /** Placement only. */
   className?: string;
 }) {
@@ -63,6 +69,7 @@ export function RadioGroup<T extends string>({
   return (
     <AriaRadioGroup
       value={value}
+      isInvalid={errorMessage !== undefined}
       onChange={(v) => {
         const picked = options.find((o) => o.value === v);
         if (picked) onChange(picked.value);
@@ -70,6 +77,7 @@ export function RadioGroup<T extends string>({
       className={className}
     >
       <Label className="mb-2 block font-semibold">{label}</Label>
+      <FieldError className="mb-2 block text-sm text-warning">{errorMessage}</FieldError>
       <div className={s.options()}>
         {options.map((o) => (
           <Radio key={o.value} value={o.value} isDisabled={o.isDisabled} className={s.option()}>

@@ -3,11 +3,18 @@
  * gets saved, one request at a time, each based on the version the previous save returned.
  */
 
-import type { RevealState, SaveGameBody } from "@chess-teacher/contract";
+import type { CreateGameBody, GameSource, RevealState, SaveGameBody } from "@chess-teacher/contract";
 import { upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { queryOptions } from "@tanstack/react-query";
 import { api, HttpError } from "../api/client.ts";
-import { activeGamesQuery, meQuery, queryClient, runMutation } from "../api/queries.ts";
+import {
+  activeGamesQuery,
+  finishedGamesQuery,
+  meQuery,
+  progressQuery,
+  queryClient,
+  runMutation,
+} from "../api/queries.ts";
 import { m } from "../paraglide/messages.js";
 
 export interface SavedGame {
@@ -22,8 +29,14 @@ export interface SavedGame {
   finished: boolean;
 }
 
-/** A game from the player's account. An imported game's opponent rating may be unknown. */
-export type LoadedGame = Omit<SavedGame, "opponentRating"> & { opponentRating: number | null };
+/**
+ * A game from the player's account, played here or imported. An imported game's opponent
+ * rating may be unknown.
+ */
+export type LoadedGame = Omit<SavedGame, "opponentRating"> & {
+  source: GameSource;
+  opponentRating: number | null;
+};
 
 /** A game from the player's account, brought up to date. */
 export const savedGameQuery = (id: string) =>
@@ -34,6 +47,7 @@ export const savedGameQuery = (id: string) =>
       return {
         version: 1,
         id: g.id,
+        source: g.source,
         stateVersion: g.stateVersion,
         // Games saved by an older version are brought up to date here, once, on load.
         state: upgradeSession(g.state as unknown as SavedSessionState),
@@ -63,6 +77,21 @@ const createGameMutation = {
 };
 
 export const createGame = (game: NewGame) => runMutation(createGameMutation, game);
+
+/**
+ * Saves an imported game, finished. Refused with 409 `already_imported` for a game the
+ * player imported before. A new finished game changes the lists of games, the progress page
+ * and whether there is anything to practise.
+ */
+const importGameMutation = {
+  mutationFn: (body: CreateGameBody) => api.createGame(body),
+  onSuccess: () => {
+    for (const queryKey of [finishedGamesQuery.queryKey, progressQuery.queryKey, meQuery.queryKey])
+      void queryClient.invalidateQueries({ queryKey });
+  },
+};
+
+export const importGame = (body: CreateGameBody) => runMutation(importGameMutation, body);
 
 const saveGame = {
   mutationFn: ({ id, body }: { id: string; body: SaveGameBody }) => api.saveGame(id, body),

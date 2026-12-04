@@ -42,12 +42,15 @@ new lesson fields and no new statuses:
   pacing a replay would change trigger code, so it is left for William to decide.
 - A lesson revealed in a replay was never shown in play: `foundCause` stays null, and the
   review says so ("Not shown during the game"). That copy, and "you got away with it" for a
-  lesson the real opponent never punished, read oddly for a game played elsewhere: the PR that
-  adds the import UI gives them import-specific wording.
+  lesson the real opponent never punished, read oddly for a game played elsewhere, so an
+  imported game's review words them for a real opponent: "Your opponent punished it in this
+  game", and "This didn't lead to a quick punishment in this game", which stays true when the
+  pacing above expired a lesson the opponent punished later.
 - `analysisDepth` stays the live game's (`DEFAULT_CONFIG`) unless the caller passes `config`,
   which goes over it (`levelUp` stays off). The diagnosis keeps its own depths
   (`DIAGNOSE_CONFIG`) either way.
 - Who won is not in the moves: `resigned` stays false, so a game that stops before mate reads
-  as `ended`. The import itself (PGN result, time-outs) can set it.
+  as `ended`. The import sets it from the PGN when it says the player resigned
+  (`docs/architecture.md` §7).
 - The thresholds are the live game's (`DEFAULT_CONFIG`, `DIAGNOSE_CONFIG`), in centipawns and
   winning chances, with no assumption about the players' rating.

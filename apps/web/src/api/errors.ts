@@ -23,6 +23,8 @@ export function errorText(err: unknown): string {
         return m.error_api_not_found();
       case "conflict":
         return m.error_conflict();
+      case "already_imported":
+        return m.error_api_already_imported();
       case "malformed_lesson":
         return m.error_api_malformed_lesson();
     }

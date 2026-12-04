@@ -34,6 +34,8 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { Link } from "../ui/Link.tsx";
+import { hrefOf } from "../lib/router.ts";
 import { ARROW, Board, orientationOf, type BoardArrow, type Orientation } from "./Board.tsx";
 import { Explanation } from "./Explanation.tsx";
 import { GameLayout } from "./GameLayout.tsx";
@@ -122,9 +124,18 @@ export function Practice({
               ? m.practice_empty_done({ when: dueText(data.nextDue) })
               : m.practice_empty_waiting()}
         </p>
-        <Button variant="primary" onPress={onBackToGame ?? onNewGame}>
-          {onBackToGame ? m.game_back_to_current() : m.nav_new_game()}
-        </Button>
+        {/* With nothing yet, games played elsewhere are another way to start. */}
+        {data.positions === 0 && <p className="max-w-[65ch]">{m.practice_empty_import()}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onPress={onBackToGame ?? onNewGame}>
+            {onBackToGame ? m.game_back_to_current() : m.nav_new_game()}
+          </Button>
+          {data.positions === 0 && (
+            <Link variant="secondary" href={hrefOf({ page: "import" })}>
+              {m.games_import()}
+            </Link>
+          )}
+        </div>
       </>,
     );
   }

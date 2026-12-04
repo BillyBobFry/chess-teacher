@@ -1,3 +1,4 @@
+import type { GameSource } from "@chess-teacher/contract";
 import {
   CONSEQUENCE,
   lessonMove,
@@ -15,17 +16,26 @@ import { LessonExplanation } from "./AiExplanation.tsx";
 import { Futures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
 
-/** What became of a lesson; `tick` marks the outcomes the player can be pleased with. */
-function outcome(l: Lesson): { text: string; tick: boolean } {
+/**
+ * What became of a lesson; `tick` marks the outcomes the player can be pleased with. An
+ * imported game's opponent was a real player, not ours, and nothing was shown during it, so
+ * its lessons say only what happened in the game. Its replay keeps the live game's one lesson
+ * at a time (ADR 0003), so one the opponent punished later can still have expired: "didn't
+ * lead to a quick punishment" stays true then.
+ */
+function outcome(l: Lesson, source: GameSource): { text: string; tick: boolean } {
   const plain = (text: string) => ({ text, tick: false });
+  const imported = source !== "played";
   if (l.status === "fixed") return { text: m.outcome_fixed(), tick: true };
   if (l.status === "triggered" && l.deferred) return plain(m.outcome_deferred());
   if (l.status === "triggered" && l.foundCause === true) return { text: m.outcome_found(), tick: true };
   if (l.status === "triggered" && l.foundCause === false) return plain(m.outcome_revealed());
+  if (l.status === "triggered" && imported)
+    return plain(l.kind === MISSED_CHANCE ? m.outcome_imported_chance_gone() : m.outcome_imported_punished());
   if (l.status === "triggered")
     return plain(l.kind === MISSED_CHANCE ? m.outcome_shown() : m.outcome_not_shown());
   if (l.status === "superseded") return plain(m.outcome_superseded());
-  if (l.kind === CONSEQUENCE) return plain(m.outcome_got_away());
+  if (l.kind === CONSEQUENCE) return plain(imported ? m.outcome_imported_unpunished() : m.outcome_got_away());
   return plain(m.outcome_missed());
 }
 
@@ -36,6 +46,7 @@ function outcome(l: Lesson): { text: string; tick: boolean } {
 export function LessonRow({
   id,
   lesson,
+  source,
   played,
   gameId,
   open,
@@ -44,6 +55,8 @@ export function LessonRow({
 }: {
   id: Key;
   lesson: Lesson;
+  /** Where its game came from: an imported game's lessons are worded for a real opponent. */
+  source: GameSource;
   /** The moves really played from the mistake on (`playedLine`). */
   played: string[];
   gameId: string;
@@ -54,7 +67,7 @@ export function LessonRow({
   fullStrength: LevelledStretch | null;
 }) {
   const locale = getLocale();
-  const o = outcome(lesson);
+  const o = outcome(lesson, source);
   return (
     <Disclosure
       id={id}

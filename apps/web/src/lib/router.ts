@@ -15,6 +15,8 @@ export type Route =
   | { page: "progress" }
   /** A practice session: positions from the player's past mistakes. */
   | { page: "practice" }
+  /** Importing games played elsewhere, pasted as PGN, to practise from. */
+  | { page: "import" }
   /** One principle from the progress page, and the lessons behind it. */
   | { page: "principle"; source: PrincipleSource; id: string }
   | { page: "licences" };
@@ -47,6 +49,8 @@ export function hrefOf(route: Route): string {
       return `${base()}/progress`;
     case "practice":
       return `${base()}/practice`;
+    case "import":
+      return `${base()}/import`;
     case "principle":
       return `${base()}/progress/${PRINCIPLE_SEGMENT[route.source]}/${encodeURIComponent(route.id)}`;
     case "licences":
@@ -64,6 +68,7 @@ export function routeOf(pathname: string): Route | null {
     if (parts[0] === "games") return { page: "games" };
     if (parts[0] === "progress") return { page: "progress" };
     if (parts[0] === "practice") return { page: "practice" };
+    if (parts[0] === "import") return { page: "import" };
     if (parts[0] === "licences") return { page: "licences" };
   }
   try {

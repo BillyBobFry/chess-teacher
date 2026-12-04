@@ -1,3 +1,4 @@
+import type { GameSource } from "@chess-teacher/contract";
 import {
   gameOutcome,
   lineOf,
@@ -31,6 +32,7 @@ export const lessonRowId = (lessonId: Key) => `review-lesson-${lessonId}`;
  */
 export function Review({
   gameId,
+  source,
   state,
   result,
   replay,
@@ -40,6 +42,8 @@ export function Review({
   onProgress,
 }: {
   gameId: string;
+  /** Where the game came from: an imported game's lessons are worded for a real opponent. */
+  source: GameSource;
   state: SessionState;
   result: string;
   /** The game on the board: which lesson is open, and the line whose moves are listed. */
@@ -82,7 +86,7 @@ export function Review({
         <>
           {branched && <p className="text-sm text-fg-muted">{m.review_branch_note()}</p>}
           <DisclosureGroup className="mb-4" expanded={open} onExpandedChange={setOpen}>
-            <Line line={tree} state={state} gameId={gameId} open={open} />
+            <Line line={tree} source={source} state={state} gameId={gameId} open={open} />
           </DisclosureGroup>
         </>
       )}
@@ -107,11 +111,13 @@ export function Review({
 /** One line of play: its lessons, and the lines left behind from it, in the order they happened. */
 function Line({
   line,
+  source,
   state,
   gameId,
   open,
 }: {
   line: ReviewLine;
+  source: GameSource;
   state: SessionState;
   gameId: string;
   open: Key | null;
@@ -127,6 +133,7 @@ function Line({
             <LessonRow
               id={item.lesson.id}
               lesson={item.lesson}
+              source={source}
               played={playedLine(state, item.lesson)}
               gameId={gameId}
               open={open === item.lesson.id}
@@ -142,7 +149,7 @@ function Line({
                 {m.review_branch({ move: moveText(item.line.firstMove, locale) })}
               </p>
             )}
-            <Line line={item.line} state={state} gameId={gameId} open={open} />
+            <Line line={item.line} source={source} state={state} gameId={gameId} open={open} />
           </li>
         ),
       )}

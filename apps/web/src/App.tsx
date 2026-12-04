@@ -10,6 +10,7 @@ import { Board, orientationOf } from "./components/Board.tsx";
 import { GameLayout } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
 import { Games } from "./components/Games.tsx";
+import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MoveList } from "./components/MoveList.tsx";
 import { NewGame } from "./components/NewGame.tsx";
@@ -109,6 +110,7 @@ const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
   pastGame: m.review_title,
   progress: m.progress_title,
   practice: m.practice_title,
+  import: m.import_title,
   principle: m.progress_title,
   licences: m.licences_title,
 };
@@ -375,6 +377,16 @@ function GameApp({
     );
   }
 
+  if (route.page === "import") {
+    return (
+      <Shell nav={nav} layout="page">
+        <main className="page">
+          <ImportGames userName={userName} />
+        </main>
+      </Shell>
+    );
+  }
+
   if (route.page === "principle") {
     return (
       <Shell nav={nav} layout="page">
@@ -471,6 +483,8 @@ function GameApp({
         <GameReview
           key={saved.id}
           gameId={saved.id}
+          // The game just played, here.
+          source="played"
           state={state}
           result={resultText(board.game, state)}
           boardId="main"
