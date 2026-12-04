@@ -7,6 +7,7 @@ import { getLocale } from "../paraglide/runtime.js";
 import { ActionList, ActionListItem } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { Link } from "../ui/Link.tsx";
 
 /** The player's finished games, newest first; each opens its review. */
 export function Games({
@@ -29,7 +30,13 @@ export function Games({
 
   return (
     <section>
-      <h1>{m.games_title()}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1>{m.games_title()}</h1>
+        {/* Secondary: playing here is what this list is mostly for (UX-12). */}
+        <Link variant="secondary" href={hrefOf({ page: "import" })}>
+          {m.games_import()}
+        </Link>
+      </div>
       {error && (
         <Alert className="mb-4">
           {m.games_error()}{" "}

@@ -1,3 +1,4 @@
+import type { GameSource } from "@chess-teacher/contract";
 import type { SessionState } from "@chess-teacher/core";
 import type { ReactNode } from "react";
 import { useReplay } from "../game/useReplay.ts";
@@ -19,6 +20,7 @@ const REPLAY_CONTROLS = { plain: "10.5rem", balance: "15.25rem" };
  */
 export function GameReview({
   gameId,
+  source,
   state,
   result,
   boardId,
@@ -33,6 +35,8 @@ export function GameReview({
   onProgress,
 }: {
   gameId: string;
+  /** Where the game came from: played here, or imported. */
+  source: GameSource;
   state: SessionState;
   result: string;
   boardId: string;
@@ -76,6 +80,7 @@ export function GameReview({
           {aboveReview}
           <Review
             gameId={gameId}
+            source={source}
             state={state}
             result={result}
             replay={replay}

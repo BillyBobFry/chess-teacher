@@ -38,6 +38,7 @@ const row = (fullStrength: { count: number; first: number; last: number } | null
       createElement(LessonRow, {
         id: 1,
         lesson: mistake(),
+        source: "played",
         played: [],
         gameId: "g",
         open: false,

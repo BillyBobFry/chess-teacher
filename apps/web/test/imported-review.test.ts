@@ -37,6 +37,7 @@ function rowText(lesson: Lesson, source: GameSource): string {
     ),
   )
     .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 }

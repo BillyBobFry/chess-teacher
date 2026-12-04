@@ -107,6 +107,7 @@ function GameLessons({
                 id={key}
                 // The server sends the core's Lesson, brought up to date (see the contract).
                 lesson={lesson as Lesson}
+                source={game.source}
                 played={played}
                 gameId={game.id}
                 open={open === key}

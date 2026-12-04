@@ -562,6 +562,24 @@ function replyPlayed(s: SessionState, game: Game, move: string, mode: OpponentMo
 }
 
 /**
+ * Following and stopping a long analysis. `signal` is an `AbortSignal`, typed by what is read
+ * of it, since the core runs where the DOM's types don't.
+ */
+export interface AnalysisProgress {
+  /** After each move: how many of the game's moves (`total`) have been analysed. */
+  onProgress?: (ply: number, total: number) => void;
+  signal?: { readonly aborted: boolean };
+}
+
+/** Thrown by `analyseGame` once its `signal` is aborted. */
+export class AnalysisCancelled extends Error {
+  constructor() {
+    super("The analysis was cancelled.");
+    this.name = "AnalysisCancelled";
+  }
+}
+
+/**
  * A game played elsewhere (imported), analysed as if the player had played it here: each of
  * the player's moves goes through `userMove` as in a live game, and the opponent's moves are
  * the ones really played, revealing the lessons they punish, so no bot ever moves. A lesson
@@ -569,11 +587,14 @@ function replyPlayed(s: SessionState, game: Game, move: string, mode: OpponentMo
  * (`finish`), ready for the review and practice. `config` goes over the live game's, so a
  * caller with time to spare can analyse deeper. Throws, before asking the engine anything, if
  * the start position or a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
+ * `progress.onProgress` hears after each move how many of the game's moves are analysed, and
+ * once `progress.signal` is aborted it throws `AnalysisCancelled` before the next move.
  */
 export async function analyseGame(
   played: { startFen: string; moves: readonly string[]; userColour: Colour },
   engines: Engines,
   config?: Partial<TeachingConfig>,
+  progress?: AnalysisProgress,
 ): Promise<SessionState> {
   if (!isGameFen(played.startFen)) throw new Error(`Illegal startFen: ${played.startFen}`);
   const check = new Game(played.startFen);
@@ -581,13 +602,18 @@ export async function analyseGame(
     if (!isLegal(check.chess, move)) throw new Error(`Illegal move ${i + 1}: ${move}`);
     check.push(move);
   });
+  const total = played.moves.length;
+  const goOn = () => {
+    if (progress?.signal?.aborted) throw new AnalysisCancelled();
+  };
   // The opponent was no bot: it never levelled up.
   let s = newSession({
     userColour: played.userColour,
     startFen: played.startFen,
     config: { ...config, levelUp: false },
   });
-  for (const move of played.moves) {
+  for (const [i, move] of played.moves.entries()) {
+    goOn();
     const game = gameOf(s);
     if (game.turn === s.userColour) {
       s = (await startUserTurn(s, engines)).state;
@@ -596,7 +622,9 @@ export async function analyseGame(
       s = clone(s);
       replyPlayed(s, game, move, null);
     }
+    progress?.onProgress?.(i + 1, total);
   }
+  goOn();
   // As before the player's next move in a live game: a missed chance the last reply took is gone.
   if (isUserTurn(s) && !isGameOver(s)) s = (await startUserTurn(s, engines)).state;
   return finish(s);

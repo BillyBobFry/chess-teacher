@@ -172,6 +172,11 @@ Porting notes from the Python prototype:
 - **Depth:** 12 by default; drop to 10 on slow devices (measured at start-up with a short
   benchmark). To be validated on real phones in MS2. Diagnosis searches a suspected mistake
   again at depth 16 (`DIAGNOSE_CONFIG.confirmDepth`, concept §5.1), on every device.
+- **Imported games:** a game pasted as PGN is read by the core (`parsePgn`) and replayed
+  through the live game's code (`analyseGame`, ADR 0003) on the device, one game at a time,
+  at the device's depth (12, or 10), with a visible progress and a Stop. Each game is saved as
+  soon as it's analysed, so stopping keeps the ones already done. The opponent's moves are the
+  game's own, so Maia isn't needed.
 - **Maia:** ONNX Runtime Web (WebAssembly, single-threaded) in its own Web Worker, behind the
   same `Engine` interface. The model and the runtime are hashed assets, cached for good: about
   9 MB to download the first time (5.3 MB model and 3.9 MB runtime, compressed), started as
@@ -209,7 +214,13 @@ A game's `source` says where it came from: `played` here against the app's oppon
 `pgn`, imported from a pasted PGN (ADR 0003); a site's games join the list when importing them
 does. An imported game keeps the rating its source gives the opponent (0 to 4000), or none,
 and how the source knows it (`externalId`, unique per player and source), so it is imported
-once. Imported games count in progress and practice as played ones do.
+once. For a pasted PGN that is the first 128 bits of the SHA-256 of the start position and the
+moves, worked out on the device, so the same game pasted twice, or exported by two sites, is
+the same import. Imported games count in progress and practice as played ones do. A pasted
+game says who won, not how: the import records the player resigning only when its
+`Termination` says so (Lichess's "Normal" for a decisive game not ended on the board,
+Chess.com's "won by resignation"); a loss on time, or a win by the opponent resigning, reads
+as a game that ended before the board decided it.
 
 The client saves the whole session state after every step (one queued, coalesced save at
 a time) rather than posting individual moves: simpler, and the state is small.
@@ -258,7 +269,7 @@ example.com/api/...   the Hono API
 ```
 
 Each page of the app has its own URL (`/app/`, `/app/games`, `/app/games/:id`,
-`/app/progress`, `/app/practice`, `/app/licences`; `apps/web/src/lib/router.ts`), so a refresh stays put and
+`/app/progress`, `/app/practice`, `/app/import`, `/app/licences`; `apps/web/src/lib/router.ts`), so a refresh stays put and
 the browser's back and forward work; the build rewrites every `/app/*` path to the SPA.
 Visiting `/app` signed out redirects to `/app/sign-in`; the marketing pages' "Sign in" and
 "Start learning" buttons link there. Mobile apps call the same API with token-based

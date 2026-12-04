@@ -1293,5 +1293,190 @@
   "practice_engine_error": "The engine didn't start, so your move can't be checked. Reload the page to try again.",
   "practice_save_error": "How this position went wasn't saved, so it may come back sooner than it should. Check your connection and try again.",
   "progress_practice": "Practice positions from your own games, mixed across your lessons.",
-  "progress_practice_start": "Start practice"
+  "progress_practice_start": "Start practice",
+  "outcome_imported_punished": "Your opponent punished it in this game",
+  "outcome_imported_chance_gone": "The chance had gone by your next move",
+  "outcome_imported_unpunished": "This didn't lead to a quick punishment in this game",
+  "error_api_already_imported": "You've already imported this game.",
+  "games_imported": "Imported",
+  "games_import": "Import games",
+  "practice_empty_import": "Or practice from your real games: import games you played elsewhere.",
+  "import_title": "Import games",
+  "import_intro": "Practice from your real games. Paste games in PGN, the format chess sites export. Each game is analyzed on this device, and the mistakes found join your practice.",
+  "import_pgn_label": "Games in PGN",
+  "import_pgn_hint": [
+    {
+      "declarations": ["input max", "local maxValue = max: number"],
+      "selectors": [],
+      "match": {
+        "": "One game or several, up to {maxValue} at a time."
+      }
+    }
+  ],
+  "import_file": "Choose a .pgn file",
+  "import_read": "Read the games",
+  "import_error_empty": "Nothing here reads as a game. Paste a game in PGN, or choose a .pgn file.",
+  "import_error_too_long": [
+    {
+      "declarations": ["input max", "local maxValue = max: number"],
+      "selectors": [],
+      "match": {
+        "": "That's too much text to read at once. Paste up to {maxValue} games at a time."
+      }
+    }
+  ],
+  "import_error_too_many": [
+    {
+      "declarations": [
+        "input count",
+        "local countValue = count: number",
+        "input max",
+        "local maxValue = max: number"
+      ],
+      "selectors": [],
+      "match": {
+        "": "That's {countValue} games. Paste up to {maxValue} at a time."
+      }
+    }
+  ],
+  "import_error_file": "That file couldn't be read. Choose a .pgn file, or paste the games instead.",
+  "import_games_heading": "Games to import",
+  "import_game_title": [
+    {
+      "declarations": ["input number", "local numberValue = number: number", "input white", "input black"],
+      "selectors": [],
+      "match": {
+        "": "Game {numberValue}: {white} against {black}"
+      }
+    }
+  ],
+  "import_unknown_player": "Unknown player",
+  "import_side_label": "You played",
+  "import_side_white": "White: {name}",
+  "import_side_black": "Black: {name}",
+  "import_side_white_unnamed": "White",
+  "import_side_black_unnamed": "Black",
+  "import_side_error": "Choose the side you played.",
+  "import_none_chosen": "Choose at least one game to import.",
+  "import_problem_bad_start": "Couldn't be read: its start position (the FEN) isn't a legal one.",
+  "import_problem_variant": "Couldn't be read: it's a {variant} game, and only standard chess can be imported.",
+  "import_problem_no_moves": "Couldn't be read: it has no moves.",
+  "import_problem_illegal_move": "Couldn't be read: {move} isn't a legal move in its position.",
+  "import_edit": "Change the games",
+  "import_analyse": "Analyze and import",
+  "import_progress": [
+    {
+      "declarations": [
+        "input game",
+        "local gameValue = game: number",
+        "input games",
+        "local gamesValue = games: number",
+        "input move",
+        "local moveValue = move: number",
+        "input moves",
+        "local movesValue = moves: number"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Analyzing game {gameValue} of {gamesValue}, move {moveValue} of {movesValue}"
+      }
+    }
+  ],
+  "import_progress_game": [
+    {
+      "declarations": [
+        "input game",
+        "local gameValue = game: number",
+        "input games",
+        "local gamesValue = games: number"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Analyzing game {gameValue} of {gamesValue}"
+      }
+    }
+  ],
+  "import_progress_note": "Each game is saved as soon as it's analyzed, so stopping keeps the games already done.",
+  "import_stop": "Stop importing",
+  "import_results_heading": "Results",
+  "import_summary_imported": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game imported.",
+        "countPlural=other": "{countValue} games imported."
+      }
+    }
+  ],
+  "import_summary_already": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game was already imported.",
+        "countPlural=other": "{countValue} games were already imported."
+      }
+    }
+  ],
+  "import_summary_unreadable": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game couldn't be read.",
+        "countPlural=other": "{countValue} games couldn't be read."
+      }
+    }
+  ],
+  "import_summary_failed": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game wasn't saved.",
+        "countPlural=other": "{countValue} games weren't saved."
+      }
+    }
+  ],
+  "import_summary_cancelled": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game wasn't analyzed, because the import was stopped.",
+        "countPlural=other": "{countValue} games weren't analyzed, because the import was stopped."
+      }
+    }
+  ],
+  "import_outcome_imported": "Imported",
+  "import_outcome_already": "Already imported",
+  "import_outcome_failed": "Not saved. {reason}",
+  "import_outcome_cancelled": "Not analyzed",
+  "import_see_review": "See the review",
+  "import_practise": "Practice from these games",
+  "import_retry": "Try the remaining games again",
+  "import_more": "Import more games",
+  "import_to_games": "See your games",
+  "import_stopping": "Stopping after this move. The games already analyzed are kept."
 }

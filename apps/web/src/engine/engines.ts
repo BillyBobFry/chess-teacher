@@ -98,3 +98,19 @@ export async function getAnalysis(): Promise<{ engine: Engine; depth: number; ru
   const [{ engine, depth }, rules] = await Promise.all([engines.analyst, engines.rules]);
   return { engine, depth, rules };
 }
+
+/** An imported game's opponent: its moves were played already, so it is never asked for one. */
+const PLAYED_ALREADY: Engine = {
+  analyse: () => Promise.reject(new Error("An imported game's opponent doesn't move.")),
+  play: () => Promise.reject(new Error("An imported game's opponent doesn't move.")),
+};
+
+/**
+ * What replaying an imported game needs (the core's `analyseGame`): the analyst and the packs'
+ * rules, at this device's depth, as a live game has them. It doesn't wait for the opponent's
+ * network: the game's own moves stand in for it.
+ */
+export async function getReplayEngines(): Promise<{ engines: Engines; depth: number }> {
+  const { engine, depth, rules } = await getAnalysis();
+  return { engines: { analyst: engine, opponent: PLAYED_ALREADY, ...(rules ? { rules } : {}) }, depth };
+}

@@ -81,6 +81,7 @@ export function PastGame({
     <GameReview
       key={game.id}
       gameId={game.id}
+      source={game.source}
       state={game.state}
       result={resultText(board.game, game.state)}
       boardId="past"

@@ -15,10 +15,14 @@ export const gameDate = (game: Pick<GameSummary, "updatedAt">, locale: string): 
     new Date(game.updatedAt),
   );
 
-/** The facts a list of games gives about each one: the player's colour and how it ended ("As White", "Won"). */
-export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome">): string[] => [
+/**
+ * The facts a list of games gives about each one: the player's colour, how it ended and
+ * whether it was imported ("As White", "Won", "Imported"). Said in words, not by colour (UX-36).
+ */
+export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome" | "source">): string[] => [
   game.userColour === "w" ? m.games_as_white() : m.games_as_black(),
   ...(game.outcome ? [OUTCOME[game.outcome]()] : []),
+  ...(game.source === "played" ? [] : [m.games_imported()]),
 ];
 
 /** How a finished game ended, in a sentence. */

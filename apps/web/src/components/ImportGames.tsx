@@ -1,0 +1,456 @@
+import {
+  PGN_LIMITS,
+  analyseGame,
+  parsePgn,
+  type Colour,
+  type PgnGame,
+  type PgnProblem,
+} from "@chess-teacher/core";
+import { moveText } from "@chess-teacher/lesson-text";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { errorText } from "../api/errors.ts";
+import { getReplayEngines } from "../engine/engines.ts";
+import { importGame } from "../game/storage.ts";
+import {
+  importGames,
+  pgnDate,
+  playerName,
+  suggestedSide,
+  type Analyse,
+  type ImportChoice,
+  type ImportOutcome,
+  type ImportProgress,
+  type ReadableGame,
+} from "../lib/import.ts";
+import { hrefOf, navigate } from "../lib/router.ts";
+import { m } from "../paraglide/messages.js";
+import { getLocale, type Locale } from "../paraglide/runtime.js";
+import { Alert } from "../ui/Alert.tsx";
+import { Button } from "../ui/Button.tsx";
+import { Checkbox } from "../ui/Checkbox.tsx";
+import { FileButton } from "../ui/FileButton.tsx";
+import { Link } from "../ui/Link.tsx";
+import { ProgressBar } from "../ui/ProgressBar.tsx";
+import { RadioGroup } from "../ui/RadioGroup.tsx";
+import { TextArea } from "../ui/TextArea.tsx";
+
+/** A game found in the paste, numbered from 1 as the player sees it, and what they chose for it. */
+interface Row {
+  number: number;
+  game: PgnGame;
+  chosen: boolean;
+  side: Colour | null;
+}
+
+type Stage =
+  | { kind: "edit"; error: string | null }
+  /** `showErrors`: the player pressed Analyse with something still to choose (UX-20). */
+  | { kind: "choose"; rows: Row[]; showErrors: boolean }
+  | { kind: "analysing"; rows: Row[]; progress: ImportProgress | null; stopping: boolean }
+  | { kind: "done"; rows: Row[]; outcomes: Map<number, ImportOutcome> };
+
+/** Analyses a game on this device, at the depth a live game is analysed at here. */
+const analyse: Analyse = async (played, onProgress, signal) => {
+  const { engines, depth } = await getReplayEngines();
+  return analyseGame(played, engines, { analysisDepth: depth }, { onProgress, signal });
+};
+
+/** A game that reads, with the player's side chosen: ready to import. */
+type Ready = Row & { game: ReadableGame; side: Colour };
+const isReady = (row: Row): row is Ready => row.game.ok && row.side !== null;
+
+function problemText(problem: PgnProblem, locale: Locale): string {
+  switch (problem.kind) {
+    case "bad_start":
+      return m.import_problem_bad_start();
+    case "variant":
+      return m.import_problem_variant({ variant: problem.variant });
+    case "no_moves":
+      return m.import_problem_no_moves();
+    case "illegal_move":
+      return m.import_problem_illegal_move({ move: moveText(problem, locale) });
+  }
+}
+
+/** "Game 2: alice against bob". Names are shown as the PGN has them (UX-41). */
+const gameTitle = (row: Row) =>
+  m.import_game_title({
+    number: row.number,
+    white: playerName(row.game.headers, "w") ?? m.import_unknown_player(),
+    black: playerName(row.game.headers, "b") ?? m.import_unknown_player(),
+  });
+
+/** Where and when it was played, as far as the PGN says. */
+function gameFacts(row: Row, locale: Locale): string {
+  const event = row.game.headers.Event?.trim();
+  return [pgnDate(row.game.headers, locale), event && event !== "?" ? event : null]
+    .filter((fact): fact is string => !!fact)
+    .join(" · ");
+}
+
+/**
+ * Importing games played elsewhere, to practise from: the player pastes PGN or chooses a file,
+ * picks the games and the side they played in each, and each game is analysed on this device
+ * and saved as soon as it's done.
+ */
+export function ImportGames({
+  userName,
+}: {
+  /** The account's name, to suggest the player's side. */ userName: string;
+}) {
+  const locale = getLocale();
+  const [text, setText] = useState("");
+  const [stage, setStage] = useState<Stage>({ kind: "edit", error: null });
+  const running = useRef<AbortController | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const [focusInvalid, setFocusInvalid] = useState(0);
+
+  // Leaving the page stops the analysis; the games already saved stay saved.
+  useEffect(() => () => running.current?.abort(), []);
+
+  // UX-20: pressing Analyse with a side still to choose moves focus to the first one.
+  useEffect(() => {
+    if (focusInvalid > 0) listRef.current?.querySelector<HTMLElement>("[data-invalid] input")?.focus();
+  }, [focusInvalid]);
+
+  const read = (pasted: string) => {
+    const parsed = parsePgn(pasted);
+    switch (parsed.kind) {
+      case "empty":
+        return setStage({ kind: "edit", error: m.import_error_empty() });
+      case "too_long":
+        return setStage({ kind: "edit", error: m.import_error_too_long({ max: PGN_LIMITS.games }) });
+      case "too_many":
+        return setStage({
+          kind: "edit",
+          error: m.import_error_too_many({ count: parsed.count, max: PGN_LIMITS.games }),
+        });
+      case "games":
+        return setStage({
+          kind: "choose",
+          showErrors: false,
+          rows: parsed.games.map((game, i) => ({
+            number: i + 1,
+            game,
+            chosen: game.ok,
+            side: suggestedSide(game.headers, userName),
+          })),
+        });
+    }
+  };
+
+  const readFile = async (file: File) => {
+    // Bytes are at least characters, so a file within the limit is never refused by this.
+    if (file.size > PGN_LIMITS.characters)
+      return setStage({ kind: "edit", error: m.import_error_too_long({ max: PGN_LIMITS.games }) });
+    try {
+      const content = await file.text();
+      setText(content);
+      read(content);
+    } catch {
+      setStage({ kind: "edit", error: m.import_error_file() });
+    }
+  };
+
+  const run = async (rows: Row[], targets: Ready[], before: Map<number, ImportOutcome>) => {
+    const controller = new AbortController();
+    running.current = controller;
+    setStage({ kind: "analysing", rows, progress: null, stopping: false });
+    const choices: ImportChoice[] = targets.map((row) => ({ game: row.game, userColour: row.side }));
+    const outcomes = await importGames(choices, {
+      analyse,
+      create: importGame,
+      signal: controller.signal,
+      onProgress: (progress) => setStage((s) => (s.kind === "analysing" ? { ...s, progress } : s)),
+    });
+    if (running.current !== controller) return;
+    running.current = null;
+    const merged = new Map(before);
+    targets.forEach((row, i) => {
+      const outcome = outcomes[i];
+      if (outcome) merged.set(row.number, outcome);
+    });
+    setStage({ kind: "done", rows, outcomes: merged });
+  };
+
+  return (
+    <section className="max-w-[65ch]">
+      <h1>{m.import_title()}</h1>
+      <p>{m.import_intro()}</p>
+
+      {stage.kind === "edit" && (
+        <div className="flex flex-col gap-4">
+          <TextArea
+            label={m.import_pgn_label()}
+            description={m.import_pgn_hint({ max: PGN_LIMITS.games })}
+            errorMessage={stage.error ?? undefined}
+            value={text}
+            onChange={setText}
+            rows={8}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onPress={() => read(text)}>
+              {m.import_read()}
+            </Button>
+            <FileButton
+              acceptedFileTypes={[".pgn", "application/x-chess-pgn", "text/plain"]}
+              onSelect={readFile}
+            >
+              {m.import_file()}
+            </FileButton>
+          </div>
+        </div>
+      )}
+
+      {stage.kind === "choose" && (
+        <Choose
+          stage={stage}
+          listRef={listRef}
+          locale={locale}
+          onChange={(rows) => setStage({ ...stage, rows })}
+          onEdit={() => setStage({ kind: "edit", error: null })}
+          onAnalyse={() => {
+            const chosen = stage.rows.filter((row) => row.chosen && row.game.ok);
+            const targets = chosen.filter(isReady);
+            if (chosen.length === 0 || targets.length < chosen.length) {
+              setStage({ ...stage, showErrors: true });
+              setFocusInvalid((n) => n + 1);
+              return;
+            }
+            void run(stage.rows, targets, new Map());
+          }}
+        />
+      )}
+
+      {stage.kind === "analysing" && (
+        <Analysing
+          stage={stage}
+          onStop={() => {
+            running.current?.abort();
+            setStage((s) => (s.kind === "analysing" ? { ...s, stopping: true } : s));
+          }}
+        />
+      )}
+
+      {stage.kind === "done" && (
+        <Results
+          stage={stage}
+          locale={locale}
+          onRetry={(targets) => void run(stage.rows, targets, stage.outcomes)}
+          onMore={() => {
+            setText("");
+            setStage({ kind: "edit", error: null });
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Choose({
+  stage,
+  listRef,
+  locale,
+  onChange,
+  onEdit,
+  onAnalyse,
+}: {
+  stage: Extract<Stage, { kind: "choose" }>;
+  listRef: RefObject<HTMLOListElement | null>;
+  locale: Locale;
+  onChange: (rows: Row[]) => void;
+  onEdit: () => void;
+  onAnalyse: () => void;
+}) {
+  const update = (number: number, change: Partial<Row>) =>
+    onChange(stage.rows.map((row) => (row.number === number ? { ...row, ...change } : row)));
+  const noneChosen = !stage.rows.some((row) => row.chosen && row.game.ok);
+  return (
+    <>
+      <h2>{m.import_games_heading()}</h2>
+      <ol ref={listRef} className="m-0 list-none border-b border-border p-0">
+        {stage.rows.map((row) => {
+          const facts = gameFacts(row, locale);
+          return (
+            <li key={row.number} className="flex flex-col gap-2 border-t border-border py-4">
+              {row.game.ok ? (
+                <Checkbox isSelected={row.chosen} onChange={(chosen) => update(row.number, { chosen })}>
+                  <span className="font-semibold [overflow-wrap:anywhere]">{gameTitle(row)}</span>
+                </Checkbox>
+              ) : (
+                <p className="m-0 font-semibold [overflow-wrap:anywhere]">{gameTitle(row)}</p>
+              )}
+              {facts && <p className="m-0 text-sm text-fg-muted [overflow-wrap:anywhere]">{facts}</p>}
+              {!row.game.ok && (
+                <p className="m-0 text-sm text-warning">{problemText(row.game.problem, locale)}</p>
+              )}
+              {row.game.ok && row.chosen && (
+                <SideChoice
+                  row={row}
+                  showError={stage.showErrors && row.side === null}
+                  onChange={(side) => update(row.number, { side })}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {stage.showErrors && noneChosen && <Alert className="mt-4">{m.import_none_chosen()}</Alert>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="primary" onPress={onAnalyse}>
+          {m.import_analyse()}
+        </Button>
+        <Button onPress={onEdit}>{m.import_edit()}</Button>
+      </div>
+    </>
+  );
+}
+
+function SideChoice({
+  row,
+  showError,
+  onChange,
+}: {
+  row: Row;
+  showError: boolean;
+  onChange: (side: Colour) => void;
+}) {
+  const white = playerName(row.game.headers, "w");
+  const black = playerName(row.game.headers, "b");
+  return (
+    <RadioGroup
+      label={m.import_side_label()}
+      variant="segmented"
+      value={row.side}
+      onChange={onChange}
+      errorMessage={showError ? m.import_side_error() : undefined}
+      options={[
+        { value: "w", label: white ? m.import_side_white({ name: white }) : m.import_side_white_unnamed() },
+        { value: "b", label: black ? m.import_side_black({ name: black }) : m.import_side_black_unnamed() },
+      ]}
+    />
+  );
+}
+
+function Analysing({ stage, onStop }: { stage: Extract<Stage, { kind: "analysing" }>; onStop: () => void }) {
+  const p = stage.progress;
+  const games = stage.rows.filter((row) => row.chosen && row.game.ok).length;
+  const where = p
+    ? m.import_progress({ game: p.game, games: p.games, move: p.ply, moves: p.plies })
+    : m.import_progress({ game: 1, games, move: 0, moves: 0 });
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Announced by game, not by move: a move every second would drown everything else. */}
+      <p className="sr-only" role="status">
+        {stage.stopping
+          ? m.import_stopping()
+          : m.import_progress_game({ game: p?.game ?? 1, games: p?.games ?? games })}
+      </p>
+      <p className="m-0 font-semibold tabular-nums" aria-hidden>
+        {stage.stopping ? m.import_stopping() : where}
+      </p>
+      <ProgressBar value={p?.ply ?? 0} max={Math.max(1, p?.plies ?? 1)} label={where} />
+      <p className="m-0 text-sm text-fg-muted">{m.import_progress_note()}</p>
+      <Button className="self-start" onPress={onStop} isDisabled={stage.stopping}>
+        {m.import_stop()}
+      </Button>
+    </div>
+  );
+}
+
+function Results({
+  stage,
+  locale,
+  onRetry,
+  onMore,
+}: {
+  stage: Extract<Stage, { kind: "done" }>;
+  locale: Locale;
+  onRetry: (targets: Ready[]) => void;
+  onMore: () => void;
+}) {
+  const shown = stage.rows.filter((row) => !row.game.ok || stage.outcomes.has(row.number));
+  const count = (kind: ImportOutcome["kind"]) =>
+    [...stage.outcomes.values()].filter((outcome) => outcome.kind === kind).length;
+  const unreadable = stage.rows.filter((row) => !row.game.ok).length;
+  const remaining = stage.rows
+    .filter((row) => ["failed", "cancelled"].includes(stage.outcomes.get(row.number)?.kind ?? ""))
+    .filter(isReady);
+  const saved = count("imported") + count("already");
+  const summary = [
+    count("imported") > 0 ? m.import_summary_imported({ count: count("imported") }) : null,
+    count("already") > 0 ? m.import_summary_already({ count: count("already") }) : null,
+    unreadable > 0 ? m.import_summary_unreadable({ count: unreadable }) : null,
+    count("failed") > 0 ? m.import_summary_failed({ count: count("failed") }) : null,
+    count("cancelled") > 0 ? m.import_summary_cancelled({ count: count("cancelled") }) : null,
+  ].filter((line) => line !== null);
+  return (
+    <>
+      <h2>{m.import_results_heading()}</h2>
+      <div role="status">
+        {summary.map((line) => (
+          <p key={line} className="my-1">
+            {line}
+          </p>
+        ))}
+      </div>
+      <ol className="mt-4 mb-0 list-none border-b border-border p-0">
+        {shown.map((row) => (
+          <ResultRow key={row.number} row={row} outcome={stage.outcomes.get(row.number)} locale={locale} />
+        ))}
+      </ol>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {saved > 0 && (
+          <Button variant="primary" onPress={() => navigate({ page: "practice" })}>
+            {m.import_practise()}
+          </Button>
+        )}
+        {remaining.length > 0 && <Button onPress={() => onRetry(remaining)}>{m.import_retry()}</Button>}
+        <Button onPress={onMore}>{m.import_more()}</Button>
+        <Link variant="secondary" href={hrefOf({ page: "games" })}>
+          {m.import_to_games()}
+        </Link>
+      </div>
+    </>
+  );
+}
+
+function ResultRow({
+  row,
+  outcome,
+  locale,
+}: {
+  row: Row;
+  outcome: ImportOutcome | undefined;
+  locale: Locale;
+}) {
+  const titleId = useId();
+  const status = !row.game.ok
+    ? problemText(row.game.problem, locale)
+    : outcome?.kind === "imported"
+      ? m.import_outcome_imported()
+      : outcome?.kind === "already"
+        ? m.import_outcome_already()
+        : outcome?.kind === "failed"
+          ? m.import_outcome_failed({ reason: errorText(outcome.error) })
+          : m.import_outcome_cancelled();
+  const gameId = outcome?.kind === "imported" || outcome?.kind === "already" ? outcome.gameId : null;
+  return (
+    <li className="flex flex-col gap-1 border-t border-border py-3">
+      <p id={titleId} className="m-0 font-semibold [overflow-wrap:anywhere]">
+        {gameTitle(row)}
+      </p>
+      <p className={`m-0 text-sm ${row.game.ok && gameId ? "text-fg-muted" : "text-warning"}`}>{status}</p>
+      {gameId && (
+        <Link
+          variant="link"
+          className="self-start"
+          aria-describedby={titleId}
+          href={hrefOf({ page: "pastGame", id: gameId })}
+        >
+          {m.import_see_review()}
+        </Link>
+      )}
+    </li>
+  );
+}
