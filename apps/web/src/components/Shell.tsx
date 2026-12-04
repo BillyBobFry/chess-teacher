@@ -1,0 +1,41 @@
+import type { ReactNode } from "react";
+import { hrefOf } from "../lib/router.ts";
+import { m } from "../paraglide/messages.js";
+import { Link } from "../ui/Link.tsx";
+
+export function Shell({
+  nav,
+  layout,
+  children,
+}: {
+  nav?: ReactNode;
+  /**
+   * `page` scrolls, with the footer at the end. `game` fills the screen exactly, with nothing
+   * to scroll past: its panel scrolls instead, and Licences is in the account menu.
+   */
+  layout: "page" | "game";
+  children: ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col ${layout === "game" ? "h-dvh" : "min-h-dvh"}`}>
+      {/* Wraps rather than scrolls: on a narrow phone the nav takes a second line (UX-40). */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-sm:px-3 max-sm:py-2">
+        <a className="text-lg font-bold whitespace-nowrap text-fg no-underline" href="/app/">
+          <span className="me-1 text-2xl" aria-hidden>
+            ♞
+          </span>{" "}
+          {m.app_name()}
+        </a>
+        <nav className="ms-auto flex items-center gap-2">{nav}</nav>
+      </header>
+      {children}
+      {layout === "page" && (
+        <footer className="mt-auto px-4 py-4 text-sm">
+          <Link variant="link" href={hrefOf({ page: "licences" })}>
+            {m.footer_licences()}
+          </Link>
+        </footer>
+      )}
+    </div>
+  );
+}
