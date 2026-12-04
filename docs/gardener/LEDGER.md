@@ -1111,4 +1111,40 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 - **Left deliberately:** the line anchors elsewhere in the skill (the glossary seed in
   `references/backlog-formats.md`, the drift-check examples) are outside the frozen list and
   outside this item.
+
+## 2026-12-04: tend ARCH-005
+
+- **Base:** origin/main 6d22bfa; branch `claude/gardener-arch-005`; PR not opened (no push)
+- **Frozen list:** not re-derived in full: this item touches `apps/api/src/env.ts` only, which
+  holds nothing frozen (auth and allowance extra guards apply).
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-005, T1 refactor, approved by William in session 2026-12-03, with his decision:
+  keep today's results for every input. Its tests-first item, ARCH-004, shipped
+  (`apps/api/test/env.test.ts`), so one commit. Still true on 6d22bfa (lines moved, see the
+  item). `readEnv` now parses the variables with a Zod schema (`EnvSchema`, `env.ts:41`) and
+  keeps every default, the production secret rule (still a plain `Error` naming
+  `BETTER_AUTH_SECRET`) and the empty-string handling: `||` fields become `nonEmpty`,
+  `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` keep `??` (an empty secret still refuses to start).
+  The allowance keeps `Number(raw ?? 30)` inside the schema, so `"abc"` is still `NaN` and `""`
+  still `0`: `z.coerce.number()` would have rejected those at start-up. 48 lines added, 15
+  removed in `env.ts`, none moved; no dependency added (`zod` 4.6.7 was already in
+  `apps/api/package.json`).
+- **Proven:** `apps/api/test/env.test.ts` unchanged and passing. A one-off script (not
+  committed) ran the old and the new `readEnv` on 200,054 environments (random combinations of
+  unset, empty and set values for all 14 variables, the allowance also as `" "`, `" 7 "`,
+  `"abc"`, `"1e2"`, `"0x10"`, `"-3"`, `"2.5"`, `"Infinity"`, `"12abc"`, plus each value alone
+  and the real `process.env`): 0 differ, throws included. One difference outside that set: a
+  non-string value would now throw a `ZodError` instead of being coerced (not reachable:
+  `process.env` holds strings only). This PR is a stepping stone: the schema rejects nothing
+  new until the deferred bad-number follow-up (below) lands. i18n generated (lesson-text);
+  `npx tsc --noEmit` in `apps/api` (nothing depends on it), `npx eslint .`,
+  `npx prettier --check` pass. `npx vitest run --maxWorkers=2` in `apps/api`: under load from
+  other jobs, 9 `api.test.ts` tests hit the 5 s default timeout (5 to 7.6 s each); rerun with
+  `--testTimeout=60000`, 62 of 62 passed. The `auth` block passes at 5 s on both main and this
+  change; `readEnv` takes about 1.5 µs. Smoke and CI not run here (William runs them).
+- **Left deliberately:** a bad `FREE_COACHED_GAMES_PER_MONTH` still becomes `NaN` (or `0` when
+  empty) without failing at start-up. Possible follow-up for William: make it fail (e.g.
+  `z.coerce.number().int().nonnegative()`), a behaviour change with its own test.
+  `FAKE_LLM`, `API_PORT`, `PORT` and the migration CLI's variables are still read outside
+  `readEnv` (`server.ts:21`, `dev.ts`, `db/migrate-cli.ts`): not in this item.
 - **Bugs seen:** none.
