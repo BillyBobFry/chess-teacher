@@ -3,13 +3,21 @@
  * with `useQuery` and `useMutation` in components, or through `queryClient` in the game loop.
  */
 
-import type { ExplanationResponse, PrincipleSource } from "@chess-teacher/contract";
+import type {
+  CreateGameBody,
+  ExplanationResponse,
+  FeedbackBody,
+  PrincipleSource,
+  SaveGameBody,
+} from "@chess-teacher/contract";
+import { upgradeSession, type SavedSessionState } from "@chess-teacher/core";
 import {
   MutationObserver,
   QueryClient,
   queryOptions,
   type MutationObserverOptions,
 } from "@tanstack/react-query";
+import type { LoadedGame, NewGame, SavedGame } from "../game/storage.ts";
 import { getLocale } from "../paraglide/runtime.js";
 import { api, HttpError } from "./client.ts";
 
@@ -74,6 +82,58 @@ export const finishedGamesQuery = queryOptions({
 export const activeGamesQuery = queryOptions({
   queryKey: ["games", { status: "active" }],
   queryFn: api.activeGames,
+});
+
+/** A game from the player's account, brought up to date. */
+export const savedGameQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["games", id],
+    queryFn: async (): Promise<LoadedGame> => {
+      const g = await api.game(id);
+      return {
+        version: 1,
+        id: g.id,
+        source: g.source,
+        stateVersion: g.stateVersion,
+        // Games saved by an older version are brought up to date here, once, on load.
+        state: upgradeSession(g.state as unknown as SavedSessionState),
+        opponentRating: g.opponentRating,
+        reveal: g.reveal,
+        finished: g.finished,
+      };
+    },
+  });
+
+export const createGameMutation = {
+  mutationFn: async (game: NewGame): Promise<SavedGame> => {
+    const g = await api.createGame({ ...game, source: "played", state: game.state as never });
+    return { ...game, version: 1, id: g.id, stateVersion: g.stateVersion };
+  },
+};
+
+/**
+ * Saves an imported game, finished. Refused with 409 `already_imported` for a game the
+ * player imported before. A new finished game changes the lists of games, the progress page
+ * and whether there is anything to practise.
+ */
+export const importGameMutation = {
+  mutationFn: (body: CreateGameBody) => api.createGame(body),
+  onSuccess: () => {
+    for (const queryKey of [finishedGamesQuery.queryKey, progressQuery.queryKey, meQuery.queryKey])
+      void queryClient.invalidateQueries({ queryKey });
+  },
+};
+
+export const saveGame = {
+  mutationFn: ({ id, body }: { id: string; body: SaveGameBody }) => api.saveGame(id, body),
+  // A finished game's lessons can be practised: the account menu offers practice once there are some.
+  onSuccess: (_: unknown, { body }: { body: SaveGameBody }) => {
+    if (body.finished) void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+  },
+};
+
+export const feedbackMutation = (gameId: string, lessonId: number) => ({
+  mutationFn: (body: FeedbackBody) => api.feedback(gameId, lessonId, body),
 });
 
 /** The coach didn't manage it this time, and the server will try again if asked. */
