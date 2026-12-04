@@ -3,6 +3,7 @@ import {
   MATE_SCORE,
   SESSION_STATE_VERSION,
   STANDARD_START,
+  AnalysisCancelled,
   Game,
   analyseGame,
   isPractisable,
@@ -178,6 +179,51 @@ describe("analyseGame", () => {
     });
     // The diagnosis keeps its own depths (DIAGNOSE_CONFIG); the turn's analysis is the caller's.
     expect(depths).toContain(22);
+  });
+
+  it("reports its progress after each move, ending at the last", async () => {
+    const seen: [number, number][] = [];
+    await analyseGame(
+      { startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" },
+      engines(blunder()),
+      undefined,
+      { onProgress: (ply, total) => seen.push([ply, total]) },
+    );
+    expect(seen).toEqual(SCHOLARS.map((_, i) => [i + 1, SCHOLARS.length]));
+  });
+
+  it("stops at the next move once cancelled, asking the engine nothing more", async () => {
+    const cancel = { aborted: false };
+    let asked = 0;
+    const e = engines(blunder());
+    const analyse = e.analyst.analyse;
+    e.analyst = {
+      ...e.analyst,
+      analyse: (fen, opts) => {
+        asked += 1;
+        return analyse(fen, opts);
+      },
+    };
+    const run = analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, e, undefined, {
+      signal: cancel,
+      onProgress: (ply) => {
+        if (ply === 2) cancel.aborted = true;
+      },
+    });
+    await expect(run).rejects.toBeInstanceOf(AnalysisCancelled);
+    const before = asked;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked).toBe(before);
+    // Black's first move is analysed; nothing after the cancel is.
+    expect(asked).toBeGreaterThan(0);
+  });
+
+  it("refuses to start once cancelled", async () => {
+    await expect(
+      analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, engines(), undefined, {
+        signal: { aborted: true },
+      }),
+    ).rejects.toBeInstanceOf(AnalysisCancelled);
   });
 
   it("refuses a start position that isn't one, as it refuses an illegal move", async () => {
