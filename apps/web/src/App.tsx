@@ -30,6 +30,7 @@ import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { browserStorage, loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
+import { useUndoShortcuts } from "./game/useUndoShortcuts.ts";
 import { resultText } from "./lib/result.ts";
 import {
   goBack,
@@ -52,24 +53,6 @@ const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
 
 // Apple platforms use Cmd for shortcuts; everywhere else, Ctrl.
 const APPLE = /Mac|iPhone|iPad/.test(navigator.platform);
-
-/**
- * Undo is Cmd/Ctrl+Z; redo is Cmd/Ctrl+Shift+Z or Ctrl+Y. Cmd+Y is left alone: on a Mac it's
- * the browser's History. Text fields and dialogs keep their own shortcuts.
- */
-export function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
-  if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey)) return null;
-  const target = e.target;
-  if (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.closest("input, textarea, select, dialog"))
-  )
-    return null;
-  const key = e.key.toLowerCase();
-  if (key === "z") return e.shiftKey ? "redo" : "undo";
-  if (key === "y" && e.ctrlKey && !e.metaKey && !e.shiftKey) return "redo";
-  return null;
-}
 
 /** The game (or choosing a new one); every other page leads back to it. */
 const PLAY: Route = { page: "play" };
@@ -171,17 +154,7 @@ function GameApp({
   }, [saved, g.pendingMove]);
 
   const { undo, redo } = g;
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const step = stepKey(e);
-      if (!step) return;
-      e.preventDefault();
-      if (step === "undo") undo();
-      else redo();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo]);
+  useUndoShortcuts(undo, redo);
 
   const canMove =
     !!saved && !saved.finished && !saved.reveal && !g.busy && !g.pendingMove && isUserTurn(saved.state);
