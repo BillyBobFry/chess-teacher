@@ -1,8 +1,7 @@
-import type { FeedbackBody } from "@chess-teacher/contract";
 import { useMutation } from "@tanstack/react-query";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
-import { api } from "../api/client.ts";
+import { feedbackMutation } from "../api/queries.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { TextField } from "../ui/TextField.tsx";
@@ -13,7 +12,7 @@ export function LessonFeedback({ gameId, lessonId }: { gameId: string; lessonId:
   const [rating, setRating] = useState<1 | -1 | null>(null);
   const [comment, setComment] = useState("");
   const [sent, setSent] = useState(false);
-  const feedback = useMutation({ mutationFn: (body: FeedbackBody) => api.feedback(gameId, lessonId, body) });
+  const feedback = useMutation(feedbackMutation(gameId, lessonId));
 
   const send = (r: 1 | -1, text?: string) => {
     setRating(r);

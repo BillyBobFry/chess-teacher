@@ -1,8 +1,7 @@
 import { gameOf } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { principleQuery } from "../api/queries.ts";
-import { savedGameQuery } from "../game/storage.ts";
+import { principleQuery, savedGameQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { resultText } from "../lib/result.ts";
 import { goBackTo, usePreviousRoute, type Route } from "../lib/router.ts";
