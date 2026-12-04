@@ -123,6 +123,9 @@ skill's `references/tiers.md`).
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 13.
   Re-read on origin/main 6d22bfa, 2026-12-04: still true; `readEnv` is now `env.ts:31` to `:55`
   and the `NaN` at `:53`. Shipped on `claude/gardener-arch-005`.
+  Follow-up (the bad-number question): William decided in session, 2026-12-04, that a bad
+  allowance fails the build, not start-up, and an empty one means 30. Filed and shipped as
+  ARCH-041.
 
 ## ARCH-006: Drop `export` from names no other file uses
 
@@ -947,3 +950,27 @@ skill's `references/tiers.md`).
   `ruleLesson`, `describeReply`, `rules.ts`'s five interfaces, `loadPack`, `PRIMITIVES`,
   `Replay`, `moveFacts`, `gameFacts`, `RuleBook`, `BUILT_IN`); no commit touched the existing
   frozen files since 6d22bfa. Follows the question left by ARCH-013 and ARCH-037.
+
+## ARCH-041: A bad coached-games allowance is accepted silently, and an empty one means 0
+
+- **Concept:** configuration
+- **Kind:** bug
+- **Files:** `apps/api/src/env.ts:43`, `:77` to `:88`; `apps/api/src/app.ts:140`, `:448`;
+  `scripts/build-vercel.mjs:21`, `scripts/check-env.mjs`
+- **Why it matters:** a mistyped `FREE_COACHED_GAMES_PER_MONTH` became `NaN`:
+  `remaining()` (`app.ts:140`) then returns `NaN`, the quota check `remaining(used) <= 0`
+  (`app.ts:448`) is never true, so every player gets unlimited coached games (LLM spend), and
+  `/me` sends `limit` and `remaining` as `null`. An empty value meant 0 coached games. Failing
+  at start-up would not help on Vercel: `readEnv` runs on a function's cold start, after a
+  green deploy, so it would turn into 500s.
+- **Proposed move:** William's decision, in session 2026-12-04: the schema reads the allowance
+  as up to 9 digits, unset or empty → 30; `validateEnv` reports a bad value by name and the build
+  (`scripts/check-env.mjs`, first step of `build-vercel.mjs`) fails on it; `readEnv` stays
+  lenient and falls back to 30.
+- **Tier:** T1 (auth and the allowance)
+- **Status:** shipped (approved by William in session, 2026-12-04; empty → 30 is a deliberate
+  behaviour change)
+- **Needs:** ARCH-005
+- **Evidence:** `env.ts` and `app.ts` read on origin/main 8a29877, 2026-12-04;
+  `Math.max(0, NaN - 2)` is `NaN`, `NaN <= 0` is `false`, `JSON.stringify` writes `null`.
+  Shipped on `fix/env-allowance-validation`.
