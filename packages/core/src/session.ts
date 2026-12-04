@@ -532,6 +532,14 @@ export async function opponentMove(
   if (game.turn === s.userColour) throw new Error("It is the user's turn.");
   const active = s.config.levelUp ? activeLesson(s) : null;
   const { move, mode } = await chooseOpponentMove(game, active, engines, s.config);
+  return { state: s, events: replyPlayed(s, game, move, mode), move, mode };
+}
+
+/**
+ * The opponent's `move` is played in `s` (changed in place; `game` is its position): the
+ * lessons it reveals are revealed. `mode` is how the opponent chose it, null if no bot did.
+ */
+function replyPlayed(s: SessionState, game: Game, move: string, mode: OpponentMode | null): GameEvent[] {
   const fenBeforeReply = game.fen;
   game.push(move);
   s.moves.push(move);
@@ -540,7 +548,45 @@ export async function opponentMove(
   // A game over needs no engine to score; otherwise the user's next turn analyses it.
   if (game.isGameOver()) recordScore(s, scoreAfter(game, [], s.userColour), []);
   s.analysis = null;
-  return { state: s, events: checkConsequences(s, game, move, fenBeforeReply), move, mode };
+  return checkConsequences(s, game, move, fenBeforeReply);
+}
+
+/**
+ * A game played elsewhere (imported), analysed as if the player had played it here: each of
+ * the player's moves goes through `userMove` as in a live game, and the opponent's moves are
+ * the ones really played, revealing the lessons they punish, so no bot ever moves. A lesson
+ * the opponent never punished ends as one the player got away with. Returns the game finished
+ * (`finish`), ready for the review and practice. Throws, before asking the engine anything,
+ * if a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
+ */
+export async function analyseGame(
+  played: { startFen: string; moves: readonly string[]; userColour: Colour },
+  engines: Engines,
+): Promise<SessionState> {
+  const check = new Game(played.startFen);
+  played.moves.forEach((move, i) => {
+    if (!isLegal(check.chess, move)) throw new Error(`Illegal move ${i + 1}: ${move}`);
+    check.push(move);
+  });
+  // The opponent was no bot: it never levelled up.
+  let s = newSession({
+    userColour: played.userColour,
+    startFen: played.startFen,
+    config: { levelUp: false },
+  });
+  for (const move of played.moves) {
+    const game = gameOf(s);
+    if (game.turn === s.userColour) {
+      s = (await startUserTurn(s, engines)).state;
+      s = (await userMove(s, move, engines)).state;
+    } else {
+      s = clone(s);
+      replyPlayed(s, game, move, null);
+    }
+  }
+  // As before the player's next move in a live game: a missed chance the last reply took is gone.
+  if (isUserTurn(s) && !isGameOver(s)) s = (await startUserTurn(s, engines)).state;
+  return finish(s);
 }
 
 function hasLanded(lesson: Lesson, game: Game, last: string): boolean {
