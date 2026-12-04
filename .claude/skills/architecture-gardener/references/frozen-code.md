@@ -1,12 +1,14 @@
 # Frozen code
 
-William's decision: the internals of **lesson detection**, the **classical-evaluation check**
-and **triggers** are frozen. They may be moved, renamed, split across files, re-imported and
-have their call sites changed. Their logic, constants, thresholds and ordering may not change.
+William's decision: the internals of **lesson detection**, the **classical-evaluation check**,
+**triggers** and (since 2026-12-04) **rule lessons** are frozen. They may be moved, renamed,
+split across files, re-imported and have their call sites changed. Their logic, constants,
+thresholds and ordering may not change.
 
 The list below was derived from `origin/main` at `6d22bfa` (after the rules in the lesson flow,
-practice, and the shared board). It names symbols, not line numbers: lines go stale with every
-change. Files move: re-derive it at the start of every run (next section) and trust what you find.
+practice, and the shared board); section 4, the rule lessons, from `8a29877`. It names
+symbols, not line numbers: lines go stale with every change. Files move: re-derive it at the
+start of every run (next section) and trust what you find.
 
 ## Re-derive at the start of every run
 
@@ -18,8 +20,13 @@ git grep -nE '\b(detectMistake|diagnose|verifyLesson|classicalVerdict|consequenc
 git grep -nE 'function (activeLesson|chanceStillOpen|hasLanded|checkConsequences|sendWaitingToReview|awaitedFor|positionalEvents|towardsEvent|findMotifs|rankConcepts)\b|const (keepsMate|chanceStillThere|isMate|winChance|missedMate)\b' -- packages/core/src
 git grep -nE '\b(DEFAULT_CONFIG|DIAGNOSE_CONFIG|DEFAULT_VERDICT_OPTIONS|FEATURE_TERMS|IGNORED_TERMS|OPPORTUNITY_FEATURES|LOWER_BAR_FROM_MOVE|CONCEPT_FAMILIES|MOTIF_ORDER|MOTIF_CONCEPT|MATE_SCORE|MATE_BAND)\b' -- packages/core/src
 git grep -nE '(function|const) (VALUES|material|legalCaptures|settledBalance)\b' -- packages/board/src
+# The rule lessons: where userMove asks the packs, and what makes and reveals their lessons
+git grep -nE 'engines\.rules|(function|const) (ruleLessons|advisedMove|ruleLesson|hasLanded|describeLanded|describeReply)\b' -- packages/core/src
+# The contract and the evaluator's named symbols (not the evaluator's private helpers: the log below and the proof cover those)
+git grep -nE '^(export )?(interface|class|function|const) (RuleFact|RuleText|RuleQuestion|FiredRule|RuleJudge|RuleBook|loadPack|PRIMITIVES|Replay|moveFacts|gameFacts)\b' -- packages/core/src/rules.ts packages/pack/src
 # What changed in the frozen files since this list was written
 git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts
+git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts
 ```
 
 Then read `userMove`, `opponentMove` and `startUserTurn` in `session.ts`: whatever they call to
@@ -27,14 +34,13 @@ create, reveal, expire or supersede a lesson is frozen. If a frozen symbol has g
 path creates or reveals lessons, stop and ask William which parts are frozen before tending
 anything near it. Record the re-derived list in the ledger entry when it differs from this one.
 
-**Not yet decided** (ask William before tending near them): the rule lessons, a lesson path
-`userMove` now has beside diagnosis (`engines.rules`, `advisedMove`, `ruleLesson`,
-`ruleLessons`, `hasLanded`'s and `describeLanded`'s `rule` cases in `session.ts`, and
-`describeReply` in `reveals.ts`), with `packages/core/src/rules.ts` and the pack evaluator
-behind it (`packages/pack`, which shares `packages/board` with the core); `packages/core/src/practice.ts`
-(how an answer to a past mistake is judged and when it comes back); and
-`packages/core/src/saved.ts` (saved-game upgrades). None of them is on the list below, and none
-is cleared to change either.
+**Decided** (William, in session, 2026-12-04): the rule lessons are frozen (section 4: the
+path that decides when a pack's rule fires a lesson, `rules.ts` and the pack evaluator).
+`packages/core/src/practice.ts` (how an answer to a past mistake is judged and when it comes
+back) and `packages/core/src/saved.ts` (saved-game upgrades) are **not** frozen: tend them as
+any other code, by tier. They call frozen code (practice asks the packs' `RuleJudge`; saved-game
+upgrades fill in `DEFAULT_CONFIG`): those calls may change, the frozen symbols they call may
+not.
 
 ## The list
 
@@ -81,20 +87,37 @@ The check itself stays frozen.
 | `packages/core/src/reveals.ts` | `awaitedHappened`, `moveRef`, `describeAwaited`, `chanceStillThere`                                                                                                                                                                       |
 | `packages/core/src/session.ts` | `activeLesson`, `chanceStillOpen`, `startUserTurn`, `keepsMate` (it ends a missed chance: any move that still forces mate fixes a missed mate), `hasLanded`, `checkConsequences`, `sendWaitingToReview`, and the expiry rules inside them |
 
-### 4. Treated as frozen: they decide when a lesson fires or what it says
+### 4. Rule lessons
+
+Live play also creates **rule lessons**: after diagnosis, `userMove` asks the principle packs'
+rules (`engines.rules`, a `RuleJudge`) about the move, and a rule that fires becomes a
+`RuleLesson` revealed on the opponent's reply.
+
+| File                           | Frozen symbols                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/session.ts` | Inside `userMove`: the packs' block (the `engines.rules` judge call, skipped once the game is over, and the `eval` it is given; the per-game limit, `maxPerGame` or `TeachingConfig.lessonsPerRule`, whose default is in the frozen `DEFAULT_CONFIG`; advice through `advisedMove`; one lesson a move, diagnosis's or else the first rule in the packs' order, the others `deferred`; and every rule's lesson `deferred` when the opponent is still pursuing an earlier lesson (`activeLesson`) whose `lessonGap` is at least this move's drop; whether `lessonGap` itself is frozen is not yet decided: ask William). `ruleLessons`, `advisedMove`, `ruleLesson`, and the `rule` cases of `hasLanded` and `describeLanded` (those of `chanceStillOpen` and `awaitsMaterial` are frozen with them) |
+| `packages/core/src/reveals.ts` | `describeReply`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `packages/core/src/rules.ts`   | Whole file: `RuleFact`, `RuleText`, `RuleQuestion`, `FiredRule`, `RuleJudge`, the contract between the core and the evaluator                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/pack/src/`           | Whole package, the pack evaluator: loading and checking a pack (`loadPack`, `PRIMITIVES`, `schema.ts`, `limits.ts`, `cost.ts`), the CEL evaluator (`cel.ts`), the facts rules read (`move.ts`: `Replay`, `moveFacts`, `gameFacts`), and judging (`rule.ts`, `RuleBook` in `book.ts`). It shares `packages/board` with the core (section 5). Pinned by `packages/pack/test` with `golden.json` and `settled.json`                                                                                                                                                                                                                                                                                                                                                                                   |
+
+The packs themselves (`packs/*.yaml`: the rules, their thresholds and their text) are content:
+changing one changes when a lesson fires or what it says, so it is a `finding`, never a tidy.
+
+### 5. Treated as frozen: they decide when a lesson fires or what it says
 
 Not named by William, but changing their logic changes lessons, so the same rule applies. If in
 doubt, ask him.
 
-| File                            | Symbols and why                                                                                                                                                                                                                                  |
-| :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core/src/opponent.ts` | `chooseOpponentMove`, `towardsEvent`: the levelled-up opponent steers towards the trigger                                                                                                                                                        |
-| `packages/core/src/explain.ts`  | `facts`, `hints`, `CLAIM_PLIES`, `claimFact`, `diagnosisFacts`: which facts a lesson shows the player and the coach                                                                                                                              |
-| `packages/core/src/game.ts`     | `plyOf` and the game-over rules in `Game` (python-chess's automatic draws, with `hasInsufficientMaterial` in the core's `board.ts`): they decide ply numbers, expiry and when a game ends; pinned by the fixtures                                |
-| `packages/board/src/`           | `VALUES` (`board.ts`), `legalCaptures` (`settled.ts`) and the attack helpers (`attacksFrom`, `attackersOf`): material and exchanges are measured with them. The core re-exports them from its `board.ts`; the pack evaluator uses the same board |
+| File                            | Symbols and why                                                                                                                                                                                                                                                                                                                                                                                        |
+| :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/opponent.ts` | `chooseOpponentMove`, `towardsEvent`: the levelled-up opponent steers towards the trigger                                                                                                                                                                                                                                                                                                              |
+| `packages/core/src/explain.ts`  | `facts`, `hints`, `CLAIM_PLIES`, `claimFact`, `diagnosisFacts`: which facts a lesson shows the player and the coach                                                                                                                                                                                                                                                                                    |
+| `packages/core/src/game.ts`     | `plyOf` and the game-over rules in `Game` (python-chess's automatic draws, with `hasInsufficientMaterial` in the core's `board.ts`): they decide ply numbers, expiry and when a game ends; pinned by the fixtures                                                                                                                                                                                      |
+| `packages/board/src/`           | `VALUES` (`board.ts`), `legalCaptures` (`settled.ts`) and the attack helpers (`attacksFrom`, `attackersOf`): material and exchanges are measured with them. The core re-exports them from its `board.ts`; the pack evaluator uses the same board                                                                                                                                                       |
+| `apps/web/src/engine/rules.ts`  | `BUILT_IN`'s packs and their order: live play judges only `material`, `pieces` and `opening` (`packs/king.yaml` and `packs/pawns.yaml` are not in it), and when several rules fire on one move, the first pack's rule is taught and the others are deferred. Only the re-derive `git log` watches this file: the declaration proof and the move diff do not cover `apps/web`, so read its diff by hand |
 
-Shapes that saved games hold (`Lesson`, `Awaited`, `Claim`, `SessionState`, `TeachingConfig`)
-are not frozen logic, but renaming a field changes saved JSON: it needs a
+Shapes that saved games hold (`Lesson`, `RuleLesson`, `Awaited`, `Claim`, `SessionState`,
+`TeachingConfig`) are not frozen logic, but renaming a field changes saved JSON: it needs a
 `SESSION_STATE_VERSION` bump and an `upgradeSession` step, so it is T1, never mechanical.
 
 ## What a legitimate move is
@@ -181,8 +204,8 @@ for (const name of [...blocks.keys()].sort())
 ```
 
 ```sh
-node /tmp/gardener-decls.mjs --rev origin/main packages/core/src packages/board/src packages/engine/src > /tmp/before.txt
-node /tmp/gardener-decls.mjs packages/core/src packages/board/src packages/engine/src > /tmp/after.txt
+node /tmp/gardener-decls.mjs --rev origin/main packages/core/src packages/board/src packages/engine/src packages/pack/src > /tmp/before.txt
+node /tmp/gardener-decls.mjs packages/core/src packages/board/src packages/engine/src packages/pack/src > /tmp/after.txt
 diff /tmp/before.txt /tmp/after.txt
 ```
 
@@ -191,21 +214,24 @@ frozen declaration fails the proof. A declaration that only exists on one side i
 not frozen (a new module's re-import, say) and must be explained in the PR.
 
 **2. The diff shows moves as moves.**
-`git diff --color-moved=dimmed-zebra --color-moved-ws=allow-indentation-change origin/main...HEAD -- packages/core/src packages/board/src`
+`git diff --color-moved=dimmed-zebra --color-moved-ws=allow-indentation-change origin/main...HEAD -- packages/core/src packages/board/src packages/pack/src`
 shows every frozen line as moved, not added or removed. Paste the summary (which blocks moved
 where) into the PR, not the coloured output.
 
 **3. The tests that pin the teaching code pass, unchanged.** `pnpm check` runs them all; for a
-quick loop while working, `pnpm exec vitest run packages/core tools/sim apps/api`. They are:
-`tools/sim/test/features.test.ts` (every feature on about 270 positions against the frozen
+quick loop while working, `pnpm exec vitest run packages/core packages/pack tools/sim apps/api`.
+They are: `tools/sim/test/features.test.ts` (every feature on about 270 positions against the frozen
 recording), the recorded-game replays (`resume.test.ts`, `rewind.test.ts`, `takeback.test.ts`,
 `scores.test.ts`, which fail with "no recorded analysis" if the core asks the engine anything
-new), `tools/sim/test/verify.test.ts`, `packages/core/test/core.test.ts` and
-`apps/api/test/api.test.ts`. `git diff origin/main...HEAD -- '*.test.ts'` shows at most import
+new), `tools/sim/test/verify.test.ts`, `packages/core/test/core.test.ts`,
+`packages/core/test/rules.test.ts` (when a rule's lesson fires and lands), `packages/pack/test`
+(every built-in pack's examples, the evaluator's vectors, and the board and features against
+`golden.json` and `settled.json`) and `apps/api/test/api.test.ts`.
+`git diff origin/main...HEAD -- '*.test.ts'` shows at most import
 changes and renamed symbols.
 
 **4. No recorded data or expected value changed.**
-`git diff --name-only origin/main...HEAD -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+`git diff --name-only origin/main...HEAD -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures packages/pack/test/golden.json packages/pack/test/settled.json docs/spec/primitives.vectors.yaml docs/spec/rules.vectors.yaml packs`
 prints nothing.
 
 Know what the tests do not pin: the recorded games hold engine calls, not expected lessons, so

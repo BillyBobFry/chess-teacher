@@ -1148,3 +1148,45 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   `FAKE_LLM`, `API_PORT`, `PORT` and the migration CLI's variables are still read outside
   `readEnv` (`server.ts:21`, `dev.ts`, `db/migrate-cli.ts`): not in this item.
 - **Bugs seen:** none.
+
+## 2026-12-04: guidance ARCH-040
+
+- **Base:** origin/main 8a29877; branch `claude/gardener-freeze-rules`; PR not opened (no push,
+  no `gh`; William opens it)
+- **Frozen list:** re-derived on 8a29877; every symbol in the reference is still there, and
+  `git log 6d22bfa..origin/main` shows no commit to `packages/core/src`, `packages/board/src` or
+  `eval-trace.ts`. Changed: section 4, the rule lessons, added by William's decision below.
+- **Skipped (open PRs):** not checked (no `gh`); other gardener jobs run in their own worktrees
+- **Did:** ARCH-040, `guidance`, docs only. William decided in session (2026-12-04): freeze the
+  rule-lesson path only; `packages/core/src/practice.ts` and `packages/core/src/saved.ts` are not
+  frozen. In `references/frozen-code.md`: the "Not yet decided" note is now the decision; a new
+  section 4 freezes, inside `userMove`, the packs' block (the `engines.rules` judge call, the
+  per-game limit, the advice, one lesson a move), and `ruleLessons`, `advisedMove`, `ruleLesson`,
+  the `rule` cases of `hasLanded` and `describeLanded` (`session.ts`), `describeReply`
+  (`reveals.ts`), the whole of `rules.ts` and `packages/pack/src`; the packs' YAML is noted as
+  content. The packs' block names both reasons a rule's lesson is deferred: another lesson on the
+  same move, or an earlier lesson the opponent still pursues (`activeLesson`) at least as big
+  (`lessonGap`). "Treated as frozen" becomes section 5 and gains `BUILT_IN`'s packs and their order
+  (`apps/web/src/engine/rules.ts`: which packs live play judges, not `king.yaml` or `pawns.yaml`,
+  and which rule is taught when several fire), not named by William; only the re-derive `git log`
+  watches that file, not the declaration proof. `RuleLesson` joins the saved shapes. The re-derive
+  greps name the new symbols and log `packages/pack/src`, `rules.ts` and the web's `rules.ts` from
+  8a29877; the declaration proof and move diff cover `packages/pack/src`; the tests list
+  `packages/core/test/rules.test.ts` and `packages/pack/test`; the recorded-data check adds
+  `golden.json`, `settled.json`, the two `docs/spec/*.vectors.yaml` and `packs`.
+  `references/tiers.md` pointed at "section 4 of `frozen-code.md`" for `board.ts` and `game.ts`: now
+  section 5. A grep of `.claude/` and `docs/` finds no other reference to a renumbered section
+  (BACKLOG and older LEDGER entries name sections 1 to 3, unchanged). `references/drift-checks.md`
+  needed no change. The files were written by small Python scripts, because the edit tool refuses
+  `.claude/` paths; William approved this edit. No code changed.
+- **Proven:** `git grep` on origin/main finds every symbol and file the new text names (listed in
+  ARCH-040's evidence), and the new re-derive commands print them (the second rule grep prints all
+  eleven contract and evaluator names, exported or not); `npx prettier --check` on the four touched
+  files passes; `npx eslint .` passes. No `tsc` or Vitest run: no code or test changed.
+- **Left deliberately:** `SKILL.md`'s "Frozen code and content" summary still names only
+  detection, the check and triggers; it points at the reference, which now says more (a
+  follow-up guidance line if William wants it). **Open, for William:** `lessonGap`
+  (`lessons.ts`) orders revealed lessons in the frozen `checkConsequences` and decides whether a
+  rule's lesson is taught or deferred (section 4 names the condition, not `lessonGap` itself).
+  He has not answered; the suggestion is to freeze it, since it picks what a player is taught.
+- **Bugs seen:** none.

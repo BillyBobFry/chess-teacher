@@ -921,3 +921,29 @@ skill's `references/tiers.md`).
   with a second tend job's Vitest running on the same four cores: 1 failed (`TestTimeoutError`,
   69.0s), 819 passed, 1 skipped, in 1281s. The file alone passes (72 tests), the sweep in
   23459ms.
+
+## ARCH-040: The frozen list leaves the rule lessons undecided
+
+- **Concept:** lesson
+- **Kind:** guidance
+- **Files:** `.claude/skills/architecture-gardener/references/frozen-code.md` (its "Not yet
+  decided" note); `packages/core/src/session.ts` (`userMove`'s packs' block, `ruleLessons`,
+  `advisedMove`, `ruleLesson`, `hasLanded`, `describeLanded`), `packages/core/src/reveals.ts`
+  (`describeReply`), `packages/core/src/rules.ts`, `packages/pack/src/`
+- **Why it matters:** the rule lessons are a second path by which live play creates and reveals
+  lessons, but the frozen list only said "ask William": every tend near `session.ts`, `rules.ts`
+  or `packages/pack` had to stop, and nothing said `practice.ts` and `saved.ts` were free.
+- **Proposed move:** William's decision (in session, 2026-12-04): freeze the rule-lesson path
+  only. A new section 4 in `frozen-code.md` lists it by symbol; `practice.ts` and `saved.ts` are
+  recorded as not frozen; the re-derive greps, the declaration proof, the move diff, the tests
+  and the recorded-data check cover the new names, `packages/pack` and its recorded data.
+- **Tier:** FROZEN
+- **Status:** shipped on branch `claude/gardener-freeze-rules` (approved by William in session,
+  2026-12-04)
+- **Needs:** none
+- **Evidence:** re-derived on origin/main 8a29877, 2026-12-04: `git grep` finds every named
+  symbol (`engines.rules` at the one judge call in `userMove`, the `rule` cases of
+  `awaitsMaterial`, `hasLanded` and `describeLanded`, `ruleLessons`, `advisedMove`,
+  `ruleLesson`, `describeReply`, `rules.ts`'s five interfaces, `loadPack`, `PRIMITIVES`,
+  `Replay`, `moveFacts`, `gameFacts`, `RuleBook`, `BUILT_IN`); no commit touched the existing
+  frozen files since 6d22bfa. Follows the question left by ARCH-013 and ARCH-037.
