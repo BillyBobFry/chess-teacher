@@ -1,6 +1,7 @@
 import { isRuleId, type PrincipleSource } from "@chess-teacher/contract";
 import { isConceptId, isPrincipleId } from "@chess-teacher/core";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { m } from "../paraglide/messages.js";
 
 /**
  * Each page of the app has its own URL under Vite's base (`/app/`), so a refresh stays on the
@@ -172,4 +173,40 @@ export function goBack(fallback: Route) {
 export function goBackTo(route: Route) {
   if (previousOf(window.history.state) === hrefOf(route)) window.history.back();
   else navigate(route);
+}
+
+/** A page's name for the browser tab and history list; the game page is the app itself. */
+const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
+  play: null,
+  games: m.games_title,
+  pastGame: m.review_title,
+  progress: m.progress_title,
+  practice: m.practice_title,
+  import: m.import_title,
+  principle: m.progress_title,
+  licences: m.licences_title,
+};
+
+/**
+ * After an in-app navigation, focus moves to the new page's heading (or the page itself), so
+ * keyboard and screen reader users start there rather than on a control that has gone.
+ */
+export function useFocusOnNavigate(pathname: string) {
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
+    if (!target) return;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  }, [pathname]);
+}
+
+/** Names the browser tab after the page; signed out, only Licences has a page of its own. */
+export function usePageTitle(route: Route, signedIn: boolean) {
+  useEffect(() => {
+    const page = signedIn || route.page === "licences" ? PAGE_TITLE[route.page] : null;
+    document.title = page ? m.document_title({ page: page() }) : m.app_name();
+  }, [route.page, signedIn]);
 }
