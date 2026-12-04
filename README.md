@@ -66,14 +66,14 @@ pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --o
    Migrations run automatically during the build whenever `DATABASE_URL` is set.
 3. **Environment variables** (Project → Settings → Environment Variables):
 
-   | Variable                                   | Needed              | Value                                                                                        |
-   | ------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------- |
-   | `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                              |
-   | `BETTER_AUTH_URL`                          | production          | your public URL, e.g. `https://chess.example.com` (previews use their own URL automatically) |
-   | `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                        |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                    |
-   | `LLM_MODEL`                                | no                  | default `claude-opus-5-5`                                                                    |
-   | `FREE_COACHED_GAMES_PER_MONTH`             | no                  | default `30`: games a player can have AI explanations in each month                          |
+   | Variable                                   | Needed              | Value                                                                                                     |
+   | ------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------- |
+   | `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                           |
+   | `BETTER_AUTH_URL`                          | production          | your public URL, e.g. `https://chess.example.com` (previews use their own URL automatically)              |
+   | `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                     |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                 |
+   | `LLM_MODEL`                                | no                  | default `claude-opus-5-5`                                                                                 |
+   | `FREE_COACHED_GAMES_PER_MONTH`             | no                  | default `30`: games a player can have AI explanations in each month; a whole number, else the build fails |
 
 4. **Google sign-in:** in Google Cloud Console → APIs & Services → Credentials, create an
    OAuth client ID (Web application) with the authorised redirect URI
