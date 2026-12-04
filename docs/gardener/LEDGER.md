@@ -1435,4 +1435,49 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
 - **Left deliberately:** the rest of ARCH-023 (page titles and focus into `lib/router.ts`, the
   undo shortcuts into a hook, `useGame.ts`), each its own run; the reveal's rules (ARCH-019).
   The header's home link keeps its literal `href="/app/"`, as the move is unchanged.
+## 2026-12-04: tend ARCH-023 (page titles and focus)
+
+- **Base:** origin/main 136f054; branch `claude/gardener-arch-023-title`; PR not opened (no
+  push, no `gh` here). One concept of ARCH-023 only; the others (`Shell`, the account menu, the
+  undo shortcuts, the drawer, the moves panel) are left to their own runs, and the reveal's rules
+  stay with ARCH-019.
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md` ("Re-derive at the start of every run"): every entry point, private
+  helper, constant and rule-lesson symbol those `git grep`s look for is still declared where the
+  list puts it. Outside `packages` and `tools`, the frozen functions are called only by
+  `apps/web/src/lib/balance.ts` and `lib/practice.ts` (`balanceOf`) and three tests
+  (`apps/api/test/api.test.ts`, `apps/web/test/explanation-lead.test.ts`,
+  `full-strength.test.ts`), as the list says.
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty; `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  shows the four game import commits named in the ARCH-022 entry and `8ba89f0` (ARCH-021, new
+  core helpers beside the frozen code, frozen bodies left as they were, by its own entry). The
+  files this change touches (`apps/web/src/App.tsx`, `apps/web/src/lib/router.ts`,
+  `apps/web/scripts/smoke.ts`) hold no frozen symbol; `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine`
+  is empty. `analyseGame` (`packages/core/src/session.ts:593`) is still not on the frozen list
+  (the open question in the ARCH-022 entry); this change does not touch it.
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-023, the page titles and focus concept, approved by William in session
+  2026-12-04. `lib/router.ts` is not pure (it already holds `usePathname` and
+  `usePreviousRoute`, with `window` and `useSyncExternalStore`), so the move goes there, not to
+  a hook beside it. Commit 1 (tests): the behaviour lives in React effects and the web tests have
+  no DOM, so no plain-TS test could pin it on the unrefactored code; `apps/web/scripts/smoke.ts`
+  gets 10 lines instead: Back to your games moves focus to its heading and the tab reads "Your
+  games | Chess Teacher"; the game page's tab reads "Chess Teacher" (until now one title, the
+  review's, was checked, and focus on navigation not at all). Commit 2 (move): `PAGE_TITLE` and
+  `useFocusOnNavigate` move unchanged from `App.tsx` to `lib/router.ts` (the hook now exported);
+  the `document.title` effect moves unchanged into `usePageTitle(route, signedIn)` there, which
+  `App` calls where the effect was. `git diff --numstat origin/main...HEAD`: `App.tsx` 12
+  added, 34 removed; `lib/router.ts` 38 added, 1 removed; `scripts/smoke.ts` 10 added, 0
+  removed. Most of those lines are the move; the rest are imports (`App.tsx`'s router import is
+  now wrapped by Prettier) and the 10 smoke lines.
+- **Proven:** i18n generated (web and lesson-text). Commit 1 on unrefactored code:
+  `npx tsc --noEmit` in `apps/web`, `npx eslint .` and `npx prettier --check .` (whole repo) pass;
+  `apps/web` Vitest 158 of 158. Commit 2, smoke unchanged: the same three pass; `apps/web`
+  Vitest 158 of 158. Not run in the agent's sandbox, where pnpm 10 could not be installed:
+  `pnpm check`, `pnpm smoke` (so the new smoke assertions have not run yet, on either commit), a look in light
+  and dark, and CI. William runs the smoke on the final tree before the PR.
+- **Left deliberately:** the other ARCH-023 concepts; `PLAY` stays in `App.tsx` (the redirect
+  and the routes use it, not the titles). No pure title function was lifted out of the effect, so
+  the move stays unchanged; a plain-TS test of the title rule would need one.
 - **Bugs seen:** none
