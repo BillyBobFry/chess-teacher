@@ -1151,9 +1151,9 @@ One entry per gardener run, newest last. Never rewrite an old entry.
 
 ## 2026-12-04: guidance ARCH-040
 
-- **Base:** origin/main 8a29877; branch `claude/gardener-freeze-rules`; PR not opened (no push,
+- **Base:** origin/main 90f4b87; branch `claude/gardener-freeze-rules`; PR not opened (no push,
   no `gh`; William opens it)
-- **Frozen list:** re-derived on 8a29877; every symbol in the reference is still there, and
+- **Frozen list:** re-derived on 90f4b87; every symbol in the reference is still there, and
   `git log 6d22bfa..origin/main` shows no commit to `packages/core/src`, `packages/board/src` or
   `eval-trace.ts`. Changed: section 4, the rule lessons, added by William's decision below.
 - **Skipped (open PRs):** not checked (no `gh`); other gardener jobs run in their own worktrees
@@ -1171,7 +1171,7 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   and which rule is taught when several fire), not named by William; only the re-derive `git log`
   watches that file, not the declaration proof. `RuleLesson` joins the saved shapes. The re-derive
   greps name the new symbols and log `packages/pack/src`, `rules.ts` and the web's `rules.ts` from
-  8a29877; the declaration proof and move diff cover `packages/pack/src`; the tests list
+  90f4b87; the declaration proof and move diff cover `packages/pack/src`; the tests list
   `packages/core/test/rules.test.ts` and `packages/pack/test`; the recorded-data check adds
   `golden.json`, `settled.json`, the two `docs/spec/*.vectors.yaml` and `packs`.
   `references/tiers.md` pointed at "section 4 of `frozen-code.md`" for `board.ts` and `game.ts`: now
@@ -1190,3 +1190,47 @@ One entry per gardener run, newest last. Never rewrite an old entry.
   rule's lesson is taught or deferred (section 4 names the condition, not `lessonGap` itself).
   He has not answered; the suggestion is to freeze it, since it picks what a player is taught.
 - **Bugs seen:** none.
+
+## 2026-12-04: fix ARCH-041
+
+- **Base:** origin/main 90f4b87; branch `fix/env-allowance-validation`; PR not opened
+- **Frozen list:** not re-derived: no frozen file touched (`apps/api/src/env.ts`,
+  `apps/api/test/env.test.ts`, `scripts/`, `README.md` only)
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-041, a bug fix William approved in session 2026-12-04 (the ARCH-005 follow-up).
+  Before: a bad `FREE_COACHED_GAMES_PER_MONTH` became `NaN`, so `remaining()` was `NaN`, the
+  quota check (`app.ts:448`) never fired (unlimited coached games) and `/me` sent `limit` and
+  `remaining` as `null`; an empty value meant 0. Commit 1 (red): four tests in
+  `apps/api/test/env.test.ts` (`readEnv`: unset and `""` → 30, `"12"` → 12, `"0"` → 0, `"abc"`,
+  `"-1"`, `"1.5"`, `"1e2"`, `" "` → 30; `validateEnv`: nothing for unset, `""`, `"0"`, `"12"`,
+  one problem naming the variable for those bad values plus `" 7 "`, `"0x10"`, `"Infinity"`).
+  Commit 2 (fix): `coachedGames` in `env.ts` (up to 9 digits, unset or empty → 30) in `EnvSchema`;
+  `validateEnv` returns one `VARIABLE: message` line per problem; `readEnv` parses with
+  `RuntimeEnvSchema` (the same field with `.catch(30)`), so it never throws on the allowance.
+  New `scripts/check-env.mjs` loads `env.ts` through `tsx` (`tsImport`, the runner `db:migrate`
+  uses; a root dev dependency), runs `validateEnv(process.env)` and exits 1 listing the
+  problems; `build-vercel.mjs` runs it first, before migrations. Vercel's project variables are
+  present at build time, so a bad value fails the deploy. README's variable table says so.
+  `env.ts` +29 −8, `build-vercel.mjs` +4 −1, `check-env.mjs` +15, README one row (the table
+  re-padded), no moves.
+- **Proven:** commit 1 on unmodified `env.ts`: `npx vitest run test/env.test.ts`, 4 failed
+  (`""` gave 0, `"abc"` gave `NaN`, `validateEnv is not a function`), 8 passed. Commit 2:
+  `node scripts/check-env.mjs` exits 0 with the variable unset, `""` and `12`; exits 1 for
+  `abc`, `-1`, `1.5`, `1e2` and `" "`, printing
+  `FREE_COACHED_GAMES_PER_MONTH: must be a whole number of 0 or more, up to 9 digits`.
+  `FREE_COACHED_GAMES_PER_MONTH=abc node scripts/build-vercel.mjs` exits 1 at that step, before
+  any pnpm step and before `.vercel/` is written; unset, it passes the check and goes on to the
+  `pnpm` i18n step (which then fails here: the corepack pnpm shim is broken in this
+  environment). i18n generated (lesson-text); `npx tsc --noEmit` in `apps/api` (nothing depends
+  on it), `npx eslint .`, `npx prettier --check` on the touched files pass.
+  `npx vitest run --maxWorkers=2` in `apps/api`: 2 to 4 `api.test.ts` tests hit the 5 s
+  timeout, a different set each run, and the same happens with main's `env.ts`; with
+  `--testTimeout=60000`, 66 of 66 pass. Why 5 s: run from `apps/api`, Vitest does not find the
+  root `vitest.config.ts` (`testTimeout: 60_000`); `pnpm test` from the root is unaffected.
+  Smoke and CI not run here (William runs them).
+- **Left deliberately:** only the allowance is checked at build time; the production
+  `BETTER_AUTH_SECRET` rule still throws at start-up (previews build without it). `FAKE_LLM`,
+  `API_PORT`, `PORT` and the migration CLI's variables are still read outside `readEnv`. The
+  allowance is capped at 9 digits (review finding: a 309-digit string became `Infinity`, which
+  re-broke the quota and `/me`; the test reports a 400-digit value, red first).
+- **Bugs seen:** none new (ARCH-041 is this fix).
