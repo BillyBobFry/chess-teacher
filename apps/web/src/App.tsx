@@ -3,9 +3,10 @@ import { gameOf, isUserTurn } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
 import { Redo2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
+import { AccountMenu } from "./components/AccountMenu.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
 import { GameLayout } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
@@ -19,19 +20,18 @@ import { Practice } from "./components/Practice.tsx";
 import { Principle } from "./components/Principle.tsx";
 import { Progress } from "./components/Progress.tsx";
 import { Reveal } from "./components/Reveal.tsx";
+import { Shell } from "./components/Shell.tsx";
 import { Alert } from "./ui/Alert.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ConfirmDialog } from "./ui/Dialog.tsx";
 import { IconButton } from "./ui/IconButton.tsx";
 import { Kbd } from "./ui/Kbd.tsx";
-import { Link } from "./ui/Link.tsx";
-import { Menu, MenuItem, MenuSection, MenuTrigger } from "./ui/Menu.tsx";
 import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { browserStorage, loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { resultText } from "./lib/result.ts";
-import { goBack, hrefOf, navigate, routeOf, usePathname, type Route } from "./lib/router.ts";
+import { goBack, navigate, routeOf, usePathname, type Route } from "./lib/router.ts";
 import { m } from "./paraglide/messages.js";
 
 const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
@@ -61,43 +61,6 @@ function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
   if (key === "z") return e.shiftKey ? "redo" : "undo";
   if (key === "y" && e.ctrlKey && !e.metaKey && !e.shiftKey) return "redo";
   return null;
-}
-
-function Shell({
-  nav,
-  layout,
-  children,
-}: {
-  nav?: ReactNode;
-  /**
-   * `page` scrolls, with the footer at the end. `game` fills the screen exactly, with nothing
-   * to scroll past: its panel scrolls instead, and Licences is in the account menu.
-   */
-  layout: "page" | "game";
-  children: ReactNode;
-}) {
-  return (
-    <div className={`flex flex-col ${layout === "game" ? "h-dvh" : "min-h-dvh"}`}>
-      {/* Wraps rather than scrolls: on a narrow phone the nav takes a second line (UX-40). */}
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-sm:px-3 max-sm:py-2">
-        <a className="text-lg font-bold whitespace-nowrap text-fg no-underline" href="/app/">
-          <span className="me-1 text-2xl" aria-hidden>
-            ♞
-          </span>{" "}
-          {m.app_name()}
-        </a>
-        <nav className="ms-auto flex items-center gap-2">{nav}</nav>
-      </header>
-      {children}
-      {layout === "page" && (
-        <footer className="mt-auto px-4 py-4 text-sm">
-          <Link variant="link" href={hrefOf({ page: "licences" })}>
-            {m.footer_licences()}
-          </Link>
-        </footer>
-      )}
-    </div>
-  );
 }
 
 /** The game (or choosing a new one); every other page leads back to it. */
@@ -299,48 +262,7 @@ function GameApp({
           }}
         />
       )}
-      <MenuTrigger>
-        <Button variant="primary" shape="circle" aria-label={m.account_menu()}>
-          {userName.slice(0, 1).toUpperCase() || "?"}
-        </Button>
-        <Menu label={m.account_menu()}>
-          {/* Hidden, not disabled, until there is something to practise (UX-54). */}
-          {g.me?.hasLessons && (
-            <MenuSection
-              header={
-                <span className="block text-sm font-semibold text-fg-muted">{m.account_section_play()}</span>
-              }
-            >
-              <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>
-            </MenuSection>
-          )}
-          <MenuSection
-            header={
-              <>
-                <span className="block font-semibold">{userName}</span>
-                {g.me?.coachedGames.enabled && (
-                  <span className="block text-sm text-fg-muted">
-                    {m.account_allowance({
-                      remaining: g.me.coachedGames.remaining,
-                      limit: g.me.coachedGames.limit,
-                    })}
-                  </span>
-                )}
-              </>
-            }
-          >
-            <MenuItem href={hrefOf({ page: "games" })}>{m.account_games()}</MenuItem>
-            <MenuItem href={hrefOf({ page: "progress" })}>{m.account_progress()}</MenuItem>
-            <MenuItem href={hrefOf({ page: "licences" })}>{m.footer_licences()}</MenuItem>
-            {/* A full load of the app's home: nothing of this account's state stays behind. */}
-            <MenuItem
-              onAction={() => void authClient.signOut().then(() => window.location.assign(hrefOf(PLAY)))}
-            >
-              {m.account_sign_out()}
-            </MenuItem>
-          </MenuSection>
-        </Menu>
-      </MenuTrigger>
+      <AccountMenu userName={userName} me={g.me} />
     </>
   );
 
