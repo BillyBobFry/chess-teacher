@@ -142,4 +142,68 @@ describe("analyseGame", () => {
     const s = await analyseGame({ startFen: start, moves: ["d2d3"], userColour: "w" }, engines(blunder()));
     expect(s.lessons).toMatchObject([{ ply: 6, userMove: "d2d3", bestMove: "h5f7", kind: "missed_chance" }]);
   });
+
+  it("closes a missed chance the opponent's last move took away", async () => {
+    // White misses the mate with 4. d3, and the game stops after Black's reply, which the
+    // analyst sees leaving White no mate.
+    const start = at(SCHOLARS.slice(0, 6));
+    const s = await analyseGame(
+      { startFen: start, moves: ["d2d3", "a7a6"], userColour: "w" },
+      engines(blunder()),
+    );
+    expect(s.lessons).toMatchObject([
+      {
+        ply: 6,
+        kind: "missed_chance",
+        status: "triggered",
+        resolvedPly: 8,
+        trigger: { kind: "chance_gone" },
+      },
+    ]);
+  });
+
+  it("analyses at the depth the caller asks for", async () => {
+    const depths: number[] = [];
+    const e = engines(blunder());
+    const analyse = e.analyst.analyse;
+    e.analyst = {
+      ...e.analyst,
+      analyse: (fen, opts) => {
+        depths.push(opts.depth);
+        return analyse(fen, opts);
+      },
+    };
+    await analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, e, {
+      analysisDepth: 22,
+    });
+    // The diagnosis keeps its own depths (DIAGNOSE_CONFIG); the turn's analysis is the caller's.
+    expect(depths).toContain(22);
+  });
+
+  it("refuses a start position that isn't one, as it refuses an illegal move", async () => {
+    await expect(
+      analyseGame({ startFen: "not a fen", moves: ["e2e4"], userColour: "w" }, engines()),
+    ).rejects.toThrow(/^Illegal startFen: not a fen$/);
+  });
+
+  // A known limitation (ADR 0003): a replay keeps the live game's one lesson at a time, so a
+  // lesson still waiting when another is revealed ends as one the player got away with, even
+  // though the real opponent punishes it later. Unpacing replays should change this test.
+  it("expires a waiting lesson once another is revealed, even if the opponent punishes it later", async () => {
+    // 3... Nf6?? allows mate; White plays 4. d3 instead. 4... Bb4+?? is chased by 5. c3,
+    // which reveals that lesson; 5... Ba5 6. Qxf7# then plays the mate the first one awaited.
+    const moves = [...SCHOLARS.slice(0, 6), "d2d3", "f8b4", "c2c3", "b4a5", "h5f7"];
+    const s = await scholars(
+      moves,
+      engines({
+        ...blunder(),
+        [at(moves.slice(0, 7))]: [{ move: "g7g6", score: -30, pv: ["g7g6"] }],
+        [at(moves.slice(0, 8))]: [{ move: "c2c3", score: 350, pv: ["c2c3", "b4a5", "b2b4"] }],
+      }),
+    );
+    expect(s.lessons).toMatchObject([
+      { ply: 5, status: "expired", resolvedPly: 9, trigger: null },
+      { ply: 7, status: "triggered", resolvedPly: 9, trigger: { kind: "piece_chased" } },
+    ]);
+  });
 });
