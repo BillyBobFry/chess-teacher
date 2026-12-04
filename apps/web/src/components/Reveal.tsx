@@ -3,6 +3,8 @@ import {
   CONSEQUENCE,
   Game,
   lessonMove,
+  missesMate,
+  missesMaterial,
   playedLine,
   plyOf,
   recentUserMoves,
@@ -55,11 +57,8 @@ export function Reveal({
   const locale = getLocale();
   const ago = userMovesAgo(state, lesson);
   const move = moveText(lessonMove(lesson), locale);
-  const missedMaterial =
-    lesson.source === "features"
-      ? lesson.feature === "material"
-      : lesson.source === "diagnosis" && lesson.mistake === "misses_material";
-  const missedMate = lesson.source === "diagnosis" && lesson.mistake === "misses_mate";
+  const missedMaterial = missesMaterial(lesson);
+  const missedMate = missesMate(lesson);
   // A rule's lesson opens with what it teaches: for a habit (castle early) the reply shows
   // nothing in particular.
   const headline =

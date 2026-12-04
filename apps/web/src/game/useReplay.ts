@@ -1,8 +1,9 @@
 import {
+  lessonIndex,
   lessonsOnLine,
   levelledMoves,
   lineOf,
-  plyOf,
+  whereLinesPart,
   type Lesson,
   type SessionState,
 } from "@chess-teacher/core";
@@ -44,7 +45,7 @@ export interface Replay {
 function viewOf(state: SessionState, lesson: Lesson) {
   // A lesson recorded on a line the save no longer has sits on the game's own line.
   const line = state.branches.some((b) => b.id === lesson.line) ? lesson.line : state.line;
-  return { line, step: lesson.ply - plyOf(state.startFen), stepped: false };
+  return { line, step: lessonIndex(state, lesson), stepped: false };
 }
 
 /**
@@ -61,10 +62,10 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
 
   const shown = useMemo(() => lineOf(state, view.line), [state, view.line]);
   const moves = useMemo(() => lineMoves(state.startFen, shown.moves), [state.startFen, shown]);
-  const lessons = useMemo(() => {
-    const start = plyOf(state.startFen);
-    return lessonsOnLine(state, view.line).map((lesson) => ({ lesson, at: lesson.ply - start }));
-  }, [state, view.line]);
+  const lessons = useMemo(
+    () => lessonsOnLine(state, view.line).map((lesson) => ({ lesson, at: lessonIndex(state, lesson) })),
+    [state, view.line],
+  );
   const levelled = useMemo(() => levelledMoves(state, view.line), [state, view.line]);
 
   const go = useCallback(
@@ -87,10 +88,8 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
 
   const backToGame = useCallback(() => {
     setView((v) => {
-      const own = lineOf(state, v.line).moves;
-      let shared = 0;
-      while (shared < own.length && own[shared] === state.moves[shared]) shared++;
-      return { line: state.line, step: Math.min(v.step, shared), stepped: false };
+      const parts = whereLinesPart(lineOf(state, v.line).moves, state.moves);
+      return { line: state.line, step: Math.min(v.step, parts), stepped: false };
     });
   }, [state]);
 

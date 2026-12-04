@@ -221,6 +221,17 @@ export const lessonGap = (l: Lesson): number => l.bestScore - l.userScore;
  * `min_drop` against it.
  */
 export const showsBetterLine = (l: Lesson): boolean => l.source !== "rule" || l.engine === "required";
+/**
+ * Whether the lesson is about material the player missed: a diagnosis of `misses_material`.
+ * A feature lesson (saved games only) names material whether it was missed or lost, so every
+ * feature lesson on material counts.
+ */
+export const missesMaterial = (l: Lesson): boolean =>
+  l.source === "features"
+    ? l.feature === "material"
+    : l.source === "diagnosis" && l.mistake === "misses_material";
+/** Whether the lesson is about a forced checkmate the player missed: a diagnosis of `misses_mate`. */
+export const missesMate = (l: Lesson): boolean => l.source === "diagnosis" && l.mistake === "misses_mate";
 export const lessonMoveNumber = (l: Lesson): number => fullmoveOf(l.fenBefore);
 export const lessonUserSan = (l: Lesson): string => sanOf(l.fenBefore, l.userMove);
 export const lessonBestSan = (l: Lesson): string => sanOf(l.fenBefore, l.bestMove);

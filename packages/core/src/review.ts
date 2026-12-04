@@ -22,11 +22,16 @@ export interface ReviewLine {
 
 export type ReviewItem = { kind: "lesson"; lesson: Lesson } | { kind: "line"; line: ReviewLine };
 
-const commonPrefix = (a: string[], b: string[]): number => {
+/** Where two lines of moves part: the index of the first move they differ on, or where the shorter ends. */
+export const whereLinesPart = (a: readonly string[], b: readonly string[]): number => {
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
   return i;
 };
+
+/** A lesson's index in its line's moves: the moves before its mistake, from the start position. */
+export const lessonIndex = (s: Pick<SessionState, "startFen">, lesson: Pick<Lesson, "ply">): number =>
+  lesson.ply - plyOf(s.startFen);
 
 /** Lessons the player can review: all but those whose moves were undone before they counted. */
 export const reviewLessons = <L extends { status: LessonStatus }>(s: { lessons: L[] }): L[] =>
@@ -44,13 +49,13 @@ export function reviewTree(s: SessionState): ReviewLine {
     let best: { id: number; from: number } | null = null;
     for (const other of lines) {
       if (other.id <= b.id) continue;
-      const from = commonPrefix(b.moves, other.moves);
+      const from = whereLinesPart(b.moves, other.moves);
       if (!best || from > best.from || (from === best.from && other.id > best.id)) {
         best = { id: other.id, from };
       }
     }
     // Only a malformed save has no later line: hang it off the game's line, so nothing is lost.
-    parent.set(b.id, best ?? { id: s.line, from: commonPrefix(b.moves, s.moves) });
+    parent.set(b.id, best ?? { id: s.line, from: whereLinesPart(b.moves, s.moves) });
   }
 
   const nodes = new Map<number, ReviewLine>();
@@ -129,7 +134,7 @@ export function lessonsOnLine(s: SessionState, line: number): Lesson[] {
     .filter((l) => {
       const at = l.ply - start;
       const own = lines.get(l.line) ?? s.moves;
-      return at < moves.length && commonPrefix(own, moves) > at;
+      return at < moves.length && whereLinesPart(own, moves) > at;
     })
     .sort((a, b) => a.ply - b.ply || a.id - b.id);
 }
@@ -155,7 +160,7 @@ export function levelledMoves(s: SessionState, line: number): Map<number, Lesson
   if (!own) return levelled;
   const start = plyOf(s.startFen);
   // A lesson recorded on a line the save no longer has sits on the game's own line.
-  const shared = (l: Lesson) => commonPrefix((lines.get(l.line) ?? s).moves, own.moves);
+  const shared = (l: Lesson) => whereLinesPart((lines.get(l.line) ?? s).moves, own.moves);
   own.modes.forEach((mode, at) => {
     if (mode !== "levelled" || at >= own.moves.length) return;
     // Every consequence whose mistake came before this move on this line, unless the moves its
