@@ -1393,3 +1393,46 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
   for an unchanged move. No test drives `LessonFeedback`: the web tests have no DOM, and the
   smoke test does not send feedback (the item's **Needs** said it did).
 - **Bugs seen:** none
+
+## 2026-12-04: tend ARCH-023 (part: `Shell` and the account menu)
+
+- **Base:** origin/main 136f054; branch `claude/gardener-arch-023-shell`; PR not opened (no push
+  from the agent)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: every entry point, private helper, constant and rule-lesson
+  symbol the list names is still declared in `packages/core/src`, `packages/board/src` and
+  `packages/pack/src`. `git log 8a29877..origin/main` over the rule-lesson paths is empty;
+  `git log 6d22bfa..origin/main` over the frozen files shows five commits: the game import work
+  (`9715966`, `9744c3e`, `8e07db8`, `2e57611`) and ARCH-021 (`8ba89f0`), as earlier entries
+  record. `analyseGame` (`packages/core/src/session.ts:593`, added by the import work) is not on
+  the frozen list, and this change does not touch it. No frozen file is touched: the branch
+  changes only `apps/web/src/App.tsx`, `components/Shell.tsx`, `components/AccountMenu.tsx` and
+  `apps/web/scripts/smoke.ts`, and a `git grep` of those files for the frozen names finds only
+  `App.tsx`'s and `smoke.ts`'s existing imports from `@chess-teacher/core`.
+- **Skipped (open PRs):** not listed; other runs in parallel move other concepts out of
+  `App.tsx`, so this one only deletes the two blocks and adds their imports and one call
+- **Did:** commit 1 (tests): the smoke test now asserts that a page (progress) has the app's
+  name as a header link and Licences as a footer link, and that a game screen has no footer.
+  The account menu was already driven by the smoke test (allowance, Practice under Play, your
+  progress, your games, Licences, sign out). No plain-TS test: neither block holds logic that
+  could be lifted out without changing it. Commit 2 (move): `Shell` moves unchanged to
+  `apps/web/src/components/Shell.tsx` (now exported); the account menu moves to
+  `components/AccountMenu.tsx` as `AccountMenu({ userName, me })`, with `g.me` read as `me`
+  and `hrefOf(PLAY)` spelled `hrefOf({ page: "play" })`, because `PLAY` stays in `App.tsx`.
+  `App.tsx` loses the unused `ReactNode`, `Link`, `Menu` and `hrefOf` imports. 185 lines in
+  `--numstat` (`App.tsx` +5 -83, `Shell.tsx` +41, `AccountMenu.tsx` +56), of which 36 lines of
+  `Shell` moved unchanged and 42 of the menu moved with four lines edited (`me`) and one
+  re-wrapped by Prettier: about 40 lines changed. `App.tsx` is 509 lines.
+- **Proven:** i18n generated (web and lesson-text). Commit 1: `npx tsc --noEmit` in `apps/web`,
+  `npx eslint .` and `npx prettier --check .` pass; `smoke.ts` (outside the web tsconfig) type
+  checks on its own (`tsc --ignoreConfig --strict --allowImportingTsExtensions --module nodenext`);
+  `apps/web` Vitest 158 of 158. Commit 2: the same three pass, Vitest 158 of 158; `Shell`'s
+  text is identical to `origin/main` `App.tsx:66` to `:101` apart from `export`, and the menu
+  identical apart from the edits above. `git diff --name-only` over the fixtures, recordings,
+  golden files, vectors and packs prints nothing. Not run (pnpm 10 not installable here):
+  `pnpm check`, `pnpm smoke` (so the new smoke assertions have not run yet), a look in light
+  and dark, and CI. William runs the smoke on the final tree.
+- **Left deliberately:** the rest of ARCH-023 (page titles and focus into `lib/router.ts`, the
+  undo shortcuts into a hook, `useGame.ts`), each its own run; the reveal's rules (ARCH-019).
+  The header's home link keeps its literal `href="/app/"`, as the move is unchanged.
+- **Bugs seen:** none
