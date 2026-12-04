@@ -1,7 +1,7 @@
 /** What the server makes of its environment variables, from fake environments only. */
 
 import { describe, expect, it } from "vitest";
-import { readEnv } from "../src/env.ts";
+import { readEnv, validateEnv } from "../src/env.ts";
 
 const SECRET = "a-long-production-secret-for-tests-0123456789";
 
@@ -85,5 +85,37 @@ describe("readEnv", () => {
       clientId: "id",
       clientSecret: "secret",
     });
+  });
+
+  it("reads the coached-games allowance as a whole number, 30 when unset or empty", () => {
+    const allowance = (value: string | undefined) =>
+      readEnv({ FREE_COACHED_GAMES_PER_MONTH: value }).coachedGamesPerMonth;
+    expect(allowance(undefined)).toBe(30);
+    expect(allowance("")).toBe(30);
+    expect(allowance("12")).toBe(12);
+    expect(allowance("0")).toBe(0);
+  });
+
+  it("still starts with a bad allowance, on the default of 30 (the build rejects it)", () => {
+    for (const value of ["abc", "-1", "1.5", "1e2", " "]) {
+      expect(readEnv({ FREE_COACHED_GAMES_PER_MONTH: value }).coachedGamesPerMonth).toBe(30);
+    }
+  });
+});
+
+describe("validateEnv", () => {
+  it("finds nothing wrong with an unset, empty or whole-number allowance", () => {
+    expect(validateEnv({})).toEqual([]);
+    for (const value of ["", "0", "12"]) {
+      expect(validateEnv({ FREE_COACHED_GAMES_PER_MONTH: value })).toEqual([]);
+    }
+  });
+
+  it("reports an allowance that is not a whole number of 0 or more, naming the variable", () => {
+    for (const value of ["abc", "-1", "1.5", "1e2", " ", " 7 ", "0x10", "Infinity", "9".repeat(400)]) {
+      expect(validateEnv({ FREE_COACHED_GAMES_PER_MONTH: value })).toEqual([
+        expect.stringContaining("FREE_COACHED_GAMES_PER_MONTH"),
+      ]);
+    }
   });
 });
