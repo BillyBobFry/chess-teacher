@@ -520,6 +520,14 @@ describe("imported games", () => {
     expect(await res.json()).toEqual({ error: "illegal_move" });
   });
 
+  it("keeps an imported game finished with no reveal, whatever the request says", async () => {
+    const { call, cookie, post } = await importing("fin@example.com");
+    const reveal = { lessonId: 0, step: "find", attempts: 0, wrong: [] };
+    const game = await (await post(cookie, { ...importBody(), finished: false, reveal })).json();
+    const stored = await (await call(`/api/games/${game.id}`, { cookie })).json();
+    expect(stored).toMatchObject({ finished: true, reveal: null });
+  });
+
   it("refuses the same game twice, saying which game it already is", async () => {
     const { call, cookie, post, signUp } = await importing("dup@example.com");
     const first = await (await post(cookie, importBody())).json();
