@@ -101,30 +101,67 @@ export const RevealSchema = z.object({
 export type RevealState = z.infer<typeof RevealSchema>;
 
 /**
- * The opponent's strength: the rating (as on Lichess, whose games Maia learned from) it plays
- * its normal moves at. The range the new-game slider offers, and all the server accepts.
+ * The strengths the new-game slider offers the app's opponent: the ratings (as on Lichess, whose
+ * games Maia learned from) it plays its normal moves at.
  */
 export const OPPONENT_RATING = { min: 600, max: 1800, step: 100, default: 1000 } as const;
 
+/**
+ * The opponent ratings the server accepts: wide enough for any player's rating on a site a
+ * game is imported from, as well as the app's opponent's.
+ */
+export const RATING = { min: 0, max: 4000 } as const;
+const rating = z.number().int().min(RATING.min).max(RATING.max);
+
+/**
+ * Where a game came from: played here against the app's opponent, or imported from a pasted
+ * PGN. A site's games (Lichess, Chess.com) join this list when importing them does.
+ */
+export const GAME_SOURCES = ["played", "pgn"] as const;
+export type GameSource = (typeof GAME_SOURCES)[number];
+
 const gameFields = {
   state: SessionStateSchema,
-  opponentRating: z.number().int().min(OPPONENT_RATING.min).max(OPPONENT_RATING.max),
+  opponentRating: rating,
   reveal: RevealSchema.nullable(),
   finished: z.boolean(),
 };
 
-export const CreateGameBody = z.object(gameFields);
+/**
+ * An imported game is the core's `analyseGame` of it, finished: the server keeps it so, with no
+ * reveal open. Its opponent's rating is the one its source gives (a PGN's Elo), null when it
+ * gives none. `externalId` is how its source knows the game, so importing it again is refused;
+ * null when nothing does.
+ */
+const ImportedGameBody = z.object({
+  source: z.enum(GAME_SOURCES).exclude(["played"]),
+  state: SessionStateSchema,
+  opponentRating: rating.nullable(),
+  externalId: z.string().min(1).max(200).nullable(),
+});
+
+export const CreateGameBody = z.discriminatedUnion("source", [
+  z.object({ source: z.literal("played"), ...gameFields }),
+  ImportedGameBody,
+]);
 export type CreateGameBody = z.infer<typeof CreateGameBody>;
 
-/** Saving requires the version you loaded, so two devices can't overwrite each other. */
+/**
+ * Saving requires the version you loaded, so two devices can't overwrite each other. Only a
+ * played game is saved: an imported one stays as it was played.
+ */
 export const SaveGameBody = z.object({ ...gameFields, expectedVersion: z.number().int().min(0) });
 export type SaveGameBody = z.infer<typeof SaveGameBody>;
 
 export interface GameRecord {
   id: string;
+  source: GameSource;
+  /** How an imported game's source knows it; null for a played game, or one nothing knows. */
+  externalId: string | null;
   state: z.infer<typeof SessionStateSchema>;
   stateVersion: number;
-  opponentRating: number;
+  /** The app's opponent's rating for a played game, which always has one; the source's for an imported game, or null. */
+  opponentRating: number | null;
   reveal: RevealState | null;
   finished: boolean;
   createdAt: string;
@@ -136,13 +173,14 @@ export type GameOutcome = "won" | "drawn" | "lost" | "ended";
 
 export interface GameSummary {
   id: string;
+  source: GameSource;
   userColour: "w" | "b";
   moves: number;
   finished: boolean;
   /** For a finished game; null while it's being played. */
   outcome: GameOutcome | null;
-  /** The opponent rating chosen for the game. */
-  opponentRating: number;
+  /** As the game's record has it: null for an imported game whose source gave none. */
+  opponentRating: number | null;
   /** Lessons the review shows. */
   lessons: number;
   /** Times the player rewound to before a lesson's mistake (core's `rewindsOf`). */
@@ -229,14 +267,17 @@ export const API_ERROR_CODES = [
   "illegal_move",
   "not_found",
   "conflict",
+  "already_imported",
   "malformed_lesson",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
 export interface ApiError {
   error: ApiErrorCode;
-  /** For 409s: the version currently on the server. */
+  /** For "conflict": the version currently on the server. */
   stateVersion?: number;
+  /** For "already_imported": the game it was imported as. */
+  gameId?: string;
 }
 
 /** Asking for an AI explanation: the player's locale, which it's written in (BCP 47, e.g. en-GB). */

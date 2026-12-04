@@ -162,6 +162,8 @@ export function createApp(deps: AppDeps) {
 
   const toRecord = (row: typeof games.$inferSelect): GameRecord => ({
     id: row.id,
+    source: row.source,
+    externalId: row.externalId,
     state: row.state as GameRecord["state"],
     stateVersion: row.stateVersion,
     opponentRating: row.opponentRating,
@@ -305,19 +307,33 @@ export function createApp(deps: AppDeps) {
 
   app.post("/games", limit, zValidator("json", CreateGameBody), async (c) => {
     const body = c.req.valid("json");
+    const userId = c.get("userId");
     const problem = checkGame(body.state);
     if (problem) return c.json(failure(problem), 400);
     const [row] = await db
       .insert(games)
       .values({
-        userId: c.get("userId"),
+        userId,
         state: body.state,
         opponentRating: body.opponentRating,
-        reveal: body.reveal,
-        finished: body.finished,
+        ...(body.source === "played"
+          ? { source: body.source, reveal: body.reveal, finished: body.finished }
+          : // An imported game was played to its end elsewhere, and analysed whole.
+            { source: body.source, externalId: body.externalId, reveal: null, finished: true }),
       })
+      // The one conflict a new game can have: an import of a game this player already imported.
+      .onConflictDoNothing()
       .returning();
-    return c.json<GameRecord>(toRecord(row!), 201);
+    if (row) return c.json<GameRecord>(toRecord(row), 201);
+    if (body.source === "played" || body.externalId === null) throw new Error("a new game conflicted");
+    const [first] = await db
+      .select({ id: games.id })
+      .from(games)
+      .where(
+        and(eq(games.userId, userId), eq(games.source, body.source), eq(games.externalId, body.externalId)),
+      );
+    if (!first) throw new Error("an import conflicted with no game");
+    return c.json(failure("already_imported", { gameId: first.id }), 409);
   });
 
   app.get("/games/:id", async (c) => {
@@ -343,11 +359,20 @@ export function createApp(deps: AppDeps) {
         stateVersion: sql`${games.stateVersion} + 1`,
         updatedAt: now(),
       })
-      .where(and(eq(games.id, id), eq(games.userId, userId), eq(games.stateVersion, body.expectedVersion)))
+      .where(
+        and(
+          eq(games.id, id),
+          eq(games.userId, userId),
+          // An imported game stays as it was played: there is nothing to play on in it.
+          eq(games.source, "played"),
+          eq(games.stateVersion, body.expectedVersion),
+        ),
+      )
       .returning({ stateVersion: games.stateVersion });
     if (row) return c.json({ stateVersion: row.stateVersion });
     const existing = await ownGame(userId, id);
     if (!existing) return c.json(failure("not_found"), 404);
+    if (existing.source !== "played") return c.json(failure("invalid_request"), 400);
     return c.json(failure("conflict", { stateVersion: existing.stateVersion }), 409);
   });
 

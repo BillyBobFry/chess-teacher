@@ -70,6 +70,7 @@ export function summaryOf(row: GameRow): GameSummary {
   const s = row.state as SavedSessionState;
   return {
     id: row.id,
+    source: row.source,
     userColour: s.userColour,
     moves: s.moves.length,
     finished: row.finished,

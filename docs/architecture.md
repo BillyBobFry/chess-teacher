@@ -190,16 +190,26 @@ GET  /api/me/practice/next                        a practice session: due positi
                                                   across principles (lesson-core-design §4.6)
 POST /api/me/practice/:id/result                  how one went; says when it comes back
 GET  /api/games?status=active                     recent unfinished games
-GET  /api/games?status=finished                   recent finished games, with outcome, opponent rating, lesson count and rewind count
-POST /api/games                                   create a game (session state)
+GET  /api/games?status=finished                   recent finished games, with source, outcome, opponent rating, lesson count and rewind count
+POST /api/games                                   create a game (session state): played here, or
+                                                  imported (`source`, finished, analysed whole by
+                                                  the core's analyseGame); 409 already_imported
+                                                  for a game the player imported before
 GET  /api/games/:id                               load a game (resume on any device)
 PUT  /api/games/:id                               save { state, reveal, finished, expectedVersion };
-                                                  409 if another device saved first
+                                                  409 if another device saved first. A played
+                                                  game only: an imported one stays as played
 GET  /api/games/:id/lessons/:lessonId/explanation the stored AI explanation, if any
 POST /api/games/:id/lessons/:lessonId/explanation generate it (from the *saved* lesson), or
                                                   return the stored one; the game's first this month
                                                   counts against the allowance
 ```
+
+A game's `source` says where it came from: `played` here against the app's opponent, or
+`pgn`, imported from a pasted PGN (ADR 0003); a site's games join the list when importing them
+does. An imported game keeps the rating its source gives the opponent (0 to 4000), or none,
+and how the source knows it (`externalId`, unique per player and source), so it is imported
+once. Imported games count in progress and practice as played ones do.
 
 The client saves the whole session state after every step (one queued, coalesced save at
 a time) rather than posting individual moves: simpler, and the state is small.
@@ -212,14 +222,14 @@ the cost of anyone faking them.
 
 **Data model (first cut):**
 
-| Table            | Key columns                                                                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`          | id, email, plan, created_at                                                                                                                                           |
-| `games`          | id, user_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at |
-| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                    |
-| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                           |
-| `coached_games`  | user_id, period, game_id                                                                                                                                              |
-| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                  |
+| Table            | Key columns                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`          | id, email, plan, created_at                                                                                                                                                                |
+| `games`          | id, user_id, source, external_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at |
+| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                                         |
+| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                                                |
+| `coached_games`  | user_id, period, game_id                                                                                                                                                                   |
+| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                       |
 
 Practice items hold only scheduling: the position and its answer stay in the lesson, in its
 game's state, so an item exists only while its game does (deleting the game deletes it). An

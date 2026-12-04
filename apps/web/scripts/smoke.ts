@@ -92,6 +92,7 @@ const postGame = (page: Page, body: object) =>
   }, body);
 
 const gameBody = (state: SessionState, reveal: object | null = null) => ({
+  source: "played",
   state,
   opponentRating: 1100,
   reveal,
