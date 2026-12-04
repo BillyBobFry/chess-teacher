@@ -36,7 +36,7 @@ the measurements behind several decisions are in [`benchmarks.md`](benchmarks.md
 | D11 | **AGPL-3.0, with a CLA**                                                                   | Free to use and self-host; anyone running a modified version as a service must publish it, so a competitor can't run a closed fork. Compatible with Stockfish's GPL, which also settles shipping Stockfish to browsers and app stores (Lichess's GPL app is on both stores). The CLA keeps other licensing options open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | D12 | **One codebase, two modes: hosted and self-hosted**                                        | A setting, not a fork. Self-hosted: no billing, the operator's own API key, coached games unlimited or limited by config. Hosted: monthly free coached games and paid bundles. Self-hosting ships as a Docker image (one Node process serving the static app and the API) with Postgres or the embedded database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | D13 | **Coached games as the unit, with a server-side ledger**                                   | A user-facing unit that's easy to understand. A game becomes "coached" when its first AI explanation is generated, and that's when one is consumed (free monthly allowance first, then purchased). AI explanations per game are capped. Balances live in one ledger on the server so Stripe purchases (web) and in-app purchases (mobile) share it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| D14 | **Strategic lessons need a second opinion**                                                | Our features say _what_ differs between the two lines; Stockfish 11's classical evaluation says which of its terms account for the difference. A strategic lesson is only taught when its feature's term is a main reason. Stockfish 11 runs as a third, lazily loaded worker (3.7 MB, ~175 ms to start); when absent, lessons aren't checked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| D14 | **Strategic lessons need a second opinion** (superseded by diagnosis, Dec 2026)            | **Superseded.** Lessons in play come from diagnosis (`diagnose`, concept §5.1): a deeper search confirms each mistake, and the lesson says only what the engine and code verified. Play neither runs nor ships Stockfish 11. The check (`verifyLesson`, `classicalVerdict`) survives only in `tools/sim`, for feature lessons. It was: our features say _what_ differs between the two lines; Stockfish 11's classical evaluation says which of its terms account for the difference, and a strategic lesson was only taught when its feature's term was a main reason (§14).                                                                                                                                                                                                                                              |
 | D15 | **Web controls come from React Aria Components, styled with Tailwind and semantic tokens** | Keyboard, focus, screen-reader, touch and right-to-left behaviour come from a maintained library instead of being rebuilt for each control, and its built-in strings are already translated. Each control is wrapped once in `apps/web/src/ui/` and used from there, so a control looks and behaves the same everywhere. Tailwind's theme holds only semantic tokens (`primary`, `critical`, `warning`...), so there is no raw colour to reach for and dark mode is a change of token values. Consistency matters more than using native elements: where React Aria renders its own dialog or popover, we use it. Covers the web app only; the native app's UI toolkit is open (§15).                                                                                                                                      |
 | D16 | **Maia-3 plays the opponent's normal moves, in the browser**                               | It plays the move a person of the chosen rating would play, mistakes included, where weakened Stockfish plays near-perfect moves broken by random blunders. The 5M model, with 8-bit weights, is 6.8 MB and takes about 15 ms a move with ONNX Runtime's WebAssembly build in a Web Worker, so it stays on the device (D2). It isn't in git: it's published as a GitHub release, and the build downloads it and checks its SHA-256 (`apps/web/scripts/fetch-maia.mjs`), so changing or growing the model is a new release, not a change to the history. Stockfish still analyses every move, and plays the opponent's moves while it punishes a mistake.                                                                                                                                                                   |
 | D17 | **The web app makes every API request through TanStack Query**                             | One cache, retry policy and loading state for every request, instead of hand-written effects that each handle them differently (or not at all). Queries and mutations are defined once in `apps/web/src/api/queries.ts`; components read them with `useQuery` and `useMutation`, the game loop through the same `queryClient`. A failed request is retried twice with exponential backoff, except a 4xx, which would fail the same way. Better Auth's client keeps its own session store.                                                                                                                                                                                                                                                                                                                                  |
@@ -168,10 +168,10 @@ Porting notes from the Python prototype:
   benchmarks. Revisit if phones prove too slow.
 - **Where it runs:** a Web Worker, so analysis never blocks the UI.
 - **Engines:** Stockfish at full strength for analysis, and for the opponent's moves while it
-  punishes a mistake; Maia-3 (D16) for the opponent's normal moves, at the game's rating;
-  Stockfish 11 for its classical evaluation (D14), loaded on first use.
+  punishes a mistake; Maia-3 (D16) for the opponent's normal moves, at the game's rating.
 - **Depth:** 12 by default; drop to 10 on slow devices (measured at start-up with a short
-  benchmark). To be validated on real phones in MS2.
+  benchmark). To be validated on real phones in MS2. Diagnosis searches a suspected mistake
+  again at depth 16 (`DIAGNOSE_CONFIG.confirmDepth`, concept §5.1), on every device.
 - **Maia:** ONNX Runtime Web (WebAssembly, single-threaded) in its own Web Worker, behind the
   same `Engine` interface. The model and the runtime are hashed assets, cached for good: about
   9 MB to download the first time (5.3 MB model and 3.9 MB runtime, compressed), started as
@@ -260,8 +260,10 @@ Vercel rewrites, or move the app to `app.example.com`; neither changes the app o
 - Generated server-side only; the API key never reaches a client.
 - Triggered when a lesson is recorded, run in the background (Vercel `waitUntil`), stored
   in `explanations`, and cached by a hash of the facts plus prompt version.
-- Only the structured facts are sent. The guardrail rejects any output that mentions a
-  square not in the facts; it is written again, up to a limit (D5).
+- Only the structured facts are sent, and for a diagnosed lesson the position before the
+  move (concept §5.5). The guardrail rejects any output that mentions a square not in the
+  facts (for a diagnosed lesson, or one with a piece on it in that position); it is written
+  again, up to a limit (D5). A pack rule's lesson is never sent.
 - Model choice and pricing come from an LLM benchmark, which still needs writing against
   `apps/api/src/explain.ts` and running with an API key (see `benchmarks.md`).
 
@@ -360,7 +362,9 @@ Deferred: per-principle progress page, password reset (needs an email service), 
 
 ## 14. Milestone 4 (done): lesson quality
 
-**The classical-evaluation check (D14).** For each strategic lesson, Stockfish 11's `eval`
+**The classical-evaluation check (D14, since superseded by diagnosis).** Play no longer runs
+it: lessons come from diagnosis (concept §5.1), and the check survives only in `tools/sim`,
+for feature lessons. What it did: for each strategic lesson, Stockfish 11's `eval`
 breakdown is taken at the end of both lines (stepping back past positions in check),
 blended between middlegame and endgame by material as Stockfish does, and compared term by
 term from the user's side. Features map to terms: pawn structure → Pawns, passed pawns →
@@ -389,10 +393,12 @@ gain ≥ 0.10 pawns, rank in the top two gains, and aren't dwarfed (> 3×) by an
   last 50 games, how often the user found the cause themselves, fixed a weakness in time,
   and how many of their last five games it came up in. Reachable from the account menu
   and the game review.
-- `pnpm sim -- --verify` runs simulations with the check; `tools/sim/src/validate-lessons.ts`
-  produces the kept/rejected report for grading.
+- Simulations could run with the check (`--verify`, since removed);
+  `tools/sim/src/validate-lessons.ts` produces the kept/rejected report for grading, empty on
+  games played now, which make no feature lessons.
 
-**Next for lesson quality** (data-driven, from the ratings):
+**Next for lesson quality** (data-driven, from the ratings; written for feature lessons,
+which diagnosis has replaced: see `lesson-core-design.md`):
 
 - Relabel instead of drop: many rejected lessons were really about king safety; teaching
   the dominant term's principle could turn them into correct lessons.

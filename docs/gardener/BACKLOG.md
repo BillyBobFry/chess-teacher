@@ -278,7 +278,8 @@ skill's `references/tiers.md`).
   depth 16, the drop in winning chances), mark `docs/lesson-core-design.md` steps 2 and 3 as
   built, and describe what the LLM is sent for a diagnosed lesson.
 - **Tier:** T0
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-012` (approved by William in session,
+  2026-12-03: mark D14 superseded by diagnosis, its check kept in `tools/sim` only)
 - **Needs:** ARCH-014 (what D14 becomes): shipped on `claude/gardener-arch-014` (2026-12-03).
   D14's check is kept for `tools/sim` only: live play neither runs nor ships it. Also stale
   since: `docs/architecture.md` §14 (line 392, `pnpm sim -- --verify`, which no longer exists),
@@ -289,7 +290,12 @@ skill's `references/tiers.md`).
   2026-11-27; drift check 14. New on 4419a85, 2026-11-29: diagnosis now teaches a forced mate let
   go however decided the game already is (`packages/core/src/diagnose.ts:123` to `:129`, the
   `missedMate` exception to `decidedBelow`, `decidedAbove` and `minDrop`). No doc says how
-  diagnosis decides, so the rewrite should name this exception with the cutoffs.
+  diagnosis decides, so the rewrite should name this exception with the cutoffs. Re-read on
+  origin/main 6d22bfa, 2026-12-04: still true, and ARCH-014 had shipped (play never calls
+  `verifyLesson` or `classicalVerdict`; `userMove` calls `diagnose` with `DIAGNOSE_CONFIG`,
+  passing the game's own analysis as the scan). Also stale, beyond the Needs:
+  `docs/architecture.md` §8 ("Only the structured facts are sent") and `README.md`'s recorded
+  games, which no longer test the classical check.
 
 ## ARCH-013: The frozen list misses `balanceOf`, which diagnosis now calls
 
