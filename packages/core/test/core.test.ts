@@ -554,6 +554,17 @@ describe("reviewTree", () => {
     const state = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"], lessons: [lesson(2, 0, 0)] };
     expect(shape(reviewTree(state))).toEqual([2]);
   });
+
+  it("hangs a try that parts with the game's first move off the start", () => {
+    const state = {
+      ...newSession({ userColour: "w" }),
+      line: 1,
+      moves: ["e2e4", "e7e5"],
+      branches: [{ id: 0, moves: ["d2d4", "d7d5"], scores: [], mateLines: [], modes: [] }],
+      lessons: [lesson(1, 0, 0)],
+    };
+    expect(shape(reviewTree(state))).toEqual([{ from: 0, move: "d4", items: [1] }]);
+  });
 });
 
 describe("balanceOf", () => {
@@ -585,6 +596,16 @@ describe("lessonsOnLine", () => {
   it("finds the lessons whose mistake was played on a line, whichever line recorded them", () => {
     expect(ids(1)).toEqual([1, 3]);
     expect(ids(0)).toEqual([1, 2]);
+  });
+
+  it("counts a lesson's place in the moves from the game's start position, not the first move", () => {
+    // Set up after 1. e4: the game's moves start with Black's 1... e5, at ply 1.
+    const game = {
+      ...newSession({ userColour: "w", startFen: new Game(STANDARD_START, ["e2e4"]).fen }),
+      moves: ["e7e5", "g1f3"],
+      lessons: [lesson(1, 0, 2), lesson(2, 0, 3)], // 2. Nf3, the game's second move; one past the end
+    };
+    expect(lessonsOnLine(game, 0).map((l) => l.id)).toEqual([1]);
   });
 });
 
