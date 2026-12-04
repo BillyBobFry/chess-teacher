@@ -1327,3 +1327,68 @@ commonPrefix=whereLinesPart`): only `lessonIndex`, `missesMate` and `missesMater
   different concept (a whole game, no arrow) and stays. `LineSteps` still says "before" or
   "after" by `step === 0` and its title falls back to the first move, as before.
 - **Bugs seen:** none.
+## 2026-12-04: tend ARCH-022
+
+- **Base:** origin/main 09c5b54 (first built on ff8eb4e, then rebased past the game import work);
+  branch `claude/gardener-arch-022`; PR not opened (no `gh` here)
+- **Frozen list:** re-derived on this branch's tree (origin/main 09c5b54 plus this change) with
+  the commands in the skill's `references/frozen-code.md` ("Re-derive at the start of every
+  run"): every entry point, private helper, constant and rule-lesson symbol those `git grep`s
+  look for is still declared where the list puts it, in `packages/core/src`, `packages/board/src`
+  and `packages/pack/src`. Outside `packages` and `tools`, the frozen functions are called only
+  by `apps/web/src/lib/balance.ts` and `lib/practice.ts` (`balanceOf`) and three tests
+  (`apps/api/test/api.test.ts`, `apps/web/test/explanation-lead.test.ts`,
+  `full-strength.test.ts`: `detectMistake`), as the list says.
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty; `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  shows four commits since the list was written, all the game import work (`9715966`, `9744c3e`,
+  `8e07db8`, `2e57611`), which added `analyseGame` to `packages/core/src/session.ts`. The files
+  this change touches (`apps/web/src/api/queries.ts`, `game/storage.ts`,
+  `components/LessonFeedback.tsx`, `components/PastGame.tsx`, `apps/web/test/storage.test.ts`)
+  hold no frozen symbol: `git grep -nE 'detectMistake|diagnose|verifyLesson|classicalVerdict|consequenceLanded|awaitedHappened|balanceOf|DEFAULT_CONFIG|engines\.rules|analyseGame|@chess-teacher/core'`
+  over them finds only imports of `upgradeSession`, `gameOf`, `newSession`,
+  `SESSION_STATE_VERSION` and the `SessionState` types, none on the list.
+  `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is empty. The import
+  caller, `components/ImportGames.tsx` (it calls `analyseGame` and `storage.ts`'s `importGame`),
+  is not touched: `importGame` keeps its name and body in `storage.ts`, and only the
+  `importGameMutation` it runs moved. **Open question for William:** `analyseGame`
+  (`packages/core/src/session.ts:593`) is not on the frozen list, though it is a new path that
+  creates lessons (it replays a game through `startUserTurn` and `userMove`); the list's rule is
+  to stop and ask which parts are frozen. This change does not touch it (`packages/core` is
+  identical to origin/main), so it went ahead; whether `analyseGame` is frozen is not decided
+  here.
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-022, approved by William in session 2026-12-04. Commit 1 (tests):
+  `apps/web/test/storage.test.ts`, twelve tests through a fake `fetch`: `loadActiveGame` (none in
+  progress → null; the latest game, a version 2 save brought up to date; null when it has no
+  opponent's rating, as an imported one may not; asked afresh each time), `createGame` (the
+  request, with `source: "played"`, and the game returned; a 500 is not retried), `importGame`
+  (the request; it refreshes finished games, progress and `/me`; a refusal refreshes nothing),
+  `Saver` (only
+  the latest snapshot saved, each on the version the last returned; a finished game refreshes
+  `/me`; a 409 reports `ConflictError` and stops; a 500 is reported and not retried). Commit 2
+  (move): `savedGameQuery`, `createGameMutation`, `importGameMutation` (added by the import
+  work, so moved too) and `saveGame` move unchanged from `game/storage.ts` to `api/queries.ts`
+  (now exported; `storage.ts` exports its `NewGame` type, which `queries.ts` imports as a type
+  with `SavedGame` and `LoadedGame`, which stay in `storage.ts`); `createGame`, `importGame` and
+  `loadActiveGame` stay in `storage.ts`; `LessonFeedback`'s inline mutation becomes
+  `feedbackMutation(gameId, lessonId)` in `queries.ts`, same body; `PastGame.tsx` imports
+  `savedGameQuery` from `queries.ts`. 134 lines in `--numstat`, of which 45 lines moved
+  unchanged (90 counted on both sides): about 44 lines changed.
+- **Proven:** i18n generated (web and lesson-text). Commit 1 on unrefactored code:
+  `npx vitest run test/storage.test.ts` 12 of 12; `npx tsc --noEmit` in `apps/web`, `npx eslint .`,
+  `npx prettier --check` on the test pass; `apps/web` Vitest 148 of 148. Commit 2, tests
+  unchanged: `npx tsc --noEmit` in `apps/web` (nothing else imports it), `npx eslint .`,
+  `npx prettier --check` on the touched files pass; `apps/web` Vitest 148 of 148. Not run in the
+  agent's sandbox, where pnpm 10 could not be installed: `pnpm check`, the full
+  `pnpm exec prettier --check .`, `pnpm smoke`, a look in light and dark, and CI. The
+  per-package equivalents above were run instead. William runs the smoke on the final tree
+  before the PR.
+- **Left deliberately:** `Practice.tsx:203` defines its own mutation (practice results), added
+  since the item was written; not in the item's files, so left for the next survey. The optional
+  ESLint rule (only `api/` imports `api/client.ts`) is not added: this change does not fix every
+  importer (`App.tsx:7` and `SignIn.tsx:2` take `authClient`, `Practice.tsx:16` takes `api`,
+  `storage.ts` takes `HttpError`). `saveGame` keeps its name in `queries.ts`, as the item asked
+  for an unchanged move. No test drives `LessonFeedback`: the web tests have no DOM, and the
+  smoke test does not send feedback (the item's **Needs** said it did).
+- **Bugs seen:** none
