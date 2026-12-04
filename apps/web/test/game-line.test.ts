@@ -35,7 +35,7 @@ function pageText(element: ReactElement, load: (client: QueryClient) => void): s
 const WHEN = String.raw`\d{1,2} Nov 2026, \d{2}:\d{2}`;
 
 describe("a game's line", () => {
-  it("lists the date, then the player's colour, the result, the opponent rating when known, the lessons and the rewinds, in the games list", () => {
+  it("lists the date, then the player's colour, the result, whether it was imported, the opponent rating when known, the lessons and the rewinds, in the games list", () => {
     const text = pageText(
       createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
       (c) =>
@@ -52,7 +52,7 @@ describe("a game's line", () => {
           `${WHEN} As White · Won · Opponent rating 1400 · 2 lessons · 1 rewind`,
           `${WHEN} As Black · Drawn · Opponent rating 1000 · 1 lesson · 3 rewinds`,
           `${WHEN} As White · Opponent rating 600 · 0 lessons · 0 rewinds`,
-          `${WHEN} As White · Lost · 1 lesson · 0 rewinds`,
+          `${WHEN} As White · Lost · Imported · 1 lesson · 0 rewinds`,
         ].join(" "),
       ),
     );

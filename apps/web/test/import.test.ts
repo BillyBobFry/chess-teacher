@@ -1,0 +1,212 @@
+import type { CreateGameBody } from "@chess-teacher/contract";
+import { analyseGame, parsePgn, type PgnGame, type PgnHeaders, type SessionState } from "@chess-teacher/core";
+import { describe, expect, it } from "vitest";
+import { HttpError } from "../src/api/client.ts";
+import { errorText } from "../src/api/errors.ts";
+import {
+  importGames,
+  importIdOf,
+  opponentRatingOf,
+  suggestedSide,
+  type ImportChoice,
+  type ImportProgress,
+} from "../src/lib/import.ts";
+import { SCHOLARS, at, scholarsEngines } from "./scholars.ts";
+
+function readable(pgn: string): Extract<PgnGame, { ok: true }> {
+  const parsed = parsePgn(pgn);
+  const [game] = parsed.kind === "games" ? parsed.games : [];
+  if (!game?.ok) throw new Error("expected a game that reads");
+  return game;
+}
+
+const SCHOLARS_PGN = (headers: string) => `${headers}\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0`;
+
+describe("an imported game's id", () => {
+  it("is the same for the same moves from the same start, whatever the headers say", async () => {
+    const a = readable(SCHOLARS_PGN('[Site "https://lichess.org/abc"]\n[White "a"]'));
+    const b = readable(SCHOLARS_PGN('[Site "Chess.com"]\n[White "A"]\n[Date "2026.01.01"]'));
+    const id = await importIdOf(a);
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
+    expect(await importIdOf(b)).toBe(id);
+  });
+
+  it("differs for different moves or a different start", async () => {
+    const game = readable(SCHOLARS_PGN(""));
+    const id = await importIdOf(game);
+    expect(await importIdOf({ ...game, moves: game.moves.slice(0, -1) })).not.toBe(id);
+    expect(await importIdOf({ ...game, startFen: at(["e2e4"]) })).not.toBe(id);
+  });
+});
+
+describe("the side the player played", () => {
+  const headers: PgnHeaders = { White: "Alice", Black: "bob" };
+
+  it("is suggested when exactly one side's name is the player's, whatever its case", () => {
+    expect(suggestedSide(headers, "alice")).toBe("w");
+    expect(suggestedSide(headers, " Bob ")).toBe("b");
+  });
+
+  it("is not suggested when neither or both names match, or either is missing", () => {
+    expect(suggestedSide(headers, "Carol")).toBeNull();
+    expect(suggestedSide({ White: "Sam", Black: "sam" }, "Sam")).toBeNull();
+    expect(suggestedSide({ Black: "bob" }, "bob")).toBe("b");
+    expect(suggestedSide({}, "bob")).toBeNull();
+    expect(suggestedSide(headers, "")).toBeNull();
+  });
+});
+
+describe("the opponent's rating", () => {
+  it("is the other side's Elo, when it is a whole number from 0 to 4000", () => {
+    const headers: PgnHeaders = { WhiteElo: "1520", BlackElo: "1488" };
+    expect(opponentRatingOf(headers, "w")).toBe(1488);
+    expect(opponentRatingOf(headers, "b")).toBe(1520);
+    expect(opponentRatingOf({ WhiteElo: "0" }, "b")).toBe(0);
+    expect(opponentRatingOf({ WhiteElo: "4000" }, "b")).toBe(4000);
+  });
+
+  it("is unknown when missing or not a rating", () => {
+    for (const elo of [undefined, "?", "", "-", "4001", "1500.5", "-3", "1500 (prov)"]) {
+      expect(opponentRatingOf(elo === undefined ? {} : { BlackElo: elo }, "w")).toBeNull();
+    }
+  });
+});
+
+interface Fake {
+  bodies: CreateGameBody[];
+  log: string[];
+  progress: ImportProgress[];
+}
+
+/**
+ * Imports `choices` with `scholarsEngines`, saving to a fake server that refuses ids in
+ * `known` as already imported. `onAnalysed(n)` runs as the nth game's analysis ends.
+ */
+async function run(
+  choices: ImportChoice[],
+  {
+    known = new Map<string, string>(),
+    failSave = new Set<number>(),
+    controller = new AbortController(),
+    onAnalysed = (_n: number) => {},
+  } = {},
+) {
+  const fake: Fake = { bodies: [], log: [], progress: [] };
+  let analysed = 0;
+  const outcomes = await importGames(choices, {
+    analyse: async (played, onProgress, signal) => {
+      fake.log.push(`analyse ${analysed + 1}`);
+      const state = await analyseGame(played, scholarsEngines, undefined, { onProgress, signal });
+      analysed += 1;
+      onAnalysed(analysed);
+      return state;
+    },
+    create: (body) => {
+      fake.bodies.push(body);
+      fake.log.push(`save ${fake.bodies.length}`);
+      if (failSave.has(fake.bodies.length)) return Promise.reject(new TypeError("Failed to fetch"));
+      const id = body.source === "pgn" && body.externalId ? known.get(body.externalId) : undefined;
+      if (id) return Promise.reject(new HttpError(409, { error: "already_imported", gameId: id }));
+      return Promise.resolve({ id: `game-${fake.bodies.length}` });
+    },
+    signal: controller.signal,
+    onProgress: (p) => fake.progress.push(p),
+  });
+  return { outcomes, ...fake };
+}
+
+const choice = (headers: string, userColour: "w" | "b", moves = SCHOLARS_PGN): ImportChoice => ({
+  game: readable(moves(headers)),
+  userColour,
+});
+
+describe("importing games", () => {
+  it("saves each game as soon as it is analysed, finished, with its source's rating and id", async () => {
+    const games = [
+      choice('[WhiteElo "1500"]\n[BlackElo "1400"]', "b"),
+      choice("", "w", () => "1. d4 d5 2. c4 *"),
+    ];
+    const { outcomes, bodies, log } = await run(games);
+    expect(log).toEqual(["analyse 1", "save 1", "analyse 2", "save 2"]);
+    expect(outcomes).toEqual([
+      { kind: "imported", gameId: "game-1" },
+      { kind: "imported", gameId: "game-2" },
+    ]);
+    expect(bodies[0]).toMatchObject({
+      source: "pgn",
+      opponentRating: 1500,
+      externalId: await importIdOf(games[0]!.game),
+      state: { moves: SCHOLARS, userColour: "b", resigned: false },
+    });
+    expect(bodies[1]).toMatchObject({ opponentRating: null, state: { userColour: "w" } });
+  });
+
+  it("reports its progress by game and by move", async () => {
+    const { progress } = await run([choice("", "b"), choice("", "w", () => "1. d4 d5 *")]);
+    expect(progress.at(0)).toEqual({ game: 1, games: 2, ply: 0, plies: 7 });
+    expect(progress).toContainEqual({ game: 1, games: 2, ply: 7, plies: 7 });
+    expect(progress.at(-1)).toEqual({ game: 2, games: 2, ply: 2, plies: 2 });
+  });
+
+  it("links a game imported before to the game it was imported as", async () => {
+    const game = choice("", "b");
+    const known = new Map([[await importIdOf(game.game), "earlier"]]);
+    const { outcomes } = await run([game], { known });
+    expect(outcomes).toEqual([{ kind: "already", gameId: "earlier" }]);
+  });
+
+  it("goes on to the next game when one isn't saved, and says why", async () => {
+    const { outcomes } = await run([choice("", "b"), choice("", "w")], { failSave: new Set([1]) });
+    expect(outcomes[0]).toMatchObject({ kind: "failed" });
+    expect(outcomes[0]?.kind === "failed" && errorText(outcomes[0].error)).toBe(
+      errorText(new TypeError("Failed to fetch")),
+    );
+    expect(outcomes[1]).toEqual({ kind: "imported", gameId: "game-2" });
+  });
+
+  it("keeps the games already saved when cancelled, and analyses no more", async () => {
+    const controller = new AbortController();
+    const { outcomes, log } = await run([choice("", "b"), choice("", "w"), choice("", "b")], {
+      controller,
+      onAnalysed: (n) => {
+        if (n === 1) controller.abort();
+      },
+    });
+    // The game whose analysis had finished is still saved.
+    expect(log).toEqual(["analyse 1", "save 1"]);
+    expect(outcomes).toEqual([
+      { kind: "imported", gameId: "game-1" },
+      { kind: "cancelled" },
+      { kind: "cancelled" },
+    ]);
+  });
+
+  it("records the player resigning only when the PGN says the game was lost by resignation", async () => {
+    // The player had White and the moves stop before mate: 1. e4 e5 2. Bc4.
+    const short = () => "1. e4 e5 2. Bc4";
+    const cases: [string, boolean][] = [
+      ['[Result "0-1"]\n[Termination "Normal"]', true],
+      ['[Result "0-1"]\n[Termination "bob won by resignation"]', true],
+      ['[Result "0-1"]\n[Termination "Time forfeit"]', false],
+      ['[Result "0-1"]\n[Termination "bob won on time"]', false],
+      ['[Result "0-1"]', false],
+      ['[Result "1-0"]\n[Termination "Normal"]', false],
+      ['[Result "1/2-1/2"]\n[Termination "Normal"]', false],
+    ];
+    const { bodies } = await run(cases.map(([headers]) => choice(headers, "w", (h) => `${h}\n\n${short()}`)));
+    expect(bodies.map((b) => (b.state as SessionState).resigned)).toEqual(cases.map(([, r]) => r));
+  });
+
+  it("never records resigning in a game that ended on the board", async () => {
+    // Black was mated: the result is the board's, whatever the headers say.
+    const { bodies } = await run([choice('[Result "1-0"]\n[Termination "Normal"]', "b")]);
+    expect((bodies[0]?.state as SessionState).resigned).toBe(false);
+  });
+});
+
+describe("an import refused as already imported", () => {
+  it("says so, rather than that something went wrong", () => {
+    const text = errorText(new HttpError(409, { error: "already_imported", gameId: "g" }));
+    expect(text).toMatch(/already imported/i);
+  });
+});
