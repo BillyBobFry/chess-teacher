@@ -1,4 +1,11 @@
-import { lessonMove, reviewTree, type Lesson, type ReviewLine, type SessionState } from "@chess-teacher/core";
+import {
+  lessonMove,
+  reviewTree,
+  whereLinesPart,
+  type Lesson,
+  type ReviewLine,
+  type SessionState,
+} from "@chess-teacher/core";
 import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useEffect, useMemo, useRef } from "react";
@@ -88,11 +95,12 @@ export function ReplayBoard({
   const tree = useMemo(() => reviewTree(state), [state]);
   const earlierTry = useMemo(() => {
     if (replay.line === state.line) return null;
-    let from = findLine(tree, replay.line)?.from;
-    if (from === undefined) {
-      from = 0;
-      while (from < moves.length && moves[from]?.lan === state.moves[from]) from++;
-    }
+    const from =
+      findLine(tree, replay.line)?.from ??
+      whereLinesPart(
+        moves.map((mv) => mv.lan),
+        state.moves,
+      );
     const first = moves[from];
     return first ? moveTitle(first) : null;
   }, [tree, replay.line, state, moves]);

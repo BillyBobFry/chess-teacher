@@ -13,6 +13,9 @@ import {
   diagnosisFacts,
   judgeLine,
   lessonFromDossier,
+  lessonIndex,
+  missesMate,
+  missesMaterial,
   newSession,
   openReveal,
   opponentMove,
@@ -34,6 +37,7 @@ import {
   userMove,
   userMovesAgo,
   variationSan,
+  whereLinesPart,
   type Candidate,
   type Claim,
   type Dossier,
@@ -609,6 +613,37 @@ describe("lessonsOnLine", () => {
   });
 });
 
+describe("where lines part", () => {
+  it("is the first move two lines differ on, or where the shorter ends", () => {
+    expect(whereLinesPart(["e2e4", "e7e5", "g1f3"], ["e2e4", "e7e5", "f1c4"])).toBe(2);
+    expect(whereLinesPart(["e2e4"], ["d2d4"])).toBe(0);
+    expect(whereLinesPart(["e2e4", "e7e5"], ["e2e4", "e7e5", "g1f3"])).toBe(2);
+    expect(whereLinesPart(["e2e4", "e7e5", "g1f3"], ["e2e4"])).toBe(1);
+    expect(whereLinesPart(["e2e4", "e7e5"], ["e2e4", "e7e5"])).toBe(2);
+    expect(whereLinesPart([], ["e2e4"])).toBe(0);
+  });
+});
+
+describe("lessonIndex", () => {
+  it("is the number of moves played from the game's start position before the mistake", () => {
+    expect(lessonIndex(newSession({ userColour: "w" }), lesson(1, 0, 4))).toBe(4);
+    // Set up after 1. e4: the game's first move, Black's 1... e5, is ply 1.
+    const fen = new Game(STANDARD_START, ["e2e4"]).fen;
+    expect(lessonIndex(newSession({ userColour: "b", startFen: fen }), lesson(1, 0, 1))).toBe(0);
+    expect(lessonIndex(newSession({ userColour: "w", startFen: fen }), lesson(1, 0, 2))).toBe(1);
+  });
+});
+
+describe("missesMaterial", () => {
+  it("counts a feature lesson on material whether it was missed or lost, and no other feature", () => {
+    const base = lesson(1, 0, 0);
+    if (base.source !== "features") throw new Error("expected a feature lesson");
+    expect(missesMaterial({ ...base, feature: "material" })).toBe(true);
+    expect(missesMaterial({ ...base, feature: "king_safety" })).toBe(false);
+    expect(missesMate({ ...base, feature: "material" })).toBe(false);
+  });
+});
+
 describe("levelledMoves and levelledStretch", () => {
   /** A lesson that ended at `resolvedPly`, costing `gap` centipawns. */
   const ended = (id: number, line: number, ply: number, resolvedPly: number, gap = 300): Lesson => ({
@@ -847,6 +882,24 @@ describe("diagnosed lessons", () => {
   });
   const after = (moves: string[]) => new Game(fenBefore, moves);
   const SCORES = { best: 40, user: -300 };
+
+  it("says whether it is about material or a forced mate the player missed", () => {
+    const about = (kind: Dossier["kind"]) => {
+      const l = lessonFromDossier(
+        1,
+        0,
+        dossier({ userMove: "h2h4", kind, claims: [], concept: null }),
+        SCORES,
+        DEFAULT_CONFIG,
+      );
+      return { material: missesMaterial(l), mate: missesMate(l) };
+    };
+    expect(about("misses_material")).toEqual({ material: true, mate: false });
+    expect(about("misses_mate")).toEqual({ material: false, mate: true });
+    expect(about("loses_material")).toEqual({ material: false, mate: false });
+    expect(about("mated")).toEqual({ material: false, mate: false });
+    expect(about("positional")).toEqual({ material: false, mate: false });
+  });
 
   it("waits for the material to fall, not just to be attacked", () => {
     const lost: Claim = { kind: "punishment", outcome: line(["b8a6"]), lost: 3 };
