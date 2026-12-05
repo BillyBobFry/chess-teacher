@@ -36,8 +36,8 @@ import { meQuery, queryClient, revealExplanationQuery } from "../api/queries.ts"
 import { getEngines, startEngines } from "../engine/engines.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import type { ToastMessage } from "../ui/Toast.tsx";
 import { ConflictError, Saver, createGame, loadActiveGame, type SavedGame } from "./storage.ts";
+import { useToasts } from "./useToasts.ts";
 
 export type Busy = null | "loading" | "engine" | "preparing" | "checking" | "opponent";
 
@@ -46,8 +46,6 @@ export interface NewGameOptions {
   opponentRating: number;
   easy: boolean;
 }
-
-let toastId = 0;
 
 /** Undo and redo wait while a lesson is open, after the game, and while a move is checked. */
 const canStep = (g: SavedGame | null, checking: boolean): g is SavedGame =>
@@ -59,7 +57,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState<Busy>("loading");
   const [pendingMove, setPendingMove] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const { toasts, toast } = useToasts();
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
   const enginesReady = useRef(false);
@@ -127,12 +125,6 @@ export function useGame(opts: { llmEnabled: boolean }) {
     gameRef.current = next;
     setGame(next);
     saver.current?.save(next);
-  }, []);
-
-  const toast = useCallback((text: string, tone: ToastMessage["tone"] = "info") => {
-    const id = ++toastId;
-    setToasts((t) => [...t, { id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
   }, []);
 
   const engines = useCallback(async (opponentRating: number) => {
