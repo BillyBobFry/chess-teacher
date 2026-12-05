@@ -539,6 +539,13 @@ try {
       if (said !== "Start: About even") throw new Error(`balance of power reads ${said}`);
       await page.keyboard.press("End");
       await replay.getByText(finalMove, { exact: true }).waitFor();
+      // The graph marks each lesson's move hollow and, the lesson revealed, the move that
+      // punished it filled in; the move list marks the move played at full strength a diamond.
+      for (const mark of ["mistake", "punished"])
+        if ((await boardSide.locator(`[data-mark="${mark}"]`).count()) === 0)
+          throw new Error(`the balance of power has no "${mark}" mark`);
+      if ((await page.locator('.review [data-mark="full-strength"]').count()) === 0)
+        throw new Error("the move list marks no move played at full strength");
       // Opening a lesson puts the board just before its mistake, and says so under it.
       const row = page.locator(".review").getByRole("button").filter({ hasText: mistake });
       if ((await row.getAttribute("aria-expanded")) === "true") await row.click();
@@ -561,14 +568,15 @@ try {
       const legend = page.getByRole("dialog", { name: "What the marks mean" });
       await legend.waitFor();
       const meanings = {
-        [CONSEQUENCE]: "A lesson: a mistake you made",
-        [MISSED_CHANCE]: "A lesson: a chance you missed",
+        [CONSEQUENCE]: ["A lesson: a mistake you made", "Your opponent's move that punished it"],
+        [MISSED_CHANCE]: ["A lesson: a chance you missed", "Your opponent's move that took that chance away"],
       };
       const fullStrength = "A move your opponent played at full strength, to punish a mistake";
       const entries = (await legend.getByRole("listitem").allTextContents()).map((t) => t.trim());
-      for (const expected of [meanings[lesson.kind], fullStrength])
+      // The lesson was revealed, so its move and the one that punished it are both marked.
+      for (const expected of [...meanings[lesson.kind], fullStrength])
         if (!entries.includes(expected)) throw new Error(`the legend lacks "${expected}": ${entries}`);
-      const known = [...Object.values(meanings), fullStrength];
+      const known = [...Object.values(meanings).flat(), fullStrength];
       if (entries.some((e) => !known.includes(e)) || new Set(entries).size !== entries.length)
         throw new Error(`the legend reads ${entries}`);
       await shot("5c-move-marks-legend");

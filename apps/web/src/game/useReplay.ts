@@ -1,6 +1,5 @@
 import {
   lessonIndex,
-  lessonsOnLine,
   levelledMoves,
   lineOf,
   whereLinesPart,
@@ -10,6 +9,7 @@ import {
 import type { Move } from "chess.js";
 import { useCallback, useMemo, useState } from "react";
 import { lineMoves } from "../lib/moves.ts";
+import { replayLessons, type ReplayLesson } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 
 export interface Replay {
@@ -23,8 +23,8 @@ export interface Replay {
   scores: (number | null)[];
   /** The engine's mating line (UCI) from the position after each of them, where it saw one. */
   mateLines: (string[] | null)[];
-  /** The line's lessons, each with the step its mistake is played from. */
-  lessons: { lesson: Lesson; at: number }[];
+  /** The line's lessons, each with the steps its mistake was played from and it was punished at. */
+  lessons: ReplayLesson[];
   /**
    * The line's moves the opponent played at full strength, by index, with the lesson each was
    * pursuing: null where the save can't tell which.
@@ -62,10 +62,7 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
 
   const shown = useMemo(() => lineOf(state, view.line), [state, view.line]);
   const moves = useMemo(() => lineMoves(state.startFen, shown.moves), [state.startFen, shown]);
-  const lessons = useMemo(
-    () => lessonsOnLine(state, view.line).map((lesson) => ({ lesson, at: lessonIndex(state, lesson) })),
-    [state, view.line],
-  );
+  const lessons = useMemo(() => replayLessons(state, view.line), [state, view.line]);
   const levelled = useMemo(() => levelledMoves(state, view.line), [state, view.line]);
 
   const go = useCallback(

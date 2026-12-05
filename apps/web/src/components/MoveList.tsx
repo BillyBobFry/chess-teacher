@@ -8,33 +8,52 @@ import type { Orientation } from "./Board.tsx";
 import { MoveButton } from "./MoveButton.tsx";
 
 /**
- * Marks a move the opponent played at full strength: a ring, a different shape from a lesson's
- * dot (UX-36). Its meaning is said in words beside it.
+ * Marks a move the opponent played at full strength: a diamond, a different shape from a
+ * lesson's circles (UX-36). Its meaning is said in words beside it.
  */
 export const FullStrengthMark = () => (
-  <span aria-hidden className="size-2.5 shrink-0 rounded-full border-2 border-warning" />
+  <span aria-hidden data-mark="full-strength" className="size-2 shrink-0 rotate-45 bg-warning" />
 );
 
-/** Marks a lesson's move: a dot, not just a colour (UX-36); its colour says which kind. */
-export const LessonMark = ({ kind }: { kind: LessonKind }) => (
-  <span
-    aria-hidden
-    className={`size-2 shrink-0 rounded-full ${kind === MISSED_CHANCE ? "bg-chance" : "bg-warning"}`}
-  />
-);
+/**
+ * Marks a lesson: a hollow circle on its move, filled in on the move that punished it (took a
+ * missed chance away), once that happened. A shape for each, not just a colour (UX-36); the
+ * colour says which kind of lesson.
+ */
+export const LessonMark = ({ kind, mark }: { kind: LessonKind; mark: "mistake" | "punished" }) => {
+  const chance = kind === MISSED_CHANCE;
+  const look =
+    mark === "mistake"
+      ? `border-2 ${chance ? "border-chance" : "border-warning"}`
+      : chance
+        ? "bg-chance"
+        : "bg-warning";
+  return <span aria-hidden data-mark={mark} className={`size-2.5 shrink-0 rounded-full ${look}`} />;
+};
 
 /** Which kinds of mark a review's move list shows. */
 export interface MarkKinds {
   mistake: boolean;
+  /** A move that punished a mistake. */
+  punished: boolean;
   chance: boolean;
+  /** A move that took a missed chance away. */
+  chanceGone: boolean;
   fullStrength: boolean;
 }
 
-export function markKinds({ lessons, levelled }: Pick<MoveListReplay, "lessons" | "levelled">): MarkKinds {
+export function markKinds({
+  lessons,
+  punished,
+  levelled,
+}: Pick<MoveListReplay, "lessons" | "punished" | "levelled">): MarkKinds {
   const kinds = new Set(lessons.values());
+  const punishments = new Set(punished.values());
   return {
     mistake: kinds.has(CONSEQUENCE),
+    punished: punishments.has(CONSEQUENCE),
     chance: kinds.has(MISSED_CHANCE),
+    chanceGone: punishments.has(MISSED_CHANCE),
     fullStrength: levelled.size > 0,
   };
 }
@@ -43,7 +62,7 @@ export function markKinds({ lessons, levelled }: Pick<MoveListReplay, "lessons" 
  * What each mark in the review's move list means, with the same marks beside the words, so the
  * two can't drift apart. Only the kinds of mark the game has.
  */
-export function MoveMarksLegend({ mistake, chance, fullStrength }: MarkKinds) {
+export function MoveMarksLegend({ mistake, punished, chance, chanceGone, fullStrength }: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
     <li className="flex gap-2">
@@ -53,8 +72,10 @@ export function MoveMarksLegend({ mistake, chance, fullStrength }: MarkKinds) {
   );
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-      {mistake && item(<LessonMark kind={CONSEQUENCE} />, m.moves_mark_mistake())}
-      {chance && item(<LessonMark kind={MISSED_CHANCE} />, m.moves_mark_chance())}
+      {mistake && item(<LessonMark kind={CONSEQUENCE} mark="mistake" />, m.moves_mark_mistake())}
+      {punished && item(<LessonMark kind={CONSEQUENCE} mark="punished" />, m.moves_mark_punished())}
+      {chance && item(<LessonMark kind={MISSED_CHANCE} mark="mistake" />, m.moves_mark_chance())}
+      {chanceGone && item(<LessonMark kind={MISSED_CHANCE} mark="punished" />, m.moves_mark_chance_gone())}
       {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
     </ul>
   );
@@ -67,6 +88,8 @@ export interface MoveListReplay {
   onStep: (step: number) => void;
   /** Where each lesson's mistake is in the moves, and what kind it is. */
   lessons: ReadonlyMap<number, LessonKind>;
+  /** The opponent's moves that punished a lesson's mistake or took its chance away, and its kind. */
+  punished: ReadonlyMap<number, LessonKind>;
   /** Where the opponent played at full strength, to punish a lesson's mistake. */
   levelled: ReadonlySet<number>;
 }
@@ -129,6 +152,7 @@ export function MoveList({
       );
     }
     const lesson = replay.lessons.get(i);
+    const punished = replay.punished.get(i);
     const levelled = replay.levelled.has(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
@@ -147,9 +171,16 @@ export function MoveList({
               {lesson === MISSED_CHANCE ? m.moves_lesson_chance() : m.moves_lesson_mistake()}
             </span>
           )}
+          {punished && (
+            <span className="sr-only">
+              {" "}
+              {punished === MISSED_CHANCE ? m.moves_chance_gone() : m.moves_punished()}
+            </span>
+          )}
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
         </Button>
-        {lesson && <LessonMark kind={lesson} />}
+        {lesson && <LessonMark kind={lesson} mark="mistake" />}
+        {punished && <LessonMark kind={punished} mark="punished" />}
         {levelled && <FullStrengthMark />}
       </span>
     );
@@ -162,7 +193,7 @@ export function MoveList({
       {/* Press to open, not a hover tooltip, so touch can read it too (UX-23). Outside the
           scrolling list, so it stays at its head. On its own line, so it takes a full 44px
           target too. */}
-      {marks && (marks.mistake || marks.chance || marks.fullStrength) && (
+      {marks && Object.values(marks).some(Boolean) && (
         <p className="m-0 mb-1">
           <PopoverTrigger>
             <Button variant="link" className={size}>

@@ -69,6 +69,16 @@ export function Review({
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
     [replay.lessons],
   );
+  // The move that punished each lesson: the one before the step it was punished at.
+  const punished = useMemo(
+    () =>
+      new Map(
+        replay.lessons.flatMap(({ lesson, punished: step }) =>
+          step === null ? [] : [[step - 1, lesson.kind] as const],
+        ),
+      ),
+    [replay.lessons],
+  );
   const levelled = useMemo(() => new Set(replay.levelled.keys()), [replay.levelled]);
   useEffect(() => {
     // Instant, so nothing moves under reduced motion (UX-26). Only on arrival: the player
@@ -95,7 +105,7 @@ export function Review({
         startFen={state.startFen}
         moves={lineMoves}
         orientation={orientationOf(state.userColour)}
-        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, levelled }}
+        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, punished, levelled }}
       />
       <div className="actions">
         {/* With a game in progress, a new game would resign it; the way on is back to that game. */}

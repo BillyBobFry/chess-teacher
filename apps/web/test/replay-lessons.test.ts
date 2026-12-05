@@ -39,7 +39,11 @@ const GAME = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "f3g5", "d7d5"];
 
 /** Each lesson's marks: the step after its mistake, and after the move that punished it. */
 const marks = (state: Parameters<typeof replayLessons>[0], line: number) =>
-  replayLessons(state, line).map(({ lesson, at, punished }) => ({ id: lesson.id, mistake: at + 1, punished }));
+  replayLessons(state, line).map(({ lesson, at, punished }) => ({
+    id: lesson.id,
+    mistake: at + 1,
+    punished,
+  }));
 
 describe("replayLessons", () => {
   it("marks where a lesson was punished only when it was", () => {
@@ -62,7 +66,7 @@ describe("replayLessons", () => {
   });
 
   it("marks where a missed chance was gone, as it marks a mistake's punishment", () => {
-    const chance = { ...lesson(1, 0, 2, "triggered", 6), kind: MISSED_CHANCE };
+    const chance: Lesson = { ...lesson(1, 0, 2, "triggered", 6), kind: MISSED_CHANCE };
     const state = { ...newSession({ userColour: "w" }), moves: GAME, lessons: [chance] };
     expect(replayLessons(state, 0)).toEqual([{ lesson: chance, at: 2, punished: 6 }]);
   });
