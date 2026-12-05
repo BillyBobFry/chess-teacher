@@ -1746,4 +1746,68 @@ test/drawer.test.ts` 6 of 6; four hand mutations of `nextDrawer` (keeping the dr
   is still worked out in `App.tsx`: its rules (`finished`, `reveal`) are the game's, and the
   reveal's rules go with ARCH-019. `canMove` stays too: the board's `onMove` reads it. The moves
   panel and `useGame.ts` are not touched.
+
+## 2026-12-05: tend ARCH-023 (the toasts)
+
+- **Base:** origin/main 5a8e3c7; branch `claude/gardener-arch-023-toasts`; PR not opened (no push
+  from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
+  contract symbols are still declared where the list puts them. Outside `packages` and `tools`,
+  frozen functions are still called only by `apps/web/src/lib/balance.ts` and `lib/practice.ts`
+  (`balanceOf`) and the three tests the ARCH-022 entry names.
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty. `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  now shows twelve commits, seven more than the earlier entries list: `578707c`, `11d584a`,
+  `2ff8a61` and `5a8e3c7` (`pgn.ts` only), `9ee943a` (`pgn.ts`, and in `session.ts` the result an
+  imported game records, read by the game's outcome), and `850c5f1` and `541cafc`, which give the frozen `startUserTurn` and
+  `checkConsequences` (and `replyPlayed`) a `paced` parameter so that `analyseGame` replays
+  without sending waiting lessons to the review; live play passes `paced` true (`startUserTurn`'s
+  default, `opponentMove`'s `true`), so its path reads as before. These are William's own
+  commits, not a gardener's; noted here as a difference from the list, which still names the
+  same symbols. `analyseGame` (`packages/core/src/session.ts:616`) is not on the frozen list and
+  is untouched here; whether it is frozen is still William's open question from the ARCH-022
+  entry. The files this change touches (`apps/web/src/game/useGame.ts`, the new
+  `apps/web/src/game/useToasts.ts` and `apps/web/test/toasts.test.ts`) hold no frozen symbol:
+  `useGame.ts` imports session functions from `@chess-teacher/core` (`opponentMove`,
+  `startUserTurn` and `userMove` among them), but this change does not touch those imports or
+  their calls. `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is
+  empty, so the declaration proof was not needed.
+- **Skipped (open PRs):** not checked (no `gh` here). Another job moves the drawer out of
+  `App.tsx` on another branch at the same time; this branch does not touch `App.tsx`, and in
+  `useGame.ts` only removes the toast lines and adds one import and one call.
+- **Did:** ARCH-023, the toasts concept, approved by William in session 2026-12-05 ("tend some
+  more open tasks"; one PR per concept). The evidence held on 5a8e3c7: `toastId` at
+  `useGame.ts:50`, the `toasts` state at `:62`, `toast` at `:132` to `:136`, called from `handle`
+  at `:159` and `:166`. Commit 1 (move): `toastId`, the `toasts` state and the `toast` callback
+  (default tone `info`, gone after 6 seconds) move unchanged into `apps/web/src/game/useToasts.ts`
+  as `useToasts()`, returning `{ toasts, toast }`; `useGame` calls it where the state was, still
+  returns `toasts`, and `handle` still calls `toast` (its dependency list unchanged).
+  The `ToastMessage` import moves with them. No tests-first commit: before the move, `toast` was
+  a closure inside `useGame`, reached only through a played move, and the web tests have no DOM
+  or React renderer; the smoke test never shows a toast (no step plays easy mode or fixes a
+  lesson before it lands). Commit 2 (tests): `apps/web/test/toasts.test.ts`, five tests of the
+  moved hook with React's `useState` and `useCallback` mocked: none at the start; shown in order,
+  `info` unless told otherwise; ids rising; each gone 6 seconds after it was shown, the others
+  staying; two with the same text going separately. `--numstat` (non-test): `useGame.ts` 2
+  added, 10 removed; `useToasts.ts` 17 added. Of those, 8 code lines moved unchanged (the
+  `ToastMessage` import, `toastId`, the state and the five lines of `toast`;
+  `git diff --color-moved`); changed: in `useGame.ts` the new import and the `useToasts()` call,
+  and in the new file the `react` import, the doc comment, the signature, the `return` and the
+  closing brace.
+- **Proven:** i18n generated (web and lesson-text). Baseline on 5a8e3c7: `npx tsc --noEmit` in
+  `apps/web` passes; `apps/web` Vitest (`--maxWorkers=2`) 21 files, 228 of 228. With both
+  commits: `npx vitest run test/toasts.test.ts` 5 of 5; with the hook changed by hand (then
+  restored), each change fails tests: 5000 for 6000 ms (2 fail), `success` as the default tone
+  (1), removing by text rather than id (1), newest first (3). `npx tsc --noEmit` in `apps/web`,
+  `npx eslint .` and `npx prettier --check .` (whole repo) pass; `apps/web` Vitest 22 files, 233
+  of 233. Not run in the agent's sandbox, where pnpm 10 could not be installed: `pnpm check`,
+  `pnpm smoke`, a look in light and dark, and CI. William runs the smoke on the final tree.
+- **Left deliberately:** the redo stack, the reveal (its rules go with ARCH-019) and the rest of
+  `useGame.ts`; the `Toasts` component in `ui/Toast.tsx` and its two places in `App.tsx`. Nothing
+  shows the toasts on screen in a test: the web tests have no DOM or React renderer, and a smoke
+  step would need a game that fixes a lesson or plays easy mode. The hook's `useState` and
+  `useCallback` are mocked in its test, so React's own handling (the stable `toast`, the update
+  after unmount) is not pinned.
 - **Bugs seen:** none.
