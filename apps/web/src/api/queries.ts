@@ -20,7 +20,7 @@ import {
 } from "@tanstack/react-query";
 import type { LoadedGame, NewGame, SavedGame } from "../game/storage.ts";
 import { getLocale } from "../paraglide/runtime.js";
-import { api, HttpError } from "./client.ts";
+import { api, contractState, HttpError } from "./client.ts";
 
 /** A failed request is tried twice more, after 1s and then 2s (TanStack's backoff doubles). */
 const MAX_RETRIES = 2;
@@ -136,7 +136,7 @@ export const savedGameQuery = (id: string) =>
 
 export const createGameMutation = {
   mutationFn: async (game: NewGame): Promise<SavedGame> => {
-    const g = await api.createGame({ ...game, source: "played", state: game.state as never });
+    const g = await api.createGame({ ...game, source: "played", state: contractState(game.state) });
     return { ...game, version: 1, id: g.id, stateVersion: g.stateVersion };
   },
 };

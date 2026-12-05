@@ -25,6 +25,7 @@ import type {
   SaveGameBody,
   SaveGameResponse,
 } from "@chess-teacher/contract";
+import type { SessionState } from "@chess-teacher/core";
 import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient({ basePath: "/api/auth" });
@@ -36,6 +37,15 @@ export class HttpError extends Error {
   ) {
     super(body.error || `HTTP ${status}`);
   }
+}
+
+/**
+ * The core's session state as the contract types it, to send in a game's body. The one cast:
+ * the core's state is built from interfaces (`TeachingConfig`, each lesson type), which have no
+ * index signature, and the contract's `z.looseObject` wants one; the fields it checks match.
+ */
+export function contractState(state: SessionState): CreateGameBody["state"] {
+  return state as unknown as CreateGameBody["state"];
 }
 
 async function request<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
