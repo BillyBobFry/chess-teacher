@@ -107,8 +107,19 @@ export type RevealState = z.infer<typeof RevealSchema>;
 export const OPPONENT_RATING = { min: 600, max: 1800, step: 100, default: 1000 } as const;
 
 /**
- * The opponent ratings the server accepts: wide enough for any player's rating on a site a
- * game is imported from, as well as the app's opponent's.
+ * A played game's opponent rating: the one Maia played it at (D16), so one the slider offers.
+ * Any other is no strength the app's opponent plays at, and would misstate the game.
+ */
+const opponentRating = z
+  .number()
+  .int()
+  .min(OPPONENT_RATING.min)
+  .max(OPPONENT_RATING.max)
+  .multipleOf(OPPONENT_RATING.step);
+
+/**
+ * The opponent ratings the server accepts for an imported game: wide enough for any player's
+ * rating on a site a game is imported from.
  */
 export const RATING = { min: 0, max: 4000 } as const;
 const rating = z.number().int().min(RATING.min).max(RATING.max);
@@ -122,7 +133,7 @@ export type GameSource = (typeof GAME_SOURCES)[number];
 
 const gameFields = {
   state: SessionStateSchema,
-  opponentRating: rating,
+  opponentRating,
   reveal: RevealSchema.nullable(),
   finished: z.boolean(),
 };

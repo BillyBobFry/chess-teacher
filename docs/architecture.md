@@ -220,8 +220,9 @@ POST /api/games/:id/lessons/:lessonId/explanation generate it (from the *saved* 
 
 A game's `source` says where it came from: `played` here against the app's opponent, or
 `pgn`, imported from a pasted PGN (ADR 0003); a site's games join the list when importing them
-does. An imported game keeps the rating its source gives the opponent (0 to 4000), or none,
-and how the source knows it (`externalId`, unique per player and source), so it is imported
+does. A played game's opponent rating is the one Maia played it at, so the server takes only
+one the new-game slider offers (`OPPONENT_RATING`: 600 to 1800, in steps of 100). An imported
+game keeps the rating its source gives the opponent (0 to 4000), or none, and how the source knows it (`externalId`, unique per player and source), so it is imported
 once. For a pasted PGN that is the first 128 bits of the SHA-256 of the start position and the
 moves, worked out on the device, so the same game pasted twice, or exported by two sites, is
 the same import. Imported games count in progress and practice as played ones do. A pasted
