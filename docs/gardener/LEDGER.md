@@ -1811,3 +1811,139 @@ test/drawer.test.ts` 6 of 6; four hand mutations of `nextDrawer` (keeping the dr
   `useCallback` are mocked in its test, so React's own handling (the stable `toast`, the update
   after unmount) is not pinned.
 - **Bugs seen:** none.
+
+## 2026-12-05: survey
+
+- **Base:** origin/main e5e66f2; branch `claude/gardener-survey-2026-12-05`; PR not opened
+  (committed locally only, as William asked: no push, no `gh`)
+- **Frozen list:** re-derived with the commands in `references/frozen-code.md`. Every symbol it
+  names is still declared, now at: `diagnose` `diagnose.ts:90` (`winChance` :55, `isMate` :57,
+  `missedMate` :124, `DIAGNOSE_CONFIG` :42); `balanceOf` `engine.ts:17` (`MATE_SCORE` :5,
+  `MATE_BAND` :8); `detectMistake` `lessons.ts:270`, `consequenceLanded` :451, `lostMaterial`
+  :461, `describeConsequence` :485 (`DEFAULT_CONFIG` :83); `lessonFromDossier` `reveals.ts:34`,
+  `awaitedHappened` :121, `describeAwaited` :151, `describeReply` :193, `chanceStillThere` :203;
+  `chooseConcepts` `concepts.ts:191`, `rankConcepts` :140; `chooseOpponentMove` `opponent.ts:18`,
+  `towardsEvent` :89; in `session.ts`, `activeLesson` :244, `chanceStillOpen` :273,
+  `startUserTurn` :295, `keepsMate` :332, `userMove` :342 (the packs' block :417 to :453),
+  `ruleLessons` :474, `advisedMove` :483, `ruleLesson` :508, `opponentMove` :550, `hasLanded`
+  :656, `describeLanded` :668, `checkConsequences` :684, `sendWaitingToReview` :724;
+  `classicalVerdict` and `verifyLesson` `validate.ts:69`, :150; the board's `VALUES`, `material`,
+  `legalCaptures`, `settledBalance`; the rule contract and the pack's named symbols. Outside
+  `packages` and `tools`, frozen functions are called only by `apps/web/src/lib/balance.ts:10`,
+  `:26` and `lib/practice.ts:124` (`balanceOf`) and tests. `git log 8a29877..origin/main` on the
+  rule-lesson paths is empty. Different from the reference (all William's own commits, none a
+  gardener's): `git log 6d22bfa..origin/main` on the frozen paths lists twelve commits, among them
+  `9715966` and `9744c3e` (`analyseGame`, `session.ts:616`, which creates and reveals lessons
+  through `startUserTurn`, `userMove` and `replyPlayed`) and `850c5f1` and `541cafc` (the `paced`
+  parameter: `startUserTurn`'s `paced = true` :298 and its check :325, `replyPlayed` :567 to
+  :583, `checkConsequences`'s :689 and :715). Neither is on the list. **Open for William, not
+  decided here:** whether `analyseGame`, the `paced` checks and `replyPlayed` are frozen, and
+  whether `isGameFen` (`game.ts:98`, the start-position check `analyseGame` and the API share)
+  is; filed as ARCH-047, a guidance item, as ARCH-040 was for the rule lessons. The other commits
+  touch `pgn.ts` (not frozen: it reads PGN and creates no lesson), `gameOutcome` and
+  `SessionState.result` (`9ee943a`), and ARCH-021's move of the lesson and line facts (`8ba89f0`).
+- **Skipped (open PRs):** none. No `gh` here and, as William said, no open PRs. He first named
+  two remote branches with no PR, `feat/games-list-source` and `feat/import-by-username`, as in
+  flight, and the first pass held back the files they touch. Both were already merged: `git cherry
+origin/main origin/<branch>` marks every commit on both with `-`, and `git diff
+origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-source 5a8e3c7` are
+  both empty (rebase-merged, the old branches left behind). William confirmed it and lifted the
+  hold in the same session, and this survey then covered those files too (below). `git branch -r
+--no-merged origin/main` lists 23 branches; only these two were judged, as asked.
+
+- **Did:** started where William pointed: the new import code. Read `analyseGame` and the `paced`
+  path in `packages/core/src/session.ts` and `packages/core/src/pgn.ts` in full, then
+  `apps/web/src/components/PastGame.tsx`, `game/storage.ts`, `api/queries.ts` and
+  `engine/engines.ts`; two read-only agents swept the web import (`ImportGames.tsx`,
+  `lib/import.ts`, `lib/result.ts`, `Games.tsx`) and the API's (`app.ts`, `sites.ts`, the
+  contract), and a third ran drift checks 1 to 14. Every claim below was re-read on e5e66f2;
+  claims that could not be confirmed were dropped. Then the concept pass: replay, imported game,
+  game result and source traced through core, contract, API, web and `tools/sim`.
+  - Once the hold was lifted: read `packages/core/src/pgn.ts`, `apps/api/src/app.ts`'s import
+    routes (`/games`, `/games/imported/check`, `/import/fetch`), `apps/api/src/sites.ts`, the
+    contract's import schemas, `apps/web/src/components/ImportGames.tsx`, `Games.tsx`,
+    `lib/import.ts`, `lib/result.ts`, `docs/architecture.md` §6 and §7 and ADR 0003, and
+    confirmed or dropped each candidate the first pass had noted on them (below).
+  - Added: ARCH-043 (refactor, T0: "replay" names the review's stepping and the import's
+    analysis), ARCH-044 (refactor, T0: the session state sent to the API through `as never`),
+    ARCH-045 (refactor, T0: `analyseGame` takes an opponent it never asks; needs ARCH-047),
+    ARCH-046 (guidance: README and concept don't describe import or practice), ARCH-047 (guidance,
+    FROZEN: is `analyseGame`, and `paced`, frozen?), ARCH-048 (guidance: the drift checks' "Found"
+    is stale and check 7's grep misses arrow functions), ARCH-049 (refactor, T0: two exported
+    functions no other file uses); then, on the files the hold had covered, ARCH-050 (bug, T1:
+    without `crypto.subtle` an import analyses every game, then fails each as a network error),
+    ARCH-051 (bug, T1: the chooser shows a PGN date the core refuses), ARCH-052 (bug, T1: a
+    fetched username's Forget line is lost if the request ends after Analyse), ARCH-053
+    (refactor, T0: the date limits and recorded result declared on both sides of the API),
+    ARCH-054 (refactor, T0: `gameFacts` names three things), ARCH-055 (refactor, T0: five import
+    exports no other file uses) and ARCH-056 (refactor, T0: move the import's result views out of
+    `ImportGames.tsx`).
+  - Updated the evidence of ARCH-015 (still true; more stale lines: the `games` row's columns,
+    §4's worker, §9's `POST /moves`), ARCH-016 (still true, lines moved), ARCH-023 (the moves panel
+    and the redo stack, the two parts left, re-anchored) and ARCH-030 (code unchanged, lines
+    moved; not looked at in a browser).
+  - Glossary: new rows for replay, imported game and game result; the lesson kind, reveal and FEN
+    rows no longer cite drift that ARCH-011, ARCH-010 and ARCH-007 fixed.
+  - Drift checks, what differs from their "Found" (ARCH-048 for the reference itself): 1 clean
+    (the core also depends on `@chess-teacher/board`, documented); 2 clean (`checkGame` now
+    `app.ts:177`; `sites.ts:9` imports only `PGN_LIMITS` from the core); 3 clean apart from
+    `apps/web/scripts/smoke.ts:189`, a test script; 4 only the board's grid (`Board.tsx:269`,
+    `:283`) and `tabIndex={-1}` on import headings (focus targets); 5 nothing new (the import's
+    " · " joins are allowed by UX-33, below); 6 the `idea` and `Engines.weak` drift gone, the rest as the
+    glossary says, plus `source`/`service` (glossary); 7 the contract now holds three predicates
+    (ARCH-048); 8 new duplicates below, `ExplanationParts` and the second `sanToUci` gone,
+    `GameOutcome` and `RevealState` in core and contract left as before (deliberate); 9 clean;
+    10 45 names, ARCH-049 for the two functions, the rest types in exported signatures or public
+    package names; 11 `detectMistake` hand-built in four more test files
+    (`apps/web/test/explanation-lead.test.ts:10`, `full-strength.test.ts:11`,
+    `replay-lessons.test.ts:24`, `packages/core/test/practice.test.ts:34`), not filed: each builds
+    the lesson its test needs; 12 `ImportGames.tsx` (962) is now the largest source file,
+    `session.ts` 886, `app.ts` 741; 13 env, LLM output and requests are Zod now; 14 ARCH-015,
+    ARCH-016 and ARCH-046.
+- **Candidates on the files the hold covered, confirmed or dropped** (the first pass had noted
+  them in this entry only; each re-read on e5e66f2):
+  - Filed as above: the possible bugs (1) to (3) as ARCH-050 to ARCH-052; `PLAYED_FROM_YEAR`,
+    `PLAYED_AHEAD_MS` and the recorded result as ARCH-053; the date regex and UTC day formatter
+    inside ARCH-051, whose fix removes them; `gameFacts` as ARCH-054 (it has a third meaning, the
+    pack's `gameFacts`, `packages/pack/src/move.ts:235`, frozen); `ImportGames.tsx`'s size as
+    ARCH-056.
+  - Dropped: possible bug (4), the 413. A game's PGN is kept only up to 100,000 UTF-16 units
+    (`packages/contract/src/index.ts:183`), at most about 300 KB as JSON for real text (three
+    bytes a unit for CJK), so a request past the 512 KB body limit (`apps/api/src/app.ts:143`)
+    also needs a state of over about 200 KB, which was not measured; only contrived text (control
+    characters, escaped to six bytes each) passes the limit on its own. Not confirmed.
+  - Dropped: the `IMPORTED_CHECK_LIMIT` and `PGN_LIMITS.games` pair (pinned by
+    `apps/web/test/import.test.ts:91`) and `PgnService` against `PLAYER_SERVICES` (typecheck pins
+    the direction that matters, `lib/import.ts:215` to `:217`): noted in ARCH-053's evidence.
+  - Dead exports: filed `nameToRemember`, `USER_AGENT`, `CHESSCOM_MONTHS`, `PGN_HEADERS` and
+    `Fetched` (ARCH-055); dropped `PgnHeaderName`, `PlayedAt`, `PgnService` (types in exported
+    signatures) and `GAME_SOURCES`, `FETCH_SERVICES` (they define the contract's exported types),
+    by ARCH-049's rule.
+  - Dropped: the " · " joins (`ImportGames.tsx:162`, `Games.tsx:79`, `Principle.tsx:100`). UX-33
+    (`docs/design/ux-principles.md:208`) says "Join inline facts with `·`", and each fact comes
+    from the catalogue or `Intl`; the joined facts are a list, not a sentence, so UX-32's word
+    order rule doesn't apply. Not a violation.
+  - `docs/architecture.md` §6 and §7's import parts match the code (ARCH-015's evidence says so).
+    ADR 0003 still reads "proposed ... for William to confirm" though its pacing consequence is
+    William's (2026-12-05): his to settle, not filed.
+- **Proven:** no source changes. `npx prettier --write docs/gardener`, then
+  `npx prettier --check .` (whole repo) passes; `git status` shows changes under `docs/gardener/`
+  only. The `as never` probe (ARCH-044) was a file written in `apps/web/src`, type-checked with
+  `npx tsc --noEmit` and deleted; `git status` was clean after it. ARCH-050 and ARCH-051 were
+  reproduced by a throwaway `apps/web/test/` vitest file, run once with `npx vitest run` from the
+  repo root (after compiling the git-ignored paraglide output) and deleted; `git status` was clean
+  after it. `pnpm` 10 could not be
+  installed here, so no `pnpm` command ran.
+- **Left deliberately:**
+  - `startUserTurn`'s `paced = true` default is what nearly every caller wants (every live
+    call); only `analyseGame` passes `false`. That meets `AGENTS.md`'s rule for defaults: not filed.
+  - `apps/web/src/game/storage.ts:47` takes a game with no opponent rating as imported where the
+    contract has `isImportedGame`; it narrows `opponentRating` to a number for `SavedGame`, so it
+    is a type guard as much as a test of the source. Not filed.
+  - The `as` casts over our own database rows in the API (`app.ts:201`, `:531`,
+    `progress.ts:36`, `:68`, `practice.ts:32`) are reads of our own data, which `AGENTS.md` says
+    not to validate.
+  - ADR 0003 calls the analysis a replay; ARCH-043 leaves the record as it
+    is whatever word William picks.
+- **Bugs seen:** ARCH-050 and ARCH-051 (reproduced in a throwaway test) and ARCH-052 (by reading
+  only, not reproduced). None fixed.
