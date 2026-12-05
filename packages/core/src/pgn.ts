@@ -17,7 +17,7 @@ export const PGN_LIMITS = { games: 50, characters: 1_000_000 } as const;
  * the time in UTC (`UTCDate`, `UTCTime`), Chess.com its own clock's (`StartTime`, `EndTime`)
  * and the game's address (`Link`).
  */
-export const PGN_HEADERS = [
+const PGN_HEADERS = [
   "Event",
   "Site",
   "Link",

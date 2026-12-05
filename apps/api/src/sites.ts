@@ -10,7 +10,7 @@ import { PGN_LIMITS } from "@chess-teacher/core";
 import { z } from "zod";
 
 /** Both sites ask callers to say who they are. Names the app, and no one's address. */
-export const USER_AGENT = "ChessTeacher/1.0 (imports a player's own recent games to practise from)";
+const USER_AGENT = "ChessTeacher/1.0 (imports a player's own recent games to practise from)";
 
 /** How long one request, and a whole fetch, may take: well inside the function's 60 s. */
 export interface FetchLimits {
@@ -20,7 +20,7 @@ export interface FetchLimits {
 export const FETCH_LIMITS: FetchLimits = { requestMs: 15_000, totalMs: 45_000 };
 
 /** How many of a Chess.com player's monthly archives are read at most, newest first. */
-export const CHESSCOM_MONTHS = 6;
+const CHESSCOM_MONTHS = 6;
 /** The most read of one answer: a busy month on Chess.com is megabytes. */
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 /** Lichess asks for a full minute's wait after a 429. */

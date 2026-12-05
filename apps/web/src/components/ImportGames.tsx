@@ -67,7 +67,7 @@ export interface ImportRow {
 }
 
 /** Games fetched from a site by the player's name there, and whether asking for more may find older ones. */
-export interface Fetched {
+interface Fetched {
   service: FetchService;
   username: string;
   count: FetchCount;

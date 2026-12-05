@@ -212,7 +212,7 @@ export function unreadText(parsed: Exclude<PgnParse, { kind: "games" }>): string
 }
 
 /** The name the player played under in a game, for its site; null when the PGN gives none. */
-export function nameToRemember({ game, userColour }: ImportChoice): PlayerName | null {
+function nameToRemember({ game, userColour }: ImportChoice): PlayerName | null {
   const name = playerName(game.headers, userColour);
   return name === null ? null : { service: serviceOf(game.headers), name };
 }

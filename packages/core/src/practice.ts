@@ -34,7 +34,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * the rule still fires. Such a rule teaches its own advice (castle early), which the engine's
  * better move needn't follow, as `showsBetterLine` says.
  */
-export const practiceJudging = (l: Lesson): "engine" | "rule" =>
+const practiceJudging = (l: Lesson): "engine" | "rule" =>
   l.source === "rule" && l.engine === "ignored" ? "rule" : "engine";
 
 /**
