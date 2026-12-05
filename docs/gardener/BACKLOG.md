@@ -954,7 +954,8 @@ skill's `references/tiers.md`).
 - **Proposed move:** for William: give the sweep its own timeout, or make it cheaper (for
   example, judge each position's rules once for both passes). Not a refactor.
 - **Tier:** T0 (the test is its own pin)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/fix-rule-sweep-timeout` (approved by William in session,
+  2026-12-04, option (a): the sweep's own 180s timeout)
 - **Needs:** none
 - **Evidence:** baseline `vitest run` on origin/main b952352, 2026-12-03, while tending ARCH-029,
   with a second tend job's Vitest running on the same four cores: 1 failed (`TestTimeoutError`,
