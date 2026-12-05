@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PGN_LIMITS,
@@ -300,5 +302,69 @@ describe("the site a game was played on", () => {
     expect(serviceOf({ Site: "London ENG" })).toBe("other");
     expect(serviceOf({ Site: "?" })).toBe("other");
     expect(serviceOf({})).toBe("other");
+  });
+});
+
+/** A real game, as the site exported it (fixtures/real-games/README.md). */
+const realGame = (file: string) =>
+  readFileSync(join(import.meta.dirname, "fixtures", "real-games", file), "utf8");
+
+describe("real games, as Lichess and Chess.com export them", () => {
+  const AFTER = Date.parse("2026-12-06T00:00:00Z");
+  const cases = [
+    ["lichess-normal.pgn", 31, "2026-11-25T19:51:54.000Z", "lichess", "1-0", "Normal"],
+    ["lichess-time-forfeit.pgn", 15, "2026-12-05T11:46:10.000Z", "lichess", "1-0", "Time forfeit"],
+    ["lichess-draw.pgn", 30, "2026-12-05T11:10:46.000Z", "lichess", "1/2-1/2", "Normal"],
+    [
+      "chesscom-resignation.pgn",
+      57,
+      "2026-12-03T16:00:00.000Z",
+      "chesscom",
+      "1-0",
+      "MagnusCarlsen won by resignation",
+    ],
+    ["chesscom-on-time.pgn", 89, "2026-12-01T18:56:32.000Z", "chesscom", "1-0", "Tenergy19 won on time"],
+  ] as const;
+
+  it.each(cases)(
+    "reads %s: its moves, when and where it was played, and how it ended",
+    (file, plies, at, service, result, termination) => {
+      const [game, ...rest] = gamesOf(realGame(file));
+      expect(rest).toEqual([]);
+      if (!game?.ok) throw new Error(`expected ${file} to read`);
+      expect(game.moves).toHaveLength(plies);
+      expect(game.startFen).toBe(STANDARD_START);
+      expect(playedAtOf(game.headers, AFTER)).toEqual({ at, timeKnown: true });
+      expect(serviceOf(game.headers)).toBe(service);
+      expect(game.headers).toMatchObject({ Result: result, Termination: termination });
+    },
+  );
+
+  it("refuses a game abandoned before its first move, keeping its headers", () => {
+    expect(gamesOf(realGame("lichess-abandoned.pgn"))).toEqual([
+      {
+        ok: false,
+        problem: { kind: "no_moves" },
+        headers: expect.objectContaining({
+          Result: "0-1",
+          Termination: "Abandoned",
+          UTCDate: "2026.12.05",
+          UTCTime: "11:54:04",
+        }),
+      },
+    ]);
+  });
+
+  it("reads them all pasted together, each game on its own", () => {
+    const files = [...cases.map(([file]) => file), "lichess-abandoned.pgn"];
+    const games = gamesOf(files.map(realGame).join("\n"));
+    expect(games.map((g) => (g.ok ? g.moves.length : g.problem.kind))).toEqual([
+      31,
+      15,
+      30,
+      57,
+      89,
+      "no_moves",
+    ]);
   });
 });
