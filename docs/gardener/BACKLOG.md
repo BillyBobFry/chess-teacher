@@ -379,7 +379,24 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** none
 - **Evidence:** a read-only comparison of the docs with the code on origin/main 7f729e3,
-  2026-11-27; drift check 14.
+  2026-11-27; drift check 14. Re-read on origin/main e5e66f2, 2026-12-05 (survey): still true,
+  lines moved. §3 still says "schemas from packages/api" (`docs/architecture.md:54`) and tables
+  "users · games · lessons · explanations · usage" (`:63`); §4 still puts the Stockfish worker in
+  `packages/engine` (`:79`; it is `apps/web/src/engine/engines.ts`) and names `api/` for the
+  schemas (`:81`); §7 still says the server checks each lesson's facts (`:318` to `:322`;
+  `checkGame`, `apps/api/src/app.ts:177`, checks line ids, FENs and legality). The data model's
+  `games` row (`:329`) now has the import's columns (`source`, `external_id`, `played_at`,
+  `played_time_known`, `pgn`) but still lists `colour`, `settings`, `moves`, `status` and `result`,
+  which are not columns (`result` lives in `state`), and lacks `opponent_rating`, `reveal` and
+  `finished` (`apps/api/src/db/schema.ts:91` to `:119`); `users` (`:328`) and `lessons` (`:331`)
+  are still there, and `lesson_feedback` and Better Auth's `session`, `account` and
+  `verification` are not. §8 still says explanations are made in the background with `waitUntil`
+  (`:373` to `:374`; no `waitUntil` in `apps/api/src`). §9 names `POST /moves` (`:385`), an
+  endpoint that does not exist. The endpoint list still lacks `/me/progress`,
+  `/me/progress/:source/:id` and lesson feedback (`app.ts:257`, `:262`, `:570`). The game-import
+  parts of §6 and §7 (endpoints, sources, dates, the PGN kept, player names, fetching and its
+  limits) match the code, re-read once the hold on the import branches was lifted (both were
+  already merged; see the 2026-12-05 survey's ledger entry).
 
 ## ARCH-016: Test and command docs still describe prototype parity
 
@@ -399,7 +416,14 @@ skill's `references/tiers.md`).
 - **Status:** proposed
 - **Needs:** none
 - **Evidence:** a read-only comparison of the docs with the code on origin/main 7f729e3,
-  2026-11-27.
+  2026-11-27. Re-read on origin/main e5e66f2, 2026-12-05 (survey): still true, lines moved.
+  `docs/architecture.md` §11 is now `:407` to `:424` (`:410`: "Python prototype exactly, both
+  straight through and with the state saved and reloaded"); `AGENTS.md:26` still says "parity",
+  and `AGENTS.md:78` still names `apps/web/src/html.d.ts`, which still does not exist. `README.md`
+  no longer shows `--verify`; `validate-lessons` is at `:54`, and Tests (`:93` to `:94`) still
+  speaks of the classical-evaluation verdict rules, which only
+  `tools/sim/test/verify.test.ts` still tests. README's other drift (status, layout, smoke) is
+  ARCH-046.
 
 ## ARCH-017: The recorded-game replay loop is written three times
 
@@ -591,6 +615,11 @@ skill's `references/tiers.md`).
   Re-read on origin/main 5a8e3c7, 2026-12-05, for branch `claude/gardener-arch-023-toasts`:
   `useGame.ts` is 390 lines, the toasts at :50 (`toastId`), :62 (the `toasts` state) and :132 to
   :136 (`toast`), called from `handle` at :159 and :166; moved to `game/useToasts.ts`.
+  Re-read on origin/main e5e66f2, 2026-12-05 (survey), for the two parts left: `App.tsx` is 449
+  lines, the moves panel at :404 to :443 (heading, the undo and redo `IconButton`s :409 to :424,
+  `MoveList` :427 to :432, the two hints :433 to :441); `useGame.ts` is 382 lines, the redo stack
+  at :70 to :76 (`redoStates`, `redoRef`, `setRedoStates`), cleared at :113, :162, :235, :278 and
+  :316, used by `undo` and `redo` at :325 to :341 and `canRedo` at :377.
 
 ## ARCH-024: Small helpers written twice in the web app
 
@@ -752,7 +781,11 @@ skill's `references/tiers.md`).
   Numbered ARCH-030 because open PR #27 adds ARCH-027 to ARCH-029. On 4419a85, 2026-11-29, the
   two new `LineButton`s (the missed mate's claim, `Explanation.tsx:88`, and the balance's mating
   line, `BalanceGraph.tsx:87`) put the whole sentence inside the button, so they don't show it;
-  the claims that use `MoveText` still can.
+  the claims that use `MoveText` still can. Re-read on origin/main e5e66f2, 2026-12-05 (survey):
+  the code is as described, lines moved: `LineButton` is `MoveButton.tsx:61`, its single flex
+  item `:76` to `:79` (the comment "One flex item, so a long line wraps inside the button"), and
+  `MoveText.tsx:59` still passes the line's segments as its children, with the text after them
+  outside. Not looked at in a browser in this run.
 
 ## ARCH-031: UX-101 lists lesson squares, a board mark that no longer exists
 
@@ -1048,3 +1081,344 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
 - **Evidence:** read on origin/main 136f054, 2026-12-04, while moving the undo shortcuts out of
   `App.tsx` (ARCH-023, branch `claude/gardener-arch-023-undo`), where `stepKey` was
   `App.tsx:52` to `:64`.
+
+## ARCH-043: "Replay" names both stepping through a finished game and analysing an imported one
+
+- **Concept:** replay
+- **Kind:** refactor
+- **Files:** `apps/web/src/engine/engines.ts:117` to `:122` (`getReplayEngines`, "What replaying an
+  imported game needs"); `packages/core/src/session.ts:293` and `:681` (doc comments of
+  `startUserTurn` and `checkConsequences`: "a replay of a game played elsewhere", "Unpaced (a
+  replay)"); against `apps/web/src/game/useReplay.ts:15`, `:56` (`Replay`, `useReplay`),
+  `apps/web/src/components/ReplayBoard.tsx:46`, `GameReview.tsx:18`, `PastGame.tsx:34`
+- **Why it matters:** In the web app a "replay" is the review's board stepping through a finished
+  game (`useReplay`, `ReplayBoard`, `lib/replay.ts`); the import calls its engines for
+  `analyseGame` `getReplayEngines`, and the core's comments call the analysis "a replay". The
+  tests add a third sense, the recorded-game replays (`tools/sim/test/games.ts:2`). Someone
+  looking for the import's engines among the replay code, or for the review's in the import, reads
+  the wrong file.
+- **Proposed move:** For William first: which word for what `analyseGame` does. The survey's
+  suggestion: keep "replay" for the review (the most uses, and `GLOSSARY.md`'s new row), and say
+  "analyse an imported game" for the import, as the function is named: `getReplayEngines` becomes
+  `getImportEngines` (one caller, `ImportGames.tsx:24`, `:128`, a pure rename), and the two core
+  doc comments say "the analysis of an imported game". Comments outside frozen bodies only; no
+  behaviour change. ADR 0003's title ("is replayed") is a decision record and stays.
+- **Tier:** T0 (a rename and comments; typecheck pins the call)
+- **Status:** proposed
+- **Needs:** William's choice of word
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
+  `git grep -nwiE 'replay|replays|replayed' -- packages/core/src apps/web/src`.
+
+## ARCH-044: The session state is sent to the API through `as never`
+
+- **Concept:** (structure)
+- **Kind:** refactor
+- **Files:** `apps/web/src/api/queries.ts:139` (`state: game.state as never`, creating a game),
+  `apps/web/src/game/storage.ts:91` (`state: g.state as never`, saving one); the same cast in
+  `apps/web/src/lib/import.ts:254` (importing one)
+- **Why it matters:** `AGENTS.md` bans `as` casts that hide a type error. Each place casts the
+  core's `SessionState` to the contract's `SessionStateSchema` input
+  (`packages/contract/src/index.ts:47`), and `as never` accepts anything: a field the server checks
+  (`moves`, `lessons[].fenBefore`, a rule lesson's text) renamed in the core would still compile.
+  Checked with a probe file in `apps/web` (deleted after): assigning `SessionState` to
+  `CreateGameBody["state"]` fails only because the core's interfaces (`TeachingConfig`, then each
+  `Lesson` type) have no index signature for the contract's `z.looseObject`, not over any field.
+- **Proposed move:** One function in `apps/web/src/api/` that takes a `SessionState` and returns
+  the contract's state, with the one cast and a comment saying why (interfaces against
+  `looseObject`); the three call sites use it. A cast narrowed to "a `SessionState`, and nothing
+  else" is what the convention allows. Whether the contract could type the state so no cast is
+  needed is for William.
+- **Tier:** T0 (typecheck; `apps/web/test/storage.test.ts` and the import tests send real states)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
+  `git grep -nE 'as never' -- apps packages` (also `apps/api/src/explain.ts:329`, `:399`, the
+  Anthropic SDK, left: ARCH-003's ledger). The probe's `tsc` errors: `Index signature for type
+'string' is missing in type 'TeachingConfig'`, then `... in type 'FeatureLesson'`.
+
+## ARCH-045: `analyseGame` takes an opponent it never asks, so its callers build one that throws
+
+- **Concept:** opponent mode
+- **Kind:** refactor
+- **Files:** `packages/core/src/session.ts:616` to `:621` (`analyseGame(played, engines: Engines,
+...)`); `packages/core/src/engine.ts:55` to `:60` (`Engines`, `opponent` required);
+  `apps/web/src/engine/engines.ts:110` to `:115` (`PLAYED_ALREADY`, an `Engine` whose `analyse`
+  and `play` reject); `apps/api/test/api.test.ts:71` to `:75` (the same stub again)
+- **Why it matters:** `analyseGame` never chooses an opponent move (`replyPlayed` with the
+  game's move, `:646`), and `startUserTurn` and `userMove` read only `engines.analyst` and
+  `engines.rules` (`session.ts:258`, `:355`, `:392`, `:423`, `:493`); only `chooseOpponentMove`
+  reads `engines.opponent` (`opponent.ts:26`). Yet its type asks for one, so every caller writes an
+  engine that throws, with its own error text. The type should say what the function needs.
+- **Proposed move:** `analyseGame` takes `Omit<Engines, "opponent">` and supplies the
+  never-asked opponent itself, once, inside the core; the web's `PLAYED_ALREADY` and the API
+  test's stub go. `startUserTurn`, `userMove` and every frozen body stay as they are.
+- **Tier:** T0 (`apps/web/test/import.test.ts`, `imported-review.test.ts` and the API's
+  `analyseGame` tests run it)
+- **Status:** proposed
+- **Needs:** ARCH-047 (whether `analyseGame` is frozen: if it is, this is a signature change on a
+  frozen symbol, and William decides)
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
+  `grep -nE 'engines\.(opponent|analyst|rules)' packages/core/src/session.ts packages/core/src/opponent.ts`.
+
+## ARCH-046: The README and the concept don't describe game import or practice
+
+- **Concept:** imported game
+- **Kind:** guidance
+- **Files:** `README.md:9` to `:13` (Status: "Milestone 4 done", no import, practice or principle
+  packs), `:16` to `:25` (Layout: no `packages/board`, `packages/pack` or `packages/lesson-text`;
+  `packages/core` described as "strategic features, lesson detection ..."), `:98` to `:101`
+  (smoke: "playing against Stockfish", `:99` to `:100`; the normal opponent is Maia, D16); `docs/concept.md`
+  (no section on importing games played elsewhere, or on practice)
+- **Why it matters:** Game import is a way into the teaching loop of its own (ADR 0003: an
+  imported game's lessons are revealed by the real opponent, and its review is worded for one),
+  and practice is how a past mistake comes back. `AGENTS.md` sends feature decisions to
+  `docs/concept.md`, which knows neither, so the next feature is judged against a product that no
+  longer exists. The README is the first thing a newcomer reads.
+- **Proposed move:** For William: a concept section on imported games (what they teach, and how
+  their review differs, from ADR 0003) and on practice; the README's status, layout and smoke
+  lines brought up to date. `docs/architecture.md` already documents the import (§6, §7).
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
+  `grep -niE 'import|pgn|lichess|practi' docs/concept.md` finds only Lichess's winning-chances
+  formula (`:137`), its analysis board (`:270`) and its app-store precedent (`:329`);
+  `ls packages` lists `board`, `contract`, `core`, `engine`, `lesson-text`, `pack`.
+
+## ARCH-047: The frozen list doesn't say whether `analyseGame` and `paced` are frozen
+
+- **Concept:** imported game
+- **Kind:** guidance
+- **Files:** `.claude/skills/architecture-gardener/references/frozen-code.md` (sections 1 and 3);
+  `packages/core/src/session.ts:616` (`analyseGame`), `:298` (`startUserTurn`'s `paced = true`),
+  `:325` (`if (!shown && paced) sendWaitingToReview(...)`), `:567` to `:583` (`replyPlayed`,
+  `paced` passed through), `:684` to `:717` (`checkConsequences(..., paced)`, `:715`)
+- **Why it matters:** `analyseGame` creates and reveals lessons (it drives `startUserTurn`,
+  `userMove` and `replyPlayed`), and `paced` sits inside two frozen bodies and decides whether
+  waiting lessons go to the review. The list says a new path that creates or reveals lessons means
+  asking William which parts are frozen; every tend run since 2026-12-04 has noted the question
+  (the ledger, from the ARCH-021 entry on), and none could answer it.
+- **Proposed move:** For William, not decided here: (a) whether `analyseGame` is frozen as lesson
+  detection and triggers are; (b) whether the `paced` checks in `startUserTurn` and
+  `checkConsequences`, and `replyPlayed`, are frozen with the bodies they sit in (they look it:
+  they are inside them); (c) whether `isGameFen`, which `analyseGame` and the API use to refuse a
+  start position, is. The answer goes into `frozen-code.md` in a guidance PR, as ARCH-040's did.
+- **Tier:** FROZEN
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** the re-derive commands in `frozen-code.md` on origin/main e5e66f2, 2026-12-05
+  (survey): every listed symbol is still declared; `git log 6d22bfa..origin/main` on the frozen
+  paths shows `850c5f1` and `541cafc` (the `paced` parameter) and `9715966`, `9744c3e`
+  (`analyseGame`); `git log 8a29877..origin/main` on the rule-lesson paths is empty. Known open
+  question: the ledger entries for ARCH-021 to ARCH-023 (2026-12-04, 2026-12-05).
+
+## ARCH-048: The drift checks' "Found" lines describe `0c2a6da`, and check 7's grep misses arrow functions
+
+- **Concept:** (structure)
+- **Kind:** guidance
+- **Files:** `.claude/skills/architecture-gardener/references/drift-checks.md` (checks 1, 3, 7,
+  8, 13)
+- **Why it matters:** A survey compares what it finds with "Found", and much of "Found" has
+  since shipped: check 1 says the core depends on `chess.js` only, but it also depends on
+  `@chess-teacher/board` (`packages/core/package.json`, documented in `docs/architecture.md:74`);
+  check 3's FEN parsing (ARCH-007) and the reveal's "missed material" (ARCH-021) are gone; check 8's
+  `ExplanationParts` (ARCH-003) and second `sanToUci` (ARCH-008) are gone; check 13's hand-read env
+  and LLM output are Zod now (ARCH-005, ARCH-003). Check 7 says "the contract has no functions",
+  and its grep (`'^export (async )?function|=> *\{'`) cannot see `export const isImportedSource =
+(...) => ...` (`packages/contract/src/index.ts:147`), `isImportedGame` (`:150`) or `isUsername`
+  (`:244`), so the next survey would miss them too.
+- **Proposed move:** For William: refresh each "Found" against the latest survey's ledger entry,
+  and widen check 7's grep to `export const [A-Za-z]+ = (<[^>]*>)?\(`. Whether the contract may
+  hold small predicates over its own types is for William (they look deliberate:
+  `docs/architecture.md` §7 names `isImportedSource`).
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** every check run on origin/main e5e66f2, 2026-12-05 (survey); results in the
+  ledger entry.
+
+## ARCH-049: Two exported functions no other file uses
+
+- **Concept:** (structure)
+- **Kind:** refactor
+- **Files:** `packages/core/src/practice.ts:37` (`practiceJudging`), `packages/lesson-text/src/index.ts:562`
+  (`ruleCopy`)
+- **Why it matters:** Both are used only inside their own file (`practice.ts:45`, `:99`, `:134`;
+  `lesson-text` `:553`, `:570`), not by tests, yet exported, so they look like API the app relies
+  on. ARCH-006 dropped such exports; these came after it. The rest of drift check 10's list are
+  types other exports' signatures use, or the contract's and the pack's public names, and stay.
+- **Proposed move:** Drop `export` from both. `ruleCopy`'s wording logic is content and stays as
+  it is; only the keyword goes.
+- **Tier:** T0 (typecheck)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** drift check 10 on origin/main e5e66f2, 2026-12-05 (survey);
+  `git grep -nw 'practiceJudging\|ruleCopy' -- packages apps tools` finds only their own files.
+
+## ARCH-050: Without `crypto.subtle`, an import analyses every game, then fails each as a network error
+
+- **Concept:** imported game
+- **Kind:** bug
+- **Files:** `apps/web/src/lib/import.ts:71` to `:75` (`importIdOf`, `crypto.subtle.digest`),
+  `:84` to `:97` (`importedBefore`, which swallows the failure), `:256` (`bodyOf` computes the id
+  again), `:334` to `:347` (`save`, whose comment knows); `apps/web/src/api/errors.ts:41`
+  (`errorText`: a `TypeError` is "Couldn't reach the server")
+- **Why it matters:** a page served over plain http from anything but localhost (a phone on the
+  dev server's LAN address, say) has no `crypto.subtle`. `importedBefore` then takes every game as
+  new, as its comment intends, but each game is still analysed in full (minutes on a phone) and
+  only then refused: `save` computes the id again, `importIdOf` throws a `TypeError`, and the
+  results tell the player the server couldn't be reached, which is not what went wrong and not
+  something a retry fixes. Production is https, so players there never see it.
+- **Proposed move:** For William: whether to check for `crypto.subtle` once before analysing
+  anything (and say why the import can't run), or to word the failure for what it is. Not a
+  refactor: what the player sees changes.
+- **Tier:** T1 (`apps/web/test/import.test.ts` covers the id and the flow with crypto present;
+  nothing covers its absence)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey). Reproduced in a throwaway vitest
+  file (`apps/web/test/`, run once from the repo root, then deleted; no tracked file changed):
+  with `vi.stubGlobal("crypto", {})`, `importedBefore` resolves `[null]`, `importIdOf` rejects
+  with `TypeError: Cannot read properties of undefined (reading 'digest')`, and `errorText` of
+  it equals `m.error_network()`. The full import, analysis included, was not run.
+
+## ARCH-051: The import shows a PGN date the core refuses, so the chooser and the saved game disagree
+
+- **Concept:** imported game
+- **Kind:** bug
+- **Files:** `apps/web/src/lib/import.ts:381` to `:391` (`pgnDate`, shown by `gameFacts` in
+  `apps/web/src/components/ImportGames.tsx:158` to `:163`); against `packages/core/src/pgn.ts:254`
+  to `:263` (`dayOf`, with its round-trip check and `PLAYED_FROM_YEAR`) and `:293` (`playedAtOf`,
+  what is saved); `apps/web/src/lib/result.ts:22` to `:34` (`gameDate`, what the lists show)
+- **Why it matters:** `pgnDate` matches the same pattern as `dayOf` but builds the day with
+  `Date.UTC` and no check, so a date that isn't a day shows as another: "2024.02.30" as 1 Mar 2024
+  and "0050.01.01" as 1 Jan 1950 (`Date.UTC` reads years 0 to 99 as 1900 onwards). The core
+  refuses both, so the game is saved with no `playedAt` and the lists then date it by when it was
+  imported. The player chose a game "played 1 Mar 2024" and finds it listed under today. The two
+  also restate the date pattern (`import.ts:383`, `pgn.ts:250`) and the UTC day formatter
+  (`import.ts:388`, `result.ts:28`).
+- **Proposed move:** For William, as the shown date changes for such headers: `pgnDate` shows
+  the day the core would save, from `playedAtOf` (which prefers `UTCDate`, as the saved game
+  does) through the day branch of `gameDate`'s formatter, so the regex and the formatter each
+  live once. Rare in real exports; the mismatch is the point.
+- **Tier:** T1 (no test of `pgnDate`; `packages/core/test/pgn.test.ts` pins `playedAtOf`)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey). Reproduced in the same
+  throwaway vitest file as ARCH-050: `pgnDate({ Date: "2024.02.30" }, "en-GB")` gives
+  "1 Mar 2024" and `playedAtOf` null; `pgnDate({ Date: "0050.01.01" }, "en-GB")` gives
+  "1 Jan 1950" and `playedAtOf` null.
+
+## ARCH-052: A username remembered by a fetch gets no Forget line if the request ends after Analyse
+
+- **Concept:** imported game
+- **Kind:** bug
+- **Files:** `apps/web/src/components/ImportGames.tsx:317` to `:323` (`fetchGames` remembers the
+  name in the background and sets `fetchedName` when it resolves), `:500` to `:505` (`onAnalyse`
+  reads `fetchedName` once, into `remembered`), `:536` (`Results` shows `remembered`)
+- **Why it matters:** the comment at `:501` says a username the fetch remembered is new to the
+  player too, so it is shown with Forget (UX-15). If the remember request is still in flight when
+  the player presses Analyse (a slow network, a quick choice), `fetchedName` is set after it was
+  read and never read again: the name is stored and the results don't say so, so the player can't
+  forget it there. `remember` (`:369` to `:376`), for names from saved games, has no such gap: it
+  appends to `remembered` whenever it resolves, while the paste is the same.
+- **Proposed move:** For William: the fetch's remember could, like `remember`, append to
+  `remembered` when it resolves after Analyse (same paste), or Analyse could wait for it. Not
+  reproduced: found by reading only.
+- **Tier:** T1 (`apps/web/test/import-fetch.test.ts` covers fetching, not this timing)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey). Not reproduced (no browser
+  run, no test written).
+
+## ARCH-053: The import's date limits and recorded result are declared on both sides of the API
+
+- **Concept:** imported game
+- **Kind:** refactor
+- **Files:** `PLAYED_AHEAD_MS`: `apps/api/src/app.ts:93`, `:407` and `packages/core/src/pgn.ts:248`,
+  `:297`; `PLAYED_FROM_YEAR`: `packages/contract/src/index.ts:165`, `:173` and `pgn.ts:246`,
+  `:262` ("As the API's"); the recorded result: `RecordedResult` (`packages/core/src/session.ts:761`)
+  and `z.enum(["won", "drawn", "lost"])` (`packages/contract/src/index.ts:78`)
+- **Why it matters:** each pair must agree and nothing checks it. If the core took a year the
+  contract refuses, or a result value the contract lacks, the server would answer 400 and the
+  game would fail to import after its analysis; the state reaches the contract through
+  `as never` (`apps/web/src/lib/import.ts:254`, ARCH-044), so typecheck can't see the result
+  drift. The API already imports the core (`apps/api/src/sites.ts:9`), so `PLAYED_AHEAD_MS` needs
+  no second copy. The contract depends on `zod` alone and the core not on the contract, so the
+  other two can't simply be imported, as with `GameOutcome` (left in both, deliberately).
+- **Proposed move:** The core exports `PLAYED_AHEAD_MS` and `app.ts` imports it. For
+  `PLAYED_FROM_YEAR` and the result, keep both declarations and pin them together with a test,
+  as `apps/web/test/import.test.ts:91` already does for `IMPORTED_CHECK_LIMIT` and
+  `PGN_LIMITS.games`; or William decides whether the contract may depend on the core.
+- **Tier:** T0 (a moved constant; the new test is the pin)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
+  `git grep -nw 'PLAYED_FROM_YEAR\|PLAYED_AHEAD_MS\|RecordedResult' -- packages apps`. Not filed:
+  `IMPORTED_CHECK_LIMIT` (`index.ts:213`) restating `PGN_LIMITS.games` (`pgn.ts:13`), already
+  pinned by `import.test.ts:91`; `PgnService` (`pgn.ts:305`) against `PLAYER_SERVICES`
+  (`index.ts:321`), already pinned where it matters by typecheck (`nameToRemember` returns the
+  core's service as a contract `PlayerName`, `lib/import.ts:215` to `:217`).
+
+## ARCH-054: `gameFacts` names three different things
+
+- **Concept:** imported game
+- **Kind:** refactor
+- **Files:** `apps/web/src/components/ImportGames.tsx:158` (private: a PGN's date and event, as
+  one string; one caller, `:606`); `apps/web/src/lib/result.ts:48` (a listed game's colour,
+  outcome and source, as strings; `Games.tsx:64`, `Principle.tsx:100`,
+  `apps/web/test/import-fetch.test.ts:166`); `packages/pack/src/move.ts:235` (every move's facts
+  for a rule pack; frozen, the pack's public name)
+- **Why it matters:** the two web functions are both "the facts about a game" shown under its
+  title, from different data, with different return types; search for one and you find the
+  other. The pack's is a third meaning again.
+- **Proposed move:** Rename the private one in `ImportGames.tsx` to say what it is
+  (`whereAndWhen`, after its comment "Where and when it was played"). `lib/result.ts`'s and the
+  pack's stay.
+- **Tier:** T0 (a private rename; typecheck)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -nw gameFacts -- apps packages` on origin/main e5e66f2, 2026-12-05
+  (survey).
+
+## ARCH-055: Five import exports no other file uses
+
+- **Concept:** (structure)
+- **Kind:** refactor
+- **Files:** `apps/web/src/lib/import.ts:215` (`nameToRemember`, used only at `:294`);
+  `apps/api/src/sites.ts:13`, `:23` (`USER_AGENT`, `CHESSCOM_MONTHS`, used only in the file);
+  `packages/core/src/pgn.ts:20` (`PGN_HEADERS`, used at `:183` and in the type `PgnHeaderName` at `:36`, public through
+  `packages/core/src/index.ts:12`); `apps/web/src/components/ImportGames.tsx:70` (`Fetched`, used
+  only by the file's unexported `Stage`)
+- **Why it matters:** as ARCH-049: exported, they look like API something relies on. No test
+  imports them.
+- **Proposed move:** Drop `export` from all five; could ship with ARCH-049. Left exported, as
+  ARCH-049 left their kind: `PgnHeaderName`, `PlayedAt`, `PgnService` (types in exported
+  signatures) and the contract's `GAME_SOURCES` and `FETCH_SERVICES` (they define its exported
+  `GameSource` and `FetchService`).
+- **Tier:** T0 (typecheck)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -nw 'nameToRemember\|USER_AGENT\|CHESSCOM_MONTHS\|PGN_HEADERS\|Fetched' --
+apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey).
+
+## ARCH-056: `ImportGames.tsx` holds the import page and its nine sub-views in 962 lines
+
+- **Concept:** imported game
+- **Kind:** refactor
+- **Files:** `apps/web/src/components/ImportGames.tsx` (`ImportGames` `:172` to `:552`;
+  `ChooseGames` `:575`, `FetchForm` `:653`, `FetchMore` `:721`, `ImportedBefore` `:748`,
+  `SideChoice` `:769`, `Analysing` `:795`, `Results` `:815`, `RememberedName` `:889`,
+  `ResultRow` `:929`)
+- **Why it matters:** the largest source file in the app (drift check 12): the stage machine,
+  fetching, the imported-before check, focus, file reading and running the import, then every
+  view of every stage. A change to the results scrolls past the fetch form.
+- **Proposed move:** Move the views of the later stages (`Analysing`, `Results`,
+  `RememberedName`, `ResultRow`) to `components/ImportResults.tsx`, unchanged, as a pure move.
+  Lifting logic out of `ImportGames` itself would be T1 and is not proposed here.
+- **Tier:** T0 (a pure move; typecheck, and `apps/web/test/import-choose.test.ts` and
+  `import-fetch.test.ts`, which render `ChooseGames`; smoke for the rest)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `wc -l` and the file's top-level declarations on origin/main e5e66f2,
+  2026-12-05 (survey).
