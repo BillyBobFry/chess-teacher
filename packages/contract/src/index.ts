@@ -178,6 +178,23 @@ export const CreateGameBody = z.discriminatedUnion("source", [
 ]);
 export type CreateGameBody = z.infer<typeof CreateGameBody>;
 
+/** The most games one check asks about: a paste's worth (the core's `PGN_LIMITS.games`). */
+export const IMPORTED_CHECK_LIMIT = 50;
+
+/**
+ * Which of a paste's games the player imported before, asked before they're analysed, so a
+ * game already imported isn't analysed again: their `externalId`s, as an import sends them.
+ */
+export const CheckImportedBody = z.object({
+  externalIds: z.array(z.string().min(1).max(200)).min(1).max(IMPORTED_CHECK_LIMIT),
+});
+export type CheckImportedBody = z.infer<typeof CheckImportedBody>;
+
+/** The games asked about that the player imported from a PGN before, each with its game. */
+export interface CheckImportedResponse {
+  existing: { externalId: string; gameId: string }[];
+}
+
 /**
  * Saving requires the version you loaded, so two devices can't overwrite each other. Only a
  * played game is saved: an imported one stays as it was played.

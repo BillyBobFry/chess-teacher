@@ -571,6 +571,27 @@ describe("imported games", () => {
       expect((await post(cookie, importBody({ externalId: null }))).status).toBe(201);
   });
 
+  it("says which games the player imported before, and as which game, before they are analysed", async () => {
+    const { call, cookie, post, signUp } = await importing("chk@example.com");
+    const check = (as: string | undefined, json: unknown) =>
+      call("/api/games/imported/check", { method: "POST", ...(as ? { cookie: as } : {}), json });
+    const first = await (await post(cookie, importBody({ externalId: "pgn:a" }))).json();
+    await post(cookie, newGameBody());
+    const res = await check(cookie, { externalIds: ["pgn:a", "pgn:b"] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ existing: [{ externalId: "pgn:a", gameId: first.id }] });
+
+    // Another player's imports are theirs alone.
+    const other = await signUp("chk2@example.com");
+    expect(await (await check(other, { externalIds: ["pgn:a"] })).json()).toEqual({ existing: [] });
+    expect((await check(undefined, { externalIds: ["pgn:a"] })).status).toBe(401);
+
+    const tooMany = Array.from({ length: 51 }, (_, i) => `pgn:${i}`);
+    for (const externalIds of [[], tooMany, [""], ["x".repeat(201)], "pgn:a"])
+      expect((await check(cookie, { externalIds })).status).toBe(400);
+    expect((await check(cookie, { externalIds: tooMany.slice(0, 50) })).status).toBe(200);
+  });
+
   it("lists an imported game with its source, among the finished games", async () => {
     const { call, cookie, post } = await importing("lis@example.com");
     const played = await (await post(cookie, { ...newGameBody(recorded), finished: true })).json();

@@ -6,6 +6,7 @@ import { errorText } from "../src/api/errors.ts";
 import {
   importGames,
   importIdOf,
+  importedBefore,
   importSummary,
   opponentRatingOf,
   outcomeText,
@@ -38,6 +39,40 @@ describe("an imported game's id", () => {
     const id = await importIdOf(game);
     expect(await importIdOf({ ...game, moves: game.moves.slice(0, -1) })).not.toBe(id);
     expect(await importIdOf({ ...game, startFen: at(["e2e4"]) })).not.toBe(id);
+  });
+});
+
+describe("games imported before", () => {
+  const scholars = readable(SCHOLARS_PGN(""));
+  const other = readable("1. d4 d5 *");
+
+  it("are the ones the server knows, each with the game it was imported as, asked about once", async () => {
+    const asked: string[][] = [];
+    const known = await importedBefore([scholars, other, scholars], async (externalIds) => {
+      asked.push(externalIds);
+      return { existing: [{ externalId: await importIdOf(scholars), gameId: "game-1" }] };
+    });
+    expect(known).toEqual(["game-1", null, "game-1"]);
+    expect(asked).toEqual([[await importIdOf(scholars), await importIdOf(other)]]);
+  });
+
+  it("are none when the server can't be asked, or the ids can't be worked out", async () => {
+    const failing = () => Promise.reject(new TypeError("Failed to fetch"));
+    expect(await importedBefore([scholars, other], failing)).toEqual([null, null]);
+    const digest = vi.spyOn(crypto.subtle, "digest").mockRejectedValue(new Error("no secure context"));
+    try {
+      const check = vi.fn(() => Promise.resolve({ existing: [] }));
+      expect(await importedBefore([scholars], check)).toEqual([null]);
+      expect(check).not.toHaveBeenCalled();
+    } finally {
+      digest.mockRestore();
+    }
+  });
+
+  it("are not asked about when there are no games", async () => {
+    const check = vi.fn(() => Promise.resolve({ existing: [] }));
+    expect(await importedBefore([], check)).toEqual([]);
+    expect(check).not.toHaveBeenCalled();
   });
 });
 
