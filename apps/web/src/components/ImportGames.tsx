@@ -41,7 +41,7 @@ import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { TextArea } from "../ui/TextArea.tsx";
 
 /** A game found in the paste, numbered from 1 as the player sees it, and what they chose for it. */
-interface Row {
+export interface ImportRow {
   number: number;
   game: PgnGame;
   chosen: boolean;
@@ -53,9 +53,9 @@ interface Row {
 type Stage =
   | { kind: "edit"; error: string | null }
   /** `showErrors`: the player pressed Analyse with something still to choose (UX-20). */
-  | { kind: "choose"; rows: Row[]; showErrors: boolean }
-  | { kind: "analysing"; rows: Row[]; progress: ImportProgress | null; stopping: boolean }
-  | { kind: "done"; rows: Row[]; outcomes: Map<number, ImportOutcome> };
+  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean }
+  | { kind: "analysing"; rows: ImportRow[]; progress: ImportProgress | null; stopping: boolean }
+  | { kind: "done"; rows: ImportRow[]; outcomes: Map<number, ImportOutcome> };
 
 /** Analyses a game on this device, at the depth a live game is analysed at here. */
 const analyse: Analyse = async (played, onProgress, signal) => {
@@ -64,8 +64,8 @@ const analyse: Analyse = async (played, onProgress, signal) => {
 };
 
 /** A game that reads, with the player's side chosen: ready to import. */
-type Ready = Row & { game: ReadableGame; side: Colour };
-const isReady = (row: Row): row is Ready => row.game.ok && row.side !== null;
+type Ready = ImportRow & { game: ReadableGame; side: Colour };
+const isReady = (row: ImportRow): row is Ready => row.game.ok && row.side !== null;
 
 function problemText(problem: PgnProblem, locale: Locale): string {
   switch (problem.kind) {
@@ -81,7 +81,7 @@ function problemText(problem: PgnProblem, locale: Locale): string {
 }
 
 /** "Game 2: alice against bob". Names are shown as the PGN has them (UX-41). */
-const gameTitle = (row: Row) =>
+const gameTitle = (row: ImportRow) =>
   m.import_game_title({
     number: row.number,
     white: playerName(row.game.headers, "w") ?? m.import_unknown_player(),
@@ -89,7 +89,7 @@ const gameTitle = (row: Row) =>
   });
 
 /** Where and when it was played, as far as the PGN says. */
-function gameFacts(row: Row, locale: Locale): string {
+function gameFacts(row: ImportRow, locale: Locale): string {
   const event = row.game.headers.Event?.trim();
   return [pgnDate(row.game.headers, locale), event && event !== "?" ? event : null]
     .filter((fact): fact is string => !!fact)
@@ -120,6 +120,8 @@ export function ImportGames({
   const running = useRef<AbortController | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const [focusInvalid, setFocusInvalid] = useState(0);
+  /** Bumped when a change may have removed the focused control, to put focus on the heading. */
+  const [keepFocus, setKeepFocus] = useState(0);
   const shownStage = useRef(stage.kind);
 
   // Leaving the page stops the analysis; the games already saved stay saved.
@@ -133,15 +135,25 @@ export function ImportGames({
         ?.focus();
   }, [focusInvalid]);
 
+  const focusHeading = () => {
+    const section = sectionRef.current;
+    const heading = section?.querySelector<HTMLElement>("h2") ?? section?.querySelector<HTMLElement>("h1");
+    heading?.focus({ preventScroll: true });
+  };
+
   // Each stage replaces the controls of the one before, focused one included: focus moves to
   // the new stage's heading rather than dropping to the page.
   useEffect(() => {
     if (shownStage.current === stage.kind) return;
     shownStage.current = stage.kind;
-    const section = sectionRef.current;
-    const heading = section?.querySelector<HTMLElement>("h2") ?? section?.querySelector<HTMLElement>("h1");
-    heading?.focus({ preventScroll: true });
+    focusHeading();
   }, [stage.kind]);
+
+  // A game found imported before replaces its row's controls, and may leave nothing to analyse:
+  // if the focused control went with them, focus moves to the heading too.
+  useEffect(() => {
+    if (keepFocus > 0 && !sectionRef.current?.contains(document.activeElement)) focusHeading();
+  }, [keepFocus]);
 
   const showError = (error: string) => {
     setStage({ kind: "edit", error });
@@ -177,15 +189,16 @@ export function ImportGames({
    * as long as the player is still choosing from this reading. Until then, or if it never says,
    * the server refuses a repeat when it's saved.
    */
-  const markImportedBefore = async (rows: Row[]) => {
+  const markImportedBefore = async (rows: ImportRow[]) => {
     const at = ++reading.current;
-    const readable = rows.filter((row): row is Row & { game: ReadableGame } => row.game.ok);
+    const readable = rows.filter((row): row is ImportRow & { game: ReadableGame } => row.game.ok);
     const known = await importedBefore(
       readable.map((row) => row.game),
       checkImported,
     );
     const byNumber = new Map(readable.map((row, i) => [row.number, known[i] ?? null]));
     if (reading.current !== at || ![...byNumber.values()].some((id) => id !== null)) return;
+    if (sectionRef.current?.contains(document.activeElement)) setKeepFocus((n) => n + 1);
     setStage((s) =>
       s.kind !== "choose"
         ? s
@@ -223,7 +236,7 @@ export function ImportGames({
     );
   };
 
-  const run = async (rows: Row[], targets: Ready[], before: Map<number, ImportOutcome>) => {
+  const run = async (rows: ImportRow[], targets: Ready[], before: Map<number, ImportOutcome>) => {
     const controller = new AbortController();
     running.current = controller;
     setStage({ kind: "analysing", rows, progress: null, stopping: false });
@@ -257,7 +270,7 @@ export function ImportGames({
       <h1 tabIndex={-1}>{m.import_title()}</h1>
       {/* Mounted throughout, so a screen reader reads out each change to it. */}
       <div className="sr-only" role="status">
-        {statusText(stage)}
+        {importStatus(stage)}
       </div>
       <p>{m.import_intro()}</p>
 
@@ -286,7 +299,7 @@ export function ImportGames({
       )}
 
       {stage.kind === "choose" && (
-        <Choose
+        <ChooseGames
           stage={stage}
           locale={locale}
           onChange={(rows) => setStage({ ...stage, rows })}
@@ -341,10 +354,11 @@ export function ImportGames({
 }
 
 /**
- * What the page's status region says: the game being analysed, then the results. Announced by
- * game, not by move: a move every second would drown everything else.
+ * What the page's status region says: the games found imported before, the game being
+ * analysed, then the results. Announced by game, not by move: a move every second would drown
+ * everything else.
  */
-function statusText(stage: Stage): string {
+export function importStatus(stage: Stage): string {
   switch (stage.kind) {
     case "analysing": {
       if (stage.stopping) return m.import_stopping();
@@ -356,12 +370,16 @@ function statusText(stage: Stage): string {
       return importSummary(stage.outcomes.values(), stage.rows.filter((row) => !row.game.ok).length).join(
         " ",
       );
-    default:
+    case "choose": {
+      const count = stage.rows.filter((row) => row.already !== null).length;
+      return count > 0 ? m.import_found_already({ count }) : "";
+    }
+    case "edit":
       return "";
   }
 }
 
-function Choose({
+export function ChooseGames({
   stage,
   locale,
   onChange,
@@ -370,13 +388,16 @@ function Choose({
 }: {
   stage: Extract<Stage, { kind: "choose" }>;
   locale: Locale;
-  onChange: (rows: Row[]) => void;
+  onChange: (rows: ImportRow[]) => void;
   onEdit: () => void;
   onAnalyse: () => void;
 }) {
-  const update = (number: number, change: Partial<Row>) =>
+  const update = (number: number, change: Partial<ImportRow>) =>
     onChange(stage.rows.map((row) => (row.number === number ? { ...row, ...change } : row)));
   const noneChosen = !stage.rows.some((row) => row.chosen && row.game.ok);
+  // Every game that reads was imported before: there's nothing to analyse, so it isn't offered.
+  const readable = stage.rows.filter((row) => row.game.ok);
+  const nothingNew = readable.length > 0 && readable.every((row) => row.already !== null);
   return (
     <>
       <h2 tabIndex={-1}>{m.import_games_heading()}</h2>
@@ -408,11 +429,16 @@ function Choose({
           );
         })}
       </ol>
-      {stage.showErrors && noneChosen && <Alert className="mt-4">{m.import_none_chosen()}</Alert>}
+      {stage.showErrors && noneChosen && !nothingNew && (
+        <Alert className="mt-4">{m.import_none_chosen()}</Alert>
+      )}
+      {nothingNew && <p className="mt-4 mb-0">{m.import_nothing_new()}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="primary" onPress={onAnalyse}>
-          {m.import_analyse()}
-        </Button>
+        {!nothingNew && (
+          <Button variant="primary" onPress={onAnalyse}>
+            {m.import_analyse()}
+          </Button>
+        )}
         <Button onPress={onEdit}>{m.import_edit()}</Button>
       </div>
     </>
@@ -420,7 +446,7 @@ function Choose({
 }
 
 /** A game the player imported before: said so, with its review, and not offered again. */
-function ImportedBefore({ row, gameId }: { row: Row; gameId: string }) {
+function ImportedBefore({ row, gameId }: { row: ImportRow; gameId: string }) {
   const titleId = useId();
   return (
     <li className="flex flex-col gap-1 border-t border-border py-4">
@@ -446,7 +472,7 @@ function SideChoice({
   showError,
   onChange,
 }: {
-  row: Row;
+  row: ImportRow;
   showError: boolean;
   onChange: (side: Colour) => void;
 }) {
@@ -606,7 +632,7 @@ function ResultRow({
   outcome,
   locale,
 }: {
-  row: Row;
+  row: ImportRow;
   outcome: ImportOutcome | undefined;
   locale: Locale;
 }) {
