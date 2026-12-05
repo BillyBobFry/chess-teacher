@@ -566,7 +566,8 @@ skill's `references/tiers.md`).
 - **Status:** approved by William in session, 2026-12-04, one PR per concept; parts shipped: `Shell` and
   the account menu on branch `claude/gardener-arch-023-shell`; page titles and focus on branch
   `claude/gardener-arch-023-title`; the undo shortcuts on branch `claude/gardener-arch-023-undo`; the
-  other concepts (the drawer, the moves panel) are not done
+  drawer on branch `claude/gardener-arch-023-drawer`; the other concept (the moves panel) is not
+  done
 - **Needs:** none for pure moves; the smoke test and a look in light and dark for each PR
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On ea03d9c, 2026-11-28,
   `App.tsx` is 544 lines and everything below the imports sits 2 lines lower, the moves panel
@@ -584,6 +585,9 @@ skill's `references/tiers.md`).
   `useGame.ts` is 390 lines.
   Re-read on origin/main 136f054, 2026-12-04, for branch `claude/gardener-arch-023-undo`:
   `App.tsx` is 587 lines, the undo shortcuts at :48 to :64 and :234 to :244.
+  Re-read on origin/main 5a8e3c7, 2026-12-05, for branch `claude/gardener-arch-023-drawer`:
+  `App.tsx` is 459 lines, the drawer at :166 to :173 (its state set during render from `panel`
+  and `canMove`), used at :364 to :365 and :381 to :382.
 
 ## ARCH-024: Small helpers written twice in the web app
 

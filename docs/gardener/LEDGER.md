@@ -1675,3 +1675,75 @@ test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftK
   evidence for the text-field check (`useUndoShortcuts.ts:10` to `:13` since ARCH-023) is now
   `:12` to `:16`; that item is not touched here.
 - **Bugs seen:** none.
+
+## 2026-12-05: tend ARCH-023 (the drawer)
+
+- **Base:** origin/main 5a8e3c7; branch `claude/gardener-arch-023-drawer`; PR not opened (no push
+  from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md` ("Re-derive at the start of every run"): the 20 entry points, the
+  15 private helpers and constants, the threshold constants, the board's `VALUES`, `material`,
+  `legalCaptures` and `settledBalance`, and the rule-lesson and contract symbols are still
+  declared where the list puts them.
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty. Two differences from the ARCH-042 entry, both already on `main` and neither touched
+  here: `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  now shows twelve commits, seven since 1da1a48 (`578707c`, `850c5f1`, `9ee943a`, `11d584a`,
+  `541cafc`, `2ff8a61`, `5a8e3c7`): `pgn.ts` changes, and in `session.ts` the frozen
+  `startUserTurn` and `checkConsequences` take a new `paced` parameter (`850c5f1`; live play
+  passes `true`, by default or explicitly, and `analyseGame`'s replay `false`, which skips
+  `sendWaitingToReview`), plus a recorded `result` read by `gameOutcome`. And outside `packages`
+  and `tools`, `detectMistake` is now also called by `apps/web/test/replay-lessons.test.ts`
+  (added in `cfb92e2`). Whether `paced` belongs in the frozen list is for William; this entry
+  only records it. The files this change touches (`apps/web/src/App.tsx`, the new
+  `apps/web/src/game/useDrawer.ts` and `apps/web/test/drawer.test.ts`) hold no frozen symbol:
+  `App.tsx` imports only `gameOf` and `isUserTurn` from the core, neither on the list.
+  `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is empty, so the
+  declaration proof was not needed, and
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing. `analyseGame` (now `packages/core/src/session.ts:616`) is not on the frozen
+  list and is untouched here.
+- **Skipped (open PRs):** not checked (no `gh` here). Another job moves the toasts out of
+  `useGame.ts` (ARCH-023) on its own branch at the same time; this branch does not touch
+  `useGame.ts`, and in `App.tsx` only replaces the drawer block, adds one import and changes the
+  two `onExpandedChange` props, so rebases stay mechanical.
+- **Did:** ARCH-023, the drawer concept only, approved by William in session 2026-12-05 ("tend
+  some more open tasks"). The evidence still held on 5a8e3c7: `App.tsx:166` to `:173`, a
+  `useState` of `{ panel, canMove, expanded }` corrected during render when `panel` or `canMove`
+  changes, and `setDrawerExpanded`. Commit 1 (tests): the rule was an expression inside
+  `GameApp`, which no plain-TS test can call, and the web tests have no React renderer, so this
+  commit lifts it verbatim into `nextDrawer(drawer, panel, canMove)` in the new
+  `apps/web/src/game/useDrawer.ts` (not yet used; it returns `drawer` itself when nothing
+  changed, where `App.tsx` skipped the `setDrawer`), with the `Panel` and `DrawerState` types, and
+  adds `apps/web/test/drawer.test.ts`, six tests: a lesson or a review opens it, whatever it was;
+  the moves coming back after a lesson close it; the player's move closes it; waiting for the
+  opponent leaves it as the player set it, open or closed; the new state remembers the panel and
+  the turn; with neither changed it is the same object. Commit 2 (move): `useDrawer(panel,
+canMove)` holds the `useState`, applies `nextDrawer` during render (`setDrawer` only when it
+  returns a new state), and returns `{ expanded, setExpanded }`, `expanded` read from the state
+  as before and `setExpanded` the old `setDrawerExpanded`. `App.tsx` calls it, types `panel` as
+  the hook's `Panel` (prettier puts the ternary on one line) and passes `drawer.setExpanded` where
+  it passed `setDrawerExpanded`; the comment on the rule moves to `nextDrawer`. Non-test lines
+  (`git diff --numstat origin/main`): `App.tsx` 5 added, 15 removed; `useDrawer.ts` 33 added.
+  Moved unchanged (`git diff --color-moved`): 4 lines (the `useState`, the `if`, the `expanded`
+  rule and the closing brace); carried over with an edit: the two comment lines (rewrapped, one
+  sentence added), the setter (renamed) and the `setDrawer` call (now a `return`). The rest is
+  new: the types, the hook's signature, return and doc comment, and the import and call in
+  `App.tsx`.
+- **Proven:** i18n generated (web and lesson-text). Commit 1, before the move: `npx vitest run
+test/drawer.test.ts` 6 of 6; four hand mutations of `nextDrawer` (keeping the drawer as it was on
+  the player's move; always opening on a new panel; ignoring a change of turn; always closing
+  while waiting) each fail one test, then restored. `npx tsc --noEmit` in `apps/web`, `npx eslint
+.` and `npx prettier --check .` (whole repo) pass; `apps/web` Vitest (`--maxWorkers=2`) 22
+  files, 234 of 234. Commit 2, tests unchanged: the same four pass, Vitest 22 files, 234 of 234.
+  Not run in the agent's sandbox, where pnpm 10 could not be installed and there is no
+  Chromium: `pnpm check`, `pnpm smoke` (its phone step already checks that a lesson opens the
+  drawer and its handle closes it), a look in light and dark, and CI. William runs the smoke on
+  the final tree.
+- **Left deliberately:** the hook itself (its state, the update during render, the setter) is
+  not unit-tested: the web tests have no DOM or React renderer; the smoke test's phone step
+  covers a lesson opening the drawer and the handle closing it, but not a move closing it. `panel`
+  is still worked out in `App.tsx`: its rules (`finished`, `reveal`) are the game's, and the
+  reveal's rules go with ARCH-019. `canMove` stays too: the board's `onMove` reads it. The moves
+  panel and `useGame.ts` are not touched.
+- **Bugs seen:** none.
