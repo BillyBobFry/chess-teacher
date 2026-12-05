@@ -191,11 +191,18 @@ GET  /api/config                                  is Google sign-in / are AI exp
 GET|POST /api/auth/*                              Better Auth (sign up, sign in, Google, sign out)
 GET  /api/me                                      user + allowance of coached games + whether
                                                   there is anything to practise
+GET  /api/me/player-names                         the names the player played under on other
+                                                  sites, { service, name }[], oldest first
+POST /api/me/player-names                         remember one { service, name }: trimmed, 1 to 100
+                                                  characters, not "?"; says whether it is new (a
+                                                  name known regardless of case, or the account's
+                                                  own, isn't stored again)
+DELETE /api/me/player-names?service=&name=        forget one, regardless of case
 GET  /api/me/practice/next                        a practice session: due positions, mixed
                                                   across principles (lesson-core-design §4.6)
 POST /api/me/practice/:id/result                  how one went; says when it comes back
-GET  /api/games?status=active                     recent unfinished games
-GET  /api/games?status=finished                   recent finished games, with source, outcome, opponent rating, lesson count and rewind count
+GET  /api/games?status=active                     recent unfinished games, newest first by game date
+GET  /api/games?status=finished                   recent finished games by game date, with source, outcome, opponent rating, lesson count, rewind count and when played
 POST /api/games                                   create a game (session state): played here, or
                                                   imported (`source`, finished, analysed whole by
                                                   the core's analyseGame); 409 already_imported
@@ -222,6 +229,24 @@ game says who won, not how: the import records the player resigning only when it
 Chess.com's "won by resignation"); a loss on time, or a win by the opponent resigning, reads
 as a game that ended before the board decided it.
 
+An imported game also keeps when it was played (`played_at`), as its PGN says (the core's
+`playedAtOf`): Lichess's `UTCDate` and `UTCTime`; otherwise its `Date` with Chess.com's
+`StartTime` (or `EndTime`), taken as UTC, as the PGN doesn't say whose clock it is; otherwise
+the day alone, held at midnight UTC with `played_time_known` false, so the app shows a day and
+no time. A date not whole (`2024.??.??`), before the year 1000, or more than a day ahead of
+the server's clock is none. A game's date is `played_at` when there is one, otherwise
+`updated_at`: the lists of games show it and are ordered by it, and so are the 50 recent games
+progress and practice count, so importing old games doesn't push out the games played lately.
+The import's `externalId` doesn't include it.
+
+The names a player played under on other sites (`player_names`) choose their side in the next
+import: a side is chosen for them when exactly one side's name is the account's or one
+remembered for the game's site (the core's `serviceOf`, from its `Site` or `Link`: Lichess,
+Chess.com, or other; for other, a name remembered for any site counts). Once a game is saved,
+or found imported before, the name of the side the player chose is remembered for its site, in
+the background: failing to remember never fails an import. The results say which names are new,
+each with Forget, which offers Undo.
+
 The client saves the whole session state after every step (one queued, coalesced save at
 a time) rather than posting individual moves: simpler, and the state is small.
 
@@ -233,14 +258,15 @@ the cost of anyone faking them.
 
 **Data model (first cut):**
 
-| Table            | Key columns                                                                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`          | id, email, plan, created_at                                                                                                                                                                |
-| `games`          | id, user_id, source, external_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at |
-| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                                         |
-| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                                                |
-| `coached_games`  | user_id, period, game_id                                                                                                                                                                   |
-| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                       |
+| Table            | Key columns                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`          | id, email, plan, created_at                                                                                                                                                                                              |
+| `games`          | id, user_id, source, external_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at, played_at, played_time_known |
+| `player_names`   | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                        |
+| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                                                                       |
+| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                                                                              |
+| `coached_games`  | user_id, period, game_id                                                                                                                                                                                                 |
+| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                     |
 
 Practice items hold only scheduling: the position and its answer stay in the lesson, in its
 game's state, so an item exists only while its game does (deleting the game deletes it). An

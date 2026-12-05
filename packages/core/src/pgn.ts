@@ -11,11 +11,20 @@ import { STANDARD_START, isGameFen } from "./game.ts";
 /** The most a paste may hold: enough for a session's worth of games, small enough to analyse. */
 export const PGN_LIMITS = { games: 50, characters: 1_000_000 } as const;
 
-/** The headers kept from a game: who played, how it ended, and where and when. */
+/**
+ * The headers kept from a game: who played, how it ended, and where and when. Lichess writes
+ * the time in UTC (`UTCDate`, `UTCTime`), Chess.com its own clock's (`StartTime`, `EndTime`)
+ * and the game's address (`Link`).
+ */
 export const PGN_HEADERS = [
   "Event",
   "Site",
+  "Link",
   "Date",
+  "UTCDate",
+  "UTCTime",
+  "StartTime",
+  "EndTime",
   "White",
   "Black",
   "Result",
@@ -184,4 +193,80 @@ export function parsePgn(text: string): PgnParse {
   if (raw.length === 0) return { kind: "empty" };
   if (raw.length > PGN_LIMITS.games) return { kind: "too_many", count: raw.length };
   return { kind: "games", games: raw.map(readGame) };
+}
+
+/** When a game was played; only its day when `timeKnown` is false, held at midnight UTC. */
+export interface PlayedAt {
+  /** An ISO instant in UTC. */
+  at: string;
+  timeKnown: boolean;
+}
+
+/** The earliest year taken as a game's: before it, a PGN's date is garbage. As the API's. */
+const PLAYED_FROM_YEAR = 1000;
+/** How far ahead of now a game's date may be: a day, for the clocks and time zones that differ. */
+const PLAYED_AHEAD_MS = 24 * 60 * 60 * 1000;
+
+const DATE = /^(\d{4})\.(\d{2})\.(\d{2})$/;
+const TIME = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/** A PGN date ("2024.03.09") as "2024-03-09", or null when any part is unknown or it's no day there is. */
+function dayOf(value: string | undefined): string | null {
+  const match = DATE.exec(value?.trim() ?? "");
+  if (!match) return null;
+  const [, year = "", month = "", day = ""] = match;
+  const iso = `${year}-${month}-${day}`;
+  const at = new Date(`${iso}T00:00:00Z`);
+  // Date reads 2024-02-30 as 1 March: a day that isn't there doesn't come back the same.
+  if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== iso) return null;
+  return Number(year) >= PLAYED_FROM_YEAR ? iso : null;
+}
+
+/** A PGN time ("14:02:33", or "14:02") as "14:02:33", or null when it isn't a time of day. */
+function timeOf(value: string | undefined): string | null {
+  const match = TIME.exec(value?.trim() ?? "");
+  if (!match) return null;
+  const [, hours = "", minutes = "", seconds = "00"] = match;
+  return Number(hours) < 24 && Number(minutes) < 60 && Number(seconds) < 60
+    ? `${hours}:${minutes}:${seconds}`
+    : null;
+}
+
+/** The day and time a game's headers give, in the order `playedAtOf` prefers them. */
+function dayAndTime(headers: PgnHeaders): { day: string; time: string | null } | null {
+  const utcDay = dayOf(headers.UTCDate);
+  const utcTime = timeOf(headers.UTCTime);
+  if (utcDay && utcTime) return { day: utcDay, time: utcTime };
+  const day = dayOf(headers.Date);
+  const time = timeOf(headers.StartTime) ?? timeOf(headers.EndTime);
+  if (day && time) return { day, time };
+  const only = utcDay ?? day;
+  return only ? { day: only, time: null } : null;
+}
+
+/**
+ * When a game was played, as far as its headers say: Lichess's UTC date and time; otherwise its
+ * date and Chess.com's start (or end) time, taken as UTC, as the PGN doesn't say whose clock
+ * they are on; otherwise its day alone. Null when no date is whole, or it is more than a day
+ * after `now` (ms since the epoch).
+ */
+export function playedAtOf(headers: PgnHeaders, now: number): PlayedAt | null {
+  const played = dayAndTime(headers);
+  if (!played) return null;
+  const at = new Date(`${played.day}T${played.time ?? "00:00:00"}Z`);
+  if (at.getTime() > now + PLAYED_AHEAD_MS) return null;
+  return { at: at.toISOString(), timeKnown: played.time !== null };
+}
+
+/**
+ * The site a game was played on, as its `Site` or `Link` says: Lichess, Chess.com, or another
+ * (or none it says). The API's `PLAYER_SERVICES`.
+ */
+export type PgnService = "lichess" | "chesscom" | "other";
+
+export function serviceOf(headers: PgnHeaders): PgnService {
+  const where = `${headers.Site ?? ""} ${headers.Link ?? ""}`.toLowerCase();
+  if (where.includes("lichess.org")) return "lichess";
+  if (where.includes("chess.com")) return "chesscom";
+  return "other";
 }

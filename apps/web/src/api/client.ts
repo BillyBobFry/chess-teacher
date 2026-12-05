@@ -10,12 +10,14 @@ import type {
   GameRecord,
   GameSummary,
   MeResponse,
+  PlayerName,
   PracticeResponse,
   PracticeResultBody,
   PracticeResultResponse,
   PrincipleDetailResponse,
   PrincipleSource,
   ProgressResponse,
+  RememberPlayerNameResponse,
   SaveGameBody,
   SaveGameResponse,
 } from "@chess-teacher/contract";
@@ -50,6 +52,11 @@ export const api = {
   config: () => request<ConfigResponse>("/config"),
   me: () => request<MeResponse>("/me"),
   progress: () => request<ProgressResponse>("/me/progress"),
+  playerNames: () => request<PlayerName[]>("/me/player-names"),
+  rememberPlayerName: (body: PlayerName) =>
+    request<RememberPlayerNameResponse>("/me/player-names", { method: "POST", json: body }),
+  forgetPlayerName: (body: PlayerName) =>
+    request<{ ok: true }>(`/me/player-names?${new URLSearchParams(body)}`, { method: "DELETE" }),
   principle: (source: PrincipleSource, id: string) =>
     request<PrincipleDetailResponse>(`/me/progress/${source}/${encodeURIComponent(id)}`),
   practice: () => request<PracticeResponse>("/me/practice/next"),

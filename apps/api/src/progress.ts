@@ -79,6 +79,8 @@ export function summaryOf(row: GameRow): GameSummary {
     lessons: reviewLessons(s).length,
     rewinds: rewindsOf(s),
     updatedAt: row.updatedAt.toISOString(),
+    playedAt: row.playedAt?.toISOString() ?? null,
+    playedTimeKnown: row.playedTimeKnown,
   };
 }
 

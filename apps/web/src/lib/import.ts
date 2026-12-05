@@ -4,10 +4,12 @@
  * already saved.
  */
 
-import { RATING, type CreateGameBody } from "@chess-teacher/contract";
+import { RATING, type CreateGameBody, type PlayerName } from "@chess-teacher/contract";
 import {
   AnalysisCancelled,
   gameOf,
+  playedAtOf,
+  serviceOf,
   type AnalysisProgress,
   type Colour,
   type PgnGame,
@@ -67,19 +69,34 @@ export function playerName(headers: PgnHeaders, colour: Colour): string | null {
   return name && name !== "?" ? name : null;
 }
 
-const sameName = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
-
 /**
- * The side to choose for the player before they do: the one whose name is the account's, when
- * exactly one is. Otherwise none, and the player chooses.
+ * The side to choose for the player before they do: the one whose name is theirs, when exactly
+ * one is. Theirs are the account's name and the names `remembered` for the game's site; for a
+ * game from a site with none (`serviceOf`), the names remembered for any. Otherwise none, and
+ * the player chooses.
  */
-export function suggestedSide(headers: PgnHeaders, userName: string): Colour | null {
-  const name = userName.trim();
-  if (name === "") return null;
-  const white = sameName(playerName(headers, "w"), name);
-  const black = sameName(playerName(headers, "b"), name);
+export function suggestedSide(
+  headers: PgnHeaders,
+  userName: string,
+  remembered: readonly PlayerName[],
+): Colour | null {
+  const service = serviceOf(headers);
+  const names = new Set(
+    [userName, ...remembered.filter((n) => service === "other" || n.service === service).map((n) => n.name)]
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name !== ""),
+  );
+  const isTheirs = (colour: Colour) => names.has(playerName(headers, colour)?.toLowerCase() ?? "");
+  const white = isTheirs("w");
+  const black = isTheirs("b");
   if (white === black) return null;
   return white ? "w" : "b";
+}
+
+/** The name the player played under in a game, for its site; null when the PGN gives none. */
+export function nameToRemember({ game, userColour }: ImportChoice): PlayerName | null {
+  const name = playerName(game.headers, userColour);
+  return name === null ? null : { service: serviceOf(game.headers), name };
 }
 
 /** The other side's Elo, when it's a whole number the server takes as a rating; else unknown. */
@@ -107,12 +124,15 @@ function resigned(headers: PgnHeaders, state: SessionState): boolean {
 /** What the server is sent for an analysed game (`analyseGame`'s state). */
 async function bodyOf(choice: ImportChoice, analysed: SessionState): Promise<CreateGameBody> {
   const { headers } = choice.game;
+  const played = playedAtOf(headers, Date.now());
   return {
     source: "pgn",
     // The contract types the state loosely; this is the core's, as for a played game.
     state: { ...analysed, resigned: resigned(headers, analysed) } as never,
     opponentRating: opponentRatingOf(headers, choice.userColour),
     externalId: await importIdOf(choice.game),
+    playedAt: played?.at ?? null,
+    playedTimeKnown: played?.timeKnown ?? false,
   };
 }
 
@@ -126,18 +146,34 @@ export type Analyse = (
 /**
  * Imports the chosen games in order, each analysed and then saved before the next starts.
  * Once `signal` is aborted, the game being analysed and the rest are left; a game whose
- * analysis had finished is still saved.
+ * analysis had finished is still saved. Once a game is saved (or found imported before), the
+ * name the player played under in it is handed to `remember`, each name once: remembering is
+ * the caller's to do in the background, and its failing never stops an import.
  */
 export async function importGames(
   choices: readonly ImportChoice[],
   deps: {
     analyse: Analyse;
     create: (body: CreateGameBody) => Promise<{ id: string }>;
+    remember: (name: PlayerName) => void;
     signal: AbortSignal;
     onProgress: (progress: ImportProgress) => void;
   },
 ): Promise<ImportOutcome[]> {
   const outcomes: ImportOutcome[] = [];
+  const handed = new Set<string>();
+  const remember = (choice: ImportChoice) => {
+    const name = nameToRemember(choice);
+    if (!name) return;
+    const key = `${name.service}:${name.name.toLowerCase()}`;
+    if (handed.has(key)) return;
+    handed.add(key);
+    try {
+      deps.remember(name);
+    } catch {
+      // A name not remembered is only a side not chosen next time.
+    }
+  };
   for (const [i, choice] of choices.entries()) {
     if (deps.signal.aborted) {
       outcomes.push({ kind: "cancelled" });
@@ -160,7 +196,9 @@ export async function importGames(
       );
       continue;
     }
-    outcomes.push(await save(choice, analysed, deps.create));
+    const outcome = await save(choice, analysed, deps.create);
+    outcomes.push(outcome);
+    if (outcome.kind === "imported" || outcome.kind === "already") remember(choice);
   }
   return outcomes;
 }

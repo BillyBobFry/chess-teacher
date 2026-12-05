@@ -188,7 +188,10 @@ describe("importing games", () => {
       choice('[Date "????.??.??"]', "b"),
       choice("", "b"),
     ]);
-    expect(bodies.map(({ playedAt, playedTimeKnown }) => ({ playedAt, playedTimeKnown }))).toEqual([
+    const played = bodies.map((b) =>
+      b.source === "played" ? b : { playedAt: b.playedAt, playedTimeKnown: b.playedTimeKnown },
+    );
+    expect(played).toEqual([
       { playedAt: "2024-03-09T14:02:33.000Z", playedTimeKnown: true },
       { playedAt: "2024-03-09T00:00:00.000Z", playedTimeKnown: false },
       { playedAt: null, playedTimeKnown: false },

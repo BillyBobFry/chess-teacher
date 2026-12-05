@@ -7,6 +7,7 @@ import type {
   CreateGameBody,
   ExplanationResponse,
   FeedbackBody,
+  PlayerName,
   PrincipleSource,
   SaveGameBody,
 } from "@chess-teacher/contract";
@@ -56,6 +57,35 @@ export const configQuery = queryOptions({
 export const meQuery = queryOptions({ queryKey: ["me"], queryFn: api.me });
 
 export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });
+
+/** The names the player played under on other sites, which choose their side in an import. */
+export const playerNamesQuery = queryOptions({ queryKey: ["playerNames"], queryFn: api.playerNames });
+
+const sameName = (a: PlayerName, b: PlayerName) =>
+  a.service === b.service && a.name.toLowerCase() === b.name.toLowerCase();
+
+/**
+ * Remembers a name the player played under; resolves to whether it is new. Known at once to the
+ * next paste, not after a refetch.
+ */
+export const rememberNameMutation = {
+  mutationFn: async (name: PlayerName) => (await api.rememberPlayerName(name)).created,
+  onSuccess: (created: boolean, name: PlayerName) => {
+    if (created)
+      queryClient.setQueryData(playerNamesQuery.queryKey, (names) =>
+        names && !names.some((n) => sameName(n, name)) ? [...names, name] : names,
+      );
+    void queryClient.invalidateQueries({ queryKey: playerNamesQuery.queryKey });
+  },
+};
+
+export const forgetNameMutation = {
+  mutationFn: (name: PlayerName) => api.forgetPlayerName(name),
+  onSuccess: (_: unknown, name: PlayerName) => {
+    queryClient.setQueryData(playerNamesQuery.queryKey, (names) => names?.filter((n) => !sameName(n, name)));
+    void queryClient.invalidateQueries({ queryKey: playerNamesQuery.queryKey });
+  },
+};
 
 /**
  * A practice session's positions. Fetched afresh for each session, and never again while it

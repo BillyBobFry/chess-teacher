@@ -7,6 +7,7 @@ import {
   CreateGameBody,
   ExplanationBody,
   FeedbackBody,
+  PlayerNameBody,
   PracticeResultBody,
   SaveGameBody,
 } from "@chess-teacher/contract";
@@ -18,10 +19,12 @@ import type {
   GameRecord,
   GameSummary,
   MeResponse,
+  PlayerName,
   PracticeResponse,
   PracticeResultResponse,
   PrincipleDetailResponse,
   ProgressResponse,
+  RememberPlayerNameResponse,
 } from "@chess-teacher/contract";
 import {
   Game,
@@ -45,7 +48,15 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { Auth } from "./auth.ts";
 import type { Db } from "./db/client.ts";
-import { coachedGames, explanations, games, lessonFeedback, practiceItems } from "./db/schema.ts";
+import {
+  coachedGames,
+  explanations,
+  gameDate,
+  games,
+  lessonFeedback,
+  playerNames,
+  practiceItems,
+} from "./db/schema.ts";
 import { practisableOf } from "./practice.ts";
 import { isPrinciple, principleDetailOf, progressOf, PROGRESS_GAMES, summaryOf } from "./progress.ts";
 import type { Env } from "./env.ts";
@@ -63,6 +74,8 @@ export interface AppDeps {
 type Vars = { Variables: { userId: string; user: { id: string; name: string; email: string } } };
 
 const PENDING_TIMEOUT_MS = 2 * 60 * 1000;
+/** How far ahead of the server's clock an imported game's date may be, for clocks and zones that differ. */
+const PLAYED_AHEAD_MS = 24 * 60 * 60 * 1000;
 /**
  * Times one lesson's explanation may be written. The client tries three times on its own (a
  * request and two retries) and the player can ask for one more round; past that the facts
@@ -75,7 +88,7 @@ const FAILED = ["error", "rejected"];
 const failure = (error: ApiErrorCode, extra: Omit<ApiError, "error"> = {}): ApiError => ({ error, ...extra });
 
 /** Request validation that answers with an error code, not Zod's English issues. */
-const zValidator = <T extends Parameters<typeof validator>[1]>(target: "json", schema: T) =>
+const zValidator = <T extends Parameters<typeof validator>[1]>(target: "json" | "query", schema: T) =>
   validator(target, schema, (result, c) => {
     if (!result.success) return c.json(failure("invalid_request"), 400);
   });
@@ -171,6 +184,8 @@ export function createApp(deps: AppDeps) {
     finished: row.finished,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    playedAt: row.playedAt?.toISOString() ?? null,
+    playedTimeKnown: row.playedTimeKnown,
   });
 
   // Postgres refuses to compare a uuid column with a string that isn't one, so check first.
@@ -187,14 +202,13 @@ export function createApp(deps: AppDeps) {
 
   // ------------------------------------------------------------------ me
 
-  /** The user's recent games, newest first: the ones progress counts and practice draws on. */
+  /**
+   * The user's recent games, newest first by their date: the ones progress counts and practice
+   * draws on. An imported game counts as of when it was played, so importing old games doesn't
+   * push out the games played lately.
+   */
   const recentGames = (userId: string) =>
-    db
-      .select()
-      .from(games)
-      .where(eq(games.userId, userId))
-      .orderBy(desc(games.updatedAt))
-      .limit(PROGRESS_GAMES);
+    db.select().from(games).where(eq(games.userId, userId)).orderBy(desc(gameDate)).limit(PROGRESS_GAMES);
 
   app.get("/me", async (c) => {
     const [used, lessons] = await Promise.all([
@@ -223,6 +237,49 @@ export function createApp(deps: AppDeps) {
     const { source, id } = c.req.param();
     if (!isPrinciple(source, id)) return c.json(failure("not_found"), 404);
     return c.json<PrincipleDetailResponse>(principleDetailOf(await recentGames(c.get("userId")), source, id));
+  });
+
+  // ------------------------------------------------------------------ player names
+
+  /** The names the user played under on other sites, oldest first. */
+  app.get("/me/player-names", async (c) => {
+    const rows = await db
+      .select({ service: playerNames.service, name: playerNames.name })
+      .from(playerNames)
+      .where(eq(playerNames.userId, c.get("userId")))
+      .orderBy(playerNames.createdAt, playerNames.id);
+    return c.json<PlayerName[]>(rows);
+  });
+
+  /**
+   * Remembers a name the user played under on a site; asking again is no error. The account's own
+   * name already chooses their side, so it isn't stored.
+   */
+  app.post("/me/player-names", zValidator("json", PlayerNameBody), async (c) => {
+    const { service, name } = c.req.valid("json");
+    if (name.toLowerCase() === c.get("user").name.trim().toLowerCase())
+      return c.json<RememberPlayerNameResponse>({ created: false });
+    const rows = await db
+      .insert(playerNames)
+      .values({ userId: c.get("userId"), service, name })
+      .onConflictDoNothing()
+      .returning({ id: playerNames.id });
+    return c.json<RememberPlayerNameResponse>({ created: rows.length > 0 });
+  });
+
+  /** Forgets a name the user played under on a site (`?service=&name=`); forgetting it again is no error. */
+  app.delete("/me/player-names", zValidator("query", PlayerNameBody), async (c) => {
+    const { service, name } = c.req.valid("query");
+    await db
+      .delete(playerNames)
+      .where(
+        and(
+          eq(playerNames.userId, c.get("userId")),
+          eq(playerNames.service, service),
+          sql`lower(${playerNames.name}) = lower(${name})`,
+        ),
+      );
+    return c.json({ ok: true });
   });
 
   // ------------------------------------------------------------------ practice
@@ -286,7 +343,10 @@ export function createApp(deps: AppDeps) {
 
   // ------------------------------------------------------------------ games
 
-  /** The user's latest games: `?status=active` for unfinished ones, `?status=finished` for done. */
+  /**
+   * The user's latest games by their date: `?status=active` for unfinished ones,
+   * `?status=finished` for done.
+   */
   app.get("/games", async (c) => {
     const status = c.req.query("status");
     const userId = eq(games.userId, c.get("userId"));
@@ -300,7 +360,7 @@ export function createApp(deps: AppDeps) {
             ? and(userId, eq(games.finished, true))
             : userId,
       )
-      .orderBy(desc(games.updatedAt))
+      .orderBy(desc(gameDate))
       .limit(20);
     return c.json<GameSummary[]>(rows.map(summaryOf));
   });
@@ -310,6 +370,9 @@ export function createApp(deps: AppDeps) {
     const userId = c.get("userId");
     const problem = checkGame(body.state);
     if (problem) return c.json(failure(problem), 400);
+    const playedAt = body.source === "played" || body.playedAt === null ? null : new Date(body.playedAt);
+    if (playedAt && playedAt.getTime() > now().getTime() + PLAYED_AHEAD_MS)
+      return c.json(failure("invalid_request"), 400);
     const [row] = await db
       .insert(games)
       .values({
@@ -319,7 +382,15 @@ export function createApp(deps: AppDeps) {
         ...(body.source === "played"
           ? { source: body.source, reveal: body.reveal, finished: body.finished }
           : // An imported game was played to its end elsewhere, and analysed whole.
-            { source: body.source, externalId: body.externalId, reveal: null, finished: true }),
+            {
+              source: body.source,
+              externalId: body.externalId,
+              reveal: null,
+              finished: true,
+              playedAt,
+              // A time can't be known of a date there isn't.
+              playedTimeKnown: playedAt !== null && body.playedTimeKnown,
+            }),
       })
       // The one conflict a new game can have: an import of a game this player already imported.
       .onConflictDoNothing()

@@ -1,3 +1,4 @@
+import type { PlayerName, PlayerService } from "@chess-teacher/contract";
 import {
   PGN_LIMITS,
   analyseGame,
@@ -7,7 +8,10 @@ import {
   type PgnProblem,
 } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { errorText } from "../api/errors.ts";
+import { forgetNameMutation, playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
 import { getReplayEngines } from "../engine/engines.ts";
 import { importGame } from "../game/storage.ts";
 import {
@@ -92,7 +96,8 @@ function gameFacts(row: Row, locale: Locale): string {
 /**
  * Importing games played elsewhere, to practise from: the player pastes PGN or chooses a file,
  * picks the games and the side they played in each, and each game is analysed on this device
- * and saved as soon as it's done.
+ * and saved as soon as it's done. The name the player played under is remembered, to choose
+ * their side next time.
  */
 export function ImportGames({
   userName,
@@ -102,6 +107,11 @@ export function ImportGames({
   const locale = getLocale();
   const [text, setText] = useState("");
   const [stage, setStage] = useState<Stage>({ kind: "edit", error: null });
+  // Until they load, or if they don't, the account's name alone suggests a side.
+  const { data: knownNames = [] } = useQuery(playerNamesQuery);
+  /** Names newly remembered by this paste's imports, and which paste that is. */
+  const [remembered, setRemembered] = useState<PlayerName[]>([]);
+  const paste = useRef(0);
   const running = useRef<AbortController | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const [focusInvalid, setFocusInvalid] = useState(0);
@@ -150,7 +160,7 @@ export function ImportGames({
             number: i + 1,
             game,
             chosen: game.ok,
-            side: suggestedSide(game.headers, userName),
+            side: suggestedSide(game.headers, userName, knownNames),
           })),
         });
     }
@@ -169,6 +179,17 @@ export function ImportGames({
     }
   };
 
+  /** In the background: a name not remembered only leaves a side to choose next time. */
+  const remember = (name: PlayerName) => {
+    const at = paste.current;
+    runMutation(rememberNameMutation, name).then(
+      (created) => {
+        if (created && paste.current === at) setRemembered((names) => [...names, name]);
+      },
+      () => {},
+    );
+  };
+
   const run = async (rows: Row[], targets: Ready[], before: Map<number, ImportOutcome>) => {
     const controller = new AbortController();
     running.current = controller;
@@ -179,6 +200,7 @@ export function ImportGames({
       outcomes = await importGames(choices, {
         analyse,
         create: importGame,
+        remember,
         signal: controller.signal,
         onProgress: (progress) => setStage((s) => (s.kind === "analysing" ? { ...s, progress } : s)),
       });
@@ -244,6 +266,8 @@ export function ImportGames({
               setFocusInvalid((n) => n + 1);
               return;
             }
+            paste.current += 1;
+            setRemembered([]);
             void run(stage.rows, targets, new Map());
           }}
         />
@@ -262,6 +286,7 @@ export function ImportGames({
       {stage.kind === "done" && (
         <Results
           stage={stage}
+          remembered={remembered}
           locale={locale}
           onRetry={(targets) => void run(stage.rows, targets, stage.outcomes)}
           onMore={() => {
@@ -400,11 +425,14 @@ function Analysing({ stage, onStop }: { stage: Extract<Stage, { kind: "analysing
 
 function Results({
   stage,
+  remembered,
   locale,
   onRetry,
   onMore,
 }: {
   stage: Extract<Stage, { kind: "done" }>;
+  /** Names the imports remembered that weren't before. */
+  remembered: PlayerName[];
   locale: Locale;
   onRetry: (targets: Ready[]) => void;
   onMore: () => void;
@@ -429,6 +457,9 @@ function Results({
           {line}
         </p>
       ))}
+      {remembered.map((name) => (
+        <RememberedName key={`${name.service}:${name.name}`} name={name} />
+      ))}
       <ol className="mt-4 mb-0 list-none border-b border-border p-0">
         {shown.map((row) => (
           <ResultRow key={row.number} row={row} outcome={stage.outcomes.get(row.number)} locale={locale} />
@@ -446,6 +477,62 @@ function Results({
           {m.import_to_games()}
         </Link>
       </div>
+    </>
+  );
+}
+
+const REMEMBERED: Record<PlayerService, (name: { name: string }) => string> = {
+  lichess: m.import_remembered_lichess,
+  chesscom: m.import_remembered_chesscom,
+  other: m.import_remembered_other,
+};
+
+const FORGOT: Record<PlayerService, (name: { name: string }) => string> = {
+  lichess: m.import_forgot_lichess,
+  chesscom: m.import_forgot_chesscom,
+  other: m.import_forgot_other,
+};
+
+/**
+ * A name the import remembered, in a quiet line, with Forget. Forgetting happens at once and
+ * offers Undo (UX-15); the one button does both, so focus stays on it.
+ */
+function RememberedName({ name }: { name: PlayerName }) {
+  const textId = useId();
+  const forget = useMutation(forgetNameMutation);
+  const undo = useMutation(rememberNameMutation);
+  const forgotten = forget.isSuccess;
+  const failed = forget.isError
+    ? m.import_forget_failed({ reason: errorText(forget.error) })
+    : undo.isError
+      ? m.import_remember_failed({ reason: errorText(undo.error) })
+      : null;
+  const press = () => {
+    if (forgotten) {
+      undo.mutate(name, { onSuccess: () => forget.reset() });
+    } else {
+      undo.reset();
+      forget.mutate(name);
+    }
+  };
+  return (
+    <>
+      <p className="my-1 flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
+        <span id={textId} aria-live="polite" className="[overflow-wrap:anywhere]">
+          {(forgotten ? FORGOT : REMEMBERED)[name.service]({ name: name.name })}
+        </span>
+        {/* UX-23: the line is the link's 44px target. */}
+        <Button
+          variant="link"
+          className="min-h-11 min-w-11"
+          aria-describedby={textId}
+          isPending={forget.isPending || undo.isPending}
+          onPress={press}
+        >
+          {forgotten ? m.import_forget_undo() : m.import_forget()}
+        </Button>
+      </p>
+      {failed && <Alert className="my-1">{failed}</Alert>}
     </>
   );
 }

@@ -156,7 +156,14 @@ describe("creating a game", () => {
 });
 
 describe("importing a game", () => {
-  const imported = CreateGameBody.parse({ source: "pgn", state, opponentRating: null, externalId: null });
+  const imported = CreateGameBody.parse({
+    source: "pgn",
+    state,
+    opponentRating: null,
+    externalId: null,
+    playedAt: null,
+    playedTimeKnown: false,
+  });
 
   it("sends the game and refreshes the lists of games, the progress page and the account", async () => {
     const calls = serve(() => ({ id: "imported", stateVersion: 0 }));
