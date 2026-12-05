@@ -157,6 +157,8 @@ function rawGames(text: string): RawGame[] {
       i += word.length;
       if (depth > 0) continue;
       if (RESULT.test(word)) {
+        // A number with no move before the result belongs to this game, not the next.
+        numberAt = null;
         current.result = word === "½-½" ? "1/2-1/2" : word;
         continue;
       }

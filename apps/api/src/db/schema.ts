@@ -110,8 +110,10 @@ export const games = pgTable(
     /** False when `playedAt` is only a day, held at midnight UTC. */
     playedTimeKnown: boolean("played_time_known").notNull().default(false),
     /**
-     * An imported game's own PGN, as pasted or fetched: kept, never sent back. Null for a game
-     * played here, and for an import from before it was kept or too long to keep.
+     * An imported game's PGN as the client sent it, kept as an archive and never sent back.
+     * Unverified: it may not match `state`, so whatever reads it parses it again as untrusted
+     * text. Null for a game played here, and for an import from before it was kept or too long
+     * to keep.
      */
     pgn: text("pgn"),
   },
@@ -134,6 +136,30 @@ function gameDateOf(t: { playedAt: AnyPgColumn; updatedAt: AnyPgColumn }): SQL {
 }
 
 export const gameDate = gameDateOf(games);
+
+/** A game as the app reads it: every column but its PGN, which is kept only as an archive. */
+export type GameRow = Omit<typeof games.$inferSelect, "pgn">;
+
+/**
+ * The columns a read of games selects, so none loads a PGN of up to `IMPORTED_PGN_MAX`
+ * characters that nothing reads. A column added to `games` fails here until it is listed, or
+ * left out of `GameRow` as the PGN is.
+ */
+export const gameColumns = {
+  id: games.id,
+  userId: games.userId,
+  source: games.source,
+  externalId: games.externalId,
+  state: games.state,
+  stateVersion: games.stateVersion,
+  opponentRating: games.opponentRating,
+  reveal: games.reveal,
+  finished: games.finished,
+  createdAt: games.createdAt,
+  updatedAt: games.updatedAt,
+  playedAt: games.playedAt,
+  playedTimeKnown: games.playedTimeKnown,
+} satisfies Record<keyof GameRow, AnyPgColumn>;
 
 /**
  * Names the player played under on another site (a game's White or Black), remembered from the

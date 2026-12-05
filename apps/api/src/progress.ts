@@ -27,9 +27,7 @@ import {
   type ReviewLine,
   type SavedSessionState,
 } from "@chess-teacher/core";
-import type { games } from "./db/schema.ts";
-
-type GameRow = typeof games.$inferSelect;
+import type { GameRow } from "./db/schema.ts";
 
 /** Games counted: the most recent ones, so progress reflects how the player plays now. */
 export const PROGRESS_GAMES = 50;

@@ -59,8 +59,10 @@ import type { Db } from "./db/client.ts";
 import {
   coachedGames,
   explanations,
+  gameColumns,
   gameDate,
   games,
+  type GameRow,
   lessonFeedback,
   playerNames,
   practiceItems,
@@ -192,7 +194,7 @@ export function createApp(deps: AppDeps) {
     }
   }
 
-  const toRecord = (row: typeof games.$inferSelect): GameRecord => ({
+  const toRecord = (row: GameRow): GameRecord => ({
     id: row.id,
     source: row.source,
     externalId: row.externalId,
@@ -213,7 +215,7 @@ export function createApp(deps: AppDeps) {
   async function ownGame(userId: string, id: string) {
     if (!isUuid(id)) return null;
     const [row] = await db
-      .select()
+      .select(gameColumns)
       .from(games)
       .where(and(eq(games.id, id), eq(games.userId, userId)));
     return row ?? null;
@@ -227,7 +229,12 @@ export function createApp(deps: AppDeps) {
    * push out the games played lately.
    */
   const recentGames = (userId: string) =>
-    db.select().from(games).where(eq(games.userId, userId)).orderBy(desc(gameDate)).limit(PROGRESS_GAMES);
+    db
+      .select(gameColumns)
+      .from(games)
+      .where(eq(games.userId, userId))
+      .orderBy(desc(gameDate))
+      .limit(PROGRESS_GAMES);
 
   app.get("/me", async (c) => {
     const [used, lessons] = await Promise.all([
@@ -376,7 +383,7 @@ export function createApp(deps: AppDeps) {
     const status = c.req.query("status");
     const userId = eq(games.userId, c.get("userId"));
     const rows = await db
-      .select()
+      .select(gameColumns)
       .from(games)
       .where(
         status === "active"
