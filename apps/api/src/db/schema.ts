@@ -109,6 +109,11 @@ export const games = pgTable(
     playedAt: timestamp("played_at", { withTimezone: true }),
     /** False when `playedAt` is only a day, held at midnight UTC. */
     playedTimeKnown: boolean("played_time_known").notNull().default(false),
+    /**
+     * An imported game's own PGN, as pasted or fetched: kept, never sent back. Null for a game
+     * played here, and for an import from before it was kept or too long to keep.
+     */
+    pgn: text("pgn"),
   },
   (t) => [
     index("games_user_date_idx").on(t.userId, gameDateOf(t)),

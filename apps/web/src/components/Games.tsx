@@ -1,3 +1,4 @@
+import { isImportedGame } from "@chess-teacher/contract";
 import { useQuery } from "@tanstack/react-query";
 import { finishedGamesQuery } from "../api/queries.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
@@ -64,7 +65,8 @@ export function Games({
               // An imported game's source may not say how its opponent was rated.
               ...(g.opponentRating === null ? [] : [m.games_opponent_rating({ rating: g.opponentRating })]),
               m.games_lessons({ count: g.lessons }),
-              m.games_rewinds({ count: g.rewinds }),
+              // A game played elsewhere was never rewound here: it has no rewinds to count.
+              ...(isImportedGame(g) ? [] : [m.games_rewinds({ count: g.rewinds })]),
             ];
             return (
               <ActionListItem

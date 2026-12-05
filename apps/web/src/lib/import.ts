@@ -5,6 +5,7 @@
  */
 
 import {
+  IMPORTED_PGN_MAX,
   RATING,
   type CheckImportedResponse,
   type CreateGameBody,
@@ -225,6 +226,16 @@ export function opponentRatingOf(headers: PgnHeaders, userColour: Colour): numbe
 }
 
 /**
+ * Where an imported game came from: the site it was fetched from; for a pasted game, the site
+ * its PGN says it was played on (`serviceOf`), or PGN when it names none we know.
+ */
+export function importSourceOf(headers: PgnHeaders, fetchedFrom: FetchService | null): ImportedSource {
+  if (fetchedFrom !== null) return fetchedFrom;
+  const service = serviceOf(headers);
+  return service === "other" ? "pgn" : service;
+}
+
+/**
  * What the server is sent for an analysed game (`analyseGame`'s state), with how it ended for
  * the player as its PGN's `Result` says, unless the board decided that itself. The PGN says
  * who won, not that anyone resigned: `resigned` stays a live game's.
@@ -232,19 +243,21 @@ export function opponentRatingOf(headers: PgnHeaders, userColour: Colour): numbe
 async function bodyOf(
   choice: ImportChoice,
   analysed: SessionState,
-  source: ImportedSource,
+  fetchedFrom: FetchService | null,
 ): Promise<CreateGameBody> {
-  const { headers } = choice.game;
+  const { headers, pgn } = choice.game;
   const played = playedAtOf(headers, Date.now());
   const result = isGameOver(analysed) ? null : resultOf(headers, choice.userColour);
   return {
-    source,
+    source: importSourceOf(headers, fetchedFrom),
     // The contract types the state loosely; this is the core's, as for a played game.
     state: (result === null ? analysed : { ...analysed, result }) as never,
     opponentRating: opponentRatingOf(headers, choice.userColour),
     externalId: await importIdOf(choice.game),
     playedAt: played?.at ?? null,
     playedTimeKnown: played?.timeKnown ?? false,
+    // Kept only: a game too long to keep still imports, without it.
+    ...(pgn.length <= IMPORTED_PGN_MAX ? { pgn } : {}),
   };
 }
 
@@ -261,7 +274,8 @@ export type Analyse = (
  * analysis had finished is still saved. Once a game is saved (or found imported before), the
  * name the player played under in it is handed to `remember`, each name once: remembering is
  * the caller's to do in the background, and its failing never stops an import. Each game is
- * saved as from `source`: a paste, or the site the games were fetched from.
+ * saved as from the site the games were fetched from (`fetchedFrom`), or, when they were
+ * pasted, as from wherever its own PGN says (`importSourceOf`).
  */
 export async function importGames(
   choices: readonly ImportChoice[],
@@ -271,7 +285,7 @@ export async function importGames(
     remember: (name: PlayerName) => void;
     signal: AbortSignal;
     onProgress: (progress: ImportProgress) => void;
-    source: ImportedSource;
+    fetchedFrom: FetchService | null;
   },
 ): Promise<ImportOutcome[]> {
   const outcomes: ImportOutcome[] = [];
@@ -310,7 +324,7 @@ export async function importGames(
       );
       continue;
     }
-    const outcome = await save(choice, analysed, deps.source, deps.create);
+    const outcome = await save(choice, analysed, deps.fetchedFrom, deps.create);
     outcomes.push(outcome);
     if (outcome.kind === "imported" || outcome.kind === "already") remember(choice);
   }
@@ -320,12 +334,12 @@ export async function importGames(
 async function save(
   choice: ImportChoice,
   analysed: SessionState,
-  source: ImportedSource,
+  fetchedFrom: FetchService | null,
   create: (body: CreateGameBody) => Promise<{ id: string }>,
 ): Promise<ImportOutcome> {
   try {
     // The id needs crypto.subtle, which plain http other than localhost doesn't have.
-    return { kind: "imported", gameId: (await create(await bodyOf(choice, analysed, source))).id };
+    return { kind: "imported", gameId: (await create(await bodyOf(choice, analysed, fetchedFrom))).id };
   } catch (error) {
     if (error instanceof HttpError && error.body.error === "already_imported" && error.body.gameId)
       return { kind: "already", gameId: error.body.gameId };

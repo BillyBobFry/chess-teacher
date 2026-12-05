@@ -414,6 +414,7 @@ export function createApp(deps: AppDeps) {
               playedAt,
               // A time can't be known of a date there isn't.
               playedTimeKnown: playedAt !== null && body.playedTimeKnown,
+              pgn: body.pgn ?? null,
             }
           : { source: body.source, reveal: body.reveal, finished: body.finished }),
       })

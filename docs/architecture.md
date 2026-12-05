@@ -234,10 +234,13 @@ POST /api/games/:id/lessons/:lessonId/explanation generate it (from the *saved* 
 ```
 
 A game's `source` says where it came from: `played` here against the app's opponent, or imported
-(ADR 0003): `pgn` from a pasted PGN, `lichess` or `chesscom` fetched from the site. Every
-imported source behaves alike (the contract's `isImportedSource`): finished as played, never
-saved over, its rating and `result` its source's, its review worded for a real opponent; only
-the lists tell them apart ("Imported from Lichess", "Imported"). A played game's opponent rating
+(ADR 0003): `lichess` or `chesscom` for a game fetched from the site, or pasted with a `Site`
+or `Link` naming it (the core's `serviceOf`, game by game, as a paste may hold games from
+several sites); `pgn` for a pasted game from no site we know. Every imported source behaves
+alike (the contract's `isImportedSource`): finished as played, never saved over, its rating and
+`result` its source's, its review worded for a real opponent; only the lists tell them apart,
+by naming the source ("Lichess", "Chess.com", "PGN") where a played game counts its rewinds,
+which an imported game has none of. A played game's opponent rating
 is the one Maia played it at, so the server takes only one the new-game slider offers
 (`OPPONENT_RATING`: 600 to 1800, in steps of 100). An imported game keeps the rating its source
 gives the opponent (0 to 4000), or none, and how it is known (`externalId`, unique per player
@@ -263,6 +266,12 @@ before imports sent them) is taken as having none. A game's date is `played_at` 
 `updated_at`: the lists of games show it and are ordered by it, and so are the 50 recent games
 progress and practice count, so importing old games doesn't push out the games played lately.
 The import's `externalId` doesn't include it.
+
+An imported game also keeps its own PGN (`pgn`): the text of that one game as it was pasted or
+fetched (the core's `parsePgn` gives each game its own), not the rest of the paste. It is
+stored only, never sent back in a game or a list, so the lists stay small; at most
+`IMPORTED_PGN_MAX` characters (100,000), and the app sends none for a longer game, which still
+imports. A game played here, and a game imported before it was kept, has none.
 
 The names a player played under on other sites (`player_names`) choose their side in the next
 import: a side is chosen for them when exactly one side's name is the account's or one
@@ -314,15 +323,15 @@ the cost of anyone faking them.
 
 **Data model (first cut):**
 
-| Table            | Key columns                                                                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`          | id, email, plan, created_at                                                                                                                                                                                              |
-| `games`          | id, user_id, source, external_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at, played_at, played_time_known |
-| `player_names`   | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                        |
-| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                                                                       |
-| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                                                                              |
-| `coached_games`  | user_id, period, game_id                                                                                                                                                                                                 |
-| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                     |
+| Table            | Key columns                                                                                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`          | id, email, plan, created_at                                                                                                                                                                                                   |
+| `games`          | id, user_id, source, external_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at, played_at, played_time_known, pgn |
+| `player_names`   | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                             |
+| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                                                                            |
+| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                                                                                   |
+| `coached_games`  | user_id, period, game_id                                                                                                                                                                                                      |
+| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                          |
 
 Practice items hold only scheduling: the position and its answer stay in the lesson, in its
 game's state, so an item exists only while its game does (deleting the game deletes it). An
