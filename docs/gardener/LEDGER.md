@@ -1626,4 +1626,51 @@ test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftK
   William runs the smoke on `main` and on this branch.
 - **Left deliberately:** the four other copies of the retry pattern stay as they are; no
   rendering test (the web tests have no DOM or React renderer).
+## 2026-12-05: fix ARCH-042 (Cmd/Ctrl+Z behind a confirm dialog)
+
+- **Base:** origin/main 1da1a48; branch `claude/fix-undo-behind-dialog`; PR not opened
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  threshold constants, the board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and
+  the rule-lesson and contract symbols are still declared where the list puts them. Outside
+  `packages` and `tools`, frozen functions are still called only by `apps/web/src/lib/balance.ts`
+  and `lib/practice.ts` (`balanceOf`) and the three tests the ARCH-022 entry names.
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty; `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  shows the same five commits the ARCH-023 undo-shortcuts entry lists. No difference from the
+  list. The files this change touches (`apps/web/src/game/useUndoShortcuts.ts`,
+  `apps/web/test/undo-shortcuts.test.ts`, `apps/web/scripts/smoke.ts`) hold no frozen symbol in
+  the lines changed (`smoke.ts` imports frozen session functions from `@chess-teacher/core` at
+  its top; the added step does not use them). `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine`
+  is empty, so the declaration proof was not needed. `analyseGame`
+  (`packages/core/src/session.ts:593`) is not on the frozen list and is untouched here.
+- **Skipped (open PRs):** not checked (no `gh` here). Other jobs run in parallel on other
+  branches and files; this branch touches only the three files above and `docs/gardener/`.
+- **Did:** ARCH-042, a `bug`, approved by William in session 2026-12-04 with option (a). The
+  evidence still held on 1da1a48: `stepKey` (`useUndoShortcuts.ts:7` to `:19`) skipped only
+  `input, textarea, select, dialog` and editable text. Commit 1 (tests, RED): in
+  `undo-shortcuts.test.ts` the fake element's `closest` now reads a tag, a role or both
+  (`section[role="alertdialog"]`), and four tests are added: Ctrl+Z, Cmd+Z and Ctrl+Y on or inside
+  a `role="alertdialog"`, `role="dialog"` or `role="menu"` element ask for nothing, and Ctrl+Z
+  inside some other role still undoes. In `smoke.ts`, a step after 2. Nf3: with four moves played,
+  open the new-game confirmation (focus on "Keep playing"), press Ctrl+Z, close it with Escape,
+  and check the move list's moves are the same and it is still the player's move. (The new-game
+  confirmation rather than resign's, so the game carries on for the steps after it.) Commit 2
+  (fix): `stepKey`'s `closest` also matches `[role="dialog"], [role="alertdialog"], [role="menu"]`.
+  Commit 3 (records): `stepKey`'s doc comment says which dialogs and menus keep the keys, and
+  these records. Non-test lines (`--numstat`): `useUndoShortcuts.ts` 5 added, 2 removed.
+- **Proven:** i18n generated (web and lesson-text). Commit 1, on the unfixed `stepKey`:
+  `npx vitest run test/undo-shortcuts.test.ts` fails 3 of 15 (the alertdialog, dialog and menu
+  tests, "expected 'undo' to be null"), so the tests catch the bug. `npx tsc --noEmit` in
+  `apps/web`, `npx eslint .` and `npx prettier --check .` (whole repo) pass; `smoke.ts`, which
+  `apps/web`'s tsconfig does not include, type-checks with a throwaway config adding node types.
+  Commit 2: 15 of 15; `apps/web` Vitest (`--maxWorkers=2`) 173 of 173; tsc, eslint and prettier
+  pass. Commit 3: the same. Not run in the agent's sandbox, where pnpm 10 could not be installed
+  and there is no Chromium: `pnpm check`, `pnpm smoke` (so the smoke step's RED on commit 1 and
+  green on commit 2 are William's to see), a look in light and dark, and CI.
+- **Left deliberately:** other roles that hold focus (`listbox`, `grid`, `tree`, `combobox` not
+  on an `input`) are not skipped: option (a) named three roles. The hook's effect (the `window`
+  listener) is still pinned only by the smoke test: the web unit tests have no DOM. ARCH-024's
+  evidence for the text-field check (`useUndoShortcuts.ts:10` to `:13` since ARCH-023) is now
+  `:12` to `:16`; that item is not touched here.
 - **Bugs seen:** none.

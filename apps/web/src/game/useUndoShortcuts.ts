@@ -2,7 +2,9 @@ import { useEffect } from "react";
 
 /**
  * Undo is Cmd/Ctrl+Z; redo is Cmd/Ctrl+Shift+Z or Ctrl+Y. Cmd+Y is left alone: on a Mac it's
- * the browser's History. Text fields and dialogs keep their own shortcuts.
+ * the browser's History. Text fields, editable text, dialogs and menus keep their own
+ * shortcuts: a native `<dialog>` and anything with role `dialog`, `alertdialog` or `menu` (React
+ * Aria's dialogs are a `<section role="alertdialog">`), so the game never steps behind a modal.
  */
 export function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
   if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey)) return null;

@@ -1033,8 +1033,11 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   `[role="dialog"], [role="alertdialog"]` too, say), with a smoke step that presses Ctrl+Z
   with the resign confirmation open. Not fixed in the ARCH-023 move.
 - **Tier:** T1
-- **Status:** proposed
-- **Needs:** a look in a browser to confirm
+- **Status:** shipped on branch `claude/fix-undo-behind-dialog` (approved by William in session,
+  2026-12-04, option (a): `stepKey` also skips `[role="dialog"]`, `[role="alertdialog"]` and
+  `[role="menu"]`, keeping the text-field, `<dialog>` and editable-text checks)
+- **Needs:** a look in a browser to confirm: the smoke step "Ctrl+Z inside a confirm dialog
+  leaves the game alone (ARCH-042)" on the branch's first commit, which should fail there
 - **Evidence:** read on origin/main 136f054, 2026-12-04, while moving the undo shortcuts out of
   `App.tsx` (ARCH-023, branch `claude/gardener-arch-023-undo`), where `stepKey` was
   `App.tsx:52` to `:64`.
