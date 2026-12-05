@@ -17,7 +17,6 @@ import {
   type Candidate,
   type Engine,
   type Engines,
-  type FiredRule,
   type Lesson,
   type SavedSessionState,
   type SessionState,
@@ -286,27 +285,45 @@ describe("analyseGame", () => {
     ]);
   });
 
-  it("reveals a lesson landing alone on its move as a lesson, not as one bound for the review", async () => {
-    // A rule fires on 3... Nf6?? too: live, diagnosis teaches the move and the rule's lesson goes
-    // to the review. Its reply, 4. d3, reveals it alone, as the mate never comes.
-    const rule: FiredRule = {
-      rule: "p/knight_out",
-      packVersion: 1,
-      squares: ["f6"],
-      facts: {},
-      text: { "en-GB": { title: "Look first", text: "{move} misses the threat." } },
-      engine: "ignored",
-      maxPerGame: null,
-      advice: null,
-    };
-    const e: Engines = {
-      ...engines(blunder()),
-      rules: { judge: (q) => (q.moves.at(-1) === "g8f6" ? [rule] : []) },
-    };
-    const s = await scholars([...SCHOLARS.slice(0, 6), "d2d3"], e);
+  /** A pack's rule, firing on `move`. */
+  const ruleOn = (move: string): Pick<Engines, "rules"> => ({
+    rules: {
+      judge: (q) =>
+        q.moves.at(-1) === move
+          ? [
+              {
+                rule: "p/look_first",
+                packVersion: 1,
+                squares: [],
+                facts: {},
+                text: { "en-GB": { title: "Look first", text: "{move} misses the threat." } },
+                engine: "ignored",
+                maxPerGame: null,
+                advice: null,
+              },
+            ]
+          : [],
+    },
+  });
+
+  it("keeps a rule's lesson on a move diagnosis taught bound for the review, as a live game does", async () => {
+    // A rule fires on 3... Nf6?? too. Its lesson lands on any reply, so 4. d3, which punishes
+    // nothing, reveals it: it stays one that happened with another lesson, not one punished.
+    const s = await scholars([...SCHOLARS.slice(0, 6), "d2d3"], { ...engines(blunder()), ...ruleOn("g8f6") });
     expect(s.lessons).toMatchObject([
       { ply: 5, source: "diagnosis", status: "expired", resolvedPly: 7 },
-      { ply: 5, source: "rule", status: "triggered", resolvedPly: 7, deferred: false },
+      { ply: 5, source: "rule", status: "triggered", resolvedPly: 7, deferred: true },
+    ]);
+  });
+
+  it("keeps a rule's lesson made while an earlier lesson waited bound for the review, as a live game does", async () => {
+    // 5... Ba5 breaks a rule while the mate 3... Nf6 allowed still waits; 6. a3 reveals the rule's lesson.
+    const moves = [...LATER.slice(0, -1), "a2a3"];
+    const s = await scholars(moves, { ...engines(laterLines()), ...ruleOn("b4a5") });
+    expect(s.lessons).toMatchObject([
+      { ply: 5, source: "diagnosis", status: "expired", resolvedPly: 11 },
+      { ply: 7, source: "diagnosis", status: "triggered", resolvedPly: 9, deferred: false },
+      { ply: 9, source: "rule", status: "triggered", resolvedPly: 11, deferred: true },
     ]);
   });
 });
