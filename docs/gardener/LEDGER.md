@@ -1956,6 +1956,9 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
 ## 2026-12-05: tend ARCH-053
 
 - **Base:** origin/main 8a29913; branch `claude/gardener-arch-053`; PR not opened (no push from
+## 2026-12-05: tend ARCH-044 (the session state sent through one cast)
+
+- **Base:** origin/main 8a29913; branch `claude/gardener-arch-044`; PR not opened (no push from
   this run)
 - **Frozen list:** re-derived on this branch's tree with the commands in the skill's
   `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
@@ -2050,4 +2053,55 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
   the API's") is kept as it is. The test reads the contract's `playedAt` through
   `CreateGameBody.options[1]` (the imported game's body, second in the union), as the field's
   schema is not exported; reordering the union fails typecheck there.
+  contract symbols are still declared where the survey's entry puts them. Outside `packages` and
+  `tools`, frozen functions are still called only by `apps/web/src/lib/balance.ts` and
+  `lib/practice.ts` (`balanceOf`) and tests. `git log --oneline 8a29877..origin/main` on the
+  rule-lesson paths is empty; `6d22bfa..origin/main` on the frozen paths lists the same twelve
+  commits as the survey's entry, and `e5e66f2..origin/main` on them is empty. No difference from
+  the survey's list. `analyseGame` (`packages/core/src/session.ts:616`) is not on the frozen list
+  (ARCH-047 is still William's question) and is untouched here. The files this change touches
+  (`apps/web/src/api/client.ts`, `api/queries.ts`, `game/storage.ts`, `lib/import.ts` and the
+  new `apps/web/test/contract-state.test.ts`) hold no frozen symbol: `lib/import.ts` calls
+  `analyseGame` through the core, and this change does not touch that call.
+  `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is empty, so the
+  declaration proof was not needed.
+- **Skipped (open PRs):** not checked (no `gh` here). Other jobs tend ARCH-049 with ARCH-055 and
+  ARCH-053 on other branches at the same time, near `lib/import.ts`; this branch changes there
+  only the `../api/client.ts` import and the `state` line of `bodyOf` (with its comment).
+- **Did:** ARCH-044, approved by William in session 2026-12-05 ("do a few tends" after the
+  survey; he picked the items). The evidence held on 8a29913: `as never` at
+  `apps/web/src/api/queries.ts:139`, `game/storage.ts:91` and `lib/import.ts:254`. Commit 1
+  (move): `contractState(state: SessionState): CreateGameBody["state"]` in
+  `apps/web/src/api/client.ts` (next to the typed `api` calls the bodies go to) holds the one
+  cast, with a comment saying why: the core's interfaces have no index signature for the
+  contract's `z.looseObject`. A plain `as` is refused (`TS2352`, "Index signature for type
+  'string' is missing in type 'TeachingConfig'", on `config`), so the cast goes through
+  `unknown`, as `queries.ts` already does when loading a saved state. The three call sites call
+  it; `lib/import.ts`'s comment on the cast went with it. The function returns its argument, so
+  the bodies sent are unchanged. Commit 2 (tests): `apps/web/test/contract-state.test.ts`, two
+  tests: it returns the state itself, not a copy; and the contract's `SessionStateSchema` accepts
+  what it returns for a new game, a game analysed with `analyseGame` that has a lesson, and that
+  game with an imported result. Not tests-first: the function did not exist before the move, and
+  two of the three call sites already had what they send pinned: `createGame`'s whole body
+  (`apps/web/test/storage.test.ts:135`) and the import's state, by its fields (`apps/web/test/import.test.ts:256`,
+  `:258`, `:443-451`), through a fake `fetch`. The third is not: the Saver's `PUT`
+  (`game/storage.ts:91`) is checked only for `opponentRating` and `expectedVersion`
+  (`storage.test.ts:203-206`), so no web test pins the state it sends. That gap is left as found;
+  `apps/api/test/api.test.ts` sends the core's states to the real routes, but not through the
+  Saver. `--numstat` (non-test): `client.ts` 10 added; `queries.ts`,
+  `storage.ts` 2 added, 2 removed each (an import and a call); `lib/import.ts` 2 added, 3
+  removed. 16 added, 7 removed, nothing moved.
+- **Proven:** i18n generated (web and lesson-text). Baseline on 8a29913: `npx tsc --noEmit` in
+  `apps/web` passes; `apps/web` Vitest (`--maxWorkers=2 --testTimeout=60000`) 23 files, 239 of 239. With both commits: `npx vitest run test/contract-state.test.ts` 2 of 2; with the function
+  changed by hand (then restored), each change fails tests: returning a copy (1 fails), renaming
+  each lesson's `fenBefore` (2 fail). `npx tsc --noEmit` in `apps/web`, `npx eslint .` and
+  `npx prettier --check .` (whole repo) pass; `apps/web` Vitest 24 files, 241 of 241.
+  `git grep -nE ' as never\b' -- apps/web` finds none. Not run in the agent's sandbox, where pnpm 10
+  could not be installed: `pnpm check`, `pnpm smoke`, a look in light and dark, and CI. William
+  runs the smoke on the final tree.
+- **Left deliberately:** whether the contract could type the state so no cast is needed (the
+  item leaves it to William); the reverse cast when loading, `g.state as unknown as
+SavedSessionState` (`queries.ts:129`), which `upgradeSession` then brings up to date; the
+  `as never` in `apps/api/src/explain.ts` (the Anthropic SDK, ARCH-003's ledger) and in
+  `apps/api/test/api.test.ts` (tests sending bodies the server should refuse or old saves).
 - **Bugs seen:** none.

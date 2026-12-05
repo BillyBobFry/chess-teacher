@@ -1129,12 +1129,17 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   else" is what the convention allows. Whether the contract could type the state so no cast is
   needed is for William.
 - **Tier:** T0 (typecheck; `apps/web/test/storage.test.ts` and the import tests send real states)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-044` (approved by William in session,
+  2026-12-05)
 - **Needs:** none
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
   `git grep -nE 'as never' -- apps packages` (also `apps/api/src/explain.ts:329`, `:399`, the
   Anthropic SDK, left: ARCH-003's ledger). The probe's `tsc` errors: `Index signature for type
-'string' is missing in type 'TeachingConfig'`, then `... in type 'FeatureLesson'`.
+'string' is missing in type 'TeachingConfig'`, then `... in type 'FeatureLesson'`. Still true on
+  origin/main 8a29913 (the three casts at the same lines). Shipped on branch
+  `claude/gardener-arch-044`: `contractState` (`apps/web/src/api/client.ts:47`) holds the one
+  cast, as `as unknown as` (a plain `as` is refused with the same index-signature error, on
+  `config`), and the three call sites use it.
 
 ## ARCH-045: `analyseGame` takes an opponent it never asks, so its callers build one that throws
 
