@@ -1578,3 +1578,51 @@ test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftK
   rules once for both passes). "without an engine" took 15.4s and the random-games hanging
   pieces check 11.8s under load: well inside 60s, so left on the config's timeout.
 - **Bugs seen:** none new.
+## 2026-12-05: fix ARCH-025 (the progress page's retry)
+
+- **Base:** origin/main 1da1a48; branch `claude/fix-progress-retry`; PR not opened (no push from
+  this run)
+- **Kind:** a `bug`, not a `refactor`: William approved it in session on 2026-12-04 as a bug
+  fix in its own PR, so the tend steps were followed where they apply. Behaviour changes on
+  purpose: the progress page's error now has a way to try again.
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md` ("Re-derive at the start of every run"): all 20 entry points, the
+  15 private helpers and constants, every threshold constant, `VALUES`, `material`,
+  `legalCaptures`, `settledBalance` and the rule-lesson symbols are still declared where the
+  list puts them. Outside `packages` and `tools`, frozen functions are called only by
+  `apps/web/src/lib/balance.ts` and `lib/practice.ts` (`balanceOf`) and three tests
+  (`apps/api/test/api.test.ts`, `apps/web/test/explanation-lead.test.ts`,
+  `full-strength.test.ts`). `git log --oneline 6d22bfa..origin/main` over the frozen core paths
+  shows the same five commits the ARCH-023 entries list; `8a29877..origin/main` over the
+  rule-lesson paths is empty. No difference from the reference. `analyseGame`
+  (`packages/core/src/session.ts:593`) is not on the frozen list and is untouched here; whether
+  it is frozen is still William's open question from the ARCH-022 entry. No frozen file is
+  touched (`git diff --name-only origin/main -- packages tools` is empty), so the declaration
+  proof was not needed.
+- **Skipped (open PRs):** not checked (no `gh` here). Other jobs run at the same time in other
+  worktrees on other files; this branch touches only `Progress.tsx`, `apps/web/scripts/smoke.ts`
+  and `docs/gardener/`.
+- **Did:** the evidence still held on 1da1a48 (`Progress.tsx:15` and `:30`). `Progress.tsx`
+  now does what `Games.tsx` does: `isError`, `isFetching` and `refetch` from the query, the error
+  shown only when no retry is in flight (so a retry shows as loading), and inside the
+  `mb-4` alert a `link` button that refetches. It reuses `games_retry` ("Try again"), as
+  `Principle.tsx`, `PastGame.tsx` and `Practice.tsx` already do, so no message was added.
+  `Games.tsx` is not touched. Non-test lines: `Progress.tsx` 13 added, 2 removed.
+- **Test:** a smoke step, not a plain-TS test. The retry state is one expression
+  (`isError && !isFetching`) repeated in five pages; a shared helper would touch `Games.tsx` and
+  leave the other three copies, and a test of it would never render the progress page. The step
+  (after "progress page, from the account menu") answers `/api/me/progress` with 503 until the
+  alert "Couldn't load your progress" shows (the app's own two retries included), then holds the
+  next answer, presses the alert's "Try again", checks the page shows "Loading…" with the alert
+  gone, lets the answer through and waits for "Your focus". The console filter lets those 503s
+  through. On `main` it would fail at the click: the alert has no "Try again".
+- **Proven:** i18n generated (web and lesson-text). `npx tsc --noEmit` in `apps/web` passes;
+  `smoke.ts`, which that tsconfig leaves out, type-checks clean with a throwaway config
+  (`include: scripts/smoke.ts`). `npx eslint .` and `npx prettier --check .` (whole repo)
+  pass. `apps/web` Vitest (`--maxWorkers=2`) 169 of 169. Not run in the agent's sandbox, where
+  pnpm 10 could not be installed and Chromium is missing: `pnpm check`, `pnpm smoke` (so the
+  new step was seen neither red on `main` nor green here), a look in light and dark, and CI.
+  William runs the smoke on `main` and on this branch.
+- **Left deliberately:** the four other copies of the retry pattern stay as they are; no
+  rendering test (the web tests have no DOM or React renderer).
+- **Bugs seen:** none.
