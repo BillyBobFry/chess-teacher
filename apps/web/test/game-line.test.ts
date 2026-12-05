@@ -18,6 +18,8 @@ const game = (summary: Partial<GameSummary>): GameSummary => ({
   lessons: 2,
   rewinds: 1,
   updatedAt: "2026-11-15T12:00:00Z",
+  playedAt: null,
+  playedTimeKnown: false,
   ...summary,
 });
 
@@ -54,6 +56,27 @@ describe("a game's line", () => {
           `${WHEN} As White · Opponent rating 600 · 0 lessons · 0 rewinds`,
           `${WHEN} As White · Lost · Imported · 1 lesson · 0 rewinds`,
         ].join(" "),
+      ),
+    );
+  });
+
+  it("dates an imported game by when it was played, and by its day alone when its time isn't known", () => {
+    const imported = { source: "pgn", outcome: "lost", lessons: 0, rewinds: 0 } as const;
+    const text = pageText(
+      createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
+      (c) =>
+        c.setQueryData(finishedGamesQuery.queryKey, [
+          game({ id: "g1", ...imported, playedAt: "2024-03-09T12:30:00.000Z", playedTimeKnown: true }),
+          game({ id: "g2", ...imported, playedAt: "2024-03-09T00:00:00.000Z", playedTimeKnown: false }),
+        ]),
+    );
+    expect(text).toMatch(
+      new RegExp(
+        [
+          String.raw`\d{1,2} Mar 2024, \d{2}:\d{2} As White · Lost · Imported`,
+          // Midnight UTC is the 9th wherever the player is: a day is shown as the PGN gives it.
+          "9 Mar 2024 As White · Lost · Imported",
+        ].join(".* "),
       ),
     );
   });

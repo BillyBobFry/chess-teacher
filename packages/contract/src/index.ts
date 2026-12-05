@@ -128,16 +128,35 @@ const gameFields = {
 };
 
 /**
+ * The earliest year a game's date may be in: a PGN's date before it is garbage, not a game
+ * (and year 0 is no date Postgres has).
+ */
+export const PLAYED_FROM_YEAR = 1000;
+
+/**
+ * When an imported game was played, as an ISO instant in UTC. The server also refuses one more
+ * than a day ahead of its clock.
+ */
+const playedAt = z.iso
+  .datetime()
+  .refine((at) => new Date(at).getUTCFullYear() >= PLAYED_FROM_YEAR)
+  .nullable();
+
+/**
  * An imported game is the core's `analyseGame` of it, finished: the server keeps it so, with no
  * reveal open. Its opponent's rating is the one its source gives (a PGN's Elo), null when it
  * gives none. `externalId` is how its source knows the game, so importing it again is refused;
- * null when nothing does.
+ * null when nothing does. `playedAt` is when its source says it was played, null when it
+ * doesn't; `playedTimeKnown` is false when the source gives only the day, which `playedAt`
+ * then holds at midnight UTC.
  */
 const ImportedGameBody = z.object({
   source: z.enum(GAME_SOURCES).exclude(["played"]),
   state: SessionStateSchema,
   opponentRating: rating.nullable(),
   externalId: z.string().min(1).max(200).nullable(),
+  playedAt,
+  playedTimeKnown: z.boolean(),
 });
 
 export const CreateGameBody = z.discriminatedUnion("source", [
@@ -166,6 +185,10 @@ export interface GameRecord {
   finished: boolean;
   createdAt: string;
   updatedAt: string;
+  /** When an imported game was played, as its source says; null for a played game, or one it doesn't say. */
+  playedAt: string | null;
+  /** False when `playedAt` is only a day (held at midnight UTC), or there is none. */
+  playedTimeKnown: boolean;
 }
 
 /** How a game ended for the player (core's `GameOutcome`); "ended" is an early stop not recorded as resigning. */
@@ -186,6 +209,39 @@ export interface GameSummary {
   /** Times the player rewound to before a lesson's mistake (core's `rewindsOf`). */
   rewinds: number;
   updatedAt: string;
+  /**
+   * As the game's record has it. A list's games are in order of their date: `playedAt` when
+   * there is one, otherwise `updatedAt`.
+   */
+  playedAt: string | null;
+  playedTimeKnown: boolean;
+}
+
+/**
+ * The sites a player's names are remembered for, so their side in an imported game can be
+ * chosen for them: Lichess, Chess.com, and any other source of a PGN.
+ */
+export const PLAYER_SERVICES = ["lichess", "chesscom", "other"] as const;
+export type PlayerService = (typeof PLAYER_SERVICES)[number];
+
+/**
+ * A name the player played under on a site, as a game's PGN gives it. Trimmed; never "?",
+ * PGN's unknown player. Names are told apart regardless of case.
+ */
+export const PlayerNameBody = z.object({
+  service: z.enum(PLAYER_SERVICES),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine((name) => name !== "?"),
+});
+export type PlayerName = z.infer<typeof PlayerNameBody>;
+
+export interface RememberPlayerNameResponse {
+  /** False when the name was already remembered for the site, or is the account's own name. */
+  created: boolean;
 }
 
 export interface SaveGameResponse {

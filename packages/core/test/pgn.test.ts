@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { PGN_LIMITS, STANDARD_START, parsePgn, type PgnGame } from "../src/index.ts";
+import {
+  PGN_LIMITS,
+  STANDARD_START,
+  parsePgn,
+  playedAtOf,
+  serviceOf,
+  type PgnGame,
+  type PgnHeaders,
+} from "../src/index.ts";
 
 const SCHOLARS_UCI = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
 
@@ -40,6 +48,38 @@ describe("parsePgn", () => {
         BlackElo: "1488",
         Termination: "Normal",
       },
+    });
+  });
+
+  it("keeps the headers that say when and where it was played, as Lichess and Chess.com write them", () => {
+    const [lichess, chesscom] = gamesOf(`[Site "https://lichess.org/abcd1234"]
+[UTCDate "2024.03.09"]
+[UTCTime "14:02:33"]
+
+1. e4 e5 *
+
+[Site "Chess.com"]
+[Date "2024.03.09"]
+[StartTime "21:15:00"]
+[EndTime "21:40:12"]
+[Link "https://www.chess.com/game/live/123"]
+[Timezone "UTC"]
+
+1. d4 d5 *
+`);
+    expect(lichess?.headers).toEqual({
+      Site: "https://lichess.org/abcd1234",
+      UTCDate: "2024.03.09",
+      UTCTime: "14:02:33",
+      Result: "*",
+    });
+    expect(chesscom?.headers).toEqual({
+      Site: "Chess.com",
+      Date: "2024.03.09",
+      StartTime: "21:15:00",
+      EndTime: "21:40:12",
+      Link: "https://www.chess.com/game/live/123",
+      Result: "*",
     });
   });
 
@@ -171,5 +211,94 @@ describe("parsePgn", () => {
     expect(parsePgn(many)).toEqual({ kind: "too_many", count: PGN_LIMITS.games + 1 });
     expect(gamesOf(many.slice(0, many.lastIndexOf("1. e4")))).toHaveLength(PGN_LIMITS.games);
     expect(parsePgn(`1. e4 e5 {${"x".repeat(PGN_LIMITS.characters)}} *`)).toEqual({ kind: "too_long" });
+  });
+});
+
+describe("when a game was played", () => {
+  const NOW = Date.UTC(2026, 11, 5, 12);
+
+  it("is its UTC date and time, as Lichess writes them", () => {
+    const headers: PgnHeaders = { Date: "2024.03.08", UTCDate: "2024.03.09", UTCTime: "14:02:33" };
+    expect(playedAtOf(headers, NOW)).toEqual({ at: "2024-03-09T14:02:33.000Z", timeKnown: true });
+  });
+
+  it("is its date and start time otherwise, as Chess.com writes them, read as UTC", () => {
+    const headers: PgnHeaders = { Date: "2024.03.09", StartTime: "21:15:00", EndTime: "21:40:12" };
+    expect(playedAtOf(headers, NOW)).toEqual({ at: "2024-03-09T21:15:00.000Z", timeKnown: true });
+    expect(playedAtOf({ Date: "2024.03.09", EndTime: "21:40:12" }, NOW)).toEqual({
+      at: "2024-03-09T21:40:12.000Z",
+      timeKnown: true,
+    });
+  });
+
+  it("is only its day, at midnight UTC, when no time goes with the date", () => {
+    for (const headers of [
+      { Date: "2024.03.09" },
+      { UTCDate: "2024.03.09" },
+      { UTCDate: "2024.03.09", UTCTime: "??:??:??" },
+      { Date: "2024.03.09", StartTime: "25:00:00" },
+      { Date: "2024.03.09", UTCTime: "14:02:33" },
+    ] satisfies PgnHeaders[]) {
+      expect(playedAtOf(headers, NOW), JSON.stringify(headers)).toEqual({
+        at: "2024-03-09T00:00:00.000Z",
+        timeKnown: false,
+      });
+    }
+  });
+
+  it("reads a date written with spaces around it, and a time without seconds", () => {
+    expect(playedAtOf({ UTCDate: " 2024.03.09 ", UTCTime: "14:02" }, NOW)).toEqual({
+      at: "2024-03-09T14:02:00.000Z",
+      timeKnown: true,
+    });
+  });
+
+  it("is unknown when the date is unknown, partly unknown, not a day there is, or not a date", () => {
+    for (const date of [
+      "????.??.??",
+      "2024.??.??",
+      "2024.03.??",
+      "2024",
+      "2024-03-09",
+      "2024.02.30",
+      "2024.13.01",
+      "0999.12.31",
+      "yesterday",
+      "",
+    ]) {
+      expect(playedAtOf({ Date: date, StartTime: "12:00:00" }, NOW), date).toBeNull();
+      expect(playedAtOf({ UTCDate: date, UTCTime: "12:00:00" }, NOW), date).toBeNull();
+    }
+    expect(playedAtOf({}, NOW)).toBeNull();
+  });
+
+  it("is a leap day when there is one", () => {
+    expect(playedAtOf({ Date: "2024.02.29" }, NOW)?.at).toBe("2024-02-29T00:00:00.000Z");
+    expect(playedAtOf({ Date: "2023.02.29" }, NOW)).toBeNull();
+  });
+
+  it("is unknown when more than a day ahead of now", () => {
+    expect(playedAtOf({ UTCDate: "2026.12.06", UTCTime: "12:00:00" }, NOW)?.at).toBe(
+      "2026-12-06T12:00:00.000Z",
+    );
+    expect(playedAtOf({ UTCDate: "2026.12.06", UTCTime: "12:00:01" }, NOW)).toBeNull();
+    expect(playedAtOf({ Date: "2026.12.06" }, NOW)?.timeKnown).toBe(false);
+    expect(playedAtOf({ Date: "2026.12.07" }, NOW)).toBeNull();
+  });
+});
+
+describe("the site a game was played on", () => {
+  it("is Lichess or Chess.com when its Site or Link says so, whatever the case", () => {
+    expect(serviceOf({ Site: "https://lichess.org/abcd1234" })).toBe("lichess");
+    expect(serviceOf({ Site: "https://LiChess.org/abcd1234" })).toBe("lichess");
+    expect(serviceOf({ Site: "Chess.com" })).toBe("chesscom");
+    expect(serviceOf({ Site: "?", Link: "https://www.chess.com/game/live/123" })).toBe("chesscom");
+    expect(serviceOf({ Link: "https://lichess.org/study/xyz" })).toBe("lichess");
+  });
+
+  it("is another site when neither says, or there is neither", () => {
+    expect(serviceOf({ Site: "London ENG" })).toBe("other");
+    expect(serviceOf({ Site: "?" })).toBe("other");
+    expect(serviceOf({})).toBe("other");
   });
 });

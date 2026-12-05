@@ -188,11 +188,21 @@ const newGameBody = (state: SessionState = newSession({ userColour: "w" })) => (
 });
 
 /** A game imported from a PGN: the server keeps it finished, as it was played. */
-const importBody = (fields: { opponentRating?: number | null; externalId?: string | null } = {}) => ({
+const importBody = (
+  fields: {
+    state?: SessionState;
+    opponentRating?: number | null;
+    externalId?: string | null;
+    playedAt?: unknown;
+    playedTimeKnown?: unknown;
+  } = {},
+) => ({
   source: "pgn" as const,
   state: imported,
   opponentRating: 1500,
   externalId: "pgn:scholars",
+  playedAt: null,
+  playedTimeKnown: false,
   ...fields,
 });
 
@@ -564,6 +574,104 @@ describe("imported games", () => {
     expect(await (await call("/api/games?status=active", { cookie })).json()).toEqual([]);
   });
 
+  it("keeps when it was played, and whether its time is known; a game played here has neither", async () => {
+    const { call, cookie, post } = await importing("pla@example.com");
+    const timed = await (
+      await post(
+        cookie,
+        importBody({ externalId: "pgn:1", playedAt: "2024-03-09T14:02:33.000Z", playedTimeKnown: true }),
+      )
+    ).json();
+    expect(timed).toMatchObject({ playedAt: "2024-03-09T14:02:33.000Z", playedTimeKnown: true });
+    const day = await (
+      await post(
+        cookie,
+        importBody({ externalId: "pgn:2", playedAt: "2024-03-08T00:00:00Z", playedTimeKnown: false }),
+      )
+    ).json();
+    expect(await (await call(`/api/games/${day.id}`, { cookie })).json()).toMatchObject({
+      playedAt: "2024-03-08T00:00:00.000Z",
+      playedTimeKnown: false,
+    });
+    // A time can't be known of a date there isn't.
+    const none = await (
+      await post(cookie, importBody({ externalId: "pgn:3", playedTimeKnown: true }))
+    ).json();
+    expect(none).toMatchObject({ playedAt: null, playedTimeKnown: false });
+    const played = await (await post(cookie, newGameBody())).json();
+    expect(played).toMatchObject({ playedAt: null, playedTimeKnown: false });
+    expect(played.updatedAt).toEqual(expect.any(String));
+  });
+
+  it("refuses a played date that isn't an instant in UTC, is before the year 1000, or is more than a day ahead", async () => {
+    const at = Date.UTC(2026, 11, 5, 12);
+    const { call, signUp } = await setup({ llm: null, now: () => new Date(at) });
+    const cookie = await signUp("fut@example.com");
+    const post = (playedAt: unknown, playedTimeKnown: unknown = true) =>
+      call("/api/games", {
+        method: "POST",
+        cookie,
+        json: importBody({ externalId: `pgn:${String(playedAt)}`, playedAt, playedTimeKnown }),
+      });
+    for (const playedAt of [
+      "2024-03-09",
+      "2024-03-09T14:02:33+01:00",
+      "9 March 2024",
+      "0999-12-31T23:59:59.999Z",
+      new Date(at + 24 * 60 * 60 * 1000 + 1).toISOString(),
+      20240309,
+    ]) {
+      expect((await post(playedAt)).status, String(playedAt)).toBe(400);
+    }
+    expect((await post("2024-03-09T14:02:33.000Z", "yes")).status).toBe(400);
+    expect((await post(undefined)).status).toBe(400);
+    for (const playedAt of ["1000-01-01T00:00:00.000Z", new Date(at + 24 * 60 * 60 * 1000).toISOString()]) {
+      expect((await post(playedAt)).status, playedAt).toBe(201);
+    }
+  });
+
+  it("lists games by when they were played, an imported game's played date before when it was imported", async () => {
+    const { call, cookie, post } = await importing("ord@example.com");
+    const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const old = await (
+      await post(cookie, importBody({ externalId: "pgn:old", playedAt: "2024-03-09T00:00:00.000Z" }))
+    ).json();
+    const played = await (await post(cookie, { ...newGameBody(recorded), finished: true })).json();
+    const unknown = await (await post(cookie, importBody({ externalId: "pgn:unknown" }))).json();
+    const later = await (await post(cookie, importBody({ externalId: "pgn:later", playedAt: soon }))).json();
+    const older = await (
+      await post(cookie, importBody({ externalId: "pgn:older", playedAt: "2023-01-01T00:00:00.000Z" }))
+    ).json();
+    const list = await (await call("/api/games?status=finished", { cookie })).json();
+    expect(list.map((g: { id: string }) => g.id)).toEqual([
+      later.id,
+      unknown.id,
+      played.id,
+      old.id,
+      older.id,
+    ]);
+    expect(list[3]).toMatchObject({ playedAt: "2024-03-09T00:00:00.000Z", playedTimeKnown: false });
+    expect(list[2]).toMatchObject({ playedAt: null, playedTimeKnown: false });
+  });
+
+  it("counts the games most recently played in progress and practice, so importing old games keeps the new ones", async () => {
+    const { call, cookie, post } = await importing("win@example.com");
+    await post(cookie, { ...newGameBody({ ...recorded, resigned: true }), finished: true });
+    // Imported after it, but played long before.
+    const quiet = { ...imported, lessons: [] };
+    for (let i = 0; i < PROGRESS_GAMES; i++) {
+      const playedAt = new Date(Date.UTC(2020, 0, 1 + i)).toISOString();
+      const res = await post(cookie, importBody({ state: quiet, externalId: `pgn:${i}`, playedAt }));
+      expect(res.status).toBe(201);
+    }
+    expect((await (await call("/api/me", { cookie })).json()).hasLessons).toBe(true);
+    const progress = await (await call("/api/me/progress", { cookie })).json();
+    expect(progress).toMatchObject({
+      games: PROGRESS_GAMES,
+      lessons: recorded.lessons.filter((l) => l.status !== "rewound").length,
+    });
+  });
+
   it("can't be saved over: it stays as it was played", async () => {
     const { call, cookie, post } = await importing("sav@example.com");
     const game = await (await post(cookie, importBody({ opponentRating: null }))).json();
@@ -597,6 +705,95 @@ describe("imported games", () => {
       expect(item.gameId).toBe(game.id);
       expect(item.history).toEqual(lesson && practiceHistory(imported, lesson));
     }
+  });
+});
+
+describe("remembered player names", () => {
+  async function naming(email: string) {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp(email);
+    const list = async (as = cookie) => (await call("/api/me/player-names", { cookie: as })).json();
+    const remember = (json: object, as = cookie) =>
+      call("/api/me/player-names", { method: "POST", cookie: as, json });
+    const forget = (service: string, name: string, as = cookie) =>
+      call(`/api/me/player-names?${new URLSearchParams({ service, name })}`, {
+        method: "DELETE",
+        cookie: as,
+      });
+    return { call, cookie, list, remember, forget, signUp };
+  }
+
+  it("need the player to be signed in", async () => {
+    const { call } = await naming("anon@example.com");
+    expect((await call("/api/me/player-names")).status).toBe(401);
+    const json = { service: "lichess", name: "alice" };
+    expect((await call("/api/me/player-names", { method: "POST", json })).status).toBe(401);
+    expect((await call("/api/me/player-names?service=lichess&name=alice", { method: "DELETE" })).status).toBe(
+      401,
+    );
+  });
+
+  it("remembers a name for a site once, trimmed, whatever its case, and many names for each site", async () => {
+    const { list, remember } = await naming("ren@example.com");
+    expect(await list()).toEqual([]);
+    const first = await remember({ service: "lichess", name: " alice " });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ created: true });
+    expect(await (await remember({ service: "lichess", name: "ALICE" })).json()).toEqual({ created: false });
+    expect(await (await remember({ service: "chesscom", name: "Alice" })).json()).toEqual({ created: true });
+    expect(await (await remember({ service: "lichess", name: "alice_2" })).json()).toEqual({ created: true });
+    expect(await list()).toEqual([
+      { service: "lichess", name: "alice" },
+      { service: "chesscom", name: "Alice" },
+      { service: "lichess", name: "alice_2" },
+    ]);
+  });
+
+  it("refuses a name that is empty, PGN's unknown player, too long, or for a site it doesn't know", async () => {
+    const { list, remember } = await naming("ref@example.com");
+    for (const body of [
+      { service: "lichess", name: "" },
+      { service: "lichess", name: "   " },
+      { service: "lichess", name: " ? " },
+      { service: "lichess", name: "x".repeat(101) },
+      { service: "fics", name: "alice" },
+      { service: "lichess" },
+    ]) {
+      expect((await remember(body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await remember({ service: "other", name: "x".repeat(100) })).status).toBe(200);
+    expect(await list()).toHaveLength(1);
+  });
+
+  it("doesn't remember the account's own name", async () => {
+    const { list, remember } = await naming("nia@example.com");
+    expect(await (await remember({ service: "lichess", name: " NIA " })).json()).toEqual({ created: false });
+    expect(await list()).toEqual([]);
+  });
+
+  it("forgets a name for its site, whatever its case, and forgetting it again is no error", async () => {
+    const { list, remember, forget } = await naming("fog@example.com");
+    await remember({ service: "lichess", name: "alice" });
+    await remember({ service: "chesscom", name: "alice" });
+    const res = await forget("lichess", "ALICE ");
+    expect(res.status).toBe(200);
+    expect(await list()).toEqual([{ service: "chesscom", name: "alice" }]);
+    expect((await forget("lichess", "alice")).status).toBe(200);
+    expect((await forget("fics", "alice")).status).toBe(400);
+  });
+
+  it("keeps each player's names their own", async () => {
+    const { list, remember, forget, signUp } = await naming("own@example.com");
+    const eve = await signUp("eve@example.com");
+    await remember({ service: "lichess", name: "alice" });
+    expect(await (await remember({ service: "lichess", name: "alice" }, eve)).json()).toEqual({
+      created: true,
+    });
+    await remember({ service: "lichess", name: "eve2" }, eve);
+    expect(await list()).toEqual([{ service: "lichess", name: "alice" }]);
+    await forget("lichess", "alice", eve);
+    expect(await list()).toEqual([{ service: "lichess", name: "alice" }]);
+    expect(await list(eve)).toEqual([{ service: "lichess", name: "eve2" }]);
   });
 });
 

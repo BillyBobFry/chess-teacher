@@ -1,4 +1,4 @@
-import type { CreateGameBody } from "@chess-teacher/contract";
+import type { CreateGameBody, PlayerName } from "@chess-teacher/contract";
 import { analyseGame, parsePgn, type PgnGame, type PgnHeaders } from "@chess-teacher/core";
 import { describe, expect, it, vi } from "vitest";
 import { HttpError } from "../src/api/client.ts";
@@ -45,16 +45,43 @@ describe("the side the player played", () => {
   const headers: PgnHeaders = { White: "Alice", Black: "bob" };
 
   it("is suggested when exactly one side's name is the player's, whatever its case", () => {
-    expect(suggestedSide(headers, "alice")).toBe("w");
-    expect(suggestedSide(headers, " Bob ")).toBe("b");
+    expect(suggestedSide(headers, "alice", [])).toBe("w");
+    expect(suggestedSide(headers, " Bob ", [])).toBe("b");
   });
 
   it("is not suggested when neither or both names match, or either is missing", () => {
-    expect(suggestedSide(headers, "Carol")).toBeNull();
-    expect(suggestedSide({ White: "Sam", Black: "sam" }, "Sam")).toBeNull();
-    expect(suggestedSide({ Black: "bob" }, "bob")).toBe("b");
-    expect(suggestedSide({}, "bob")).toBeNull();
-    expect(suggestedSide(headers, "")).toBeNull();
+    expect(suggestedSide(headers, "Carol", [])).toBeNull();
+    expect(suggestedSide({ White: "Sam", Black: "sam" }, "Sam", [])).toBeNull();
+    expect(suggestedSide({ Black: "bob" }, "bob", [])).toBe("b");
+    expect(suggestedSide({}, "bob", [])).toBeNull();
+    expect(suggestedSide(headers, "", [])).toBeNull();
+  });
+
+  it("is suggested by a name remembered for the game's site, whatever its case or spaces", () => {
+    const lichess: PgnHeaders = { ...headers, Site: "https://lichess.org/abcd1234" };
+    const remembered: PlayerName[] = [{ service: "lichess", name: " BOB " }];
+    expect(suggestedSide(lichess, "Carol", remembered)).toBe("b");
+    expect(suggestedSide(lichess, "", remembered)).toBe("b");
+  });
+
+  it("is not suggested by a name remembered for another site", () => {
+    const chesscom: PgnHeaders = { ...headers, Site: "Chess.com" };
+    expect(suggestedSide(chesscom, "Carol", [{ service: "lichess", name: "bob" }])).toBeNull();
+    expect(suggestedSide(chesscom, "Carol", [{ service: "other", name: "bob" }])).toBeNull();
+  });
+
+  it("is suggested by a name remembered for any site, in a game from a site with none", () => {
+    expect(suggestedSide(headers, "Carol", [{ service: "chesscom", name: "bob" }])).toBe("b");
+    expect(suggestedSide(headers, "Carol", [{ service: "other", name: "alice" }])).toBe("w");
+  });
+
+  it("is not suggested when the names known match both sides", () => {
+    const remembered: PlayerName[] = [
+      { service: "other", name: "alice" },
+      { service: "other", name: "bob" },
+    ];
+    expect(suggestedSide(headers, "Carol", remembered)).toBeNull();
+    expect(suggestedSide(headers, "alice", [{ service: "other", name: "bob" }])).toBeNull();
   });
 });
 
@@ -76,6 +103,7 @@ describe("the opponent's rating", () => {
 
 interface Fake {
   bodies: CreateGameBody[];
+  remembered: PlayerName[];
   log: string[];
   progress: ImportProgress[];
 }
@@ -92,9 +120,10 @@ async function run(
     failAnalysis = new Set<number>(),
     controller = new AbortController(),
     onAnalysed = (_n: number) => {},
+    failRemember = false,
   } = {},
 ) {
-  const fake: Fake = { bodies: [], log: [], progress: [] };
+  const fake: Fake = { bodies: [], remembered: [], log: [], progress: [] };
   let analysed = 0;
   const outcomes = await importGames(choices, {
     analyse: async (played, onProgress, signal) => {
@@ -115,6 +144,10 @@ async function run(
       const id = body.source === "pgn" && body.externalId ? known.get(body.externalId) : undefined;
       if (id) return Promise.reject(new HttpError(409, { error: "already_imported", gameId: id }));
       return Promise.resolve({ id: `game-${fake.bodies.length}` });
+    },
+    remember: (name) => {
+      if (failRemember) throw new Error("the server is down");
+      fake.remembered.push(name);
     },
     signal: controller.signal,
     onProgress: (p) => fake.progress.push(p),
@@ -146,6 +179,73 @@ describe("importing games", () => {
       state: { moves: SCHOLARS, userColour: "b", resigned: false },
     });
     expect(bodies[1]).toMatchObject({ opponentRating: null, state: { userColour: "w" } });
+  });
+
+  it("sends when the PGN says the game was played, or that it doesn't say", async () => {
+    const { bodies } = await run([
+      choice('[UTCDate "2024.03.09"]\n[UTCTime "14:02:33"]', "b"),
+      choice('[Date "2024.03.09"]', "b"),
+      choice('[Date "????.??.??"]', "b"),
+      choice("", "b"),
+    ]);
+    expect(bodies.map(({ playedAt, playedTimeKnown }) => ({ playedAt, playedTimeKnown }))).toEqual([
+      { playedAt: "2024-03-09T14:02:33.000Z", playedTimeKnown: true },
+      { playedAt: "2024-03-09T00:00:00.000Z", playedTimeKnown: false },
+      { playedAt: null, playedTimeKnown: false },
+      { playedAt: null, playedTimeKnown: false },
+    ]);
+  });
+
+  it("remembers the name the player played under, for the game's site, once the game is saved", async () => {
+    const lichess = '[Site "https://lichess.org/abcd1234"]\n[White "alice"]\n[Black "bob"]';
+    const chesscom = '[Site "Chess.com"]\n[White "carol"]\n[Black "Alice"]';
+    const { remembered } = await run([choice(lichess, "w"), choice(chesscom, "b")]);
+    expect(remembered).toEqual([
+      { service: "lichess", name: "alice" },
+      { service: "chesscom", name: "Alice" },
+    ]);
+  });
+
+  it("remembers the name in a game imported before, as in one imported now", async () => {
+    const game = choice('[White "alice"]\n[Black "bob"]', "b");
+    const known = new Map([[await importIdOf(game.game), "earlier"]]);
+    const { remembered } = await run([game], { known });
+    expect(remembered).toEqual([{ service: "other", name: "bob" }]);
+  });
+
+  it("remembers each name once, whatever its case, and none for a side with no name", async () => {
+    const { remembered } = await run([
+      choice('[White "alice"]\n[Black "bob"]', "w", (h) => `${h}\n\n1. e4 e5 *`),
+      choice('[White "bob"]\n[Black "ALICE"]', "b", (h) => `${h}\n\n1. d4 d5 *`),
+      choice('[White "?"]\n[Black "bob"]', "w", (h) => `${h}\n\n1. c4 c5 *`),
+      choice('[Black "bob"]', "w", (h) => `${h}\n\n1. Nf3 Nf6 *`),
+    ]);
+    expect(remembered).toEqual([{ service: "other", name: "alice" }]);
+  });
+
+  it("remembers no name for a game that wasn't saved", async () => {
+    const game = (file: string) => choice(`[White "${file}"]`, "w", (h) => `${h}\n\n1. ${file}3 ${file}6 *`);
+    const controller = new AbortController();
+    const { remembered } = await run([game("a"), game("b"), game("c")], {
+      failSave: new Set([1]),
+      failAnalysis: new Set([2]),
+      controller,
+      onAnalysed: (n) => {
+        if (n === 3) controller.abort();
+      },
+    });
+    // The third was saved: its analysis had finished when the import was stopped.
+    expect(remembered).toEqual([{ service: "other", name: "c" }]);
+  });
+
+  it("imports the games all the same when a name can't be remembered", async () => {
+    const { outcomes } = await run([choice('[White "alice"]', "w"), choice('[White "bob"]', "w")], {
+      failRemember: true,
+    });
+    expect(outcomes).toEqual([
+      { kind: "imported", gameId: "game-1" },
+      { kind: "imported", gameId: "game-2" },
+    ]);
   });
 
   it("reports its progress by game and by move", async () => {
