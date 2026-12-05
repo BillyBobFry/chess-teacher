@@ -1952,6 +1952,10 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
 
 - **Base:** origin/main 8a29913; branch `claude/gardener-arch-049-055`; PR not opened (no push
   from this run)
+## 2026-12-05: tend ARCH-053
+
+- **Base:** origin/main 8a29913; branch `claude/gardener-arch-053`; PR not opened (no push from
+  this run)
 - **Frozen list:** re-derived on this branch's tree with the commands in the skill's
   `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
   board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
@@ -1994,4 +1998,55 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
 - **Left deliberately:** as both items say, the exported types other exports' signatures use
   (`PgnHeaderName`, `PlayedAt`, `PgnService`), the contract's `GAME_SOURCES` and `FETCH_SERVICES`,
   and the rest of drift check 10's list.
+  (`balanceOf`) and the tests the ARCH-022 entry names. `git log --oneline 8a29877..origin/main
+-- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts` is empty;
+  `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  shows the same twelve commits as the ARCH-023 toasts entry, none since. `analyseGame`
+  (`packages/core/src/session.ts:616`) is not on the frozen list and is untouched here; whether
+  it is frozen is still William's open question from the ARCH-022 entry. The files this change
+  touches (`packages/core/src/pgn.ts`, `apps/api/src/app.ts` and the new
+  `apps/web/test/import-contract.test.ts`) hold no frozen symbol, so the declaration proof was
+  not needed; `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing.
+- **Skipped (open PRs):** not checked (no `gh` here). Other jobs work on other branches at the
+  same time, some near `pgn.ts` and `lib/import.ts`: this branch adds one `export` and two
+  comment lines in `pgn.ts`, does not touch `lib/import.ts` or `import.test.ts`, and puts its
+  tests in a new file so a rebase stays mechanical.
+- **Did:** ARCH-053, approved by William in session 2026-12-05 ("do a few tends" after the
+  survey). The evidence held on 8a29913: `PLAYED_AHEAD_MS` at `app.ts:93` (used `:407`) and
+  `pgn.ts:248` (used `:297`), both `24 * 60 * 60 * 1000`; `PLAYED_FROM_YEAR` at contract
+  `index.ts:165` (`:173`) and `pgn.ts:246` (`:262`), both 1000; `RecordedResult` at
+  `session.ts:761` against `z.enum(["won", "drawn", "lost"])` at contract `index.ts:78`. The API
+  already depends on the core (`apps/api/package.json`, and `app.ts` imports from it). Commit 1
+  (tests): `apps/web/test/import-contract.test.ts`, beside `import.test.ts:91`'s pin of
+  `IMPORTED_CHECK_LIMIT` (the web app is where both packages meet: the core cannot import the
+  contract, and the contract depends on `zod` alone). Two tests: a game the core dates in the
+  contract's `PLAYED_FROM_YEAR` is taken by the contract's `playedAt`, and the year before is
+  dated by neither; the results `resultOf` gives for 1-0, 0-1 and 1/2-1/2, as either colour, are
+  exactly the contract's `result` enum. Commit 2 (move): `pgn.ts` exports `PLAYED_AHEAD_MS` (its
+  doc comment says the API holds an imported game's date to it too) and `app.ts` imports it
+  from `@chess-teacher/core` and drops its own. `--numstat` (non-test): `app.ts` 1 added, 2
+  removed; `pgn.ts` 5 added, 2 removed. Nothing moved between files beyond the one constant.
+- **Proven:** i18n generated (web and lesson-text). Baseline on 8a29913: `npx tsc --noEmit` in
+  `apps/web` passes. Commit 1: the new tests pass (2 of 2) against the unchanged code; with
+  each side changed by hand (then restored), they fail: the core's year 1001 or 999, the
+  contract's check 1001 or 999, an extra `aborted` in the contract's enum, `resultOf` giving
+  `won` for a draw (1 failure each). `npx eslint .` and `npx prettier --check .` (whole repo)
+  pass; `apps/web` Vitest (`--maxWorkers=2`) 24 files, 241 of 241. Commit 2: `npx tsc --noEmit`
+  passes in `apps/web`, `apps/api` and `packages/core`; `npx eslint .` and
+  `npx prettier --check .` pass; `apps/web` Vitest 24 files, 241 of 241; with `FAKE_LLM=1` and
+  no `DATABASE_URL`, `apps/api/test/api.test.ts` and `packages/core/test/pgn.test.ts` 132 of
+  132, none skipped (they pin a day ahead on each side: `api.test.ts` "imports a game dated
+  more than a day ahead...", `pgn.test.ts` "is unknown when more than a day ahead of now").
+  With the core's `PLAYED_AHEAD_MS` set to two days by hand (then restored), the API's test
+  fails, so `app.ts` reads the core's value. Not run in the agent's sandbox, where pnpm 10
+  could not be installed: `pnpm check`, `pnpm smoke` and CI. Nothing in `apps/web/src` changed.
+- **Left deliberately:** `PLAYED_FROM_YEAR` and the recorded result stay declared in both the
+  core and the contract, pinned by the new test; whether the contract may depend on the core is
+  William's to decide (the item's other option). `GameOutcome` (contract `index.ts:292`, core
+  `session.ts:750`) stays in both, as the item says. The `as never` that hides the state from
+  the contract's type (ARCH-044) is untouched. The core's comment on its `PLAYED_FROM_YEAR` ("As
+  the API's") is kept as it is. The test reads the contract's `playedAt` through
+  `CreateGameBody.options[1]` (the imported game's body, second in the union), as the field's
+  schema is not exported; reordering the union fails typecheck there.
 - **Bugs seen:** none.
