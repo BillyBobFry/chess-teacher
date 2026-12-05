@@ -559,7 +559,7 @@ export function lessonTitle(lesson: Lesson, locale: Locale): string {
  * none in `locale` (docs/spec/rules.md, Text). The pack's words, not the catalogue's: a pack
  * can come from anyone, so they are only ever shown as plain text.
  */
-export function ruleCopy(text: Record<string, RuleText>, locale: Locale): RuleText {
+function ruleCopy(text: Record<string, RuleText>, locale: Locale): RuleText {
   const copy = text[locale] ?? text[baseLocale];
   if (!copy) throw new Error(`a rule's text has no ${baseLocale}`);
   return copy;
