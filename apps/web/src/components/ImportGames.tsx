@@ -1,4 +1,13 @@
-import type { PlayerName, PlayerService } from "@chess-teacher/contract";
+import {
+  FETCH_COUNTS,
+  USERNAME,
+  isUsername,
+  type FetchCount,
+  type FetchService,
+  type ImportedSource,
+  type PlayerName,
+  type PlayerService,
+} from "@chess-teacher/contract";
 import {
   PGN_LIMITS,
   analyseGame,
@@ -10,18 +19,24 @@ import {
 import { moveText } from "@chess-teacher/lesson-text";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { api } from "../api/client.ts";
 import { errorText } from "../api/errors.ts";
 import { forgetNameMutation, playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
 import { getReplayEngines } from "../engine/engines.ts";
 import { checkImported, importGame } from "../game/storage.ts";
 import {
+  fetchErrorText,
   importGames,
   importSummary,
   importedBefore,
+  latestName,
+  noGamesText,
   outcomeText,
   pgnDate,
   playerName,
+  sideOf,
   suggestedSide,
+  unreadText,
   type Analyse,
   type ImportChoice,
   type ImportOutcome,
@@ -29,6 +44,7 @@ import {
   type ReadableGame,
 } from "../lib/import.ts";
 import { hrefOf, navigate } from "../lib/router.ts";
+import { LatestRun } from "../lib/run.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale, type Locale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
@@ -39,6 +55,7 @@ import { Link } from "../ui/Link.tsx";
 import { ProgressBar } from "../ui/ProgressBar.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { TextArea } from "../ui/TextArea.tsx";
+import { TextField } from "../ui/TextField.tsx";
 
 /** A game found in the paste, numbered from 1 as the player sees it, and what they chose for it. */
 export interface ImportRow {
@@ -50,12 +67,56 @@ export interface ImportRow {
   already: string | null;
 }
 
+/** Games fetched from a site by the player's name there, and whether asking for more may find older ones. */
+export interface Fetched {
+  service: FetchService;
+  username: string;
+  count: FetchCount;
+  more: boolean;
+}
+
 type Stage =
   | { kind: "edit"; error: string | null }
-  /** `showErrors`: the player pressed Analyse with something still to choose (UX-20). */
-  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean }
-  | { kind: "analysing"; rows: ImportRow[]; progress: ImportProgress | null; stopping: boolean }
-  | { kind: "done"; rows: ImportRow[]; outcomes: Map<number, ImportOutcome> };
+  /**
+   * `showErrors`: the player pressed Analyse with something still to choose (UX-20). `fetched`:
+   * the games came from a site, not a paste.
+   */
+  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean; fetched: Fetched | null }
+  | {
+      kind: "analysing";
+      rows: ImportRow[];
+      source: ImportedSource;
+      progress: ImportProgress | null;
+      stopping: boolean;
+    }
+  | { kind: "done"; rows: ImportRow[]; source: ImportedSource; outcomes: Map<number, ImportOutcome> };
+
+/** How the player brings their games: pasting PGN, or fetching them from a site. */
+type Method = "pgn" | FetchService;
+
+/** What went wrong fetching: the username to fix (UX-20), or the site's answer (an alert). */
+type FetchProblem = { field: string } | { alert: string };
+
+const USERNAME_LABEL: Record<FetchService, () => string> = {
+  lichess: m.import_username_lichess,
+  chesscom: m.import_username_chesscom,
+};
+const FETCH_WHAT: Record<FetchService, () => string> = {
+  lichess: m.import_fetch_what_lichess,
+  chesscom: m.import_fetch_what_chesscom,
+};
+const FETCHING: Record<FetchService, () => string> = {
+  lichess: m.import_fetching_lichess,
+  chesscom: m.import_fetching_chesscom,
+};
+const USERNAME_EMPTY: Record<FetchService, () => string> = {
+  lichess: m.import_fetch_username_empty_lichess,
+  chesscom: m.import_fetch_username_empty_chesscom,
+};
+
+const countOptions = (counts: readonly FetchCount[]) =>
+  counts.map((count) => ({ value: String(count), label: m.import_count_games({ count }) }));
+const countOf = (value: string): FetchCount | undefined => FETCH_COUNTS.find((n) => String(n) === value);
 
 /** Analyses a game on this device, at the depth a live game is analysed at here. */
 const analyse: Analyse = async (played, onProgress, signal) => {
@@ -98,9 +159,10 @@ function gameFacts(row: ImportRow, locale: Locale): string {
 
 /**
  * Importing games played elsewhere, to practise from: the player pastes PGN or chooses a file,
- * picks the games and the side they played in each, and each game is analysed on this device
- * and saved as soon as it's done. The name the player played under is remembered, to choose
- * their side next time.
+ * or fetches their most recent games from Lichess or Chess.com by their name there (through our
+ * server), picks the games and the side they played in each, and each game is analysed on this
+ * device and saved as soon as it's done. The name the player played under is remembered, to
+ * choose their side next time, and to fetch by.
  */
 export function ImportGames({
   userName,
@@ -118,14 +180,36 @@ export function ImportGames({
   /** Which reading of the games this is, so a late answer about an earlier one is dropped. */
   const reading = useRef(0);
   const running = useRef<AbortController | null>(null);
+  const [method, setMethod] = useState<Method>("pgn");
+  /** The usernames typed, by site; until one is, the one last remembered for it. */
+  const [usernames, setUsernames] = useState<Partial<Record<FetchService, string>>>({});
+  const [count, setCount] = useState<FetchCount>(FETCH_COUNTS[0]);
+  const [fetching, setFetching] = useState<FetchService | null>(null);
+  const [fetchProblem, setFetchProblem] = useState<FetchProblem | null>(null);
+  const [fetchRun] = useState(() => new LatestRun());
+  /** Which fetch this is, and the username a fetch remembered that wasn't before. */
+  const fetches = useRef(0);
+  const fetchedName = useRef<{ fetch: number; name: PlayerName } | null>(null);
+  const [focusUsername, setFocusUsername] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
   const [focusInvalid, setFocusInvalid] = useState(0);
   /** Bumped when a change may have removed the focused control, to put focus on the heading. */
   const [keepFocus, setKeepFocus] = useState(0);
   const shownStage = useRef(stage.kind);
 
-  // Leaving the page stops the analysis; the games already saved stay saved.
-  useEffect(() => () => running.current?.abort(), []);
+  // Leaving the page stops the analysis, and a fetch; the games already saved stay saved.
+  useEffect(
+    () => () => {
+      running.current?.abort();
+      fetchRun.stop();
+    },
+    [fetchRun],
+  );
+
+  // UX-20: a fetch that failed puts focus back on the username, to fix it or fetch again.
+  useEffect(() => {
+    if (focusUsername > 0) sectionRef.current?.querySelector<HTMLElement>('input[name="username"]')?.focus();
+  }, [focusUsername]);
 
   // UX-20: pressing Read or Analyse with something to fix moves focus to the first field to fix.
   useEffect(() => {
@@ -160,28 +244,79 @@ export function ImportGames({
     setFocusInvalid((n) => n + 1);
   };
 
-  const read = (pasted: string) => {
+  /**
+   * Reads games pasted, or fetched from a site (`fetched`), into the games to choose from. A
+   * fetched game's side is the one whose name is the username fetched by.
+   */
+  const read = (pasted: string, fetched: Fetched | null) => {
+    // What's pasted wins over a fetch still under way: its answer, should it come, is dropped.
+    if (!fetched) stopFetch();
     const parsed = parsePgn(pasted);
-    switch (parsed.kind) {
-      case "empty":
-        return showError(m.import_error_empty());
-      case "too_long":
-        return showError(m.import_error_too_long({ max: PGN_LIMITS.games }));
-      case "too_many":
-        return showError(m.import_error_too_many({ count: parsed.count, max: PGN_LIMITS.games }));
-      case "games": {
-        const rows = parsed.games.map((game, i) => ({
-          number: i + 1,
-          game,
-          chosen: game.ok,
-          side: suggestedSide(game.headers, userName, knownNames),
-          already: null,
-        }));
-        setStage({ kind: "choose", showErrors: false, rows });
-        void markImportedBefore(rows);
-        return;
-      }
+    if (parsed.kind !== "games") {
+      const problem = unreadText(parsed);
+      return fetched ? failFetch({ alert: problem }) : showError(problem);
     }
+    const rows = parsed.games.map((game, i) => ({
+      number: i + 1,
+      game,
+      chosen: game.ok,
+      side: fetched
+        ? sideOf(game.headers, fetched.username)
+        : suggestedSide(game.headers, userName, knownNames),
+      already: null,
+    }));
+    setStage({ kind: "choose", showErrors: false, rows, fetched });
+    void markImportedBefore(rows);
+  };
+
+  const stopFetch = () => {
+    fetchRun.stop();
+    setFetching(null);
+  };
+
+  const failFetch = (problem: FetchProblem) => {
+    setFetchProblem(problem);
+    setStage({ kind: "edit", error: null });
+    setFocusUsername((n) => n + 1);
+  };
+
+  /** The username shown for a site: as typed, or the one last remembered for it. */
+  const usernameFor = (service: FetchService) => usernames[service] ?? latestName(knownNames, service) ?? "";
+
+  /**
+   * Fetches the player's most recent games from a site, through the server, and reads them as a
+   * paste. The username is remembered for the site once it found a game: in the background, as
+   * it only fills the field next time.
+   */
+  const fetchGames = async (service: FetchService, games: FetchCount) => {
+    const username = usernameFor(service).trim();
+    if (username === "") return failFetch({ field: USERNAME_EMPTY[service]() });
+    if (!isUsername(username))
+      return failFetch({ field: m.import_fetch_username_invalid({ max: USERNAME.max }) });
+    const signal = fetchRun.start();
+    const at = ++fetches.current;
+    setFetchProblem(null);
+    setFetching(service);
+    let found;
+    try {
+      found = await api.fetchGames({ service, username, count: games }, signal);
+    } catch (error) {
+      // Stopped, or replaced by another fetch or a paste: whatever stopped it said so.
+      if (!fetchRun.finish(signal)) return;
+      setFetching(null);
+      return failFetch({ alert: fetchErrorText(error, service, username) });
+    }
+    if (!fetchRun.finish(signal)) return;
+    setFetching(null);
+    if (found.games.length === 0) return failFetch({ alert: noGamesText(service, username, found.more) });
+    const name = { service, name: username };
+    runMutation(rememberNameMutation, name).then(
+      (created) => {
+        if (created) fetchedName.current = { fetch: at, name };
+      },
+      () => {},
+    );
+    read(found.games.join("\n\n"), { service, username, count: games, more: found.more });
   };
 
   /**
@@ -219,7 +354,7 @@ export function ImportGames({
     try {
       const content = await file.text();
       setText(content);
-      read(content);
+      read(content, null);
     } catch {
       showError(m.import_error_file());
     }
@@ -236,10 +371,15 @@ export function ImportGames({
     );
   };
 
-  const run = async (rows: ImportRow[], targets: Ready[], before: Map<number, ImportOutcome>) => {
+  const run = async (
+    rows: ImportRow[],
+    targets: Ready[],
+    before: Map<number, ImportOutcome>,
+    source: ImportedSource,
+  ) => {
     const controller = new AbortController();
     running.current = controller;
-    setStage({ kind: "analysing", rows, progress: null, stopping: false });
+    setStage({ kind: "analysing", rows, source, progress: null, stopping: false });
     const choices: ImportChoice[] = targets.map((row) => ({ game: row.game, userColour: row.side }));
     let outcomes: ImportOutcome[];
     try {
@@ -249,6 +389,7 @@ export function ImportGames({
         remember,
         signal: controller.signal,
         onProgress: (progress) => setStage((s) => (s.kind === "analysing" ? { ...s, progress } : s)),
+        source,
       });
     } catch (error) {
       // Each game's own failure is its outcome; this is what nobody foresaw, so the page
@@ -262,7 +403,7 @@ export function ImportGames({
       const outcome = outcomes[i];
       if (outcome) merged.set(row.number, outcome);
     });
-    setStage({ kind: "done", rows, outcomes: merged });
+    setStage({ kind: "done", rows, source, outcomes: merged });
   };
 
   return (
@@ -270,31 +411,67 @@ export function ImportGames({
       <h1 tabIndex={-1}>{m.import_title()}</h1>
       {/* Mounted throughout, so a screen reader reads out each change to it. */}
       <div className="sr-only" role="status">
-        {importStatus(stage)}
+        {fetching ? FETCHING[fetching]() : importStatus(stage)}
       </div>
       <p>{m.import_intro()}</p>
 
       {stage.kind === "edit" && (
         <div className="flex flex-col gap-4">
-          <TextArea
-            label={m.import_pgn_label()}
-            description={m.import_pgn_hint({ max: PGN_LIMITS.games })}
-            errorMessage={stage.error ?? undefined}
-            value={text}
-            onChange={setText}
-            rows={8}
+          <RadioGroup<Method>
+            label={m.import_method_label()}
+            variant="segmented"
+            value={method}
+            onChange={(chosen) => {
+              // A fetch is for the form it was asked from: another method stops it.
+              stopFetch();
+              setMethod(chosen);
+              setFetchProblem(null);
+            }}
+            options={[
+              { value: "pgn", label: m.import_method_pgn() },
+              { value: "lichess", label: m.import_method_lichess() },
+              { value: "chesscom", label: m.import_method_chesscom() },
+            ]}
           />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onPress={() => read(text)}>
-              {m.import_read()}
-            </Button>
-            <FileButton
-              acceptedFileTypes={[".pgn", "application/x-chess-pgn", "text/plain"]}
-              onSelect={readFile}
-            >
-              {m.import_file()}
-            </FileButton>
-          </div>
+          {method === "pgn" ? (
+            <>
+              <TextArea
+                label={m.import_pgn_label()}
+                description={m.import_pgn_hint({ max: PGN_LIMITS.games })}
+                errorMessage={stage.error ?? undefined}
+                value={text}
+                onChange={setText}
+                rows={8}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" onPress={() => read(text, null)}>
+                  {m.import_read()}
+                </Button>
+                <FileButton
+                  acceptedFileTypes={[".pgn", "application/x-chess-pgn", "text/plain"]}
+                  onSelect={readFile}
+                >
+                  {m.import_file()}
+                </FileButton>
+              </div>
+            </>
+          ) : (
+            <FetchForm
+              key={method}
+              service={method}
+              username={usernameFor(method)}
+              onUsernameChange={(name) => setUsernames((names) => ({ ...names, [method]: name }))}
+              count={count}
+              onCountChange={setCount}
+              fetching={fetching === method}
+              problem={fetchProblem}
+              onFetch={() => void fetchGames(method, count)}
+              onStop={() => {
+                stopFetch();
+                setFocusUsername((n) => n + 1);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -316,13 +493,24 @@ export function ImportGames({
               return;
             }
             paste.current += 1;
-            setRemembered([]);
+            // The username a fetch remembered is new to the player too: said, with Forget (UX-15).
+            const fetched = fetchedName.current;
+            setRemembered(
+              fetched && stage.fetched && fetched.fetch === fetches.current ? [fetched.name] : [],
+            );
             const before = new Map<number, ImportOutcome>(
               stage.rows.flatMap((row) =>
                 row.already === null ? [] : [[row.number, { kind: "already", gameId: row.already }]],
               ),
             );
-            void run(stage.rows, targets, before);
+            void run(stage.rows, targets, before, stage.fetched?.service ?? "pgn");
+          }}
+          onFetchMore={(more) => {
+            if (!stage.fetched) return;
+            setMethod(stage.fetched.service);
+            setCount(more);
+            setStage({ kind: "edit", error: null });
+            void fetchGames(stage.fetched.service, more);
           }}
         />
       )}
@@ -342,7 +530,7 @@ export function ImportGames({
           stage={stage}
           remembered={remembered}
           locale={locale}
-          onRetry={(targets) => void run(stage.rows, targets, stage.outcomes)}
+          onRetry={(targets) => void run(stage.rows, targets, stage.outcomes, stage.source)}
           onMore={() => {
             setText("");
             setStage({ kind: "edit", error: null });
@@ -385,12 +573,15 @@ export function ChooseGames({
   onChange,
   onEdit,
   onAnalyse,
+  onFetchMore,
 }: {
   stage: Extract<Stage, { kind: "choose" }>;
   locale: Locale;
   onChange: (rows: ImportRow[]) => void;
   onEdit: () => void;
   onAnalyse: () => void;
+  /** Fetch again from the same site, asking for `count` games, to look further back. */
+  onFetchMore: (count: FetchCount) => void;
 }) {
   const update = (number: number, change: Partial<ImportRow>) =>
     onChange(stage.rows.map((row) => (row.number === number ? { ...row, ...change } : row)));
@@ -398,6 +589,10 @@ export function ChooseGames({
   // Every game that reads was imported before: there's nothing to analyse, so it isn't offered.
   const readable = stage.rows.filter((row) => row.game.ok);
   const nothingNew = readable.length > 0 && readable.every((row) => row.already !== null);
+  // Fetched, all imported before, and a bigger fetch may reach older games.
+  const fetched = stage.fetched;
+  const bigger = FETCH_COUNTS.filter((n) => fetched !== null && n > fetched.count);
+  const lookFurther = nothingNew && fetched !== null && fetched.more && bigger.length > 0;
   return (
     <>
       <h2 tabIndex={-1}>{m.import_games_heading()}</h2>
@@ -432,7 +627,8 @@ export function ChooseGames({
       {stage.showErrors && noneChosen && !nothingNew && (
         <Alert className="mt-4">{m.import_none_chosen()}</Alert>
       )}
-      {nothingNew && <p className="mt-4 mb-0">{m.import_nothing_new()}</p>}
+      {nothingNew && !lookFurther && <p className="mt-4 mb-0">{m.import_nothing_new()}</p>}
+      {lookFurther && <FetchMore counts={bigger} onFetchMore={onFetchMore} />}
       <div className="mt-4 flex flex-wrap gap-2">
         {!nothingNew && (
           <Button variant="primary" onPress={onAnalyse}>
@@ -442,6 +638,104 @@ export function ChooseGames({
         <Button onPress={onEdit}>{m.import_edit()}</Button>
       </div>
     </>
+  );
+}
+
+/**
+ * Fetching the player's most recent games from a site by their name there: what is fetched,
+ * the username, how many, and Fetch; while fetching, Stop. The server does the asking.
+ */
+function FetchForm({
+  service,
+  username,
+  onUsernameChange,
+  count,
+  onCountChange,
+  fetching,
+  problem,
+  onFetch,
+  onStop,
+}: {
+  service: FetchService;
+  username: string;
+  onUsernameChange: (username: string) => void;
+  count: FetchCount;
+  onCountChange: (count: FetchCount) => void;
+  fetching: boolean;
+  problem: FetchProblem | null;
+  onFetch: () => void;
+  onStop: () => void;
+}) {
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!fetching) onFetch();
+      }}
+    >
+      <p className="m-0">{FETCH_WHAT[service]()}</p>
+      <TextField
+        className="max-w-[24ch]"
+        label={USERNAME_LABEL[service]()}
+        name="username"
+        value={username}
+        onChange={onUsernameChange}
+        autoComplete="off"
+        spellCheck="false"
+        maxLength={USERNAME.max}
+        errorMessage={problem && "field" in problem ? problem.field : undefined}
+      />
+      <RadioGroup
+        label={m.import_count_label()}
+        variant="segmented"
+        value={String(count)}
+        onChange={(value) => {
+          const chosen = countOf(value);
+          if (chosen) onCountChange(chosen);
+        }}
+        options={countOptions(FETCH_COUNTS)}
+      />
+      {problem && "alert" in problem && <Alert>{problem.alert}</Alert>}
+      {fetching && (
+        <p className="m-0 font-semibold" aria-hidden>
+          {FETCHING[service]()}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" type="submit" isPending={fetching}>
+          {m.import_fetch()}
+        </Button>
+        {fetching && <Button onPress={onStop}>{m.import_fetch_stop()}</Button>}
+      </div>
+    </form>
+  );
+}
+
+/** Every game fetched was imported before: fetching more of them may reach older ones. */
+function FetchMore({
+  counts,
+  onFetchMore,
+}: {
+  counts: FetchCount[];
+  onFetchMore: (count: FetchCount) => void;
+}) {
+  const [first] = counts;
+  const [count, setCount] = useState<FetchCount | undefined>(first);
+  return (
+    <div className="mt-4 flex flex-col gap-3">
+      <p className="m-0">{m.import_all_fetched_imported()}</p>
+      <RadioGroup
+        label={m.import_count_label()}
+        variant="segmented"
+        value={count === undefined ? null : String(count)}
+        onChange={(value) => setCount(countOf(value))}
+        options={countOptions(counts)}
+      />
+      <Button className="self-start" onPress={() => count !== undefined && onFetchMore(count)}>
+        {m.import_fetch_more()}
+      </Button>
+    </div>
   );
 }
 

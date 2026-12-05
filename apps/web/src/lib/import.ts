@@ -1,17 +1,20 @@
 /**
- * Importing games pasted as PGN: each is analysed on the device (D2) with the core's
- * `analyseGame`, one at a time, and saved as soon as it's done, so cancelling keeps the games
- * already saved.
+ * Importing games pasted as PGN, or fetched as PGN from Lichess or Chess.com through the server:
+ * each is analysed on the device (D2) with the core's `analyseGame`, one at a time, and saved as
+ * soon as it's done, so cancelling keeps the games already saved.
  */
 
 import {
   RATING,
   type CheckImportedResponse,
   type CreateGameBody,
+  type FetchService,
+  type ImportedSource,
   type PlayerName,
 } from "@chess-teacher/contract";
 import {
   AnalysisCancelled,
+  PGN_LIMITS,
   isGameOver,
   playedAtOf,
   resultOf,
@@ -20,6 +23,7 @@ import {
   type Colour,
   type PgnGame,
   type PgnHeaders,
+  type PgnParse,
   type SessionState,
 } from "@chess-teacher/core";
 import { HttpError } from "../api/client.ts";
@@ -122,6 +126,90 @@ export function suggestedSide(
   return white ? "w" : "b";
 }
 
+/**
+ * The side whose name is `username`, in a game fetched by that name from a site: told apart
+ * regardless of case, as the sites do. Null when neither side is, or both, and the player chooses.
+ */
+export function sideOf(headers: PgnHeaders, username: string): Colour | null {
+  const name = username.trim().toLowerCase();
+  const white = playerName(headers, "w")?.toLowerCase() === name;
+  const black = playerName(headers, "b")?.toLowerCase() === name;
+  if (white === black) return null;
+  return white ? "w" : "b";
+}
+
+/** The name most recently remembered for a site (`names` are oldest first), to fetch games by. */
+export function latestName(names: readonly PlayerName[], service: FetchService): string | null {
+  return names.filter((n) => n.service === service).at(-1)?.name ?? null;
+}
+
+const SITE_ERRORS: Record<
+  FetchService,
+  {
+    notFound: (args: { name: string }) => string;
+    wait: (args: { minutes: number }) => string;
+    busy: () => string;
+    unavailable: () => string;
+    none: (args: { name: string }) => string;
+  }
+> = {
+  lichess: {
+    notFound: m.import_fetch_not_found_lichess,
+    wait: m.import_fetch_wait_lichess,
+    busy: m.import_fetch_busy_lichess,
+    unavailable: m.import_fetch_unavailable_lichess,
+    none: m.import_fetch_none_lichess,
+  },
+  chesscom: {
+    notFound: m.import_fetch_not_found_chesscom,
+    wait: m.import_fetch_wait_chesscom,
+    busy: m.import_fetch_busy_chesscom,
+    unavailable: m.import_fetch_unavailable_chesscom,
+    none: m.import_fetch_none_chesscom,
+  },
+};
+
+/** Why fetching `username`'s games from a site failed, and what to do (UX-14). */
+export function fetchErrorText(error: unknown, service: FetchService, username: string): string {
+  const text = SITE_ERRORS[service];
+  if (error instanceof HttpError) {
+    switch (error.body.error) {
+      case "user_not_found":
+        return text.notFound({ name: username });
+      case "upstream_rate_limited": {
+        const seconds = error.body.retryAfterSeconds;
+        return seconds === undefined
+          ? text.busy()
+          : text.wait({ minutes: Math.max(1, Math.ceil(seconds / 60)) });
+      }
+      case "upstream_unavailable":
+        return text.unavailable();
+    }
+  }
+  return errorText(error);
+}
+
+/**
+ * A fetch that found no games: none of the kind each site is asked for. Chess.com is read only
+ * a few months back, so with older months left (`more`) that's all it can say.
+ */
+export const noGamesText = (service: FetchService, username: string, more: boolean): string =>
+  service === "chesscom" && more
+    ? m.import_fetch_none_recent_chesscom({ name: username })
+    : SITE_ERRORS[service].none({ name: username });
+
+/** Why games pasted or fetched can't be read at all, as the paste is told (UX-14). */
+export function unreadText(parsed: Exclude<PgnParse, { kind: "games" }>): string {
+  switch (parsed.kind) {
+    case "empty":
+      return m.import_error_empty();
+    case "too_long":
+      return m.import_error_too_long({ max: PGN_LIMITS.games });
+    case "too_many":
+      return m.import_error_too_many({ count: parsed.count, max: PGN_LIMITS.games });
+  }
+}
+
 /** The name the player played under in a game, for its site; null when the PGN gives none. */
 export function nameToRemember({ game, userColour }: ImportChoice): PlayerName | null {
   const name = playerName(game.headers, userColour);
@@ -141,12 +229,16 @@ export function opponentRatingOf(headers: PgnHeaders, userColour: Colour): numbe
  * the player as its PGN's `Result` says, unless the board decided that itself. The PGN says
  * who won, not that anyone resigned: `resigned` stays a live game's.
  */
-async function bodyOf(choice: ImportChoice, analysed: SessionState): Promise<CreateGameBody> {
+async function bodyOf(
+  choice: ImportChoice,
+  analysed: SessionState,
+  source: ImportedSource,
+): Promise<CreateGameBody> {
   const { headers } = choice.game;
   const played = playedAtOf(headers, Date.now());
   const result = isGameOver(analysed) ? null : resultOf(headers, choice.userColour);
   return {
-    source: "pgn",
+    source,
     // The contract types the state loosely; this is the core's, as for a played game.
     state: (result === null ? analysed : { ...analysed, result }) as never,
     opponentRating: opponentRatingOf(headers, choice.userColour),
@@ -168,7 +260,8 @@ export type Analyse = (
  * Once `signal` is aborted, the game being analysed and the rest are left; a game whose
  * analysis had finished is still saved. Once a game is saved (or found imported before), the
  * name the player played under in it is handed to `remember`, each name once: remembering is
- * the caller's to do in the background, and its failing never stops an import.
+ * the caller's to do in the background, and its failing never stops an import. Each game is
+ * saved as from `source`: a paste, or the site the games were fetched from.
  */
 export async function importGames(
   choices: readonly ImportChoice[],
@@ -178,6 +271,7 @@ export async function importGames(
     remember: (name: PlayerName) => void;
     signal: AbortSignal;
     onProgress: (progress: ImportProgress) => void;
+    source: ImportedSource;
   },
 ): Promise<ImportOutcome[]> {
   const outcomes: ImportOutcome[] = [];
@@ -216,7 +310,7 @@ export async function importGames(
       );
       continue;
     }
-    const outcome = await save(choice, analysed, deps.create);
+    const outcome = await save(choice, analysed, deps.source, deps.create);
     outcomes.push(outcome);
     if (outcome.kind === "imported" || outcome.kind === "already") remember(choice);
   }
@@ -226,11 +320,12 @@ export async function importGames(
 async function save(
   choice: ImportChoice,
   analysed: SessionState,
+  source: ImportedSource,
   create: (body: CreateGameBody) => Promise<{ id: string }>,
 ): Promise<ImportOutcome> {
   try {
     // The id needs crypto.subtle, which plain http other than localhost doesn't have.
-    return { kind: "imported", gameId: (await create(await bodyOf(choice, analysed))).id };
+    return { kind: "imported", gameId: (await create(await bodyOf(choice, analysed, source))).id };
   } catch (error) {
     if (error instanceof HttpError && error.body.error === "already_imported" && error.body.gameId)
       return { kind: "already", gameId: error.body.gameId };

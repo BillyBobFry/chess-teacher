@@ -22,6 +22,12 @@ export interface Env {
   llmModel: string;
   /** Coached games (games with an AI explanation, D13) per user per calendar month. */
   coachedGamesPerMonth: number;
+  /**
+   * Where a player's games are fetched from (`POST /api/import/fetch`), with no trailing slash:
+   * Lichess and Chess.com, unless tests or the smoke point them at a fake.
+   */
+  lichessApiUrl: string;
+  chesscomApiUrl: string;
 }
 
 const DEV_SECRET = "dev-only-secret-change-me-in-production-0123456789";
@@ -50,6 +56,12 @@ const coachedGames = nonEmpty
   )
   .transform((n) => n ?? DEFAULT_COACHED_GAMES);
 
+/** An http or https URL; unset or empty → the site's own. */
+const siteUrl = (fallback: string) =>
+  nonEmpty
+    .pipe(z.url({ protocol: /^https?$/ }).optional())
+    .transform((url) => (url ?? fallback).replace(/\/+$/, ""));
+
 const EnvSchema = z.object({
   DATABASE_URL: nonEmpty,
   PGLITE_DIR: nonEmpty,
@@ -67,6 +79,8 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: nonEmpty,
   LLM_MODEL: nonEmpty.transform((v) => v ?? "claude-opus-5-5"),
   FREE_COACHED_GAMES_PER_MONTH: coachedGames,
+  LICHESS_API_URL: siteUrl("https://lichess.org"),
+  CHESSCOM_API_URL: siteUrl("https://api.chess.com"),
 });
 
 /**
@@ -105,5 +119,7 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
     anthropicApiKey: v.ANTHROPIC_API_KEY,
     llmModel: v.LLM_MODEL,
     coachedGamesPerMonth: v.FREE_COACHED_GAMES_PER_MONTH,
+    lichessApiUrl: v.LICHESS_API_URL,
+    chesscomApiUrl: v.CHESSCOM_API_URL,
   };
 }

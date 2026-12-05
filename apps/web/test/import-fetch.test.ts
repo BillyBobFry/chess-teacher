@@ -1,11 +1,11 @@
 import type { PlayerName } from "@chess-teacher/contract";
-import { parsePgn, type PgnGame } from "@chess-teacher/core";
+import { PGN_LIMITS, parsePgn, type PgnGame } from "@chess-teacher/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../src/api/client.ts";
 import { ChooseGames, type ImportRow } from "../src/components/ImportGames.tsx";
-import { fetchErrorText, latestName, noGamesText, sideOf } from "../src/lib/import.ts";
+import { fetchErrorText, latestName, noGamesText, sideOf, unreadText } from "../src/lib/import.ts";
 import { gameFacts } from "../src/lib/result.ts";
 
 function game(pgn: string): PgnGame {
@@ -83,10 +83,35 @@ describe("a fetch that failed", () => {
   });
 
   it("says when the player has no games to fetch, for what each site is asked for", () => {
-    expect(noGamesText("lichess", "alice")).toBe(
+    expect(noGamesText("lichess", "alice", false)).toBe(
       "No rated rapid or classical games found for alice on Lichess.",
     );
-    expect(noGamesText("chesscom", "alice")).toBe("No rated rapid games found for alice on Chess.com.");
+    expect(noGamesText("chesscom", "alice", false)).toBe(
+      "No rated rapid games found for alice on Chess.com.",
+    );
+  });
+
+  it("says only recent months were looked at when Chess.com has older ones", () => {
+    expect(noGamesText("chesscom", "alice", true)).toBe(
+      "No rated rapid games found in the last few months for alice on Chess.com.",
+    );
+    expect(noGamesText("lichess", "alice", true)).toBe(
+      "No rated rapid or classical games found for alice on Lichess.",
+    );
+  });
+});
+
+describe("games, pasted or fetched, that can't be read", () => {
+  it("say why as a paste does: nothing that reads, too much text, or too many games", () => {
+    expect(unreadText({ kind: "empty" })).toBe(
+      "Nothing here reads as a game. Paste a game in PGN, or choose a .pgn file.",
+    );
+    expect(unreadText({ kind: "too_long" })).toBe(
+      `That's too much text to read at once. Paste up to ${PGN_LIMITS.games} games at a time.`,
+    );
+    expect(unreadText({ kind: "too_many", count: 120 })).toBe(
+      `That's 120 games. Paste up to ${PGN_LIMITS.games} at a time.`,
+    );
   });
 });
 

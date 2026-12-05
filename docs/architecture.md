@@ -172,7 +172,8 @@ Porting notes from the Python prototype:
 - **Depth:** 12 by default; drop to 10 on slow devices (measured at start-up with a short
   benchmark). To be validated on real phones in MS2. Diagnosis searches a suspected mistake
   again at depth 16 (`DIAGNOSE_CONFIG.confirmDepth`, concept §5.1), on every device.
-- **Imported games:** a game pasted as PGN is read by the core (`parsePgn`) and replayed
+- **Imported games:** a game pasted as PGN, or fetched as PGN from Lichess or Chess.com
+  through the server (§7), is read by the core (`parsePgn`) and replayed
   through the live game's code (`analyseGame`, ADR 0003) on the device, one game at a time,
   at the device's depth (12, or 10), with a visible progress and a Stop. Each game is saved as
   soon as it's analysed, so stopping keeps the ones already done. The opponent's moves are the
@@ -212,10 +213,16 @@ POST /api/games                                   create a game (session state):
                                                   the core's analyseGame); 409 already_imported
                                                   for a game the player imported before
 POST /api/games/imported/check                    { externalIds } (1 to 50): which of them the
-                                                  player imported from a PGN before, each with
-                                                  its game, so the import page shows them as
+                                                  player imported before, from any source, each
+                                                  with its game, so the import page shows them as
                                                   imported and doesn't analyse them again; the
                                                   409 stays the safety net
+POST /api/import/fetch                            { service: lichess|chesscom, username, count:
+                                                  10|25|50 }: the player's most recent rated
+                                                  games on the site, { games: PGN[], more };
+                                                  404 user_not_found, 429 upstream_rate_limited
+                                                  (retryAfterSeconds when known), 502/504
+                                                  upstream_unavailable
 GET  /api/games/:id                               load a game (resume on any device)
 PUT  /api/games/:id                               save { state, reveal, finished, expectedVersion };
                                                   409 if another device saved first. A played
@@ -226,20 +233,24 @@ POST /api/games/:id/lessons/:lessonId/explanation generate it (from the *saved* 
                                                   counts against the allowance
 ```
 
-A game's `source` says where it came from: `played` here against the app's opponent, or
-`pgn`, imported from a pasted PGN (ADR 0003); a site's games join the list when importing them
-does. A played game's opponent rating is the one Maia played it at, so the server takes only
-one the new-game slider offers (`OPPONENT_RATING`: 600 to 1800, in steps of 100). An imported
-game keeps the rating its source gives the opponent (0 to 4000), or none, and how the source knows it (`externalId`, unique per player and source), so it is imported
-once. For a pasted PGN that is the first 128 bits of the SHA-256 of the start position and the
-moves, worked out on the device, so the same game pasted twice, or exported by two sites, is
-the same import. Imported games count in progress and practice as played ones do. A pasted
-game says who won (its `Result`), not how: when the board didn't decide it, the import records
-how it ended for the player in the state's `result` (won, drawn or lost: on time, by either
-side resigning, by a draw agreed), and the lists and the review say Won, Lost or Drawn as for a
-game played here, never that the player resigned (`resigned` is a live game's). A `Result` of
-`*`, or none, reads as Ended. The server refuses a `result` on a played game, or on one over on
-the board, whose result is the board's.
+A game's `source` says where it came from: `played` here against the app's opponent, or imported
+(ADR 0003): `pgn` from a pasted PGN, `lichess` or `chesscom` fetched from the site. Every
+imported source behaves alike (the contract's `isImportedSource`): finished as played, never
+saved over, its rating and `result` its source's, its review worded for a real opponent; only
+the lists tell them apart ("Imported from Lichess", "Imported"). A played game's opponent rating
+is the one Maia played it at, so the server takes only one the new-game slider offers
+(`OPPONENT_RATING`: 600 to 1800, in steps of 100). An imported game keeps the rating its source
+gives the opponent (0 to 4000), or none, and how it is known (`externalId`, unique per player
+whatever the source: `games_user_external_idx`), so it is imported once. It is the first 128
+bits of the SHA-256 of the start position and the moves, worked out on the device, so the same
+game pasted twice, exported by two sites, or pasted and then fetched, is the same import.
+Imported games count in progress and practice as played ones do. A pasted game says who won (its
+`Result`), not how: when the board didn't decide it, the import records how it ended for the
+player in the state's `result` (won, drawn or lost: on time, by either side resigning, by a draw
+agreed), and the lists and the review say Won, Lost or Drawn as for a game played here, never
+that the player resigned (`resigned` is a live game's). A `Result` of `*`, or none, reads as
+Ended. The server refuses a `result` on a played game, or on one over on the board, whose result
+is the board's.
 
 An imported game also keeps when it was played (`played_at`), as its PGN says (the core's
 `playedAtOf`): Lichess's `UTCDate` and `UTCTime`; otherwise its `Date` with Chess.com's
@@ -260,6 +271,37 @@ Chess.com, or other; for other, a name remembered for any site counts). Once a g
 or found imported before, the name of the side the player chose is remembered for its site, in
 the background: failing to remember never fails an import. The results say which names are new,
 each with Forget, which offers Undo.
+
+**Fetching games from a site.** The import page can fetch a player's most recent games by their
+name on Lichess or Chess.com (William's decisions, 2026-12-05: rated rapid and classical only,
+fetched when the player asks, never synced). Every request to a site goes through our server
+(`POST /api/import/fetch`, `apps/api/src/sites.ts`), never from the browser: one place talks to
+the sites, and a site added later may need a key. The username is letters, digits, `_` and `-`,
+1 to 40 characters (the contract's `isUsername`), so nothing else reaches the path of the site's
+URL, which is also encoded. Only two hosts are asked, `https://lichess.org` and
+`https://api.chess.com`, overridable only by the server's `LICHESS_API_URL` and
+`CHESSCOM_API_URL` (optional; tests and the smoke point them at a fake on a local port); a
+redirect is refused, not followed. Requests are made one at a time, with a `User-Agent` naming
+the app, 15 s each and 45 s for the whole fetch (the function may run 60 s); an answer past 16
+MB is refused. Lichess: one request to `/api/games/user/{name}` for `max` rated rapid and
+classical games as PGN, split at each game's `Event` header; a 429 asks for a minute's wait.
+Chess.com: the player's monthly archives (`/pub/player/{name}/games/archives`, the name in lower
+case), then one month at a time from the newest, at most six, keeping games with `time_class`
+rapid, `rated`, `rules` chess and a `pgn` (Chess.com has no classical), newest first, until
+`count` are found. Only the month is read from an archive's address; the request goes to the
+configured host. `more` says older games may exist (as many as asked for came, or months were
+left unread). A site's failure is its own error code, never a 500 (a wait it asks for is passed
+on, kept between a second and an hour), and nothing the site said reaches the client. The device
+reads the games as a paste, chooses the player's side by the username (regardless of case), and
+saves each game with the site as its `source`; the username is remembered for the site
+(`player_names`) once a fetch found a game, to fill the field next time. Nothing more is stored
+of a fetched game than of a pasted one.
+
+There is no rate limit on fetching yet: the app has no per-user request limit to reuse (only
+the monthly allowance of coached games and body limits). All players share the server's
+outgoing addresses, and Lichess limits by IP, so one player fetching repeatedly can get
+everyone a 429 for a minute. A per-user limit (for example a few fetches a minute, counted in
+Postgres) should come before the feature is promoted widely.
 
 The client saves the whole session state after every step (one queued, coalesced save at
 a time) rather than posting individual moves: simpler, and the state is small.

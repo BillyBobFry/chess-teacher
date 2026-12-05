@@ -27,6 +27,12 @@ export function errorText(err: unknown): string {
         return m.error_api_already_imported();
       case "malformed_lesson":
         return m.error_api_malformed_lesson();
+      case "user_not_found":
+        return m.error_api_user_not_found();
+      case "upstream_rate_limited":
+        return m.error_api_upstream_rate_limited();
+      case "upstream_unavailable":
+        return m.error_api_upstream_unavailable();
     }
     return m.error_generic();
   }

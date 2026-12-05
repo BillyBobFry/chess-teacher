@@ -71,6 +71,13 @@
       "when": 1796461275265,
       "tag": "0009_played_at_player_names",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796483944258,
+      "tag": "0010_game_external_any_source",
+      "breakpoints": true
     }
   ]
 }

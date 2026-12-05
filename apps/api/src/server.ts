@@ -5,9 +5,16 @@ import { createAuth } from "./auth.ts";
 import { connect, MIGRATIONS } from "./db/client.ts";
 import { readEnv, type Env } from "./env.ts";
 import { createFakeLlmClient, createLlmClient, type LlmClient } from "./explain.ts";
+import type { FetchLimits } from "./sites.ts";
 
 export async function createServer(
-  opts: { env?: Env; llm?: LlmClient | null; migrate?: boolean; now?: () => Date } = {},
+  opts: {
+    env?: Env;
+    llm?: LlmClient | null;
+    migrate?: boolean;
+    now?: () => Date;
+    fetchLimits?: FetchLimits;
+  } = {},
 ) {
   const env = opts.env ?? readEnv();
   const handle = await connect({ databaseUrl: env.databaseUrl, pgliteDir: env.pgliteDir });
@@ -21,6 +28,13 @@ export async function createServer(
         : process.env.FAKE_LLM === "1" && !process.env.VERCEL
           ? createFakeLlmClient()
           : null;
-  const app = createApp({ db: handle.db, auth, env, llm, ...(opts.now ? { now: opts.now } : {}) });
+  const app = createApp({
+    db: handle.db,
+    auth,
+    env,
+    llm,
+    ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
+  });
   return { app, env, db: handle.db, close: () => handle.close() };
 }

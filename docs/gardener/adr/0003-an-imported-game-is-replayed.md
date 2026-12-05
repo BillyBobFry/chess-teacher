@@ -6,10 +6,12 @@
 
 ## Context
 
-Players will bring games played elsewhere (a pasted PGN first, then Lichess and others) to be
-taught from. A live game's lessons are made by `userMove` (diagnosis, then the packs' rules)
-and revealed when the teaching opponent's reply lands their consequence (`checkConsequences`
-in `packages/core/src/session.ts`); one never punished ends `expired`, which the review shows as
+Players will bring games played elsewhere (a pasted PGN, or their recent games fetched from
+Lichess or Chess.com by their name there) to be taught from. Every imported source is replayed
+alike: where a game came from never changes how it is analysed or reviewed. A live game's
+lessons are made by `userMove` (diagnosis, then the packs' rules) and revealed when the teaching
+opponent's reply lands their consequence (`checkConsequences` in
+`packages/core/src/session.ts`); one never punished ends `expired`, which the review shows as
 one the player got away with. An imported game has no bot: its opponent's moves are already
 played, and they were never chosen to show anything. Its lessons needed a representation the
 review (`reviewTree`) and practice (`isPractisable`, `practiceHistory`, the API's
