@@ -72,6 +72,10 @@ export const SessionStateSchema = z.looseObject({
   mateLines,
   modes,
   resigned: z.boolean().optional(),
+  // How an imported game ended for the player, as its PGN's Result says, when the board didn't
+  // decide it (on time, resigning, a draw agreed). Only an import carries one: the server
+  // refuses it on a played game, and on a game over on the board, which decides for itself.
+  result: z.enum(["won", "drawn", "lost"]).optional(),
   // Optional: saves from version 3 and earlier have neither. Each branch is made by going back
   // past a revealed lesson, which then stays on it, so there are never more branches than lessons.
   line: z.number().int().min(0).optional(),

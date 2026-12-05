@@ -1,5 +1,7 @@
 import type { CreateGameBody, PlayerName } from "@chess-teacher/contract";
-import { analyseGame, parsePgn, type PgnGame, type PgnHeaders } from "@chess-teacher/core";
+import { analyseGame, gameOutcome, parsePgn, type PgnGame, type PgnHeaders } from "@chess-teacher/core";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { HttpError } from "../src/api/client.ts";
 import { errorText } from "../src/api/errors.ts";
@@ -347,26 +349,53 @@ describe("importing games", () => {
     ]);
   });
 
-  it("records the player resigning only when the PGN says the game was lost by resignation", async () => {
-    // The player had White and the moves stop before mate: 1. e4 e5 2. Bc4.
-    const short = () => "1. e4 e5 2. Bc4";
-    const cases: [string, boolean][] = [
-      ['[Result "0-1"]\n[Termination "Normal"]', true],
-      ['[Result "0-1"]\n[Termination "bob won by resignation"]', true],
-      ['[Result "0-1"]\n[Termination "Time forfeit"]', false],
-      ['[Result "0-1"]\n[Termination "bob won on time"]', false],
-      ['[Result "0-1"]', false],
-      ['[Result "1-0"]\n[Termination "Normal"]', false],
-      ['[Result "1/2-1/2"]\n[Termination "Normal"]', false],
+  it("records how the game ended for the player, as its Result says, when the board didn't decide it", async () => {
+    // The moves stop before mate: 1. e4 e5 2. Bc4.
+    const short = (h: string) => `${h}\n\n1. e4 e5 2. Bc4`;
+    const cases: [string, "w" | "b", string | undefined][] = [
+      ['[Result "0-1"]\n[Termination "Time forfeit"]', "w", "lost"],
+      ['[Result "0-1"]\n[Termination "bob won by resignation"]', "b", "won"],
+      ['[Result "1/2-1/2"]', "w", "drawn"],
+      ['[Result "*"]', "w", undefined],
+      ["", "w", undefined],
     ];
-    const { bodies } = await run(cases.map(([headers]) => choice(headers, "w", (h) => `${h}\n\n${short()}`)));
-    expect(bodies.map((b) => b.state.resigned)).toEqual(cases.map(([, r]) => r));
+    const { bodies } = await run(cases.map(([headers, side]) => choice(headers, side, short)));
+    expect(bodies.map((b) => b.state.result)).toEqual(cases.map(([, , result]) => result));
+    // Resigning is a live game's: the PGN's Result says who won, not that anyone resigned.
+    expect(bodies.every((b) => b.state.resigned === false)).toBe(true);
   });
 
-  it("never records resigning in a game that ended on the board", async () => {
-    // Black was mated: the result is the board's, whatever the headers say.
-    const { bodies } = await run([choice('[Result "1-0"]\n[Termination "Normal"]', "b")]);
-    expect(bodies[0]?.state.resigned).toBe(false);
+  it("records no result for a game that ended on the board, whatever the headers say", async () => {
+    // Black was mated: the board's result stands.
+    const { bodies } = await run([choice('[Result "0-1"]', "b")]);
+    expect(bodies[0]?.state).not.toHaveProperty("result");
+  });
+
+  it("records how real games ended: lost on time, won by resignation, drawn, and checkmate on the board", async () => {
+    const real = (file: string) =>
+      readFileSync(
+        join(import.meta.dirname, "../../../packages/core/test/fixtures/real-games", file),
+        "utf8",
+      );
+    const games: [string, "w" | "b"][] = [
+      ["lichess-time-forfeit.pgn", "b"],
+      ["chesscom-on-time.pgn", "b"],
+      ["chesscom-resignation.pgn", "w"],
+      ["lichess-draw.pgn", "w"],
+      ["lichess-normal.pgn", "b"],
+    ];
+    const { bodies } = await run(
+      games.map(([file, side]) => ({ game: readable(real(file)), userColour: side })),
+    );
+    expect(
+      bodies.map((b) => [b.state.result, gameOutcome({ ...b.state, resigned: b.state.resigned ?? false })]),
+    ).toEqual([
+      ["lost", "lost"],
+      ["lost", "lost"],
+      ["won", "won"],
+      ["drawn", "drawn"],
+      [undefined, "lost"],
+    ]);
   });
 });
 

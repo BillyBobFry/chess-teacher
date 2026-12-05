@@ -543,6 +543,26 @@ describe("imported games", () => {
     }
   });
 
+  it("keeps how an imported game ended, which its list shows, if the board didn't decide it", async () => {
+    const { call, cookie, post } = await importing("res@example.com");
+    const early = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"] };
+    for (const [i, result] of (["won", "drawn", "lost"] as const).entries())
+      expect(
+        (await post(cookie, importBody({ state: { ...early, result }, externalId: `pgn:r${i}` }))).status,
+      ).toBe(201);
+    const list = await (await call("/api/games?status=finished", { cookie })).json();
+    expect(list.map((g: { outcome: string }) => g.outcome).sort()).toEqual(["drawn", "lost", "won"]);
+
+    // Only an import records one, and only for a game the board didn't end; and only a result.
+    const mated = { ...newSession({ userColour: "w" }), moves: ["f2f3", "e7e5", "g2g4", "d8h4"] };
+    const bad = [
+      importBody({ state: { ...mated, result: "won" }, externalId: "pgn:mated" }),
+      importBody({ state: { ...early, result: "resigned" } as never, externalId: "pgn:odd" }),
+      { ...newGameBody({ ...early, result: "won" }), finished: true },
+    ];
+    for (const body of bad) expect((await post(cookie, body)).status).toBe(400);
+  });
+
   it("checks an imported game's moves", async () => {
     const { cookie, post } = await importing("ivo@example.com");
     const res = await post(cookie, { ...importBody(), state: { ...imported, moves: ["e2e5"] } });
