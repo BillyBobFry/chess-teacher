@@ -15,9 +15,10 @@
  *   back and forward move between pages → sign out and back in → licences → a forced mate's
  *   line in a review → a missed mate, and a chance to win material missed with the last move,
  *   revealed as they happen → a pack's rule taught in its own words → three wrong guesses at a
- *   cause → import games from PGN (one that can't be read, then the same game again), forget
- *   and remember again the name played under, see it dated as played, review it, and see the
- *   remembered name choose the side → phone layout.
+ *   cause → import games from PGN (one that can't be read, then the same game again, with
+ *   nothing new to analyse), forget and remember again the name played under, forget it and see
+ *   it not choose the side, see it dated as played, review it, and see the remembered name
+ *   choose the side → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -1198,19 +1199,48 @@ try {
       await shown.getByText(forgot, { exact: true }).waitFor();
       await page.getByRole("button", { name: "Undo", exact: true }).click();
       await shown.getByText(remembered, { exact: true }).waitFor({ timeout: 10_000 });
+      // Forgotten for good this time: the next game bob played waits for the player to choose.
+      await forget.click();
+      await shown.getByText(forgot, { exact: true }).waitFor();
 
       // The same game again is already imported, said so as soon as it's read, with its review,
-      // and not offered to be analysed again.
+      // and not offered to be analysed again: with nothing new, Analyse isn't offered at all.
       await page.getByRole("button", { name: "Import more games" }).click();
       await page.getByLabel("Games in PGN").fill(scholars);
       await page.getByRole("button", { name: "Read the games" }).click();
       await shown.getByText("Already imported", { exact: true }).waitFor({ timeout: 10_000 });
+      await shown
+        .getByText("Nothing new to import: every game here that reads was imported before.", { exact: true })
+        .waitFor();
+      await page.getByRole("status").getByText("1 game was imported before.", { exact: true }).waitFor();
+      if (await page.getByRole("button", { name: "Analyse and import" }).count())
+        throw new Error("Analyse is offered with nothing new to import");
       const review = page.getByRole("link", { name: "See the review" });
       const reviewBox = await review.boundingBox();
       if (!reviewBox || reviewBox.height < 44)
         throw new Error(`the link to the review is ${reviewBox?.height}px high, under 44px (UX-23)`);
       if (await page.getByRole("checkbox", { name: "Game 1: alice against bob" }).count())
         throw new Error("a game imported before is offered to be analysed again");
+      await shot("8b2-import-already", true);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await shot("8b2-import-already-dark", true);
+      await page.emulateMedia({ colorScheme: null });
+
+      // With a new game of bob's beside it, only that one is offered, and the forgotten name
+      // doesn't choose its side.
+      await page.getByRole("button", { name: "Change the games" }).click();
+      await page
+        .getByLabel("Games in PGN")
+        .fill(`${scholars}\n\n[White "erin"]\n[Black "bob"]\n[Result "*"]\n\n1. d4 d5 *\n`);
+      await page.getByRole("button", { name: "Read the games" }).click();
+      await shown.getByText("Already imported", { exact: true }).waitFor({ timeout: 10_000 });
+      await bob().waitFor();
+      if (await bob().isChecked()) throw new Error("a forgotten name still chooses the side");
+      await bob().check({ force: true });
+      await page.getByRole("button", { name: "Analyse and import" }).click();
+      await shown.getByText("1 game imported.", { exact: true }).waitFor({ timeout: 120_000 });
+      await shown.getByText("1 game was already imported.", { exact: true }).waitFor();
+      await shown.getByText(remembered, { exact: true }).waitFor({ timeout: 10_000 });
 
       await page.getByRole("link", { name: "See your games" }).click();
       // Listed by when it was played: its day, with no time, as the PGN gives none.
@@ -1247,10 +1277,11 @@ try {
         throw new Error("the review words an imported game as one played here");
       await shot("8c-import-review", true);
 
-      // Opened again, the import page chooses the side bob played for the player.
+      // Opened again, the import page chooses the side bob played for the player, in a game not
+      // imported yet.
       await page.goto(`${BASE}/app/import`);
       await page.getByRole("heading", { name: "Import games" }).waitFor();
-      await page.getByLabel("Games in PGN").fill(scholars);
+      await page.getByLabel("Games in PGN").fill(`[White "frank"]\n[Black "bob"]\n\n1. c4 c5 *\n`);
       await page.getByRole("button", { name: "Read the games" }).click();
       await bob().waitFor();
       if (!(await bob().isChecked())) throw new Error("a remembered name didn't choose the side");
