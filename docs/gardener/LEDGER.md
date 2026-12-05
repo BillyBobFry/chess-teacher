@@ -1578,6 +1578,7 @@ test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftK
   rules once for both passes). "without an engine" took 15.4s and the random-games hanging
   pieces check 11.8s under load: well inside 60s, so left on the config's timeout.
 - **Bugs seen:** none new.
+
 ## 2026-12-05: fix ARCH-025 (the progress page's retry)
 
 - **Base:** origin/main 1da1a48; branch `claude/fix-progress-retry`; PR not opened (no push from
