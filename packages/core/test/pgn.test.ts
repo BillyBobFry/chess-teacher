@@ -158,6 +158,11 @@ describe("parsePgn", () => {
     ]);
   });
 
+  it("starts a game with no headers at its own first move number, not at a stray number before the last game's result", () => {
+    const games = gamesOf("1. e4 e5 2. 1-0\n1. d4 d5");
+    expect(games.map((g) => (g.ok ? g.pgn : g.problem.kind))).toEqual(["1. e4 e5 2. 1-0", "1. d4 d5"]);
+  });
+
   it("reads what real exports hold: a byte order mark, escaped quotes, % lines, e.p., marks on castling and promotion, no blank line between games", () => {
     const games = gamesOf(`\uFEFF% exported by a tool
 [Event "The \\"Open\\""]
