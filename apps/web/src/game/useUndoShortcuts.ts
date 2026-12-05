@@ -9,7 +9,8 @@ export function stepKey(e: KeyboardEvent): "undo" | "redo" | null {
   const target = e.target;
   if (
     target instanceof HTMLElement &&
-    (target.isContentEditable || target.closest("input, textarea, select, dialog"))
+    (target.isContentEditable ||
+      target.closest('input, textarea, select, dialog, [role="dialog"], [role="alertdialog"], [role="menu"]'))
   )
     return null;
   const key = e.key.toLowerCase();
