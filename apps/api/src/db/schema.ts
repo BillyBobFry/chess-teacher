@@ -3,8 +3,8 @@
  * expects); the rest are the app's.
  */
 
-import type { GameSource } from "@chess-teacher/contract";
-import { sql } from "drizzle-orm";
+import type { GameSource, PlayerService } from "@chess-teacher/contract";
+import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -17,6 +17,7 @@ import {
   uniqueIndex,
   uuid,
   doublePrecision,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------- Better Auth
@@ -84,6 +85,7 @@ export const verification = pgTable("verification", {
 /**
  * One row per game; `state` is the core's SessionState as JSON (architecture D10). A game is
  * played here or imported (`source`); an import is made once per player and `externalId`.
+ * Games are listed, and counted in progress, by their date (`gameDate`).
  */
 export const games = pgTable(
   "games",
@@ -102,13 +104,46 @@ export const games = pgTable(
     finished: boolean("finished").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    /** When an imported game was played, as its source says; null for a game played here. */
+    playedAt: timestamp("played_at", { withTimezone: true }),
+    /** False when `playedAt` is only a day, held at midnight UTC. */
+    playedTimeKnown: boolean("played_time_known").notNull().default(false),
   },
   (t) => [
-    index("games_user_updated_idx").on(t.userId, t.updatedAt),
+    index("games_user_date_idx").on(t.userId, gameDateOf(t)),
     uniqueIndex("games_user_source_external_idx")
       .on(t.userId, t.source, t.externalId)
       .where(sql`${t.externalId} is not null`),
   ],
+);
+
+/**
+ * A game's date: when it was played for an import whose source says, otherwise when it was last
+ * played here. `updated_at` holds UTC without a zone; read as UTC, the expression is the same in
+ * every session, as an index's must be.
+ */
+function gameDateOf(t: { playedAt: AnyPgColumn; updatedAt: AnyPgColumn }): SQL {
+  return sql`coalesce(${t.playedAt}, ${t.updatedAt} at time zone 'UTC')`;
+}
+
+export const gameDate = gameDateOf(games);
+
+/**
+ * Names the player played under on another site (a game's White or Black), remembered from the
+ * games they import so their side in the next is chosen for them. Told apart regardless of case.
+ */
+export const playerNames = pgTable(
+  "player_names",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    service: text("service").$type<PlayerService>().notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("player_names_user_service_name_idx").on(t.userId, t.service, sql`lower(${t.name})`)],
 );
 
 /** LLM explanations, one per lesson. Also the record of what each explanation cost. */

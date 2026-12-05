@@ -1493,5 +1493,15 @@
   "import_retry": "Try the remaining games again",
   "import_more": "Import more games",
   "import_to_games": "See your games",
-  "import_stopping": "Stopping after this move. The games already analysed are kept."
+  "import_stopping": "Stopping after this move. The games already analysed are kept.",
+  "import_remembered_lichess": "Remembered {name} as your Lichess name.",
+  "import_remembered_chesscom": "Remembered {name} as your Chess.com name.",
+  "import_remembered_other": "Remembered {name} as your name in games from other sites.",
+  "import_forgot_lichess": "Forgot {name} as your Lichess name.",
+  "import_forgot_chesscom": "Forgot {name} as your Chess.com name.",
+  "import_forgot_other": "Forgot {name} as your name in games from other sites.",
+  "import_forget": "Forget",
+  "import_forget_undo": "Undo",
+  "import_forget_failed": "Not forgotten. {reason}",
+  "import_remember_failed": "Not remembered again. {reason}"
 }

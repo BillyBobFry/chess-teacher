@@ -9,11 +9,24 @@ const OUTCOME: Record<GameOutcome, () => string> = {
   ended: m.games_ended,
 };
 
-/** When a game was last played, as a list of games heads it ("15 Nov 2026, 12:00"). */
-export const gameDate = (game: Pick<GameSummary, "updatedAt">, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(game.updatedAt),
+/**
+ * A game's date, as a list of games heads it ("15 Nov 2026, 12:00") and orders it: when an
+ * imported game was played, otherwise when the game was last played here. A day alone when
+ * the time isn't known.
+ */
+export function gameDate(
+  game: Pick<GameSummary, "updatedAt" | "playedAt" | "playedTimeKnown">,
+  locale: string,
+): string {
+  if (game.playedAt !== null && !game.playedTimeKnown)
+    // Held at midnight UTC: formatted in UTC, so it's never a day out.
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+      new Date(game.playedAt),
+    );
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(game.playedAt ?? game.updatedAt),
   );
+}
 
 /**
  * The facts a list of games gives about each one: the player's colour, how it ended and
