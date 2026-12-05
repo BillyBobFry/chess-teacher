@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 /** What the game's panel shows. */
 export type Panel = "moves" | "lesson" | "review";
 
@@ -19,4 +21,13 @@ export function nextDrawer(drawer: DrawerState, panel: Panel, canMove: boolean):
     return { panel, canMove, expanded };
   }
   return drawer;
+}
+
+/** The game panel's drawer: open or closed, and a way for the player to set it. */
+export function useDrawer(panel: Panel, canMove: boolean) {
+  const [drawer, setDrawer] = useState({ panel, canMove, expanded: panel !== "moves" });
+  const next = nextDrawer(drawer, panel, canMove);
+  if (next !== drawer) setDrawer(next);
+  const setExpanded = (expanded: boolean) => setDrawer((d) => ({ ...d, expanded }));
+  return { expanded: drawer.expanded, setExpanded };
 }
