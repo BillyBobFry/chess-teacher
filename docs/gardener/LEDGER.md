@@ -1947,3 +1947,51 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
     is whatever word William picks.
 - **Bugs seen:** ARCH-050 and ARCH-051 (reproduced in a throwaway test) and ARCH-052 (by reading
   only, not reproduced). None fixed.
+
+## 2026-12-05: tend ARCH-049 and ARCH-055 (exports no other file uses)
+
+- **Base:** origin/main 8a29913; branch `claude/gardener-arch-049-055`; PR not opened (no push
+  from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
+  contract symbols are still declared where the list puts them. Outside `packages` and `tools`,
+  frozen functions are still called only by `apps/web/src/lib/balance.ts` and `lib/practice.ts`
+  (`balanceOf`), the three web tests the ARCH-022 entry names, and `apps/api/test/api.test.ts`
+  (`detectMistake`, as before). `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty; `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
+  shows the same twelve commits as the toasts entry, none new. `analyseGame`
+  (`packages/core/src/session.ts:616`) is not on the frozen list and is untouched here; whether it
+  is frozen is still William's open question from the ARCH-022 entry. The files this change
+  touches hold no frozen symbol: `practice.ts` is not frozen (William, 2026-12-04), and
+  `ruleCopy` in `packages/lesson-text` picks a rule's text by locale; its wording is content and
+  is unchanged (only the keyword went). `git diff origin/main...HEAD -- packages tools` changes
+  only the `export` keyword on three lines, none a frozen name, so the declaration proof was not
+  needed.
+- **Skipped (open PRs):** not checked (no `gh` here). Other jobs work at the same time on
+  ARCH-053 (`pgn.ts`, `apps/api/src/app.ts`) and ARCH-044 (`lib/import.ts`); this branch changes
+  one line in each of `pgn.ts` and `lib/import.ts`, so a rebase stays mechanical.
+- **Did:** ARCH-049 and ARCH-055 together, approved by William in session 2026-12-05 ("do a few
+  tends" after the survey; he picked the items). First re-checked each name with `git grep -nw`
+  over the whole repo (packages, apps with their tests and scripts, tools, docs): every one is
+  used only in its own file, apart from the backlog and ledger and the word "Fetched" in two
+  comments. `PGN_HEADERS` reaches `packages/core/src/index.ts` only through `export * from
+"./pgn.ts"`, which needs no name; `PgnHeaderName` (`typeof PGN_HEADERS`) stays exported, and the
+  core is read from source with no declaration output, so the type needs nothing more. Commit 1:
+  `export` dropped from `practiceJudging` (`packages/core/src/practice.ts:37`), `ruleCopy`
+  (`packages/lesson-text/src/index.ts:562`), `nameToRemember` (`apps/web/src/lib/import.ts:215`),
+  `USER_AGENT` and `CHESSCOM_MONTHS` (`apps/api/src/sites.ts:13`, `:23`), `PGN_HEADERS`
+  (`packages/core/src/pgn.ts:20`) and `Fetched` (`apps/web/src/components/ImportGames.tsx:70`).
+  None kept: all seven were unused elsewhere. No tests-first commit: typecheck is the proof (T0).
+  `--numstat` (non-test): 7 added, 7 removed in six files (two lines in `sites.ts`, one in each
+  of the others), each line only losing `export`; no moves.
+- **Proven:** i18n generated (web and lesson-text). Baseline on 8a29913: `npx tsc --noEmit` passes
+  in `apps/web`, `apps/api`, `packages/core` and `packages/lesson-text`. After the change:
+  `npx tsc --noEmit` passes in those four and `tools/sim`; `npx eslint .` and
+  `npx prettier --check .` (whole repo) pass; `apps/web` Vitest (`--maxWorkers=2`) 23 files, 239
+  of 239. Not run in the agent's sandbox, where pnpm 10 could not be installed: `pnpm check`,
+  `pnpm smoke` and CI. William runs the smoke on the final tree.
+- **Left deliberately:** as both items say, the exported types other exports' signatures use
+  (`PgnHeaderName`, `PlayedAt`, `PgnService`), the contract's `GAME_SOURCES` and `FETCH_SERVICES`,
+  and the rest of drift check 10's list.
+- **Bugs seen:** none.

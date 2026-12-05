@@ -1250,10 +1250,13 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
 - **Proposed move:** Drop `export` from both. `ruleCopy`'s wording logic is content and stays as
   it is; only the keyword goes.
 - **Tier:** T0 (typecheck)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-049-055` with ARCH-055 (approved by William
+  in session, 2026-12-05)
 - **Needs:** none
 - **Evidence:** drift check 10 on origin/main e5e66f2, 2026-12-05 (survey);
   `git grep -nw 'practiceJudging\|ruleCopy' -- packages apps tools` finds only their own files.
+  Re-checked on origin/main 8a29913, 2026-12-05: `git grep -nw` over the whole repo finds them
+  only in their own files and `docs/gardener/`; both lost `export`, typecheck passes.
 
 ## ARCH-050: Without `crypto.subtle`, an import analyses every game, then fails each as a network error
 
@@ -1397,10 +1400,15 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   signatures) and the contract's `GAME_SOURCES` and `FETCH_SERVICES` (they define its exported
   `GameSource` and `FetchService`).
 - **Tier:** T0 (typecheck)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-049-055` with ARCH-049 (approved by William
+  in session, 2026-12-05)
 - **Needs:** none
 - **Evidence:** `git grep -nw 'nameToRemember\|USER_AGENT\|CHESSCOM_MONTHS\|PGN_HEADERS\|Fetched' --
-apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey).
+apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on origin/main
+  8a29913, 2026-12-05: `git grep -nw` over the whole repo finds each only in its own file and
+  `docs/gardener/` (`Fetched` also as a word in two comments, `api/queries.ts:91` and
+  `ImportGames.tsx:597`); `core/index.ts` re-exports `pgn.ts` with `export *`, so nothing names
+  `PGN_HEADERS` there. All five lost `export`, typecheck passes.
 
 ## ARCH-056: `ImportGames.tsx` holds the import page and its nine sub-views in 962 lines
 
