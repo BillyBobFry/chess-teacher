@@ -49,11 +49,14 @@ const review: MoveListReplay = {
 
 /** Each mark a move's cell shows, by its shape and colour, by move. */
 const marksOf = (html: string) =>
-  [...html.matchAll(/<button[^>]*>.*?<\/button>((?:<span aria-hidden="true"[^>]*><\/span>)*)/g)].map(
-    ([, marks = ""]) =>
-      [...marks.matchAll(/data-mark="([^"]*)" class="([^"]*)"/g)].map(
-        ([, mark, cls = ""]) => `${mark} ${cls.includes("chance") ? "chance" : "warning"}`,
-      ),
+  [
+    ...html
+      .slice(html.indexOf("<ol>"))
+      .matchAll(/<button[^>]*>.*?<\/button>((?:<span aria-hidden="true"[^>]*><\/span>)*)/g),
+  ].map(([, marks = ""]) =>
+    [...marks.matchAll(/data-mark="([^"]*)" class="([^"]*)"/g)].map(
+      ([, mark, cls = ""]) => `${mark} ${cls.includes("chance") ? "chance" : "warning"}`,
+    ),
   );
 
 describe("MoveList", () => {
@@ -203,8 +206,8 @@ describe("MoveMarksLegend", () => {
 
   it("shows each meaning beside the list's own mark for it", () => {
     const html = renderToStaticMarkup(createElement(MoveMarksLegend, all));
-    const marks = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(
-      ([, item = ""]) => /<span aria-hidden="true" data-mark="([^"]*)" class="([^"]*)"/.exec(item)?.slice(1),
+    const marks = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, item = ""]) =>
+      /<span aria-hidden="true" data-mark="([^"]*)" class="([^"]*)"/.exec(item)?.slice(1),
     );
     expect(marks).toEqual([
       ["mistake", expect.stringContaining("border-warning")],
@@ -216,9 +219,9 @@ describe("MoveMarksLegend", () => {
   });
 
   it("explains only the marks the game has", () => {
-    expect(legend({ ...all, mistake: false, punished: false, chanceGone: false, fullStrength: false })).toEqual([
-      "A lesson: a chance you missed",
-    ]);
+    expect(
+      legend({ ...all, mistake: false, punished: false, chanceGone: false, fullStrength: false }),
+    ).toEqual(["A lesson: a chance you missed"]);
   });
 });
 

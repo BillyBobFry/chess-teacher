@@ -1,4 +1,4 @@
-import { MISSED_CHANCE, STANDARD_START, plyOf, type SessionState } from "@chess-teacher/core";
+import { MISSED_CHANCE, STANDARD_START, type SessionState } from "@chess-teacher/core";
 import { useMemo } from "react";
 import type { Replay } from "../game/useReplay.ts";
 import { balanceHeight, balanceText } from "../lib/balance.ts";
@@ -9,12 +9,14 @@ import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Scrubber } from "../ui/Scrubber.tsx";
 import { orientationOf } from "./Board.tsx";
 import { LineButton } from "./MoveButton.tsx";
+import { LessonMark } from "./MoveList.tsx";
 
 /**
  * The engine's evaluation after every move of the line on the board, as a graph the replay can be
- * moved along: the player's share is filled, from the line down, so past the middle they're ahead. Each lesson is marked where its mistake was played (a dot), and, where it cost
- * the player, shaded from there to the move it cost them (a ring): the evaluation usually drops
- * at the mistake, not when the cost shows on the board.
+ * moved along: the player's share is filled, from the line down, so past the middle they're ahead.
+ * Each lesson is marked where its mistake was played (a hollow circle), and, where it was
+ * punished, shaded from there to the move that punished it (filled in): the evaluation usually
+ * drops at the mistake, not when the punishment shows on the board.
  */
 export function BalanceGraph({ state, replay }: { state: SessionState; replay: Replay }) {
   const total = replay.moves.length;
@@ -53,16 +55,6 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
     return { line, area };
   }, [heights]);
 
-  const start = plyOf(state.startFen);
-  // `at` is the step before the mistake, `mistake` the step after it, `cost` the step after the
-  // move it cost the player (none if it never did).
-  const lessons = replay.lessons.map(({ lesson, at }) => ({
-    id: lesson.id,
-    chance: lesson.kind === MISSED_CHANCE,
-    at,
-    mistake: at + 1,
-    cost: lesson.status === "triggered" && lesson.resolvedPly !== null ? lesson.resolvedPly - start : null,
-  }));
   const pct = (k: number) => `${(k / Math.max(total, 1)) * 100}%`;
   const top = (k: number) => `${((y(k) ?? 1) / 2) * 100}%`;
 
@@ -111,15 +103,15 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
       >
         <div aria-hidden className="absolute inset-0 overflow-hidden rounded-inline border border-border">
           <svg className="block size-full" viewBox={`0 0 ${Math.max(total, 1)} 2`} preserveAspectRatio="none">
-            {lessons.map((l) =>
-              l.cost === null ? null : (
+            {replay.lessons.map(({ lesson, at, punished }) =>
+              punished === null ? null : (
                 <rect
-                  key={l.id}
-                  x={l.at}
+                  key={lesson.id}
+                  x={at}
                   y={0}
-                  width={Math.max(l.cost - l.at, 0)}
+                  width={Math.max(punished - at, 0)}
                   height={2}
-                  className={l.chance ? "fill-chance-subtle" : "fill-warning-subtle"}
+                  className={lesson.kind === MISSED_CHANCE ? "fill-chance-subtle" : "fill-warning-subtle"}
                 />
               ),
             )}
@@ -141,19 +133,20 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
               vectorEffect="non-scaling-stroke"
             />
           </svg>
-          {/* Dots in HTML, so they stay round however the graph is stretched. A shape for each,
-              not just a colour (UX-36): a dot for the mistake, a ring for what it cost. */}
-          {lessons.map((l) => (
-            <span key={l.id}>
-              <span
-                className={`absolute size-2 -translate-1/2 rounded-full ${l.chance ? "bg-chance" : "bg-warning"}`}
-                style={{ left: pct(l.mistake), top: top(l.mistake) }}
-              />
-              {l.cost !== null && (
+          {/* Marks in HTML, so they stay round however the graph is stretched: the move list's
+              own, placed on the line after the move each marks. */}
+          {replay.lessons.map(({ lesson, at, punished }) => (
+            <span key={lesson.id}>
+              <span className="absolute flex -translate-1/2" style={{ left: pct(at + 1), top: top(at + 1) }}>
+                <LessonMark kind={lesson.kind} mark="mistake" />
+              </span>
+              {punished !== null && (
                 <span
-                  className={`absolute size-2.5 -translate-1/2 rounded-full border-2 ${l.chance ? "border-chance" : "border-warning"}`}
-                  style={{ left: pct(l.cost), top: top(l.cost) }}
-                />
+                  className="absolute flex -translate-1/2"
+                  style={{ left: pct(punished), top: top(punished) }}
+                >
+                  <LessonMark kind={lesson.kind} mark="punished" />
+                </span>
               )}
             </span>
           ))}

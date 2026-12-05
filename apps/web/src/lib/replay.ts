@@ -29,7 +29,9 @@ export function replayLessons(state: SessionState, line: number): ReplayLesson[]
     const at = lessonIndex(state, lesson);
     if (lesson.status !== "triggered" || lesson.resolvedPly === null) return { lesson, at, punished: null };
     const punished = lesson.resolvedPly - start;
-    // The graph's reading so far: whichever line it was punished on.
-    return { lesson, at, punished: whereLinesPart(shown, shown) >= punished ? punished : null };
+    // A lesson recorded on a line the save no longer has sits on the game's own line.
+    const own = state.branches.find((b) => b.id === lesson.line)?.moves ?? state.moves;
+    // Punished on its own line, which this one may have left before then.
+    return { lesson, at, punished: whereLinesPart(own, shown) >= punished ? punished : null };
   });
 }
