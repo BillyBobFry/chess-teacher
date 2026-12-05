@@ -27,7 +27,7 @@ import {
   type PgnParse,
   type SessionState,
 } from "@chess-teacher/core";
-import { HttpError } from "../api/client.ts";
+import { contractState, HttpError } from "../api/client.ts";
 import { errorText } from "../api/errors.ts";
 import { m } from "../paraglide/messages.js";
 
@@ -250,8 +250,7 @@ async function bodyOf(
   const result = isGameOver(analysed) ? null : resultOf(headers, choice.userColour);
   return {
     source: importSourceOf(headers, fetchedFrom),
-    // The contract types the state loosely; this is the core's, as for a played game.
-    state: (result === null ? analysed : { ...analysed, result }) as never,
+    state: contractState(result === null ? analysed : { ...analysed, result }),
     opponentRating: opponentRatingOf(headers, choice.userColour),
     externalId: await importIdOf(choice.game),
     playedAt: played?.at ?? null,

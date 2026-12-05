@@ -5,7 +5,7 @@
 
 import type { CreateGameBody, GameSource, RevealState } from "@chess-teacher/contract";
 import type { SessionState } from "@chess-teacher/core";
-import { HttpError, api } from "../api/client.ts";
+import { HttpError, api, contractState } from "../api/client.ts";
 import {
   activeGamesQuery,
   createGameMutation,
@@ -88,7 +88,7 @@ export class Saver {
         const r = await runMutation(saveGame, {
           id: g.id,
           body: {
-            state: g.state as never,
+            state: contractState(g.state),
             opponentRating: g.opponentRating,
             reveal: g.reveal,
             finished: g.finished,
