@@ -29,6 +29,7 @@ import { Kbd } from "./ui/Kbd.tsx";
 import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { browserStorage, loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
+import { useDrawer, type Panel } from "./game/useDrawer.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { useUndoShortcuts } from "./game/useUndoShortcuts.ts";
 import { resultText } from "./lib/result.ts";
@@ -158,19 +159,8 @@ function GameApp({
 
   const canMove =
     !!saved && !saved.finished && !saved.reveal && !g.busy && !g.pendingMove && isUserTurn(saved.state);
-  const panel: "moves" | "lesson" | "review" = saved?.finished
-    ? "review"
-    : saved?.reveal
-      ? "lesson"
-      : "moves";
-  // On a phone the panel is a drawer over the board. A lesson or a review opens it, since it
-  // needs the room; the player's move closes it, since they need the board (UX-105).
-  const [drawer, setDrawer] = useState({ panel, canMove, expanded: panel !== "moves" });
-  if (drawer.panel !== panel || drawer.canMove !== canMove) {
-    const expanded = drawer.panel !== panel ? panel !== "moves" : canMove ? false : drawer.expanded;
-    setDrawer({ panel, canMove, expanded });
-  }
-  const setDrawerExpanded = (expanded: boolean) => setDrawer((d) => ({ ...d, expanded }));
+  const panel: Panel = saved?.finished ? "review" : saved?.reveal ? "lesson" : "moves";
+  const drawer = useDrawer(panel, canMove);
 
   const nav = (
     <>
@@ -362,7 +352,7 @@ function GameApp({
           boardId="main"
           openLesson={null}
           expanded={drawer.expanded}
-          onExpandedChange={setDrawerExpanded}
+          onExpandedChange={drawer.setExpanded}
           aboveBoard={statusLine}
           belowBoard={error}
           aboveReview={null}
@@ -379,7 +369,7 @@ function GameApp({
     <Shell nav={nav} layout="game">
       <GameLayout
         expanded={drawer.expanded}
-        onExpandedChange={setDrawerExpanded}
+        onExpandedChange={drawer.setExpanded}
         panelLabel={panel === "lesson" ? m.panel_lesson() : m.panel_moves()}
         under="0rem"
         board={
