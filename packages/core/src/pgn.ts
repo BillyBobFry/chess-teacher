@@ -244,8 +244,11 @@ export interface PlayedAt {
 
 /** The earliest year taken as a game's: before it, a PGN's date is garbage. As the API's. */
 const PLAYED_FROM_YEAR = 1000;
-/** How far ahead of now a game's date may be: a day, for the clocks and time zones that differ. */
-const PLAYED_AHEAD_MS = 24 * 60 * 60 * 1000;
+/**
+ * How far ahead of now a game's date may be: a day, for the clocks and time zones that differ.
+ * The API holds an imported game's date to it too, against the server's clock.
+ */
+export const PLAYED_AHEAD_MS = 24 * 60 * 60 * 1000;
 
 const DATE = /^(\d{4})\.(\d{2})\.(\d{2})$/;
 const TIME = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;

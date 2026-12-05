@@ -39,6 +39,7 @@ import {
   diagnosisFacts,
   facts,
   isGameFen,
+  PLAYED_AHEAD_MS,
   playedLine,
   practiceBatch,
   PRACTICE_SESSION_SIZE,
@@ -89,8 +90,6 @@ type Vars = { Variables: { userId: string; user: { id: string; name: string; ema
 const PENDING_TIMEOUT_MS = 2 * 60 * 1000;
 /** The most names remembered for a player: more than anyone plays under, and a bound on the table. */
 const MAX_PLAYER_NAMES = 100;
-/** How far ahead of the server's clock an imported game's date may be, for clocks and zones that differ. */
-const PLAYED_AHEAD_MS = 24 * 60 * 60 * 1000;
 /**
  * Times one lesson's explanation may be written. The client tries three times on its own (a
  * request and two retries) and the player can ask for one more round; past that the facts
