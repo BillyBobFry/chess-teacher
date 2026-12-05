@@ -42,10 +42,14 @@ new lesson fields and no new statuses:
   `startUserTurn`), false only from `analyseGame`. Unpaced, the waiting lessons stay pending
   when another is revealed, and end as the real game goes on: revealed by a later move of the
   opponent's, fixed, superseded, expired after `expiryMoves`, or expired at the end (`finish`).
-  `deferred` then means only that the lesson landed on the same move as a bigger one: a lesson
-  landing alone on its move is revealed as itself, even one made `deferred` when it was created
-  (a rule's lesson on a move diagnosis taught). The live path is unchanged: the recorded games
-  and the tests that pin live pacing pass as before.
+  Only `sendWaitingToReview` is skipped: `deferred` is set as in a live game, so lessons
+  landing on the same move are revealed one at a time, and a lesson made `deferred` when it was
+  created stays bound for the review when it lands ("Happened at the same time as another
+  lesson"): a rule's lesson on a move diagnosis taught, so a move is never taught twice, and a
+  rule's lesson made while a bigger lesson was waiting. Unpaced, more lessons wait, so the second
+  case happens more often in a replay than live; whether it should apply to a replay at all is
+  left for William. The live path is unchanged: the recorded games and the tests that pin live
+  pacing pass as before.
 - A lesson revealed in a replay was never shown in play: `foundCause` stays null, and the
   review says so ("Not shown during the game"). That copy, and "you got away with it" for a
   lesson the real opponent never punished, read oddly for a game played elsewhere, so an
