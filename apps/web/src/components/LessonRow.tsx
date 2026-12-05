@@ -19,9 +19,8 @@ import { LessonFeedback } from "./LessonFeedback.tsx";
 /**
  * What became of a lesson; `tick` marks the outcomes the player can be pleased with. An
  * imported game's opponent was a real player, not ours, and nothing was shown during it, so
- * its lessons say only what happened in the game. Its replay keeps the live game's one lesson
- * at a time (ADR 0003), so one the opponent punished later can still have expired: "didn't
- * lead to a quick punishment" stays true then.
+ * its lessons say only what happened in the game. One that expired wasn't punished before it
+ * expired or the game ended (ADR 0003): "didn't lead to a quick punishment".
  */
 function outcome(l: Lesson, source: GameSource): { text: string; tick: boolean } {
   const plain = (text: string) => ({ text, tick: false });

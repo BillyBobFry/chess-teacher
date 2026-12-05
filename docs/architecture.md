@@ -176,7 +176,10 @@ Porting notes from the Python prototype:
   through the live game's code (`analyseGame`, ADR 0003) on the device, one game at a time,
   at the device's depth (12, or 10), with a visible progress and a Stop. Each game is saved as
   soon as it's analysed, so stopping keeps the ones already done. The opponent's moves are the
-  game's own, so Maia isn't needed.
+  game's own, so Maia isn't needed. A replay isn't paced one lesson at a time as a live game
+  is: a lesson still waiting when another is revealed stays waiting for the real opponent's
+  later moves (`startUserTurn` and the reveal take a `paced` flag, which only `analyseGame`
+  turns off).
 - **Maia:** ONNX Runtime Web (WebAssembly, single-threaded) in its own Web Worker, behind the
   same `Engine` interface. The model and the runtime are hashed assets, cached for good: about
   9 MB to download the first time (5.3 MB model and 3.9 MB runtime, compressed), started as

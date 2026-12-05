@@ -20,11 +20,11 @@ review (`reviewTree`) and practice (`isPractisable`, `practiceHistory`, the API'
 `analyseGame` (`packages/core/src/session.ts`) replays the game through the live path, with no
 new lesson fields and no new statuses:
 
-- Each of the player's moves goes through `startUserTurn` and `userMove` unchanged, with the
-  engines passed in, so it runs on the device as a live game does.
+- Each of the player's moves goes through `startUserTurn` (unpaced, below) and `userMove`,
+  with the engines passed in, so it runs on the device as a live game does.
 - Each of the opponent's moves is the one really played, applied by the same code `opponentMove`
   uses after choosing its move (`replyPlayed`), so `checkConsequences` judges it as it judges
-  the bot's. `chooseOpponentMove` never runs, and `modes` holds null for every move.
+  the bot's, unpaced. `chooseOpponentMove` never runs, and `modes` holds null for every move.
 - A lesson whose awaited event the real opponent played is `triggered`, with the trigger
   describing that move. One the opponent never punished ends `expired` (`finish`), the review's
   existing "you got away with it": that is the review-only lesson, and it needs no marker.
@@ -34,18 +34,24 @@ new lesson fields and no new statuses:
 
 ## Consequences
 
-- **Pacing is the live game's.** The trigger logic is frozen (the gardener's frozen list), so a
-  replay keeps its "one lesson at a time" rule: once a lesson is revealed, the others still
-  waiting expire (`sendWaitingToReview`), and lessons landing together are `deferred`. In a live
-  game that is right, as the bot stops pursuing them; in an imported game the real opponent may
-  punish one of them later, and the review will still say the player got away with it. Not
-  pacing a replay would change trigger code, so it is left for William to decide.
+- **A replay is not paced one lesson at a time.** In a live game, once a lesson is revealed the
+  others still waiting expire (`sendWaitingToReview`), as the bot stops pursuing them. In an
+  imported game the real opponent never stopped: it may punish one of them later. William
+  decided (2026-12-05) that a replay leaves them waiting. `startUserTurn`, `replyPlayed` and
+  `checkConsequences` take a `paced` flag: true in every live call (the default of the exported
+  `startUserTurn`), false only from `analyseGame`. Unpaced, the waiting lessons stay pending
+  when another is revealed, and end as the real game goes on: revealed by a later move of the
+  opponent's, fixed, superseded, expired after `expiryMoves`, or expired at the end (`finish`).
+  `deferred` then means only that the lesson landed on the same move as a bigger one: a lesson
+  landing alone on its move is revealed as itself, even one made `deferred` when it was created
+  (a rule's lesson on a move diagnosis taught). The live path is unchanged: the recorded games
+  and the tests that pin live pacing pass as before.
 - A lesson revealed in a replay was never shown in play: `foundCause` stays null, and the
   review says so ("Not shown during the game"). That copy, and "you got away with it" for a
   lesson the real opponent never punished, read oddly for a game played elsewhere, so an
   imported game's review words them for a real opponent: "Your opponent punished it in this
-  game", and "This didn't lead to a quick punishment in this game", which stays true when the
-  pacing above expired a lesson the opponent punished later.
+  game", and "This didn't lead to a quick punishment in this game": the real opponent didn't
+  punish it before it expired, or before the game ended.
 - `analysisDepth` stays the live game's (`DEFAULT_CONFIG`) unless the caller passes `config`,
   which goes over it (`levelUp` stays off). The diagnosis keeps its own depths
   (`DIAGNOSE_CONFIG`) either way.
