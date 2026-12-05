@@ -5,11 +5,12 @@ import {
   STANDARD_START,
   detectMistake,
   newSession,
+  turnOf,
   type Lesson,
   type LessonStatus,
 } from "@chess-teacher/core";
 import { describe, expect, it } from "vitest";
-import { replayLessons } from "../src/lib/replay.ts";
+import { graphMarks, punishingMoves, replayLessons } from "../src/lib/replay.ts";
 
 /** A real lesson, placed by hand: these tests read only where, on which line and how it ended. */
 function lesson(
@@ -111,5 +112,33 @@ describe("replayLessons", () => {
       lessons: [lesson(1, 0, 2, "triggered", 4)], // 2. Nf3, punished by 2... Nc6
     };
     expect(marks(state, 0)).toEqual([{ id: 1, mistake: 2, punished: 3 }]);
+  });
+});
+
+describe("the replay's marks", () => {
+  // As a White player: 2. Nf3 punished by 2... Nc6, and a chance missed at 2. Nf3 gone after 3... Nf6.
+  const mistake = lesson(1, 0, 2, "triggered", 4);
+  const chance: Lesson = { ...lesson(2, 0, 2, "triggered", 6), kind: MISSED_CHANCE };
+  const state = { ...newSession({ userColour: "w" }), moves: GAME, lessons: [mistake, chance] };
+  /** Who played the move at `index` in the game's moves. */
+  const playedBy = (index: number) => turnOf(new Game(STANDARD_START, GAME.slice(0, index)).fen);
+
+  it("marks the opponent's move that punished a mistake or took a chance away in the move list", () => {
+    const punished = punishingMoves(replayLessons(state, 0));
+    expect([...punished]).toEqual([
+      [3, mistake.kind],
+      [5, MISSED_CHANCE],
+    ]);
+    expect([GAME[3], GAME[5]]).toEqual(["b8c6", "g8f6"]);
+    expect([...punished.keys()].map(playedBy)).toEqual(["b", "b"]);
+  });
+
+  it("puts the graph's marks after the mistake and after the punishing move, hollow ones on top", () => {
+    expect(graphMarks(replayLessons(state, 0)).map(({ mark, step }) => ({ mark, step }))).toEqual([
+      { mark: "punished", step: 4 },
+      { mark: "punished", step: 6 },
+      { mark: "mistake", step: 3 },
+      { mark: "mistake", step: 3 },
+    ]);
   });
 });

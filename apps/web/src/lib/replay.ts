@@ -5,6 +5,7 @@ import {
   plyOf,
   whereLinesPart,
   type Lesson,
+  type LessonKind,
   type SessionState,
 } from "@chess-teacher/core";
 
@@ -34,4 +35,41 @@ export function replayLessons(state: SessionState, line: number): ReplayLesson[]
     // Punished on its own line, which this one may have left before then.
     return { lesson, at, punished: whereLinesPart(own, shown) >= punished ? punished : null };
   });
+}
+
+/**
+ * The move that punished each lesson (a missed chance: after which it was gone), by its index in
+ * the line's moves, with the lesson's kind: the move before the step it was punished at.
+ */
+export function punishingMoves(lessons: ReplayLesson[]): Map<number, LessonKind> {
+  return new Map(
+    lessons.flatMap(({ lesson, punished }) =>
+      punished === null ? [] : [[punished - 1, lesson.kind] as const],
+    ),
+  );
+}
+
+/** A lesson's mark on the graph: on the line at `step`, the position after the move it marks. */
+export interface GraphMark {
+  key: string;
+  kind: LessonKind;
+  mark: "mistake" | "punished";
+  step: number;
+}
+
+/**
+ * The graph's marks, the filled ones first: a mistake is often punished by the very next move, a
+ * step or two along, so the hollow rings go on top to stay whole.
+ */
+export function graphMarks(lessons: ReplayLesson[]): GraphMark[] {
+  const punished = lessons.flatMap(({ lesson, punished: step }): GraphMark[] =>
+    step === null ? [] : [{ key: `${lesson.id}-punished`, kind: lesson.kind, mark: "punished", step }],
+  );
+  const mistakes = lessons.map(({ lesson, at }): GraphMark => ({
+    key: `${lesson.id}-mistake`,
+    kind: lesson.kind,
+    mark: "mistake",
+    step: at + 1,
+  }));
+  return [...punished, ...mistakes];
 }

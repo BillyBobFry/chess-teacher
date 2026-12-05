@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Replay } from "../game/useReplay.ts";
 import { balanceHeight, balanceText } from "../lib/balance.ts";
 import { moveTitle, playableMoves, shortLineText } from "../lib/moves.ts";
+import { graphMarks } from "../lib/replay.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
@@ -55,6 +56,7 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
     return { line, area };
   }, [heights]);
 
+  const marks = useMemo(() => graphMarks(replay.lessons), [replay.lessons]);
   const pct = (k: number) => `${(k / Math.max(total, 1)) * 100}%`;
   const top = (k: number) => `${((y(k) ?? 1) / 2) * 100}%`;
 
@@ -134,20 +136,15 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
             />
           </svg>
           {/* Marks in HTML, so they stay round however the graph is stretched: the move list's
-              own, placed on the line after the move each marks. */}
-          {replay.lessons.map(({ lesson, at, punished }) => (
-            <span key={lesson.id}>
-              <span className="absolute flex -translate-1/2" style={{ left: pct(at + 1), top: top(at + 1) }}>
-                <LessonMark kind={lesson.kind} mark="mistake" />
-              </span>
-              {punished !== null && (
-                <span
-                  className="absolute flex -translate-1/2"
-                  style={{ left: pct(punished), top: top(punished) }}
-                >
-                  <LessonMark kind={lesson.kind} mark="punished" />
-                </span>
-              )}
+              own, placed on the line after the move each marks. A hollow one is filled with the
+              graph's background, so the line doesn't cross it. */}
+          {marks.map(({ key, kind, mark, step }) => (
+            <span
+              key={key}
+              className={`absolute flex -translate-1/2 ${mark === "mistake" ? "rounded-full bg-canvas" : ""}`}
+              style={{ left: pct(step), top: top(step) }}
+            >
+              <LessonMark kind={kind} mark={mark} />
             </span>
           ))}
         </div>

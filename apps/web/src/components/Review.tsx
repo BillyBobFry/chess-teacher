@@ -12,6 +12,7 @@ import {
 import { moveText } from "@chess-teacher/lesson-text";
 import { useEffect, useMemo } from "react";
 import type { Replay } from "../game/useReplay.ts";
+import { punishingMoves } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 import { orientationOf } from "./Board.tsx";
 import { LessonRow } from "./LessonRow.tsx";
@@ -69,16 +70,7 @@ export function Review({
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
     [replay.lessons],
   );
-  // The move that punished each lesson: the one before the step it was punished at.
-  const punished = useMemo(
-    () =>
-      new Map(
-        replay.lessons.flatMap(({ lesson, punished: step }) =>
-          step === null ? [] : [[step - 1, lesson.kind] as const],
-        ),
-      ),
-    [replay.lessons],
-  );
+  const punished = useMemo(() => punishingMoves(replay.lessons), [replay.lessons]);
   const levelled = useMemo(() => new Set(replay.levelled.keys()), [replay.levelled]);
   useEffect(() => {
     // Instant, so nothing moves under reduced motion (UX-26). Only on arrival: the player
