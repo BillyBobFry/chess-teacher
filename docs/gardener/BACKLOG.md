@@ -566,8 +566,8 @@ skill's `references/tiers.md`).
 - **Status:** approved by William in session, 2026-12-04, one PR per concept; parts shipped: `Shell` and
   the account menu on branch `claude/gardener-arch-023-shell`; page titles and focus on branch
   `claude/gardener-arch-023-title`; the undo shortcuts on branch `claude/gardener-arch-023-undo`; the
-  drawer on branch `claude/gardener-arch-023-drawer`; the other concept (the moves panel) is not
-  done
+  drawer on branch `claude/gardener-arch-023-drawer`; toasts on branch `claude/gardener-arch-023-toasts`; the other concepts (the moves panel, the redo
+  stack) are not done
 - **Needs:** none for pure moves; the smoke test and a look in light and dark for each PR
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On ea03d9c, 2026-11-28,
   `App.tsx` is 544 lines and everything below the imports sits 2 lines lower, the moves panel
@@ -588,6 +588,9 @@ skill's `references/tiers.md`).
   Re-read on origin/main 5a8e3c7, 2026-12-05, for branch `claude/gardener-arch-023-drawer`:
   `App.tsx` is 459 lines, the drawer at :166 to :173 (its state set during render from `panel`
   and `canMove`), used at :364 to :365 and :381 to :382.
+  Re-read on origin/main 5a8e3c7, 2026-12-05, for branch `claude/gardener-arch-023-toasts`:
+  `useGame.ts` is 390 lines, the toasts at :50 (`toastId`), :62 (the `toasts` state) and :132 to
+  :136 (`toast`), called from `handle` at :159 and :166; moved to `game/useToasts.ts`.
 
 ## ARCH-024: Small helpers written twice in the web app
 
