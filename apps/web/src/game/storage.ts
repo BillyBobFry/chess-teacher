@@ -5,7 +5,7 @@
 
 import type { CreateGameBody, GameSource, RevealState } from "@chess-teacher/contract";
 import type { SessionState } from "@chess-teacher/core";
-import { HttpError } from "../api/client.ts";
+import { HttpError, api } from "../api/client.ts";
 import {
   activeGamesQuery,
   createGameMutation,
@@ -52,6 +52,9 @@ export type NewGame = Omit<SavedGame, "id" | "stateVersion" | "version">;
 export const createGame = (game: NewGame) => runMutation(createGameMutation, game);
 
 export const importGame = (body: CreateGameBody) => runMutation(importGameMutation, body);
+
+/** Which of these imports (`externalId`s) the player made before (`importedBefore`). */
+export const checkImported = (externalIds: string[]) => api.checkImported({ externalIds });
 
 export class ConflictError extends Error {}
 

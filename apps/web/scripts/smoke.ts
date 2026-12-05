@@ -1196,21 +1196,21 @@ try {
         throw new Error(`the Forget button is ${box?.width}x${box?.height}, under 44px (UX-23)`);
       await forget.click();
       await shown.getByText(forgot, { exact: true }).waitFor();
-      await page.getByRole("button", { name: "Undo", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      await shown.getByText(remembered, { exact: true }).waitFor({ timeout: 10_000 });
 
-      // The same game again is already imported, not an error. Forgotten, bob isn't chosen for the
-      // player; chosen again, he is remembered again.
+      // The same game again is already imported, said so as soon as it's read, with its review,
+      // and not offered to be analysed again.
       await page.getByRole("button", { name: "Import more games" }).click();
       await page.getByLabel("Games in PGN").fill(scholars);
       await page.getByRole("button", { name: "Read the games" }).click();
-      if (await bob().isChecked()) throw new Error("a forgotten name still chose the side");
-      await bob().check({ force: true });
-      await page.getByRole("button", { name: "Analyse and import" }).click();
-      await shown
-        .getByText("1 game was already imported.", { exact: true })
-        .first()
-        .waitFor({ timeout: 120_000 });
-      await shown.getByText(remembered, { exact: true }).waitFor({ timeout: 10_000 });
+      await shown.getByText("Already imported", { exact: true }).waitFor({ timeout: 10_000 });
+      const review = page.getByRole("link", { name: "See the review" });
+      const reviewBox = await review.boundingBox();
+      if (!reviewBox || reviewBox.height < 44)
+        throw new Error(`the link to the review is ${reviewBox?.height}px high, under 44px (UX-23)`);
+      if (await page.getByRole("checkbox", { name: "Game 1: alice against bob" }).count())
+        throw new Error("a game imported before is offered to be analysed again");
 
       await page.getByRole("link", { name: "See your games" }).click();
       // Listed by when it was played: its day, with no time, as the PGN gives none.
@@ -1257,12 +1257,11 @@ try {
     },
   );
 
-  // A failed sign-in is expected to log a 401 in the console, importing a game again the 409
-  // that refuses it, and the progress page's made-up outage its 503s; nothing else should.
+  // A failed sign-in is expected to log a 401 in the console, and the progress page's made-up
+  // outage its 503s; nothing else should.
   const unexpected = errors.filter(
     (e) =>
       !/401/.test(e) &&
-      !/status of 409 \(Conflict\) http:\/\/localhost:\d+\/api\/games$/.test(e) &&
       !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/me\/progress$/.test(e),
   );
 

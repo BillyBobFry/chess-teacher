@@ -2,6 +2,8 @@
 
 import type {
   ApiError,
+  CheckImportedBody,
+  CheckImportedResponse,
   ConfigResponse,
   CreateGameBody,
   ExplanationBody,
@@ -69,6 +71,8 @@ export const api = {
   finishedGames: () => request<GameSummary[]>("/games?status=finished"),
   game: (id: string) => request<GameRecord>(`/games/${id}`),
   createGame: (body: CreateGameBody) => request<GameRecord>("/games", { method: "POST", json: body }),
+  checkImported: (body: CheckImportedBody) =>
+    request<CheckImportedResponse>("/games/imported/check", { method: "POST", json: body }),
   saveGame: (id: string, body: SaveGameBody) =>
     request<SaveGameResponse>(`/games/${id}`, { method: "PUT", json: body }),
   explanation: (gameId: string, lessonId: number) =>

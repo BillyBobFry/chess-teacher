@@ -208,6 +208,11 @@ POST /api/games                                   create a game (session state):
                                                   imported (`source`, finished, analysed whole by
                                                   the core's analyseGame); 409 already_imported
                                                   for a game the player imported before
+POST /api/games/imported/check                    { externalIds } (1 to 50): which of them the
+                                                  player imported from a PGN before, each with
+                                                  its game, so the import page shows them as
+                                                  imported and doesn't analyse them again; the
+                                                  409 stays the safety net
 GET  /api/games/:id                               load a game (resume on any device)
 PUT  /api/games/:id                               save { state, reveal, finished, expectedVersion };
                                                   409 if another device saved first. A played
