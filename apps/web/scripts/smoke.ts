@@ -582,6 +582,34 @@ try {
     await shot("6b-progress", true);
   });
 
+  await step("progress page that fails to load: Try again shows it loading, then loads it", async () => {
+    const progressUrl = `${BASE}/api/me/progress`;
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    try {
+      // Every request fails, the app's own retries included, until the player tries again.
+      await page.route(progressUrl, (r) => r.fulfill({ status: 503, json: { error: "Unavailable" } }));
+      await page.goto(`${BASE}/app/progress`);
+      const failed = page.getByRole("alert").filter({ hasText: "Couldn't load your progress" });
+      await failed.waitFor({ timeout: 30_000 });
+      // The server is back, but holds its answer so the retry can be seen in flight.
+      await page.unroute(progressUrl);
+      await page.route(progressUrl, async (r) => {
+        await answered;
+        await r.continue();
+      });
+      await failed.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("main").getByText("Loading…", { exact: true }).waitFor();
+      if (await failed.count()) throw new Error("the error stays up while the retry is in flight");
+      answer();
+      await page.getByText("Your focus").waitFor();
+      if (await failed.count()) throw new Error("the error stays up after the progress loaded");
+    } finally {
+      answer();
+      await page.unroute(progressUrl);
+    }
+  });
+
   // A phone, 375px wide, opens practice before the desktop answers, so its positions are still due.
   const practicePhone = await browser.newContext({
     viewport: { width: 375, height: 812 },
@@ -1170,10 +1198,13 @@ try {
     await shot("8c-import-review", true);
   });
 
-  // A failed sign-in is expected to log a 401 in the console, and importing a game again the
-  // 409 that refuses it; nothing else should.
+  // A failed sign-in is expected to log a 401 in the console, importing a game again the 409
+  // that refuses it, and the progress page's made-up outage its 503s; nothing else should.
   const unexpected = errors.filter(
-    (e) => !/401/.test(e) && !/status of 409 \(Conflict\) http:\/\/localhost:\d+\/api\/games$/.test(e),
+    (e) =>
+      !/401/.test(e) &&
+      !/status of 409 \(Conflict\) http:\/\/localhost:\d+\/api\/games$/.test(e) &&
+      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/me\/progress$/.test(e),
   );
 
   const phone = await browser.newContext({
