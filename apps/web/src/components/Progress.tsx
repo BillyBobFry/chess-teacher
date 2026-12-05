@@ -12,7 +12,9 @@ import { Link } from "../ui/Link.tsx";
 
 /** Which principles keep coming up, and how you're doing with them. Each opens its lessons. */
 export function Progress({ onBack }: { onBack: () => void }) {
-  const { data, isError: error } = useQuery(progressQuery);
+  const { data, isError, isFetching, refetch } = useQuery(progressQuery);
+  // A retry in flight shows as loading, not as the error it is retrying.
+  const error = isError && !isFetching;
   // Practice draws on finished games only, so it's offered once one has a lesson.
   const canPractise = useQuery(meQuery).data?.hasLessons ?? false;
   const locale = getLocale();
@@ -24,10 +26,19 @@ export function Progress({ onBack }: { onBack: () => void }) {
   });
   const focus = principles[0];
 
+  const retry = () => void refetch();
+
   return (
     <section className="progress">
       <h1>{m.progress_title()}</h1>
-      {error && <Alert>{m.progress_error()}</Alert>}
+      {error && (
+        <Alert className="mb-4">
+          {m.progress_error()}{" "}
+          <Button variant="link" onPress={retry}>
+            {m.games_retry()}
+          </Button>
+        </Alert>
+      )}
       {!data && !error && <p className="muted">{m.loading()}</p>}
       {data && data.lessons === 0 && <p className="muted">{m.progress_empty()}</p>}
       {data && data.lessons > 0 && (

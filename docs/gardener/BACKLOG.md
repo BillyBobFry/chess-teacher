@@ -622,9 +622,12 @@ skill's `references/tiers.md`).
   the progress page shows the error only.
 - **Proposed move:** For William: give it the same retry as the other pages.
 - **Tier:** T1
-- **Status:** proposed
+- **Status:** shipped on branch claude/fix-progress-retry (approved by William in session,
+  2026-12-04, the same retry as the other pages)
 - **Needs:** none
-- **Evidence:** read on origin/main 7f729e3, 2026-11-27.
+- **Evidence:** read on origin/main 7f729e3, 2026-11-27. Re-read on origin/main 1da1a48,
+  2026-12-05: still true, `Progress.tsx:15` took `isError` alone and `:30` showed the alert with
+  no button. Shipped on `claude/fix-progress-retry`.
 
 ## ARCH-026: The board's `marked` prop is never passed
 
