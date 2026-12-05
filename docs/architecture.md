@@ -196,7 +196,8 @@ GET  /api/me/player-names                         the names the player played un
 POST /api/me/player-names                         remember one { service, name }: trimmed, 1 to 100
                                                   characters, not "?"; says whether it is new (a
                                                   name known regardless of case, or the account's
-                                                  own, isn't stored again)
+                                                  own, isn't stored again, nor any past a
+                                                  player's first 100)
 DELETE /api/me/player-names?service=&name=        forget one, regardless of case
 GET  /api/me/practice/next                        a practice session: due positions, mixed
                                                   across principles (lesson-core-design §4.6)
@@ -233,8 +234,10 @@ An imported game also keeps when it was played (`played_at`), as its PGN says (t
 `playedAtOf`): Lichess's `UTCDate` and `UTCTime`; otherwise its `Date` with Chess.com's
 `StartTime` (or `EndTime`), taken as UTC, as the PGN doesn't say whose clock it is; otherwise
 the day alone, held at midnight UTC with `played_time_known` false, so the app shows a day and
-no time. A date not whole (`2024.??.??`), before the year 1000, or more than a day ahead of
-the server's clock is none. A game's date is `played_at` when there is one, otherwise
+no time. A date not whole (`2024.??.??`) or before the year 1000 is none. The server
+drops one more than a day ahead of its clock, as the player's clock may be ahead of it: the game
+still imports, with no date. A request without `playedAt` or `playedTimeKnown` (a tab open since
+before imports sent them) is taken as having none. A game's date is `played_at` when there is one, otherwise
 `updated_at`: the lists of games show it and are ordered by it, and so are the 50 recent games
 progress and practice count, so importing old games doesn't push out the games played lately.
 The import's `externalId` doesn't include it.

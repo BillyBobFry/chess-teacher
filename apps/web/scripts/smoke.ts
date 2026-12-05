@@ -1211,6 +1211,17 @@ try {
         .getByRole("row")
         .filter({ hasText: "As Black · Lost · Imported" });
       await imported.first().waitFor({ timeout: 10_000 });
+      // Played in 2024, it sorts below the games played here today, not at the top as the newest
+      // import. The list shows 20; this run has played far fewer, so they and it all show.
+      const rowTexts = await page
+        .getByRole("grid", { name: "Finished games" })
+        .getByRole("row")
+        .allTextContents();
+      const at = rowTexts.findIndex((text) => text.includes("As Black · Lost · Imported"));
+      if (!rowTexts.slice(0, Math.max(at, 0)).some((text) => !text.includes("Imported")))
+        throw new Error(
+          `the game played in 2024 is listed above every game played here: ${rowTexts.join(" | ")}`,
+        );
       await imported
         .first()
         .getByText("9 Mar 2024", { exact: true })
