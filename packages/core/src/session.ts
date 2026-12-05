@@ -281,8 +281,15 @@ function chanceStillOpen(lesson: Lesson, now: Candidate, fen: string, s: Session
   );
 }
 
-/** Call when it's the user's turn. Checks whether missed chances have gone. */
-export async function startUserTurn(state: SessionState, engines: Engines): Promise<StepResult> {
+/**
+ * Call when it's the user's turn. Checks whether missed chances have gone. `paced` is a live
+ * game's one lesson at a time; a replay of a game played elsewhere isn't (`analyseGame`).
+ */
+export async function startUserTurn(
+  state: SessionState,
+  engines: Engines,
+  paced = true,
+): Promise<StepResult> {
   const s = clone(state);
   const game = gameOf(s);
   const events: GameEvent[] = [];
@@ -308,7 +315,7 @@ export async function startUserTurn(state: SessionState, engines: Engines): Prom
     lesson.trigger = { kind: "chance_gone" };
     lesson.deferred = shown;
     events.push(event("chanceGone", lesson));
-    if (!shown) sendWaitingToReview(s, game, events);
+    if (!shown && paced) sendWaitingToReview(s, game, events);
     shown = true;
   }
   return { state: s, events };
@@ -542,14 +549,21 @@ export async function opponentMove(
   if (game.turn === s.userColour) throw new Error("It is the user's turn.");
   const active = s.config.levelUp ? activeLesson(s) : null;
   const { move, mode } = await chooseOpponentMove(game, active, engines, s.config);
-  return { state: s, events: replyPlayed(s, game, move, mode), move, mode };
+  return { state: s, events: replyPlayed(s, game, move, mode, true), move, mode };
 }
 
 /**
  * The opponent's `move` is played in `s` (changed in place; `game` is its position): the
  * lessons it reveals are revealed. `mode` is how the opponent chose it, null if no bot did.
+ * `paced`: one lesson at a time, as in a live game (`checkConsequences`).
  */
-function replyPlayed(s: SessionState, game: Game, move: string, mode: OpponentMode | null): GameEvent[] {
+function replyPlayed(
+  s: SessionState,
+  game: Game,
+  move: string,
+  mode: OpponentMode | null,
+  paced: boolean,
+): GameEvent[] {
   const fenBeforeReply = game.fen;
   game.push(move);
   s.moves.push(move);
@@ -558,7 +572,7 @@ function replyPlayed(s: SessionState, game: Game, move: string, mode: OpponentMo
   // A game over needs no engine to score; otherwise the user's next turn analyses it.
   if (game.isGameOver()) recordScore(s, scoreAfter(game, [], s.userColour), []);
   s.analysis = null;
-  return checkConsequences(s, game, move, fenBeforeReply);
+  return checkConsequences(s, game, move, fenBeforeReply, paced);
 }
 
 /**
@@ -582,8 +596,10 @@ export class AnalysisCancelled extends Error {
 /**
  * A game played elsewhere (imported), analysed as if the player had played it here: each of
  * the player's moves goes through `userMove` as in a live game, and the opponent's moves are
- * the ones really played, revealing the lessons they punish, so no bot ever moves. A lesson
- * the opponent never punished ends as one the player got away with. Returns the game finished
+ * the ones really played, revealing the lessons they punish, so no bot ever moves. Not one
+ * lesson at a time: a lesson still waiting when another is revealed stays waiting, as the real
+ * opponent may punish it later. A lesson the opponent never punished, or not before it expired,
+ * ends as one the player got away with. Returns the game finished
  * (`finish`), ready for the review and practice. `config` goes over the live game's, so a
  * caller with time to spare can analyse deeper. Throws, before asking the engine anything, if
  * the start position or a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
@@ -616,17 +632,17 @@ export async function analyseGame(
     goOn();
     const game = gameOf(s);
     if (game.turn === s.userColour) {
-      s = (await startUserTurn(s, engines)).state;
+      s = (await startUserTurn(s, engines, false)).state;
       s = (await userMove(s, move, engines)).state;
     } else {
       s = clone(s);
-      replyPlayed(s, game, move, null);
+      replyPlayed(s, game, move, null, false);
     }
     progress?.onProgress?.(i + 1, total);
   }
   goOn();
   // As before the player's next move in a live game: a missed chance the last reply took is gone.
-  if (isUserTurn(s) && !isGameOver(s)) s = (await startUserTurn(s, engines)).state;
+  if (isUserTurn(s) && !isGameOver(s)) s = (await startUserTurn(s, engines, false)).state;
   return finish(s);
 }
 
@@ -653,8 +669,18 @@ function describeLanded(lesson: Lesson, game: Game, last: string, fenBefore: str
   }
 }
 
-/** Revealed after the opponent's `last` move (played from `fenBefore`). */
-function checkConsequences(s: SessionState, game: Game, last: string, fenBefore: string): GameEvent[] {
+/**
+ * Revealed after the opponent's `last` move (played from `fenBefore`). `paced`: a live game's
+ * one lesson at a time. Unpaced (a replay), the lessons still waiting stay pending once one is
+ * revealed, and only those landing on this move together are deferred.
+ */
+function checkConsequences(
+  s: SessionState,
+  game: Game,
+  last: string,
+  fenBefore: string,
+  paced: boolean,
+): GameEvent[] {
   const events: GameEvent[] = [];
   const landed: Lesson[] = [];
   const byRecency = [...pending(s, CONSEQUENCE)].sort((a, b) => b.ply - a.ply);
@@ -675,11 +701,11 @@ function checkConsequences(s: SessionState, game: Game, last: string, fenBefore:
   for (const lesson of landed) {
     resolve(lesson, "triggered", game);
     lesson.trigger = describeLanded(lesson, game, last, fenBefore);
-    lesson.deferred ||= shown;
+    lesson.deferred = paced ? lesson.deferred || shown : shown;
     shown ||= !lesson.deferred;
     events.push(event("triggered", lesson));
   }
-  if (shown) sendWaitingToReview(s, game, events);
+  if (shown && paced) sendWaitingToReview(s, game, events);
   return events;
 }
 
