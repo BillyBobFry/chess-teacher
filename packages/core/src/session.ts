@@ -679,7 +679,7 @@ function describeLanded(lesson: Lesson, game: Game, last: string, fenBefore: str
 /**
  * Revealed after the opponent's `last` move (played from `fenBefore`). `paced`: a live game's
  * one lesson at a time. Unpaced (a replay), the lessons still waiting stay pending once one is
- * revealed, and only those landing on this move together are deferred.
+ * revealed; which lessons are bound for the review doesn't change.
  */
 function checkConsequences(
   s: SessionState,
@@ -708,7 +708,7 @@ function checkConsequences(
   for (const lesson of landed) {
     resolve(lesson, "triggered", game);
     lesson.trigger = describeLanded(lesson, game, last, fenBefore);
-    lesson.deferred = paced ? lesson.deferred || shown : shown;
+    lesson.deferred ||= shown;
     shown ||= !lesson.deferred;
     events.push(event("triggered", lesson));
   }
