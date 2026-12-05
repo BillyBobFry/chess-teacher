@@ -337,11 +337,30 @@ language-specific (N is S in German), so a new locale either localises them or s
 figurines (♘f3) in that formatter. A move's accessible name reads it in words from the catalogue
 ("knight to f3").
 
-**UX-107 Marks are explained on press.** A mark that carries meaning, like the review move list's
-lesson dots and full-strength ring, has a legend the player presses open (`ui/Popover`), never a
-hover tooltip, so touch can read it too (UX-23). The legend shows the same mark components as the
-place it explains, `aria-hidden`, beside words that carry the meaning (UX-36), and lists only the
-kinds of mark on screen.
+**UX-107 Marks are explained on press.** A mark that carries meaning, like the replay's hollow
+circle for a lesson's move, filled circle for the opponent's move that punished it or took the
+chance away, and diamond for a move played at full strength, has a legend the player presses open
+(`ui/Popover`), never a hover tooltip, so touch can read it too (UX-23). The legend shows the same
+mark components as the place it explains, `aria-hidden`, beside words that carry the meaning
+(UX-36), and lists only the kinds of mark on screen. The replay graph uses the move list's lesson
+marks, and no two meanings share a shape: a lesson's move and the move that punished it (or took the
+chance away) are one shape, hollow then filled in, with colour telling a mistake from a missed
+chance; a full-strength move is another shape.
+
+**UX-108 Imported games are material for practice.** A game imported from elsewhere was played
+against a real person, not our opponent. Its review says what happened in that game, and never
+claims what our opponent or a stronger player would have done, that the opponent played at full
+strength, or that something was "shown during the game". A lesson the real opponent did not punish
+says so neutrally ("This didn't lead to a quick punishment in this game"). An imported game is dated
+by when its PGN says it was played, not when it was imported, and the import flow offers it as a way
+to practise, not as an analysis board.
+
+**UX-109 A long on-device task shows where it is and can be stopped.** Work that takes longer than a
+moment, like analysing imported games, shows where it is in text and in a progress bar (which game,
+and how far through it), and has a Stop button. Screen readers hear it at the level of whole items
+("Analysing game 2 of 5"), not every step. Stopping keeps the work already saved. Leaving the page
+stops the task. When it ends, focus moves to the new heading, and a failure of one item never stops
+the rest or leaves the page waiting.
 
 ## Known gaps
 

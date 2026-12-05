@@ -66,12 +66,13 @@ After the game, the **review** lists every lesson as a tree of the lines played.
 player went back past a lesson they had been shown (by rewinding, or undoing that far) and
 played on differently, what they played first is kept and hangs off the move they went
 back to, with its own lessons and what really happened after each. Beside it the board
-replays the game move by move, linked both ways with the lessons: opening a lesson puts the
-board just before its mistake, and stepping onto a mistake names its lesson. Under the board, a
-graph of the engine's evaluation after every move (the balance of power) shows each lesson from
-its mistake to what it cost: the evaluation usually drops at the mistake, not when the cost
-shows on the board, which is the lesson of credit assignment in a picture. Finished games and
-their reviews stay in the player's account, under "Your games".
+replays the game move by move, linked both ways with the lessons: opening a lesson puts the board
+just before its mistake, and stepping onto a mistake names its lesson. Under the board, a graph of
+the engine's evaluation after every move (the balance of power) shows each lesson from its mistake
+(a hollow circle) to the move that punished it (a filled one): the evaluation usually drops at the
+mistake, not when the cost shows on the board, which is the lesson of credit assignment in a
+picture. Finished games and their
+reviews stay in the player's account, under "Your games".
 
 Because the rule is simply _"reveal when the consequence lands"_, tactics and strategy
 are handled the same way: a hanging piece is revealed one move later; a weak pawn might
