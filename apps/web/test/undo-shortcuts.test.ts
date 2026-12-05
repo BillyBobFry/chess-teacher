@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stepKey } from "../src/game/useUndoShortcuts.ts";
 
-/** An element inside `tags` (its own tag first, then its ancestors'), as `closest` sees it. */
+/** A tag, a role, or both: `section`, `[role="menu"]`, `section[role="alertdialog"]`. */
+function parse(selector: string) {
+  const match = /^(\w*)(?:\[role="?(\w+)"?\])?$/.exec(selector.trim());
+  if (!match || !(match[1] || match[2])) throw new Error(`can't read the selector ${selector}`);
+  return { tag: match[1] || undefined, role: match[2] };
+}
+
+/**
+ * An element inside `tags` (its own first, then its ancestors', each a tag with or without a
+ * role), as `closest` sees it.
+ */
 class FakeElement extends EventTarget {
   readonly tags: string[];
   readonly isContentEditable: boolean;
@@ -13,8 +23,11 @@ class FakeElement extends EventTarget {
   }
 
   closest(selectors: string) {
-    const wanted = selectors.split(",").map((s) => s.trim());
-    return this.tags.some((t) => wanted.includes(t)) ? this : null;
+    const wanted = selectors.split(",").map(parse);
+    const inside = this.tags
+      .map(parse)
+      .some((el) => wanted.some((w) => (!w.tag || w.tag === el.tag) && (!w.role || w.role === el.role)));
+    return inside ? this : null;
   }
 }
 
@@ -111,6 +124,20 @@ describe("the undo and redo shortcuts", () => {
       ).toBeNull();
     },
   );
+
+  it.each([
+    ['section[role="alertdialog"]', "a confirm dialog"],
+    ['section[role="dialog"]', "a dialog"],
+    ['div[role="menu"]', "a menu"],
+  ])("leaves the keys to %s (%s) and what is inside it", (container) => {
+    expect(step({ key: "z", ctrl: true }, new FakeElement([container]))).toBeNull();
+    expect(step({ key: "z", meta: true }, new FakeElement(["button", container, "body"]))).toBeNull();
+    expect(step({ key: "y", ctrl: true }, new FakeElement(['div[role="menuitem"]', container]))).toBeNull();
+  });
+
+  it("still undoes inside an element with some other role", () => {
+    expect(step({ key: "z", ctrl: true }, new FakeElement(['div[role="group"]', "main"]))).toBe("undo");
+  });
 
   it("leaves the keys to editable text", () => {
     expect(step({ key: "z", ctrl: true }, new FakeElement(["div"], true))).toBeNull();
