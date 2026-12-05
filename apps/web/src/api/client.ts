@@ -9,6 +9,8 @@ import type {
   ExplanationBody,
   ExplanationResponse,
   FeedbackBody,
+  FetchGamesBody,
+  FetchGamesResponse,
   GameRecord,
   GameSummary,
   MeResponse,
@@ -71,6 +73,8 @@ export const api = {
   finishedGames: () => request<GameSummary[]>("/games?status=finished"),
   game: (id: string) => request<GameRecord>(`/games/${id}`),
   createGame: (body: CreateGameBody) => request<GameRecord>("/games", { method: "POST", json: body }),
+  fetchGames: (body: FetchGamesBody, signal: AbortSignal) =>
+    request<FetchGamesResponse>("/import/fetch", { method: "POST", json: body, signal }),
   checkImported: (body: CheckImportedBody) =>
     request<CheckImportedResponse>("/games/imported/check", { method: "POST", json: body }),
   saveGame: (id: string, body: SaveGameBody) =>

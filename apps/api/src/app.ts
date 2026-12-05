@@ -8,6 +8,10 @@ import {
   CreateGameBody,
   ExplanationBody,
   FeedbackBody,
+  FetchGamesBody,
+  IMPORTED_SOURCES,
+  isImportedGame,
+  isImportedSource,
   PlayerNameBody,
   PracticeResultBody,
   SaveGameBody,
@@ -18,6 +22,7 @@ import type {
   CheckImportedResponse,
   ConfigResponse,
   ExplanationResponse,
+  FetchGamesResponse,
   GameRecord,
   GameSource,
   GameSummary,
@@ -45,7 +50,7 @@ import {
 } from "@chess-teacher/core";
 import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { zValidator as validator } from "@hono/zod-validator";
-import { and, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
@@ -64,6 +69,7 @@ import { practisableOf } from "./practice.ts";
 import { isPrinciple, principleDetailOf, progressOf, PROGRESS_GAMES, summaryOf } from "./progress.ts";
 import type { Env } from "./env.ts";
 import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts, type LlmClient } from "./explain.ts";
+import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
 
 export interface AppDeps {
   db: Db;
@@ -72,6 +78,8 @@ export interface AppDeps {
   /** null → AI explanations are off. */
   llm: LlmClient | null;
   now?: () => Date;
+  /** How long fetching games from a site may take; tests shorten it. */
+  fetchLimits?: FetchLimits;
 }
 
 type Vars = { Variables: { userId: string; user: { id: string; name: string; email: string } } };
@@ -101,6 +109,7 @@ const zValidator = <T extends Parameters<typeof validator>[1]>(target: "json" | 
 export function createApp(deps: AppDeps) {
   const { db, auth, env, llm } = deps;
   const now = deps.now ?? (() => new Date());
+  const fetchLimits = deps.fetchLimits ?? FETCH_LIMITS;
   const period = () => now().toISOString().slice(0, 7);
 
   const app = new Hono<Vars>().basePath("/api");
@@ -128,6 +137,7 @@ export function createApp(deps: AppDeps) {
   app.use("/me/*", requireUser);
   app.use("/games", requireUser);
   app.use("/games/*", requireUser);
+  app.use("/import/*", requireUser);
   const limit = bodyLimit({ maxSize: 512 * 1024, onError: (c) => c.json(failure("game_too_large"), 413) });
 
   // ------------------------------------------------------------------ helpers
@@ -174,7 +184,8 @@ export function createApp(deps: AppDeps) {
     try {
       for (const moves of branches.map((b) => b.moves)) new Game(state.startFen, moves);
       const game = new Game(state.startFen, state.moves);
-      if (state.result !== undefined && (source === "played" || game.isGameOver())) return "invalid_request";
+      if (state.result !== undefined && (!isImportedSource(source) || game.isGameOver()))
+        return "invalid_request";
       return null;
     } catch {
       return "illegal_move";
@@ -384,7 +395,7 @@ export function createApp(deps: AppDeps) {
     const userId = c.get("userId");
     const problem = checkGame(body.state, body.source);
     if (problem) return c.json(failure(problem), 400);
-    const at = body.source === "played" || body.playedAt === null ? null : new Date(body.playedAt);
+    const at = isImportedGame(body) && body.playedAt !== null ? new Date(body.playedAt) : null;
     // The player's clock checked it, and may be ahead of ours: the game still imports, undated.
     const playedAt = at && at.getTime() <= now().getTime() + PLAYED_AHEAD_MS ? at : null;
     const [row] = await db
@@ -393,9 +404,8 @@ export function createApp(deps: AppDeps) {
         userId,
         state: body.state,
         opponentRating: body.opponentRating,
-        ...(body.source === "played"
-          ? { source: body.source, reveal: body.reveal, finished: body.finished }
-          : // An imported game was played to its end elsewhere, and analysed whole.
+        ...(isImportedGame(body)
+          ? // An imported game was played to its end elsewhere, and analysed whole.
             {
               source: body.source,
               externalId: body.externalId,
@@ -404,44 +414,64 @@ export function createApp(deps: AppDeps) {
               playedAt,
               // A time can't be known of a date there isn't.
               playedTimeKnown: playedAt !== null && body.playedTimeKnown,
-            }),
+            }
+          : { source: body.source, reveal: body.reveal, finished: body.finished }),
       })
-      // The one conflict a new game can have: an import of a game this player already imported.
+      // The one conflict a new game can have: an import of a game this player already imported,
+      // from any source: the same game pasted and fetched from a site is one game.
       .onConflictDoNothing()
       .returning();
     if (row) return c.json<GameRecord>(toRecord(row), 201);
-    if (body.source === "played" || body.externalId === null) throw new Error("a new game conflicted");
+    if (!isImportedGame(body) || body.externalId === null) throw new Error("a new game conflicted");
     const [first] = await db
       .select({ id: games.id })
       .from(games)
-      .where(
-        and(eq(games.userId, userId), eq(games.source, body.source), eq(games.externalId, body.externalId)),
-      );
+      .where(and(eq(games.userId, userId), eq(games.externalId, body.externalId)));
     if (!first) throw new Error("an import conflicted with no game");
     return c.json(failure("already_imported", { gameId: first.id }), 409);
   });
 
   /**
-   * Which of the games asked about the player imported from a PGN before, so the client doesn't
-   * analyse them again. Only theirs: another player's imports are never said to exist.
+   * Which of the games asked about the player imported before, from any source, so the client
+   * doesn't analyse them again. Only theirs: another player's imports are never said to exist.
    */
   app.post("/games/imported/check", limit, zValidator("json", CheckImportedBody), async (c) => {
     const { externalIds } = c.req.valid("json");
     const rows = await db
       .select({ externalId: games.externalId, gameId: games.id })
       .from(games)
-      .where(
-        and(
-          eq(games.userId, c.get("userId")),
-          eq(games.source, "pgn"),
-          inArray(games.externalId, externalIds),
-        ),
-      );
+      .where(and(eq(games.userId, c.get("userId")), inArray(games.externalId, externalIds)));
     return c.json<CheckImportedResponse>({
       existing: rows.flatMap((r) =>
         r.externalId === null ? [] : [{ externalId: r.externalId, gameId: r.gameId }],
       ),
     });
+  });
+
+  // ------------------------------------------------------------------ import
+
+  /**
+   * The player's most recent rated games on Lichess or Chess.com, by their name there, as PGN
+   * for the device to read and analyse as a paste (`sites.ts`). A site's failure is its own
+   * error, never a 500, and nothing it said is passed on.
+   */
+  app.post("/import/fetch", limit, zValidator("json", FetchGamesBody), async (c) => {
+    const body = c.req.valid("json");
+    try {
+      const fetched = await fetchRecentGames(
+        { lichess: env.lichessApiUrl, chesscom: env.chesscomApiUrl },
+        body,
+        fetchLimits,
+      );
+      return c.json<FetchGamesResponse>(fetched);
+    } catch (error) {
+      if (!(error instanceof SiteError)) throw error;
+      if (error.code !== "user_not_found")
+        console.warn(`Fetching games from ${body.service}: ${error.message}`);
+      const wait = error.retryAfterSeconds;
+      if (wait !== undefined) c.header("retry-after", String(wait));
+      return c.json(failure(error.code, wait === undefined ? {} : { retryAfterSeconds: wait }), error.status);
+    }
   });
 
   app.get("/games/:id", async (c) => {
@@ -472,7 +502,7 @@ export function createApp(deps: AppDeps) {
           eq(games.id, id),
           eq(games.userId, userId),
           // An imported game stays as it was played: there is nothing to play on in it.
-          eq(games.source, "played"),
+          notInArray(games.source, [...IMPORTED_SOURCES]),
           eq(games.stateVersion, body.expectedVersion),
         ),
       )
@@ -480,7 +510,7 @@ export function createApp(deps: AppDeps) {
     if (row) return c.json({ stateVersion: row.stateVersion });
     const existing = await ownGame(userId, id);
     if (!existing) return c.json(failure("not_found"), 404);
-    if (existing.source !== "played") return c.json(failure("invalid_request"), 400);
+    if (isImportedSource(existing.source)) return c.json(failure("invalid_request"), 400);
     return c.json(failure("conflict", { stateVersion: existing.stateVersion }), 409);
   });
 

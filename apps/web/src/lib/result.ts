@@ -1,4 +1,9 @@
-import type { GameOutcome, GameSummary } from "@chess-teacher/contract";
+import {
+  isImportedSource,
+  type GameOutcome,
+  type GameSummary,
+  type ImportedSource,
+} from "@chess-teacher/contract";
 import { gameOutcome, type Game, type SessionState } from "@chess-teacher/core";
 import { m } from "../paraglide/messages.js";
 
@@ -28,14 +33,22 @@ export function gameDate(
   );
 }
 
+/** An imported game's fact: from the site it was fetched from, when it was; a paste says only "Imported". */
+const IMPORTED: Record<ImportedSource, () => string> = {
+  pgn: m.games_imported,
+  lichess: m.games_imported_lichess,
+  chesscom: m.games_imported_chesscom,
+};
+
 /**
  * The facts a list of games gives about each one: the player's colour, how it ended and
- * whether it was imported ("As White", "Won", "Imported"). Said in words, not by colour (UX-36).
+ * whether it was imported, and from where ("As White", "Won", "Imported from Lichess"). Said in
+ * words, not by colour (UX-36).
  */
 export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome" | "source">): string[] => [
   game.userColour === "w" ? m.games_as_white() : m.games_as_black(),
   ...(game.outcome ? [OUTCOME[game.outcome]()] : []),
-  ...(game.source === "played" ? [] : [m.games_imported()]),
+  ...(isImportedSource(game.source) ? [IMPORTED[game.source]()] : []),
 ];
 
 /**

@@ -1,4 +1,4 @@
-import type { GameSource } from "@chess-teacher/contract";
+import { isImportedSource, type GameSource } from "@chess-teacher/contract";
 import {
   CONSEQUENCE,
   lessonMove,
@@ -24,7 +24,7 @@ import { LessonFeedback } from "./LessonFeedback.tsx";
  */
 function outcome(l: Lesson, source: GameSource): { text: string; tick: boolean } {
   const plain = (text: string) => ({ text, tick: false });
-  const imported = source !== "played";
+  const imported = isImportedSource(source);
   if (l.status === "fixed") return { text: m.outcome_fixed(), tick: true };
   if (l.status === "triggered" && l.deferred) return plain(m.outcome_deferred());
   if (l.status === "triggered" && l.foundCause === true) return { text: m.outcome_found(), tick: true };

@@ -934,7 +934,9 @@ describe("fetching a player's games from a site", () => {
       moves: "true",
       tags: "true",
       clocks: "false",
+      evals: "false",
       opening: "false",
+      literate: "false",
     });
     expect(asked!.headers.accept).toBe("application/x-chess-pgn");
     expect(asked!.headers["user-agent"]).toMatch(/Chess ?Teacher/i);
@@ -983,6 +985,39 @@ describe("fetching a player's games from a site", () => {
     expect(await (await ask()).json()).toEqual({ error: "upstream_rate_limited", retryAfterSeconds: 120 });
   });
 
+  it("passes on a busy site's wait as between a second and an hour, however it's given", async () => {
+    let wait = "";
+    const site = await fakeSite((_, res) => {
+      res.writeHead(429, { "retry-after": wait });
+      res.end();
+    });
+    const { fetchGames } = await fetching(site);
+    const waited = async (header: string) => {
+      wait = header;
+      const res = await fetchGames({ service: "chesscom", username: "alice", count: 10 });
+      expect(res.headers.get("retry-after")).not.toBeNull();
+      return (await res.json()).retryAfterSeconds;
+    };
+    expect(await waited("999999")).toBe(3600);
+    expect(await waited("0")).toBe(1);
+    expect(await waited(new Date(Date.now() - 60_000).toUTCString())).toBe(1);
+    expect(await waited(new Date(Date.now() + 86_400_000).toUTCString())).toBe(3600);
+  });
+
+  it("refuses a site's redirect, and never asks where it points", async () => {
+    const elsewhere = await fakeSite((_, res) => res.end(lichessPgn(1)));
+    const site = await fakeSite((_, res) => {
+      res.writeHead(302, { location: `${elsewhere.url}/api/games/user/alice` });
+      res.end();
+    });
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "lichess", username: "alice", count: 10 });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "upstream_unavailable" });
+    expect(site.asked).toHaveLength(1);
+    expect(elsewhere.asked).toHaveLength(0);
+  });
+
   it("answers a failing site with a gateway error that never repeats what the site said", async () => {
     const site = await fakeSite((_, res) => {
       res.writeHead(500, { "content-type": "text/plain" });
@@ -1026,6 +1061,7 @@ describe("fetching a player's games from a site", () => {
       ],
       "2026/11": Array.from({ length: 12 }, (_, i) => chesscomGame(1101 + i)),
       "2026/10": [chesscomGame(1001)],
+      "2026/09": [],
     };
     const site = await fakeSite((path, res) => {
       if (path === "/pub/player/alice/games/archives")

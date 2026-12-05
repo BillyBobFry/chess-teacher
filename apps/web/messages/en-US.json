@@ -1308,7 +1308,7 @@
   "games_import": "Import games",
   "practice_empty_import": "Or practice from your real games: import games you played elsewhere.",
   "import_title": "Import games",
-  "import_intro": "Practice from your real games. Paste games in PGN, the format chess sites export. Each game is analyzed on this device, and the mistakes found join your practice.",
+  "import_intro": "Practice from your real games: fetch your recent games from Lichess or Chess.com, or paste games in PGN, the format chess sites export. Each game is analyzed on this device, and the mistakes found join your practice.",
   "import_pgn_label": "Games in PGN",
   "import_pgn_hint": [
     {
@@ -1524,5 +1524,79 @@
   "import_forget": "Forget",
   "import_forget_undo": "Undo",
   "import_forget_failed": "Not forgotten. {reason}",
-  "import_remember_failed": "Not remembered again. {reason}"
+  "import_remember_failed": "Not remembered again. {reason}",
+  "import_method_label": "Where the games are",
+  "import_method_pgn": "Paste PGN",
+  "import_method_lichess": "From Lichess",
+  "import_method_chesscom": "From Chess.com",
+  "import_username_lichess": "Lichess username",
+  "import_username_chesscom": "Chess.com username",
+  "import_fetch_what_lichess": "Your most recent rated rapid and classical games on Lichess.",
+  "import_fetch_what_chesscom": "Your most recent rated rapid games on Chess.com, which has no classical games.",
+  "import_count_label": "How many games",
+  "import_count_games": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game",
+        "countPlural=other": "{countValue} games"
+      }
+    }
+  ],
+  "import_fetch": "Fetch my games",
+  "import_fetching_lichess": "Fetching your games from Lichess…",
+  "import_fetching_chesscom": "Fetching your games from Chess.com…",
+  "import_fetch_stop": "Stop fetching",
+  "import_fetch_username_empty_lichess": "Enter your Lichess username.",
+  "import_fetch_username_empty_chesscom": "Enter your Chess.com username.",
+  "import_fetch_username_invalid": "Usernames have only letters, digits, hyphens and underscores, and at most {max} characters.",
+  "import_fetch_not_found_lichess": "Lichess has no player called {name}. Check the spelling and try again.",
+  "import_fetch_not_found_chesscom": "Chess.com has no player called {name}. Check the spelling and try again.",
+  "import_fetch_wait_lichess": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesPlural = minutes: plural",
+        "local minutesValue = minutes: number"
+      ],
+      "selectors": ["minutesPlural"],
+      "match": {
+        "minutesPlural=one": "Lichess is busy and asked to wait. Try again in {minutesValue} minute.",
+        "minutesPlural=other": "Lichess is busy and asked to wait. Try again in {minutesValue} minutes."
+      }
+    }
+  ],
+  "import_fetch_wait_chesscom": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesPlural = minutes: plural",
+        "local minutesValue = minutes: number"
+      ],
+      "selectors": ["minutesPlural"],
+      "match": {
+        "minutesPlural=one": "Chess.com is busy and asked to wait. Try again in {minutesValue} minute.",
+        "minutesPlural=other": "Chess.com is busy and asked to wait. Try again in {minutesValue} minutes."
+      }
+    }
+  ],
+  "import_fetch_busy_lichess": "Lichess is busy and asked to wait. Try again in a few minutes.",
+  "import_fetch_busy_chesscom": "Chess.com is busy and asked to wait. Try again in a few minutes.",
+  "import_fetch_unavailable_lichess": "Lichess didn't answer. Try again in a moment.",
+  "import_fetch_unavailable_chesscom": "Chess.com didn't answer. Try again in a moment.",
+  "import_fetch_none_lichess": "No rated rapid or classical games found for {name} on Lichess.",
+  "import_fetch_none_chesscom": "No rated rapid games found for {name} on Chess.com.",
+  "import_fetch_none_recent_chesscom": "No rated rapid games found in the last few months for {name} on Chess.com.",
+  "import_all_fetched_imported": "Everything fetched was imported before. Fetch more games to look further back.",
+  "import_fetch_more": "Fetch more games",
+  "games_imported_lichess": "Imported from Lichess",
+  "games_imported_chesscom": "Imported from Chess.com",
+  "error_api_user_not_found": "That player couldn't be found on the site.",
+  "error_api_upstream_rate_limited": "The site is busy. Try again in a few minutes.",
+  "error_api_upstream_unavailable": "The site didn't answer. Try again in a moment."
 }

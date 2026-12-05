@@ -18,7 +18,10 @@
  *   cause → import games from PGN (one that can't be read, then the same game again, with
  *   nothing new to analyse), forget and remember again the name played under, forget it and see
  *   it not choose the side, see it dated as played, review it, and see the remembered name
- *   choose the side → phone layout.
+ *   choose the side → fetch games from a fake Lichess by username (one imported before by the
+ *   paste, one new with the side chosen), import it, see it listed as from Lichess, fetch again
+ *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
+ *   a fake Chess.com → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -26,6 +29,7 @@
 
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -234,10 +238,59 @@ const expectTabbableBoards = async (page: Page, expected: string[]) => {
     throw new Error(`expected tab stops on boards [${expected.join()}], got [${actual.join()}]`);
 };
 
+// ---- a stand-in for Lichess and Chess.com, which the served API fetches a player's games from
+
+/** The name the fake sites know the player by; any other is a player Lichess doesn't know. */
+const SITE_PLAYER = "smoke_player";
+/** The paste step's scholar's mate (the same moves, so the same game), as Lichess exports it. */
+const LICHESS_SCHOLARS = `[Event "Rated rapid game"]\n[Site "https://lichess.org/smoke001"]\n[Date "2024.03.09"]\n[White "alice"]\n[Black "${SITE_PLAYER}"]\n[Result "1-0"]\n[UTCDate "2024.03.09"]\n[UTCTime "10:00:00"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n\n\n`;
+/** A game not imported yet, newer, with the player as White. */
+const LICHESS_NEW = `[Event "Rated classical game"]\n[Site "https://lichess.org/smoke002"]\n[Date "2026.11.20"]\n[White "${SITE_PLAYER}"]\n[Black "grace"]\n[Result "1/2-1/2"]\n[UTCDate "2026.11.20"]\n[UTCTime "18:30:00"]\n\n1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 1/2-1/2\n\n\n`;
+const CHESSCOM_GAME = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "2026.11.21"]\n[White "${SITE_PLAYER}"]\n[Black "carol"]\n[Result "1-0"]\n[StartTime "09:15:00"]\n[Link "https://www.chess.com/game/live/1"]\n\n1. e4 e6 2. d4 d5 1-0`;
+
+const site = createServer((req, res) => {
+  const path = new URL(req.url ?? "/", "http://site").pathname;
+  const json = (body: object) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  if (path === `/api/games/user/${SITE_PLAYER}`) {
+    res.writeHead(200, { "content-type": "application/x-chess-pgn" });
+    return res.end(LICHESS_NEW + LICHESS_SCHOLARS);
+  }
+  if (path === `/pub/player/${SITE_PLAYER}/games/archives`)
+    return json({ archives: [`https://api.chess.com/pub/player/${SITE_PLAYER}/games/2026/11`] });
+  if (path === `/pub/player/${SITE_PLAYER}/games/2026/11`)
+    return json({
+      games: [
+        {
+          pgn: CHESSCOM_GAME.replace("1. e4 e6", "1. c4 c6"),
+          time_class: "blitz",
+          rated: true,
+          rules: "chess",
+        },
+        { pgn: CHESSCOM_GAME, time_class: "rapid", rated: true, rules: "chess", end_time: 1_795_000_000 },
+      ],
+    });
+  res.writeHead(404, { "content-type": "application/json" });
+  res.end(JSON.stringify({ error: "Not found" }));
+});
+await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+const siteAddress = site.address();
+if (!siteAddress || typeof siteAddress === "string") throw new Error("the fake site has no port");
+const SITE = `http://127.0.0.1:${siteAddress.port}`;
+
 // ---- server: the production build, with a fresh embedded database
 
 const pglite = mkdtempSync(join(tmpdir(), "chess-teacher-smoke-"));
-const env = { ...process.env, PGLITE_DIR: pglite, FAKE_LLM: "1", BETTER_AUTH_URL: BASE };
+const env = {
+  ...process.env,
+  PGLITE_DIR: pglite,
+  FAKE_LLM: "1",
+  BETTER_AUTH_URL: BASE,
+  LICHESS_API_URL: SITE,
+  CHESSCOM_API_URL: SITE,
+};
 execSync("pnpm --filter @chess-teacher/api db:migrate", { cwd: repo, env, stdio: "ignore" });
 const server = spawn(process.execPath, [join(repo, "scripts/serve-vercel-output.mjs"), String(PORT)], {
   cwd: repo,
@@ -1288,12 +1341,99 @@ try {
     },
   );
 
-  // A failed sign-in is expected to log a 401 in the console, and the progress page's made-up
-  // outage its 503s; nothing else should.
+  await step(
+    "import games from Lichess by username: the side chosen, one imported before, listed as from Lichess",
+    async () => {
+      const shown = page.locator("main :not(.sr-only)");
+      const fromLichess = async () => {
+        await page.goto(`${BASE}/app/import`);
+        await page.getByRole("heading", { name: "Import games" }).waitFor();
+        await page.getByRole("radio", { name: "From Lichess" }).check({ force: true });
+        await page.getByText("Your most recent rated rapid and classical games on Lichess.").waitFor();
+      };
+      await fromLichess();
+      const username = page.getByLabel("Lichess username");
+      await username.fill(SITE_PLAYER);
+      await page.getByRole("button", { name: "Fetch my games" }).click();
+      await page.getByRole("heading", { name: "Games to import" }).waitFor({ timeout: 30_000 });
+      // The scholar's mate was pasted before: fetched from Lichess, it's the same game.
+      await shown.getByText("Already imported", { exact: true }).waitFor({ timeout: 10_000 });
+      if (await page.getByRole("checkbox", { name: `Game 2: alice against ${SITE_PLAYER}` }).count())
+        throw new Error("a game pasted before is offered again when fetched from Lichess");
+      const game = page.getByRole("checkbox", { name: `Game 1: ${SITE_PLAYER} against grace` });
+      if (!(await game.isChecked())) throw new Error("a fetched game isn't chosen to import");
+      // The username fetched by chooses the side.
+      const white = page.getByRole("radio", { name: `White: ${SITE_PLAYER}` });
+      if (!(await white.isChecked())) throw new Error("the username fetched by didn't choose the side");
+      await shot("8d-import-fetch-choose", true);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await shot("8d-import-fetch-choose-dark", true);
+      await page.emulateMedia({ colorScheme: null });
+      await page.getByRole("button", { name: "Analyse and import" }).click();
+      await shown.getByText("1 game imported.", { exact: true }).waitFor({ timeout: 120_000 });
+      await shown.getByText("1 game was already imported.", { exact: true }).waitFor();
+
+      await page.getByRole("link", { name: "See your games" }).click();
+      await page
+        .getByRole("grid", { name: "Finished games" })
+        .getByRole("row")
+        .filter({ hasText: "As White · Drawn · Imported from Lichess" })
+        .first()
+        .waitFor({ timeout: 10_000 });
+
+      // Again, the name is remembered for Lichess, and every game fetched was imported before.
+      await fromLichess();
+      await page
+        .waitForFunction(
+          (name) => document.querySelector<HTMLInputElement>('input[name="username"]')?.value === name,
+          SITE_PLAYER,
+          { timeout: 10_000 },
+        )
+        .catch(async () => {
+          throw new Error(
+            `the Lichess username reads "${await username.inputValue()}", not the one remembered`,
+          );
+        });
+      await page.getByRole("button", { name: "Fetch my games" }).click();
+      await shown
+        .getByText("Nothing new to import: every game here that reads was imported before.", { exact: true })
+        .waitFor({ timeout: 30_000 });
+      if ((await shown.getByText("Already imported", { exact: true }).count()) !== 2)
+        throw new Error("the games fetched again aren't both shown as imported before");
+
+      // A name Lichess doesn't know is said so, with focus back on the name to fix it (UX-20).
+      await fromLichess();
+      await username.fill("no_such_player");
+      await page.getByRole("button", { name: "Fetch my games" }).click();
+      await page
+        .getByRole("alert")
+        .getByText("Lichess has no player called no_such_player. Check the spelling and try again.")
+        .waitFor({ timeout: 30_000 });
+      if ((await page.evaluate(() => document.activeElement?.getAttribute("name"))) !== "username")
+        throw new Error("focus isn't on the username after Lichess didn't know it");
+      await shot("8e-import-fetch-not-found", true);
+
+      // Chess.com: its rated rapid games only, the side chosen by the username.
+      await page.getByRole("radio", { name: "From Chess.com" }).check({ force: true });
+      await page.getByLabel("Chess.com username").fill(SITE_PLAYER);
+      await page.getByRole("button", { name: "Fetch my games" }).click();
+      await page.getByRole("heading", { name: "Games to import" }).waitFor({ timeout: 30_000 });
+      await page.getByRole("checkbox", { name: `Game 1: ${SITE_PLAYER} against carol` }).waitFor();
+      if (await page.getByRole("checkbox", { name: /^Game 2/ }).count())
+        throw new Error("a blitz game was fetched from Chess.com");
+      if (!(await page.getByRole("radio", { name: `White: ${SITE_PLAYER}` }).isChecked()))
+        throw new Error("the Chess.com username didn't choose the side");
+    },
+  );
+
+  // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
+  // outage its 503s, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
+  // should.
   const unexpected = errors.filter(
     (e) =>
       !/401/.test(e) &&
-      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/me\/progress$/.test(e),
+      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/me\/progress$/.test(e) &&
+      !/status of 404 \(Not Found\) http:\/\/localhost:\d+\/api\/import\/fetch$/.test(e),
   );
 
   const phone = await browser.newContext({
@@ -1346,6 +1486,8 @@ try {
 } finally {
   await browser.close();
   server.kill();
+  site.closeAllConnections();
+  site.close();
 }
 console.log(`Screenshots: ${outDir}`);
 process.exit(failed ? 1 : 0);
