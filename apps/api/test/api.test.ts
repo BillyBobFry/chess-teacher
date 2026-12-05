@@ -3,7 +3,8 @@
  * fake LLM client. Game states with real lessons come from a recorded game (tools/sim/games).
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { OPPONENT_RATING } from "@chess-teacher/contract";
 import {
   DEFAULT_CONFIG,
@@ -143,9 +144,18 @@ function fakeLlm() {
   return fake;
 }
 
-async function setup(opts: { llm?: LlmClient | null; perMonth?: number; now?: () => Date } = {}) {
+async function setup(
+  opts: {
+    llm?: LlmClient | null;
+    perMonth?: number;
+    now?: () => Date;
+    /** More environment variables, e.g. where the sites games are fetched from are. */
+    vars?: Record<string, string>;
+    fetchLimits?: { requestMs: number; totalMs: number };
+  } = {},
+) {
   const env = {
-    ...readEnv({ FREE_COACHED_GAMES_PER_MONTH: String(opts.perMonth ?? 30) }),
+    ...readEnv({ FREE_COACHED_GAMES_PER_MONTH: String(opts.perMonth ?? 30), ...opts.vars }),
     authUrl: ORIGIN,
     trustedOrigins: [ORIGIN],
   };
@@ -154,6 +164,7 @@ async function setup(opts: { llm?: LlmClient | null; perMonth?: number; now?: ()
     llm: opts.llm === undefined ? fakeLlm() : opts.llm,
     migrate: true,
     ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
   });
   const call = (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers(init.headers);
@@ -591,6 +602,54 @@ describe("imported games", () => {
       expect((await post(cookie, importBody({ externalId: null }))).status).toBe(201);
   });
 
+  it("is one game whichever way it came: pasted, then fetched from a site, it is refused as the first", async () => {
+    const { call, cookie, post } = await importing("src@example.com");
+    const pasted = await (await post(cookie, importBody({ externalId: "same-game" }))).json();
+    for (const source of ["lichess", "chesscom"] as const) {
+      const again = await post(cookie, { ...importBody({ externalId: "same-game" }), source });
+      expect(again.status).toBe(409);
+      expect(await again.json()).toEqual({ error: "already_imported", gameId: pasted.id });
+    }
+    const fetched = await (
+      await post(cookie, { ...importBody({ externalId: "from-lichess" }), source: "lichess" })
+    ).json();
+    expect(fetched).toMatchObject({ source: "lichess", finished: true, reveal: null });
+    const pastedAfter = await post(cookie, importBody({ externalId: "from-lichess" }));
+    expect(await pastedAfter.json()).toEqual({ error: "already_imported", gameId: fetched.id });
+    const check = await call("/api/games/imported/check", {
+      method: "POST",
+      cookie,
+      json: { externalIds: ["same-game", "from-lichess", "new"] },
+    });
+    expect((await check.json()).existing).toEqual(
+      expect.arrayContaining([
+        { externalId: "same-game", gameId: pasted.id },
+        { externalId: "from-lichess", gameId: fetched.id },
+      ]),
+    );
+    const list = await (await call("/api/games?status=finished", { cookie })).json();
+    expect(list.map((g: { source: string }) => g.source).sort()).toEqual(["lichess", "pgn"]);
+  });
+
+  it("treats a game fetched from a site as any import: its rating and result its own, never saved over", async () => {
+    const { cookie, post, call } = await importing("site@example.com");
+    const early = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"] };
+    const game = await (
+      await post(cookie, {
+        ...importBody({ externalId: "cc:1", opponentRating: 3100, state: { ...early, result: "won" } }),
+        source: "chesscom",
+      })
+    ).json();
+    expect(game).toMatchObject({ source: "chesscom", opponentRating: 3100, state: { result: "won" } });
+    const save = await call(`/api/games/${game.id}`, {
+      method: "PUT",
+      cookie,
+      json: { ...newGameBody(early), finished: true, expectedVersion: game.stateVersion },
+    });
+    expect(save.status).toBe(400);
+    expect((await post(cookie, { ...importBody({ externalId: "cc:2" }), source: "other" })).status).toBe(400);
+  });
+
   it("says which games the player imported before, and as which game, before they are analysed", async () => {
     const { call, cookie, post, signUp } = await importing("chk@example.com");
     const check = (as: string | undefined, json: unknown) =>
@@ -792,6 +851,293 @@ describe("imported games", () => {
       expect(item.gameId).toBe(game.id);
       expect(item.history).toEqual(lesson && practiceHistory(imported, lesson));
     }
+  });
+});
+
+/**
+ * A stand-in for Lichess or Chess.com on a local port, closed after the test: `answer` answers
+ * each request, and every request is recorded.
+ */
+async function fakeSite(answer: (path: string, res: ServerResponse) => void) {
+  const asked: { path: string; headers: IncomingMessage["headers"] }[] = [];
+  const site = createHttpServer((req, res) => {
+    asked.push({ path: req.url ?? "", headers: req.headers });
+    answer(req.url ?? "", res);
+  });
+  await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+  const address = site.address();
+  if (address === null || typeof address === "string") throw new Error("the fake site has no port");
+  onTestFinished(() => {
+    site.closeAllConnections();
+    site.close();
+  });
+  return { url: `http://127.0.0.1:${address.port}`, asked };
+}
+
+const SECRET_DETAIL = "upstream-internal-detail-0451";
+
+/** A game as Lichess exports one, with the blank lines it ends each game with. */
+const lichessPgn = (n: number, white = "alice", black = "bob") =>
+  `[Event "Rated rapid game"]\n[Site "https://lichess.org/game${n}"]\n[Date "2026.11.0${n % 10}"]\n` +
+  `[White "${white}"]\n[Black "${black}"]\n[Result "1-0"]\n[UTCDate "2026.11.0${n % 10}"]\n` +
+  `[UTCTime "12:00:0${n % 10}"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n\n\n`;
+
+/** A Chess.com archive's game; `n` tells them apart, `end_time` orders them. */
+const chesscomGame = (n: number, fields: Record<string, unknown> = {}) => ({
+  url: `https://www.chess.com/game/live/${n}`,
+  pgn: `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "Alice"]\n[Black "carol"]\n[Result "0-1"]\n[Link "https://www.chess.com/game/live/${n}"]\n\n1. d4 d5 ${n}... 0-1`,
+  time_class: "rapid",
+  rated: true,
+  rules: "chess",
+  end_time: 1_700_000_000 + n,
+  ...fields,
+});
+
+describe("fetching a player's games from a site", () => {
+  async function fetching(site: { url: string }, fetchLimits?: { requestMs: number; totalMs: number }) {
+    const { call, signUp } = await setup({
+      llm: null,
+      vars: { LICHESS_API_URL: site.url, CHESSCOM_API_URL: site.url },
+      ...(fetchLimits ? { fetchLimits } : {}),
+    });
+    const cookie = await signUp(`f${Math.random().toString(36).slice(2, 10)}@example.com`);
+    const fetchGames = (json: unknown, as: string | undefined = cookie) =>
+      call("/api/import/fetch", { method: "POST", ...(as ? { cookie: as } : {}), json });
+    return { fetchGames, call, cookie };
+  }
+
+  const json = (res: ServerResponse, status: number, body: unknown) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+
+  it("fetches a player's latest rated rapid and classical games from Lichess, one PGN per game", async () => {
+    const site = await fakeSite((_, res) => {
+      res.writeHead(200, { "content-type": "application/x-chess-pgn" });
+      res.end(lichessPgn(1) + lichessPgn(2, "bob", "alice"));
+    });
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "lichess", username: " alice_K-9 ", count: 10 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      games: [lichessPgn(1).trim(), lichessPgn(2, "bob", "alice").trim()],
+      more: false,
+    });
+    expect(site.asked).toHaveLength(1);
+    const [asked] = site.asked;
+    const url = new URL(asked!.path, site.url);
+    expect(url.pathname).toBe("/api/games/user/alice_K-9");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      max: "10",
+      rated: "true",
+      perfType: "rapid,classical",
+      moves: "true",
+      tags: "true",
+      clocks: "false",
+      opening: "false",
+    });
+    expect(asked!.headers.accept).toBe("application/x-chess-pgn");
+    expect(asked!.headers["user-agent"]).toMatch(/Chess ?Teacher/i);
+    expect(asked!.headers.cookie).toBeUndefined();
+  });
+
+  it("says there may be more when Lichess gave as many games as were asked for", async () => {
+    const site = await fakeSite((_, res) => {
+      res.writeHead(200);
+      res.end(Array.from({ length: 10 }, (_, i) => lichessPgn(i)).join(""));
+    });
+    const { fetchGames } = await fetching(site);
+    const body = await (await fetchGames({ service: "lichess", username: "alice", count: 10 })).json();
+    expect(body.games).toHaveLength(10);
+    expect(body.more).toBe(true);
+  });
+
+  it("answers no games, not an error, for a player with none", async () => {
+    const site = await fakeSite((_, res) => res.end(""));
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "lichess", username: "alice", count: 25 });
+    expect(await res.json()).toEqual({ games: [], more: false });
+  });
+
+  it("says a player the site doesn't know isn't found, and passes on how long a busy site asks to wait", async () => {
+    let answer: (res: ServerResponse) => void = () => {};
+    const site = await fakeSite((_, res) => answer(res));
+    const { fetchGames } = await fetching(site);
+    const ask = () => fetchGames({ service: "lichess", username: "alice", count: 10 });
+
+    answer = (res) => json(res, 404, { error: SECRET_DETAIL });
+    let res = await ask();
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "user_not_found" });
+
+    // Lichess asks for a full minute's wait after a 429.
+    answer = (res) => json(res, 429, { error: SECRET_DETAIL });
+    res = await ask();
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "upstream_rate_limited", retryAfterSeconds: 60 });
+
+    answer = (res) => {
+      res.writeHead(429, { "retry-after": "120" });
+      res.end(SECRET_DETAIL);
+    };
+    expect(await (await ask()).json()).toEqual({ error: "upstream_rate_limited", retryAfterSeconds: 120 });
+  });
+
+  it("answers a failing site with a gateway error that never repeats what the site said", async () => {
+    const site = await fakeSite((_, res) => {
+      res.writeHead(500, { "content-type": "text/plain" });
+      res.end(SECRET_DETAIL);
+    });
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "lichess", username: "alice", count: 10 });
+    expect(res.status).toBe(502);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: "upstream_unavailable" });
+    expect(text).not.toContain(SECRET_DETAIL);
+  });
+
+  it("gives up on a site that doesn't answer in time", async () => {
+    const site = await fakeSite(() => {});
+    const { fetchGames } = await fetching(site, { requestMs: 200, totalMs: 1000 });
+    const res = await fetchGames({ service: "lichess", username: "alice", count: 10 });
+    expect(res.status).toBe(504);
+    expect(await res.json()).toEqual({ error: "upstream_unavailable" });
+  });
+
+  it("answers an unreachable site with a gateway error", async () => {
+    const { fetchGames } = await fetching({ url: "http://127.0.0.1:9" });
+    const res = await fetchGames({ service: "chesscom", username: "alice", count: 10 });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "upstream_unavailable" });
+  });
+
+  it("walks Chess.com's monthly archives from the newest, taking rated standard rapid games newest first", async () => {
+    const months = ["2026/09", "2026/10", "2026/11", "2026/12"];
+    const games: Record<string, object[]> = {
+      // Oldest first, as Chess.com lists them.
+      "2026/12": [
+        chesscomGame(1201),
+        chesscomGame(1202, { time_class: "blitz" }),
+        chesscomGame(1203, { rated: false }),
+        chesscomGame(1204, { rules: "chess960" }),
+        chesscomGame(1205, { pgn: undefined }),
+        chesscomGame(1206),
+        chesscomGame(1207, { time_class: "daily" }),
+      ],
+      "2026/11": Array.from({ length: 12 }, (_, i) => chesscomGame(1101 + i)),
+      "2026/10": [chesscomGame(1001)],
+    };
+    const site = await fakeSite((path, res) => {
+      if (path === "/pub/player/alice/games/archives")
+        return json(res, 200, {
+          // Absolute URLs on Chess.com's own host: only the months are read from them.
+          archives: months.map((m) => `https://api.chess.com/pub/player/alice/games/${m}`),
+        });
+      const month = /^\/pub\/player\/alice\/games\/(\d{4}\/\d{2})$/.exec(path)?.[1];
+      const found = month ? games[month] : undefined;
+      if (found) return json(res, 200, { games: found });
+      json(res, 404, {});
+    });
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "chesscom", username: "Alice", count: 10 });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const ids = body.games.map((pgn: string) => /live\/(\d+)/.exec(pgn)?.[1]);
+    expect(ids).toEqual(["1206", "1201", "1112", "1111", "1110", "1109", "1108", "1107", "1106", "1105"]);
+    expect(body.more).toBe(true);
+    // One at a time, newest first, and no further back than needed.
+    expect(site.asked.map((a) => a.path)).toEqual([
+      "/pub/player/alice/games/archives",
+      "/pub/player/alice/games/2026/12",
+      "/pub/player/alice/games/2026/11",
+    ]);
+    expect(site.asked[0]!.headers["user-agent"]).toMatch(/Chess ?Teacher/i);
+
+    // Asked for more than there are, every archive is read, and there is no more to find.
+    const all = await (await fetchGames({ service: "chesscom", username: "alice", count: 25 })).json();
+    expect(all.games).toHaveLength(15);
+    expect(all.more).toBe(false);
+  });
+
+  it("looks back six months at most on Chess.com, saying older months may hold more", async () => {
+    const months = Array.from({ length: 8 }, (_, i) => `2026/${String(i + 1).padStart(2, "0")}`);
+    const site = await fakeSite((path, res) => {
+      if (path.endsWith("/archives"))
+        return json(res, 200, {
+          archives: months.map((m) => `https://api.chess.com/pub/player/bob/games/${m}`),
+        });
+      json(res, 200, { games: [chesscomGame(1, { time_class: "blitz" })] });
+    });
+    const { fetchGames } = await fetching(site);
+    const body = await (await fetchGames({ service: "chesscom", username: "bob", count: 10 })).json();
+    expect(body).toEqual({ games: [], more: true });
+    expect(site.asked.map((a) => a.path.slice(-7))).toEqual([
+      "rchives",
+      "2026/08",
+      "2026/07",
+      "2026/06",
+      "2026/05",
+      "2026/04",
+      "2026/03",
+    ]);
+  });
+
+  it("says a player Chess.com doesn't know isn't found, and a busy Chess.com is busy", async () => {
+    let status = 404;
+    const site = await fakeSite((_, res) => json(res, status, { message: SECRET_DETAIL }));
+    const { fetchGames } = await fetching(site);
+    const ask = () => fetchGames({ service: "chesscom", username: "nobody", count: 10 });
+    expect(await (await ask()).json()).toEqual({ error: "user_not_found" });
+    status = 429;
+    const busy = await ask();
+    expect(busy.status).toBe(429);
+    expect(await busy.json()).toEqual({ error: "upstream_rate_limited" });
+    status = 503;
+    expect((await ask()).status).toBe(502);
+  });
+
+  it("answers a Chess.com archive it can't read as the site failing", async () => {
+    const site = await fakeSite((path, res) => {
+      if (path.endsWith("/archives")) return json(res, 200, { archives: "not a list" });
+      json(res, 200, { games: [] });
+    });
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "chesscom", username: "alice", count: 10 });
+    expect(res.status).toBe(502);
+  });
+
+  it("refuses a name that isn't one, a count it doesn't offer, a site it doesn't fetch from, and asks no site", async () => {
+    const site = await fakeSite((_, res) => res.end(""));
+    const { fetchGames } = await fetching(site);
+    const bad = [
+      { service: "lichess", username: "../../api/account", count: 10 },
+      { service: "lichess", username: "alice/../bob", count: 10 },
+      { service: "lichess", username: "alice?max=300", count: 10 },
+      { service: "lichess", username: "alice%2F", count: 10 },
+      { service: "lichess", username: "al ice", count: 10 },
+      { service: "lichess", username: "", count: 10 },
+      { service: "lichess", username: "   ", count: 10 },
+      { service: "lichess", username: "a".repeat(41), count: 10 },
+      { service: "lichess", username: "alice", count: 11 },
+      { service: "lichess", username: "alice", count: 100 },
+      { service: "other", username: "alice", count: 10 },
+      { service: "lichess", count: 10 },
+    ];
+    for (const body of bad) {
+      const res = await fetchGames(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_request" });
+    }
+    expect((await fetchGames({ service: "lichess", username: "a".repeat(40), count: 50 })).status).toBe(200);
+    expect(site.asked).toHaveLength(1);
+  });
+
+  it("is for signed-in players only", async () => {
+    const site = await fakeSite((_, res) => res.end(""));
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "lichess", username: "alice", count: 10 }, "");
+    expect(res.status).toBe(401);
+    expect(site.asked).toHaveLength(0);
   });
 });
 

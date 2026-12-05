@@ -52,6 +52,12 @@ describe("an imported game's review", () => {
     expect(text).not.toContain("during the game");
   });
 
+  it("is worded alike whichever way the game was imported: pasted, or fetched from a site", async () => {
+    const lesson = await lessonOf(SCHOLARS, "b");
+    for (const source of ["lichess", "chesscom"] as const)
+      expect(rowText(lesson, source)).toBe(rowText(lesson, "pgn"));
+  });
+
   it("says a mistake didn't lead to a quick punishment, with no claim about a stronger player", async () => {
     // 4. d3 instead of the mate, and the game stops there.
     const lesson = await lessonOf([...SCHOLARS.slice(0, 6), "d2d3"], "b");

@@ -1,4 +1,10 @@
-import { IMPORTED_CHECK_LIMIT, type CreateGameBody, type PlayerName } from "@chess-teacher/contract";
+import {
+  IMPORTED_CHECK_LIMIT,
+  isImportedGame,
+  type CreateGameBody,
+  type ImportedSource,
+  type PlayerName,
+} from "@chess-teacher/contract";
 import {
   PGN_LIMITS,
   analyseGame,
@@ -170,6 +176,7 @@ async function run(
     controller = new AbortController(),
     onAnalysed = (_n: number) => {},
     failRemember = false,
+    source = "pgn" as ImportedSource,
   } = {},
 ) {
   const fake: Fake = { bodies: [], remembered: [], log: [], progress: [] };
@@ -190,7 +197,7 @@ async function run(
       fake.bodies.push(body);
       fake.log.push(`save ${fake.bodies.length}`);
       if (failSave.has(fake.bodies.length)) return Promise.reject(new TypeError("Failed to fetch"));
-      const id = body.source === "pgn" && body.externalId ? known.get(body.externalId) : undefined;
+      const id = isImportedGame(body) && body.externalId ? known.get(body.externalId) : undefined;
       if (id) return Promise.reject(new HttpError(409, { error: "already_imported", gameId: id }));
       return Promise.resolve({ id: `game-${fake.bodies.length}` });
     },
@@ -200,6 +207,7 @@ async function run(
     },
     signal: controller.signal,
     onProgress: (p) => fake.progress.push(p),
+    source,
   });
   return { outcomes, ...fake };
 }
@@ -230,6 +238,13 @@ describe("importing games", () => {
     expect(bodies[1]).toMatchObject({ opponentRating: null, state: { userColour: "w" } });
   });
 
+  it("saves each game as from the site it was fetched from", async () => {
+    for (const source of ["lichess", "chesscom", "pgn"] as const) {
+      const { bodies } = await run([choice("", "b"), choice("", "w", () => "1. d4 d5 2. c4 *")], { source });
+      expect(bodies.map((b) => b.source)).toEqual([source, source]);
+    }
+  });
+
   it("sends when the PGN says the game was played, or that it doesn't say", async () => {
     const { bodies } = await run([
       choice('[UTCDate "2024.03.09"]\n[UTCTime "14:02:33"]', "b"),
@@ -238,7 +253,7 @@ describe("importing games", () => {
       choice("", "b"),
     ]);
     const played = bodies.map((b) =>
-      b.source === "played" ? b : { playedAt: b.playedAt, playedTimeKnown: b.playedTimeKnown },
+      isImportedGame(b) ? { playedAt: b.playedAt, playedTimeKnown: b.playedTimeKnown } : b,
     );
     expect(played).toEqual([
       { playedAt: "2024-03-09T14:02:33.000Z", playedTimeKnown: true },

@@ -129,11 +129,27 @@ export const RATING = { min: 0, max: 4000 } as const;
 const rating = z.number().int().min(RATING.min).max(RATING.max);
 
 /**
- * Where a game came from: played here against the app's opponent, or imported from a pasted
- * PGN. A site's games (Lichess, Chess.com) join this list when importing them does.
+ * Where an imported game came from: a pasted PGN, or a site the server fetched it from by the
+ * player's name there (`FetchGamesBody`).
  */
-export const GAME_SOURCES = ["played", "pgn"] as const;
+export const IMPORTED_SOURCES = ["pgn", "lichess", "chesscom"] as const;
+export type ImportedSource = (typeof IMPORTED_SOURCES)[number];
+
+/** Where a game came from: played here against the app's opponent, or imported. */
+export const GAME_SOURCES = ["played", ...IMPORTED_SOURCES] as const;
 export type GameSource = (typeof GAME_SOURCES)[number];
+
+/**
+ * Whether a game was imported, from wherever: every imported source behaves alike (finished as
+ * played, never saved over, its rating its source's, its `result` its PGN's, its review worded
+ * for a real opponent). Only where it came from is told apart, for the player to read.
+ */
+export const isImportedSource = (source: GameSource): source is ImportedSource => source !== "played";
+
+/** `isImportedSource`, narrowing a game or a body that carries its source. */
+export const isImportedGame = <T extends { source: GameSource }>(
+  game: T,
+): game is Extract<T, { source: ImportedSource }> => isImportedSource(game.source);
 
 const gameFields = {
   state: SessionStateSchema,
@@ -168,7 +184,7 @@ const playedAt = z.iso
  * then holds at midnight UTC.
  */
 const ImportedGameBody = z.object({
-  source: z.enum(GAME_SOURCES).exclude(["played"]),
+  source: z.enum(IMPORTED_SOURCES),
   state: SessionStateSchema,
   opponentRating: rating.nullable(),
   externalId: z.string().min(1).max(200).nullable(),
@@ -186,17 +202,53 @@ export type CreateGameBody = z.infer<typeof CreateGameBody>;
 export const IMPORTED_CHECK_LIMIT = 50;
 
 /**
- * Which of a paste's games the player imported before, asked before they're analysed, so a
- * game already imported isn't analysed again: their `externalId`s, as an import sends them.
+ * Which of a paste's or a fetch's games the player imported before, from any source, asked
+ * before they're analysed, so a game already imported isn't analysed again: their
+ * `externalId`s, as an import sends them.
  */
 export const CheckImportedBody = z.object({
   externalIds: z.array(z.string().min(1).max(200)).min(1).max(IMPORTED_CHECK_LIMIT),
 });
 export type CheckImportedBody = z.infer<typeof CheckImportedBody>;
 
-/** The games asked about that the player imported from a PGN before, each with its game. */
+/** The games asked about that the player imported before, from wherever, each with its game. */
 export interface CheckImportedResponse {
   existing: { externalId: string; gameId: string }[];
+}
+
+/** The sites the server fetches a player's recent games from, by their name there. */
+export const FETCH_SERVICES = ["lichess", "chesscom"] as const satisfies readonly (ImportedSource &
+  PlayerService)[];
+export type FetchService = (typeof FETCH_SERVICES)[number];
+
+/** How many of their most recent games a player may fetch at once. At most a check's worth. */
+export const FETCH_COUNTS = [10, 25, 50] as const;
+export type FetchCount = (typeof FETCH_COUNTS)[number];
+
+/**
+ * A name on Lichess or Chess.com, as both sites allow them: letters, digits, `_` and `-`. It
+ * goes into the path of the server's request to the site, so nothing else is let through.
+ */
+export const USERNAME = { min: 1, max: 40, pattern: /^[A-Za-z0-9_-]+$/ } as const;
+export const isUsername = (name: string): boolean =>
+  name.length >= USERNAME.min && name.length <= USERNAME.max && USERNAME.pattern.test(name);
+
+/**
+ * Fetching a player's most recent rated games from a site, through the server: rapid and
+ * classical on Lichess; rapid on Chess.com, which has no classical. Newest first.
+ */
+export const FetchGamesBody = z.object({
+  service: z.enum(FETCH_SERVICES),
+  username: z.string().trim().refine(isUsername),
+  count: z.literal([...FETCH_COUNTS]),
+});
+export type FetchGamesBody = z.infer<typeof FetchGamesBody>;
+
+export interface FetchGamesResponse {
+  /** One PGN text per game, newest first, as the site exported it; read on the device (`parsePgn`). */
+  games: string[];
+  /** Whether asking for more games may find older ones. */
+  more: boolean;
 }
 
 /**
@@ -359,6 +411,12 @@ export const API_ERROR_CODES = [
   "conflict",
   "already_imported",
   "malformed_lesson",
+  /** The site has no player of the name asked about. */
+  "user_not_found",
+  /** The site asked us to wait before asking again (`retryAfterSeconds`, when it said how long). */
+  "upstream_rate_limited",
+  /** The site didn't answer in time, or answered with an error. */
+  "upstream_unavailable",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -368,6 +426,8 @@ export interface ApiError {
   stateVersion?: number;
   /** For "already_imported": the game it was imported as. */
   gameId?: string;
+  /** For "upstream_rate_limited": how long to wait, when the site said. */
+  retryAfterSeconds?: number;
 }
 
 /** Asking for an AI explanation: the player's locale, which it's written in (BCP 47, e.g. en-GB). */
