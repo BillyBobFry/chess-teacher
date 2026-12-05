@@ -158,6 +158,16 @@ describe("gameOutcome", () => {
     expect(gameOutcome(resign(early))).toBe("lost");
     expect(gameOutcome(early)).toBe("ended");
   });
+
+  it("is the result a game played elsewhere records, when the board didn't decide it", () => {
+    const early = { ...newSession({ userColour: "w" }), moves: ["e2e4"] };
+    for (const result of ["won", "drawn", "lost"] as const)
+      expect(gameOutcome({ ...early, result })).toBe(result);
+    // The board's result stands over a record that says otherwise.
+    expect(gameOutcome({ ...newSession({ userColour: "w" }), moves: FOOLS_MATE, result: "won" })).toBe(
+      "lost",
+    );
+  });
 });
 
 describe("opponentMove", () => {

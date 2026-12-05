@@ -6,6 +6,7 @@ import {
   STANDARD_START,
   parsePgn,
   playedAtOf,
+  resultOf,
   serviceOf,
   type PgnGame,
   type PgnHeaders,
@@ -340,6 +341,21 @@ describe("real games, as Lichess and Chess.com export them", () => {
     },
   );
 
+  it("say how each ended for either player, as their Result says", () => {
+    const results = cases.map(([file]) => {
+      const [game] = gamesOf(realGame(file));
+      if (!game) throw new Error(`expected ${file} to read`);
+      return [resultOf(game.headers, "w"), resultOf(game.headers, "b")];
+    });
+    expect(results).toEqual([
+      ["won", "lost"],
+      ["won", "lost"],
+      ["drawn", "drawn"],
+      ["won", "lost"],
+      ["won", "lost"],
+    ]);
+  });
+
   it("refuses a game abandoned before its first move, keeping its headers", () => {
     expect(gamesOf(realGame("lichess-abandoned.pgn"))).toEqual([
       {
@@ -366,5 +382,17 @@ describe("real games, as Lichess and Chess.com export them", () => {
       89,
       "no_moves",
     ]);
+  });
+});
+
+describe("how a game ended for the player", () => {
+  it("is what its Result says, from their side", () => {
+    expect(resultOf({ Result: "0-1" }, "b")).toBe("won");
+    expect(resultOf({ Result: " 0-1 " }, "w")).toBe("lost");
+    expect(resultOf({ Result: "1/2-1/2" }, "w")).toBe("drawn");
+  });
+
+  it("is unknown when the Result is unknown (*), missing or not a result", () => {
+    for (const headers of [{ Result: "*" }, {}, { Result: "1-1" }]) expect(resultOf(headers, "w")).toBeNull();
   });
 });
