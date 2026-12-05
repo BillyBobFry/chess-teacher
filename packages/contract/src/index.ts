@@ -134,13 +134,15 @@ const gameFields = {
 export const PLAYED_FROM_YEAR = 1000;
 
 /**
- * When an imported game was played, as an ISO instant in UTC. The server also refuses one more
- * than a day ahead of its clock.
+ * When an imported game was played, as an ISO instant in UTC. The server drops one more than a
+ * day ahead of its clock, as the player's clock may be wrong.
  */
 const playedAt = z.iso
   .datetime()
   .refine((at) => new Date(at).getUTCFullYear() >= PLAYED_FROM_YEAR)
-  .nullable();
+  .nullable()
+  // A tab open since before imports said when a game was played sends neither field.
+  .default(null);
 
 /**
  * An imported game is the core's `analyseGame` of it, finished: the server keeps it so, with no
@@ -156,7 +158,7 @@ const ImportedGameBody = z.object({
   opponentRating: rating.nullable(),
   externalId: z.string().min(1).max(200).nullable(),
   playedAt,
-  playedTimeKnown: z.boolean(),
+  playedTimeKnown: z.boolean().default(false),
 });
 
 export const CreateGameBody = z.discriminatedUnion("source", [
@@ -240,7 +242,7 @@ export const PlayerNameBody = z.object({
 export type PlayerName = z.infer<typeof PlayerNameBody>;
 
 export interface RememberPlayerNameResponse {
-  /** False when the name was already remembered for the site, or is the account's own name. */
+  /** False when the name was already remembered for the site, is the account's own name, or the player has 100 already. */
   created: boolean;
 }
 

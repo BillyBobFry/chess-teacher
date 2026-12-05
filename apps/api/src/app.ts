@@ -74,6 +74,8 @@ export interface AppDeps {
 type Vars = { Variables: { userId: string; user: { id: string; name: string; email: string } } };
 
 const PENDING_TIMEOUT_MS = 2 * 60 * 1000;
+/** The most names remembered for a player: more than anyone plays under, and a bound on the table. */
+const MAX_PLAYER_NAMES = 100;
 /** How far ahead of the server's clock an imported game's date may be, for clocks and zones that differ. */
 const PLAYED_AHEAD_MS = 24 * 60 * 60 * 1000;
 /**
@@ -253,11 +255,17 @@ export function createApp(deps: AppDeps) {
 
   /**
    * Remembers a name the user played under on a site; asking again is no error. The account's own
-   * name already chooses their side, so it isn't stored.
+   * name already chooses their side, so it isn't stored; nor is one past the first 100.
    */
   app.post("/me/player-names", zValidator("json", PlayerNameBody), async (c) => {
     const { service, name } = c.req.valid("json");
     if (name.toLowerCase() === c.get("user").name.trim().toLowerCase())
+      return c.json<RememberPlayerNameResponse>({ created: false });
+    const [known] = await db
+      .select({ names: count() })
+      .from(playerNames)
+      .where(eq(playerNames.userId, c.get("userId")));
+    if ((known?.names ?? 0) >= MAX_PLAYER_NAMES)
       return c.json<RememberPlayerNameResponse>({ created: false });
     const rows = await db
       .insert(playerNames)
@@ -370,9 +378,9 @@ export function createApp(deps: AppDeps) {
     const userId = c.get("userId");
     const problem = checkGame(body.state);
     if (problem) return c.json(failure(problem), 400);
-    const playedAt = body.source === "played" || body.playedAt === null ? null : new Date(body.playedAt);
-    if (playedAt && playedAt.getTime() > now().getTime() + PLAYED_AHEAD_MS)
-      return c.json(failure("invalid_request"), 400);
+    const at = body.source === "played" || body.playedAt === null ? null : new Date(body.playedAt);
+    // The player's clock checked it, and may be ahead of ours: the game still imports, undated.
+    const playedAt = at && at.getTime() <= now().getTime() + PLAYED_AHEAD_MS ? at : null;
     const [row] = await db
       .insert(games)
       .values({

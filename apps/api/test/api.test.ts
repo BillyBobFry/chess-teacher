@@ -603,7 +603,15 @@ describe("imported games", () => {
     expect(played.updatedAt).toEqual(expect.any(String));
   });
 
-  it("refuses a played date that isn't an instant in UTC, is before the year 1000, or is more than a day ahead", async () => {
+  it("takes an import that doesn't say when it was played, as a tab open since before it could, with no date", async () => {
+    const { cookie, post } = await importing("old@example.com");
+    // JSON leaves out a field that is undefined, so the body has neither.
+    const res = await post(cookie, importBody({ playedAt: undefined, playedTimeKnown: undefined }));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ playedAt: null, playedTimeKnown: false });
+  });
+
+  it("refuses a played date that isn't an instant in UTC or is before the year 1000", async () => {
     const at = Date.UTC(2026, 11, 5, 12);
     const { call, signUp } = await setup({ llm: null, now: () => new Date(at) });
     const cookie = await signUp("fut@example.com");
@@ -618,16 +626,32 @@ describe("imported games", () => {
       "2024-03-09T14:02:33+01:00",
       "9 March 2024",
       "0999-12-31T23:59:59.999Z",
-      new Date(at + 24 * 60 * 60 * 1000 + 1).toISOString(),
       20240309,
     ]) {
       expect((await post(playedAt)).status, String(playedAt)).toBe(400);
     }
     expect((await post("2024-03-09T14:02:33.000Z", "yes")).status).toBe(400);
-    expect((await post(undefined)).status).toBe(400);
     for (const playedAt of ["1000-01-01T00:00:00.000Z", new Date(at + 24 * 60 * 60 * 1000).toISOString()]) {
-      expect((await post(playedAt)).status, playedAt).toBe(201);
+      const res = await post(playedAt);
+      expect(res.status, playedAt).toBe(201);
+      expect(await res.json()).toMatchObject({ playedAt, playedTimeKnown: true });
     }
+  });
+
+  it("imports a game dated more than a day ahead of the server's clock with no date, as the clocks differ", async () => {
+    const at = Date.UTC(2026, 11, 5, 12);
+    const { call, signUp } = await setup({ llm: null, now: () => new Date(at) });
+    const cookie = await signUp("fut@example.com");
+    const res = await call("/api/games", {
+      method: "POST",
+      cookie,
+      json: importBody({
+        playedAt: new Date(at + 24 * 60 * 60 * 1000 + 1).toISOString(),
+        playedTimeKnown: true,
+      }),
+    });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ playedAt: null, playedTimeKnown: false });
   });
 
   it("lists games by when they were played, an imported game's played date before when it was imported", async () => {
@@ -763,6 +787,17 @@ describe("remembered player names", () => {
     }
     expect((await remember({ service: "other", name: "x".repeat(100) })).status).toBe(200);
     expect(await list()).toHaveLength(1);
+  });
+
+  it("remembers at most 100 names for a player", async () => {
+    const { list, remember } = await naming("cap@example.com");
+    for (let i = 0; i < 100; i++) {
+      expect(await (await remember({ service: "lichess", name: `alice${i}` })).json()).toEqual({
+        created: true,
+      });
+    }
+    expect(await (await remember({ service: "chesscom", name: "bob" })).json()).toEqual({ created: false });
+    expect(await list()).toHaveLength(100);
   });
 
   it("doesn't remember the account's own name", async () => {
