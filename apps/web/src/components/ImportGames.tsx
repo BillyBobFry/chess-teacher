@@ -4,7 +4,6 @@ import {
   isUsername,
   type FetchCount,
   type FetchService,
-  type ImportedSource,
   type PlayerName,
   type PlayerService,
 } from "@chess-teacher/contract";
@@ -82,14 +81,20 @@ type Stage =
    * the games came from a site, not a paste.
    */
   | { kind: "choose"; rows: ImportRow[]; showErrors: boolean; fetched: Fetched | null }
+  /** `fetchedFrom`: the site the games came from; null when they were pasted. */
   | {
       kind: "analysing";
       rows: ImportRow[];
-      source: ImportedSource;
+      fetchedFrom: FetchService | null;
       progress: ImportProgress | null;
       stopping: boolean;
     }
-  | { kind: "done"; rows: ImportRow[]; source: ImportedSource; outcomes: Map<number, ImportOutcome> };
+  | {
+      kind: "done";
+      rows: ImportRow[];
+      fetchedFrom: FetchService | null;
+      outcomes: Map<number, ImportOutcome>;
+    };
 
 /** How the player brings their games: pasting PGN, or fetching them from a site. */
 type Method = "pgn" | FetchService;
@@ -375,11 +380,11 @@ export function ImportGames({
     rows: ImportRow[],
     targets: Ready[],
     before: Map<number, ImportOutcome>,
-    source: ImportedSource,
+    fetchedFrom: FetchService | null,
   ) => {
     const controller = new AbortController();
     running.current = controller;
-    setStage({ kind: "analysing", rows, source, progress: null, stopping: false });
+    setStage({ kind: "analysing", rows, fetchedFrom, progress: null, stopping: false });
     const choices: ImportChoice[] = targets.map((row) => ({ game: row.game, userColour: row.side }));
     let outcomes: ImportOutcome[];
     try {
@@ -389,7 +394,7 @@ export function ImportGames({
         remember,
         signal: controller.signal,
         onProgress: (progress) => setStage((s) => (s.kind === "analysing" ? { ...s, progress } : s)),
-        source,
+        fetchedFrom,
       });
     } catch (error) {
       // Each game's own failure is its outcome; this is what nobody foresaw, so the page
@@ -403,7 +408,7 @@ export function ImportGames({
       const outcome = outcomes[i];
       if (outcome) merged.set(row.number, outcome);
     });
-    setStage({ kind: "done", rows, source, outcomes: merged });
+    setStage({ kind: "done", rows, fetchedFrom, outcomes: merged });
   };
 
   return (
@@ -503,7 +508,7 @@ export function ImportGames({
                 row.already === null ? [] : [[row.number, { kind: "already", gameId: row.already }]],
               ),
             );
-            void run(stage.rows, targets, before, stage.fetched?.service ?? "pgn");
+            void run(stage.rows, targets, before, stage.fetched?.service ?? null);
           }}
           onFetchMore={(more) => {
             if (!stage.fetched) return;
@@ -530,7 +535,7 @@ export function ImportGames({
           stage={stage}
           remembered={remembered}
           locale={locale}
-          onRetry={(targets) => void run(stage.rows, targets, stage.outcomes, stage.source)}
+          onRetry={(targets) => void run(stage.rows, targets, stage.outcomes, stage.fetchedFrom)}
           onMore={() => {
             setText("");
             setStage({ kind: "edit", error: null });

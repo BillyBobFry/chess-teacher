@@ -33,17 +33,17 @@ export function gameDate(
   );
 }
 
-/** An imported game's fact: from the site it was fetched from, when it was; a paste says only "Imported". */
+/** An imported game's fact: the site it came from, or PGN for a game from no site we know. */
 const IMPORTED: Record<ImportedSource, () => string> = {
-  pgn: m.games_imported,
-  lichess: m.games_imported_lichess,
-  chesscom: m.games_imported_chesscom,
+  pgn: m.games_source_pgn,
+  lichess: m.games_source_lichess,
+  chesscom: m.games_source_chesscom,
 };
 
 /**
- * The facts a list of games gives about each one: the player's colour, how it ended and
- * whether it was imported, and from where ("As White", "Won", "Imported from Lichess"). Said in
- * words, not by colour (UX-36).
+ * The facts a list of games gives about each one: the player's colour, how it ended and, for an
+ * imported game, where it came from ("As White", "Won", "Lichess"). Said in words, not by
+ * colour (UX-36).
  */
 export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome" | "source">): string[] => [
   game.userColour === "w" ? m.games_as_white() : m.games_as_black(),

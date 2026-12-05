@@ -47,7 +47,15 @@ export type PgnProblem =
   | { kind: "illegal_move"; moveNumber: number; colour: Colour; san: string };
 
 export type PgnGame =
-  | { ok: true; headers: PgnHeaders; startFen: string; /** UCI. */ moves: string[] }
+  | {
+      ok: true;
+      headers: PgnHeaders;
+      startFen: string;
+      /** UCI. */
+      moves: string[];
+      /** The game as written: its own text, not the rest of the paste, without the space around it. */
+      pgn: string;
+    }
   | { ok: false; headers: PgnHeaders; problem: PgnProblem };
 
 export type PgnParse =
@@ -57,11 +65,16 @@ export type PgnParse =
   | { kind: "too_long" }
   | { kind: "too_many"; count: number };
 
-/** A game as written: its headers (all of them) and its main line's moves in SAN. */
+/**
+ * A game as written: its headers (all of them), its main line's moves in SAN, and where its text
+ * starts and ends in the paste: from its first header or move to the next game's.
+ */
 interface RawGame {
   headers: Map<string, string>;
   sans: string[];
   result: string | null;
+  start: number;
+  end: number;
 }
 
 const RESULT = /^(1-0|0-1|1\/2-1\/2|½-½|\*)$/;
@@ -79,12 +92,19 @@ const VARIANTS_OF_STANDARD = /^(standard|from position)$/i;
 /** Splits the text into games, keeping only the main line's moves. */
 function rawGames(text: string): RawGame[] {
   const games: RawGame[] = [];
-  let current: RawGame = { headers: new Map(), sans: [], result: null };
-  const flush = () => {
-    if (current.headers.size > 0 || current.sans.length > 0) games.push(current);
-    current = { headers: new Map(), sans: [], result: null };
+  const empty = (): RawGame => ({ headers: new Map(), sans: [], result: null, start: -1, end: text.length });
+  let current = empty();
+  /** Ends the game so far where the next one starts, at `at`. */
+  const flush = (at: number) => {
+    if (current.headers.size > 0 || current.sans.length > 0) games.push({ ...current, end: at });
+    current = empty();
   };
   const ended = () => current.result !== null || current.sans.length > 0;
+  const begin = (at: number) => {
+    if (current.start === -1) current.start = at;
+  };
+  /** Where the move number before the next move is written ("1." of "1. d4"), when it is apart. */
+  let numberAt: number | null = null;
 
   let depth = 0;
   let i = 0;
@@ -121,13 +141,17 @@ function rawGames(text: string): RawGame[] {
         i += 1;
         continue;
       }
+      const at = i;
       i = strict ? HEADER.lastIndex : LOOSE_HEADER.lastIndex;
       // A header ends any side line left open, and starts a new game after one with moves.
       depth = 0;
-      if (ended()) flush();
+      numberAt = null;
+      if (ended()) flush(at);
+      begin(at);
       const [, name = "", value = ""] = header;
       current.headers.set(name, value.replace(/\\(.)/g, "$1"));
     } else {
+      const at = i;
       WORD.lastIndex = i;
       const word = WORD.exec(text)?.[0] ?? c;
       i += word.length;
@@ -137,13 +161,18 @@ function rawGames(text: string): RawGame[] {
         continue;
       }
       const san = word.replace(/^\d+\.+/, "");
+      if (san === "") numberAt ??= at;
       // Move numbers, NAGs ($4), annotations standing alone (!?, +-) and "e.p." are not moves.
       if (san === "" || san === "e.p." || !/^([A-Za-z]|0-0|--)/.test(san)) continue;
-      if (current.result !== null) flush();
+      // A game with no headers starts at its first move's number.
+      const from = numberAt ?? at;
+      numberAt = null;
+      if (current.result !== null) flush(from);
+      begin(from);
       current.sans.push(san);
     }
   }
-  flush();
+  flush(text.length);
   return games;
 }
 
@@ -170,7 +199,7 @@ const fullFen = (fen: string): string => {
   return fields.length === 4 ? `${fields.join(" ")} 0 1` : fields.join(" ");
 };
 
-function readGame(raw: RawGame): PgnGame {
+function readGame(raw: RawGame, text: string): PgnGame {
   const headers = keptHeaders(raw);
   const variant = raw.headers.get("Variant");
   if (variant !== undefined && !VARIANTS_OF_STANDARD.test(variant.trim()))
@@ -191,16 +220,17 @@ function readGame(raw: RawGame): PgnGame {
       return { ok: false, headers, problem: { kind: "illegal_move", moveNumber, colour, san } };
     }
   }
-  return { ok: true, headers, startFen, moves };
+  return { ok: true, headers, startFen, moves, pgn: text.slice(raw.start, raw.end).trim() };
 }
 
 /** The games in pasted PGN text, each read or with the reason it can't be. Never throws. */
 export function parsePgn(text: string): PgnParse {
   if (text.length > PGN_LIMITS.characters) return { kind: "too_long" };
-  const raw = rawGames(text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"));
+  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const raw = rawGames(clean);
   if (raw.length === 0) return { kind: "empty" };
   if (raw.length > PGN_LIMITS.games) return { kind: "too_many", count: raw.length };
-  return { kind: "games", games: raw.map(readGame) };
+  return { kind: "games", games: raw.map((game) => readGame(game, clean)) };
 }
 
 /** When a game was played; only its day when `timeKnown` is false, held at midnight UTC. */
