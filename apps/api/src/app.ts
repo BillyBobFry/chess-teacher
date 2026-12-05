@@ -4,6 +4,7 @@
  */
 
 import {
+  CheckImportedBody,
   CreateGameBody,
   ExplanationBody,
   FeedbackBody,
@@ -14,6 +15,7 @@ import {
 import type {
   ApiError,
   ApiErrorCode,
+  CheckImportedResponse,
   ConfigResponse,
   ExplanationResponse,
   GameRecord,
@@ -413,6 +415,29 @@ export function createApp(deps: AppDeps) {
       );
     if (!first) throw new Error("an import conflicted with no game");
     return c.json(failure("already_imported", { gameId: first.id }), 409);
+  });
+
+  /**
+   * Which of the games asked about the player imported from a PGN before, so the client doesn't
+   * analyse them again. Only theirs: another player's imports are never said to exist.
+   */
+  app.post("/games/imported/check", zValidator("json", CheckImportedBody), async (c) => {
+    const { externalIds } = c.req.valid("json");
+    const rows = await db
+      .select({ externalId: games.externalId, gameId: games.id })
+      .from(games)
+      .where(
+        and(
+          eq(games.userId, c.get("userId")),
+          eq(games.source, "pgn"),
+          inArray(games.externalId, externalIds),
+        ),
+      );
+    return c.json<CheckImportedResponse>({
+      existing: rows.flatMap((r) =>
+        r.externalId === null ? [] : [{ externalId: r.externalId, gameId: r.gameId }],
+      ),
+    });
   });
 
   app.get("/games/:id", async (c) => {

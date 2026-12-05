@@ -4,7 +4,12 @@
  * already saved.
  */
 
-import { RATING, type CreateGameBody, type PlayerName } from "@chess-teacher/contract";
+import {
+  RATING,
+  type CheckImportedResponse,
+  type CreateGameBody,
+  type PlayerName,
+} from "@chess-teacher/contract";
 import {
   AnalysisCancelled,
   gameOf,
@@ -61,6 +66,29 @@ export async function importIdOf(game: Pick<ReadableGame, "startFen" | "moves">)
   const text = `${game.startFen}\n${game.moves.join(" ")}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return hex(digest).slice(0, 32);
+}
+
+/**
+ * Which of `games` the player imported before, as the server says: for each, the game it was
+ * imported as, or null. Asked before anything is analysed, so a game imported before isn't
+ * analysed again. Best effort: when the ids can't be worked out (no secure crypto) or the server
+ * can't be asked, every game is taken as new, and the server still refuses a second import of
+ * one (`already_imported`).
+ */
+export async function importedBefore(
+  games: readonly Pick<ReadableGame, "startFen" | "moves">[],
+  check: (externalIds: string[]) => Promise<CheckImportedResponse>,
+): Promise<(string | null)[]> {
+  const none = games.map(() => null);
+  if (games.length === 0) return none;
+  try {
+    const ids = await Promise.all(games.map(importIdOf));
+    const { existing } = await check([...new Set(ids)]);
+    const known = new Map(existing.map((e) => [e.externalId, e.gameId]));
+    return ids.map((id) => known.get(id) ?? null);
+  } catch {
+    return none;
+  }
 }
 
 /** A header's name of a player, or null when it gives none ("?" is PGN's unknown). */

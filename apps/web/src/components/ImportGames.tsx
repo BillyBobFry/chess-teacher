@@ -13,10 +13,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { errorText } from "../api/errors.ts";
 import { forgetNameMutation, playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
 import { getReplayEngines } from "../engine/engines.ts";
-import { importGame } from "../game/storage.ts";
+import { checkImported, importGame } from "../game/storage.ts";
 import {
   importGames,
   importSummary,
+  importedBefore,
   outcomeText,
   pgnDate,
   playerName,
@@ -45,6 +46,8 @@ interface Row {
   game: PgnGame;
   chosen: boolean;
   side: Colour | null;
+  /** The game it was imported as, when the player imported it before: it isn't offered again. */
+  already: string | null;
 }
 
 type Stage =
@@ -112,6 +115,8 @@ export function ImportGames({
   /** Names newly remembered by this paste's imports, and which paste that is. */
   const [remembered, setRemembered] = useState<PlayerName[]>([]);
   const paste = useRef(0);
+  /** Which reading of the games this is, so a late answer about an earlier one is dropped. */
+  const reading = useRef(0);
   const running = useRef<AbortController | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const [focusInvalid, setFocusInvalid] = useState(0);
@@ -152,18 +157,46 @@ export function ImportGames({
         return showError(m.import_error_too_long({ max: PGN_LIMITS.games }));
       case "too_many":
         return showError(m.import_error_too_many({ count: parsed.count, max: PGN_LIMITS.games }));
-      case "games":
-        return setStage({
-          kind: "choose",
-          showErrors: false,
-          rows: parsed.games.map((game, i) => ({
-            number: i + 1,
-            game,
-            chosen: game.ok,
-            side: suggestedSide(game.headers, userName, knownNames),
-          })),
-        });
+      case "games": {
+        const rows = parsed.games.map((game, i) => ({
+          number: i + 1,
+          game,
+          chosen: game.ok,
+          side: suggestedSide(game.headers, userName, knownNames),
+          already: null,
+        }));
+        setStage({ kind: "choose", showErrors: false, rows });
+        void markImportedBefore(rows);
+        return;
+      }
     }
+  };
+
+  /**
+   * Once the server says which games the player imported before, they're shown so and left out,
+   * as long as the player is still choosing from this reading. Until then, or if it never says,
+   * the server refuses a repeat when it's saved.
+   */
+  const markImportedBefore = async (rows: Row[]) => {
+    const at = ++reading.current;
+    const readable = rows.filter((row): row is Row & { game: ReadableGame } => row.game.ok);
+    const known = await importedBefore(
+      readable.map((row) => row.game),
+      checkImported,
+    );
+    const byNumber = new Map(readable.map((row, i) => [row.number, known[i] ?? null]));
+    if (reading.current !== at || ![...byNumber.values()].some((id) => id !== null)) return;
+    setStage((s) =>
+      s.kind !== "choose"
+        ? s
+        : {
+            ...s,
+            rows: s.rows.map((row) => {
+              const already = byNumber.get(row.number) ?? null;
+              return already === null ? row : { ...row, already, chosen: false };
+            }),
+          },
+    );
   };
 
   const readFile = async (file: File) => {
@@ -257,7 +290,10 @@ export function ImportGames({
           stage={stage}
           locale={locale}
           onChange={(rows) => setStage({ ...stage, rows })}
-          onEdit={() => setStage({ kind: "edit", error: null })}
+          onEdit={() => {
+            reading.current += 1;
+            setStage({ kind: "edit", error: null });
+          }}
           onAnalyse={() => {
             const chosen = stage.rows.filter((row) => row.chosen && row.game.ok);
             const targets = chosen.filter(isReady);
@@ -268,7 +304,12 @@ export function ImportGames({
             }
             paste.current += 1;
             setRemembered([]);
-            void run(stage.rows, targets, new Map());
+            const before = new Map<number, ImportOutcome>(
+              stage.rows.flatMap((row) =>
+                row.already === null ? [] : [[row.number, { kind: "already", gameId: row.already }]],
+              ),
+            );
+            void run(stage.rows, targets, before);
           }}
         />
       )}
@@ -342,6 +383,7 @@ function Choose({
       <ol className="m-0 list-none border-b border-border p-0">
         {stage.rows.map((row) => {
           const facts = gameFacts(row, locale);
+          if (row.already !== null) return <ImportedBefore key={row.number} row={row} gameId={row.already} />;
           return (
             <li key={row.number} className="flex flex-col gap-2 border-t border-border py-4">
               {row.game.ok ? (
@@ -374,6 +416,28 @@ function Choose({
         <Button onPress={onEdit}>{m.import_edit()}</Button>
       </div>
     </>
+  );
+}
+
+/** A game the player imported before: said so, with its review, and not offered again. */
+function ImportedBefore({ row, gameId }: { row: Row; gameId: string }) {
+  const titleId = useId();
+  return (
+    <li className="flex flex-col gap-1 border-t border-border py-4">
+      <p id={titleId} className="m-0 font-semibold [overflow-wrap:anywhere]">
+        {gameTitle(row)}
+      </p>
+      <p className="m-0 text-sm text-fg-muted">{m.import_outcome_already()}</p>
+      {/* UX-23: on a line of its own, the link's target is the 44px line it sits on. */}
+      <Link
+        variant="link"
+        className="min-h-11 self-start"
+        aria-describedby={titleId}
+        href={hrefOf({ page: "pastGame", id: gameId })}
+      >
+        {m.import_see_review()}
+      </Link>
+    </li>
   );
 }
 
