@@ -7,13 +7,20 @@ import {
   Game,
   analyseGame,
   isPractisable,
+  newSession,
+  opponentMove,
   practiceHistory,
   reviewTree,
+  startUserTurn,
   upgradeSession,
+  userMove,
   type Candidate,
   type Engine,
   type Engines,
+  type FiredRule,
+  type Lesson,
   type SavedSessionState,
+  type SessionState,
 } from "../src/index.ts";
 
 /** 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7#: Black blunders into the scholar's mate. */
@@ -56,6 +63,18 @@ function engines(lines: Record<string, Candidate[]> = {}): Engines & { opponentC
 const blunder = (): Record<string, Candidate[]> => ({
   [at(SCHOLARS.slice(0, 5))]: [{ move: "g7g6", score: -30, pv: ["g7g6", "h5f3", "g8f6"] }],
   [at(SCHOLARS.slice(0, 6))]: [{ move: "h5f7", score: MATE_SCORE - 1, pv: ["h5f7"] }],
+});
+
+// 3... Nf6?? allows mate; White plays 4. d3 instead. 4... Bb4+?? is chased by 5. c3, which
+// reveals that lesson; 5... Ba5 6. Qxf7# then plays the mate the first one awaited.
+const LATER = [...SCHOLARS.slice(0, 6), "d2d3", "f8b4", "c2c3", "b4a5", "h5f7"];
+const laterLines = () => ({
+  ...blunder(),
+  [at(LATER.slice(0, 7))]: [{ move: "g7g6", score: -30, pv: ["g7g6"] }],
+  [at(LATER.slice(0, 8))]: [{ move: "c2c3", score: 350, pv: ["c2c3", "b4a5", "b2b4"] }],
+  // The analyst sees the mate coming after 5. c3, so 5... Ba5 is no new mistake, and fixes nothing.
+  [at(LATER.slice(0, 9))]: [{ move: "b4a5", score: -(MATE_SCORE - 2), pv: ["b4a5", "h5f7"] }],
+  [at(LATER.slice(0, 10))]: [{ move: "h5f7", score: MATE_SCORE - 1, pv: ["h5f7"] }],
 });
 
 const scholars = (moves: string[], e: Engines) =>
@@ -232,24 +251,112 @@ describe("analyseGame", () => {
     ).rejects.toThrow(/^Illegal startFen: not a fen$/);
   });
 
-  // A known limitation (ADR 0003): a replay keeps the live game's one lesson at a time, so a
-  // lesson still waiting when another is revealed ends as one the player got away with, even
-  // though the real opponent punishes it later. Unpacing replays should change this test.
-  it("expires a waiting lesson once another is revealed, even if the opponent punishes it later", async () => {
-    // 3... Nf6?? allows mate; White plays 4. d3 instead. 4... Bb4+?? is chased by 5. c3,
-    // which reveals that lesson; 5... Ba5 6. Qxf7# then plays the mate the first one awaited.
-    const moves = [...SCHOLARS.slice(0, 6), "d2d3", "f8b4", "c2c3", "b4a5", "h5f7"];
-    const s = await scholars(
-      moves,
-      engines({
-        ...blunder(),
-        [at(moves.slice(0, 7))]: [{ move: "g7g6", score: -30, pv: ["g7g6"] }],
-        [at(moves.slice(0, 8))]: [{ move: "c2c3", score: 350, pv: ["c2c3", "b4a5", "b2b4"] }],
-      }),
+  it("keeps a lesson waiting while another is revealed, so the opponent's later punishment reveals it", async () => {
+    const s = await scholars(LATER, engines(laterLines()));
+    expect(s.lessons).toMatchObject([
+      { ply: 5, status: "triggered", resolvedPly: 11, trigger: { kind: "checkmated" }, deferred: false },
+      { ply: 7, status: "triggered", resolvedPly: 9, trigger: { kind: "piece_chased" }, deferred: false },
+    ]);
+    // Each is a lesson of its own in the review, and can be practised.
+    expect(reviewTree(s).items.map((i) => (i.kind === "lesson" ? i.lesson.ply : null))).toEqual([5, 7]);
+    expect(s.lessons.every(isPractisable)).toBe(true);
+  });
+
+  it("ends a lesson waiting at the end of the game as one the player got away with", async () => {
+    // The game stops after 5... Ba5: the mate never came.
+    const s = await scholars(LATER.slice(0, -1), engines(laterLines()));
+    expect(s.lessons).toMatchObject([
+      { ply: 5, status: "expired", resolvedPly: 10, trigger: null },
+      { ply: 7, status: "triggered", resolvedPly: 9 },
+    ]);
+  });
+
+  it("ends a lesson waiting longer than a lesson waits as one the player got away with", async () => {
+    const s = await analyseGame(
+      { startFen: STANDARD_START, moves: LATER, userColour: "b" },
+      engines(laterLines()),
+      {
+        expiryMoves: 1,
+      },
     );
+    // Two plies after 3... Nf6 is as long as it waits: it is past that by 5. c3, which reveals the other.
+    expect(s.lessons).toMatchObject([
+      { ply: 5, status: "expired", resolvedPly: 9 },
+      { ply: 7, status: "triggered", resolvedPly: 9 },
+    ]);
+  });
+
+  it("reveals a lesson landing alone on its move as a lesson, not as one bound for the review", async () => {
+    // A rule fires on 3... Nf6?? too: live, diagnosis teaches the move and the rule's lesson goes
+    // to the review. Its reply, 4. d3, reveals it alone, as the mate never comes.
+    const rule: FiredRule = {
+      rule: "p/knight_out",
+      packVersion: 1,
+      squares: ["f6"],
+      facts: {},
+      text: { "en-GB": { title: "Look first", text: "{move} misses the threat." } },
+      engine: "ignored",
+      maxPerGame: null,
+      advice: null,
+    };
+    const e: Engines = {
+      ...engines(blunder()),
+      rules: { judge: (q) => (q.moves.at(-1) === "g8f6" ? [rule] : []) },
+    };
+    const s = await scholars([...SCHOLARS.slice(0, 6), "d2d3"], e);
+    expect(s.lessons).toMatchObject([
+      { ply: 5, source: "diagnosis", status: "expired", resolvedPly: 7 },
+      { ply: 5, source: "rule", status: "triggered", resolvedPly: 7, deferred: false },
+    ]);
+  });
+});
+
+describe("one lesson at a time, in a live game", () => {
+  /** A live game of `moves` as Black, the opponent playing White's moves of them. */
+  async function live(moves: string[], lines: Record<string, Candidate[]>): Promise<SessionState> {
+    const replies = moves.filter((_, i) => i % 2 === 0);
+    const e: Engines = {
+      ...engines(lines),
+      opponent: {
+        analyse: () => Promise.reject(new Error("the opponent plays its moves as given")),
+        play: () => Promise.resolve(replies.shift() ?? ""),
+      },
+    };
+    let s = newSession({ userColour: "b", config: { levelUp: false } });
+    for (const move of moves.filter((_, i) => i % 2 === 1)) {
+      s = (await opponentMove(s, e)).state;
+      s = (await startUserTurn(s, e)).state;
+      s = (await userMove(s, move, e)).state;
+    }
+    return (await opponentMove(s, e)).state;
+  }
+
+  it("still sends the lessons waiting to the review once one is revealed", async () => {
+    const s = await live(LATER, laterLines());
     expect(s.lessons).toMatchObject([
       { ply: 5, status: "expired", resolvedPly: 9, trigger: null },
       { ply: 7, status: "triggered", resolvedPly: 9, trigger: { kind: "piece_chased" } },
     ]);
+  });
+
+  it("sends them to the review when a missed chance goes, as a replay doesn't", async () => {
+    // White misses the mate with 4. d3, and 4... a6 takes it away, while a lesson of White's
+    // waits to be punished.
+    const e = engines(blunder());
+    const played = await analyseGame(
+      { startFen: at(SCHOLARS.slice(0, 6)), moves: ["d2d3"], userColour: "w" },
+      e,
+    );
+    const [chance] = played.lessons;
+    if (!chance) throw new Error("expected the missed mate");
+    const waiting: Lesson = { ...chance, id: 2, kind: "consequence", status: "pending", resolvedPly: null };
+    const s: SessionState = {
+      ...played,
+      moves: ["d2d3", "a7a6"],
+      lessons: [{ ...chance, status: "pending", resolvedPly: null }, waiting],
+    };
+    const statuses = (r: { state: SessionState }) => r.state.lessons.map((l) => l.status);
+    expect(statuses(await startUserTurn(s, e))).toEqual(["triggered", "expired"]);
+    expect(statuses(await startUserTurn(s, e, false))).toEqual(["triggered", "pending"]);
   });
 });
