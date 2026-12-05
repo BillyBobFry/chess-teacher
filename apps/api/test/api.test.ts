@@ -5,7 +5,7 @@
 
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { OPPONENT_RATING } from "@chess-teacher/contract";
+import { IMPORTED_PGN_MAX, OPPONENT_RATING } from "@chess-teacher/contract";
 import {
   DEFAULT_CONFIG,
   Game,
@@ -207,6 +207,7 @@ const importBody = (
     externalId?: string | null;
     playedAt?: unknown;
     playedTimeKnown?: unknown;
+    pgn?: unknown;
   } = {},
 ) => ({
   source: "pgn" as const,
@@ -672,6 +673,34 @@ describe("imported games", () => {
     // As big a body as a game's, and no bigger.
     const huge = await check(cookie, { externalIds: ["x".repeat(600 * 1024)] });
     expect(huge.status).toBe(413);
+  });
+
+  it("keeps an imported game's PGN as it was sent, sending it back in no game or list", async () => {
+    const { server, call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("pgn@example.com");
+    const post = (json: object) => call("/api/games", { method: "POST", cookie, json });
+    const pgn = '[Site "https://lichess.org/abcd1234"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0';
+    const withPgn = await (
+      await post({ ...importBody({ externalId: "pgn:kept", pgn }), source: "lichess" })
+    ).json();
+    // An import from before PGNs were kept, and a game played here, have none.
+    const without = await (await post(importBody({ externalId: "pgn:none" }))).json();
+    const played = await (await post({ ...newGameBody(recorded), finished: true, pgn })).json();
+    const { games } = await import("../src/db/schema.ts");
+    const stored = new Map((await server.db.select().from(games)).map((row) => [row.id, row.pgn]));
+    expect([withPgn.id, without.id, played.id].map((id) => stored.get(id))).toEqual([pgn, null, null]);
+
+    expect(withPgn).not.toHaveProperty("pgn");
+    expect(await (await call(`/api/games/${withPgn.id}`, { cookie })).json()).not.toHaveProperty("pgn");
+    const list = await (await call("/api/games?status=finished", { cookie })).json();
+    expect(list).toHaveLength(3);
+    for (const game of list) expect(game).not.toHaveProperty("pgn");
+
+    for (const bad of ["", "x".repeat(IMPORTED_PGN_MAX + 1), 42])
+      expect((await post(importBody({ externalId: "pgn:bad", pgn: bad }))).status).toBe(400);
+    expect(
+      (await post(importBody({ externalId: "pgn:max", pgn: "x".repeat(IMPORTED_PGN_MAX) }))).status,
+    ).toBe(201);
   });
 
   it("lists an imported game with its source, among the finished games", async () => {

@@ -1,8 +1,9 @@
 import {
   IMPORTED_CHECK_LIMIT,
+  IMPORTED_PGN_MAX,
   isImportedGame,
   type CreateGameBody,
-  type ImportedSource,
+  type FetchService,
   type PlayerName,
 } from "@chess-teacher/contract";
 import {
@@ -21,6 +22,7 @@ import { errorText } from "../src/api/errors.ts";
 import {
   importGames,
   importIdOf,
+  importSourceOf,
   importedBefore,
   importSummary,
   opponentRatingOf,
@@ -140,6 +142,24 @@ describe("the side the player played", () => {
   });
 });
 
+describe("where an imported game came from", () => {
+  it("is the site it was fetched from", () => {
+    expect(importSourceOf({ Site: "?" }, "lichess")).toBe("lichess");
+    expect(importSourceOf({ Site: "https://lichess.org/abcd1234" }, "chesscom")).toBe("chesscom");
+  });
+
+  it("is the site a pasted game's Site or Link says it was played on", () => {
+    expect(importSourceOf({ Site: "https://lichess.org/abcd1234" }, null)).toBe("lichess");
+    expect(importSourceOf({ Site: "Chess.com" }, null)).toBe("chesscom");
+    expect(importSourceOf({ Site: "?", Link: "https://www.chess.com/game/live/1" }, null)).toBe("chesscom");
+  });
+
+  it("is PGN for a pasted game from another site, or one that doesn't say", () => {
+    expect(importSourceOf({ Site: "London ENG" }, null)).toBe("pgn");
+    expect(importSourceOf({}, null)).toBe("pgn");
+  });
+});
+
 describe("the opponent's rating", () => {
   it("is the other side's Elo, when it is a whole number from 0 to 4000", () => {
     const headers: PgnHeaders = { WhiteElo: "1520", BlackElo: "1488" };
@@ -176,7 +196,7 @@ async function run(
     controller = new AbortController(),
     onAnalysed = (_n: number) => {},
     failRemember = false,
-    source = "pgn" as ImportedSource,
+    fetchedFrom = null as FetchService | null,
   } = {},
 ) {
   const fake: Fake = { bodies: [], remembered: [], log: [], progress: [] };
@@ -207,7 +227,7 @@ async function run(
     },
     signal: controller.signal,
     onProgress: (p) => fake.progress.push(p),
-    source,
+    fetchedFrom,
   });
   return { outcomes, ...fake };
 }
@@ -238,11 +258,44 @@ describe("importing games", () => {
     expect(bodies[1]).toMatchObject({ opponentRating: null, state: { userColour: "w" } });
   });
 
-  it("saves each game as from the site it was fetched from", async () => {
-    for (const source of ["lichess", "chesscom", "pgn"] as const) {
-      const { bodies } = await run([choice("", "b"), choice("", "w", () => "1. d4 d5 2. c4 *")], { source });
-      expect(bodies.map((b) => b.source)).toEqual([source, source]);
+  it("saves each game as from the site it was fetched from, whatever its headers say", async () => {
+    for (const fetchedFrom of ["lichess", "chesscom"] as const) {
+      const { bodies } = await run([choice("", "b"), choice('[Site "https://lichess.org/x"]', "w")], {
+        fetchedFrom,
+      });
+      expect(bodies.map((b) => b.source)).toEqual([fetchedFrom, fetchedFrom]);
     }
+  });
+
+  it("saves each pasted game as from the site its PGN says it was played on, or from PGN", async () => {
+    const paste = [
+      '[Site "https://lichess.org/abcd1234"]',
+      '[Site "Chess.com"]\n[Link "https://www.chess.com/game/live/1"]',
+      '[Site "London ENG"]',
+      "",
+    ]
+      .map(SCHOLARS_PGN)
+      .join("\n\n");
+    const parsed = parsePgn(paste);
+    const games = parsed.kind === "games" ? parsed.games.flatMap((g) => (g.ok ? [g] : [])) : [];
+    const { bodies } = await run(games.map((game) => ({ game, userColour: "b" })));
+    expect(bodies.map((b) => b.source)).toEqual(["lichess", "chesscom", "pgn", "pgn"]);
+  });
+
+  it("sends each game's own PGN, not the whole paste", async () => {
+    const first = SCHOLARS_PGN('[White "alice"]');
+    const second = '[White "carol"]\n\n1. d4 d5 2. c4 *';
+    const parsed = parsePgn(`${first}\n\n${second}\n`);
+    const games = parsed.kind === "games" ? parsed.games.flatMap((g) => (g.ok ? [g] : [])) : [];
+    const { bodies } = await run(games.map((game) => ({ game, userColour: "w" })));
+    expect(bodies.map((b) => (isImportedGame(b) ? b.pgn : b))).toEqual([first, second]);
+  });
+
+  it("sends no PGN for a game too long to keep", async () => {
+    const long = choice(`[Event "${"x".repeat(IMPORTED_PGN_MAX)}"]`, "b");
+    const { bodies } = await run([long]);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toHaveProperty("pgn");
   });
 
   it("sends when the PGN says the game was played, or that it doesn't say", async () => {

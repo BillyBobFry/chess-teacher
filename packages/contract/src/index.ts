@@ -176,12 +176,21 @@ const playedAt = z.iso
   .default(null);
 
 /**
+ * The longest PGN of one imported game the server keeps, in characters: a game with every
+ * move's clock and a long comment or two is a few thousand, so this is room for an annotated
+ * one, well inside a request's size limit.
+ */
+export const IMPORTED_PGN_MAX = 100_000;
+
+/**
  * An imported game is the core's `analyseGame` of it, finished: the server keeps it so, with no
  * reveal open. Its opponent's rating is the one its source gives (a PGN's Elo), null when it
  * gives none. `externalId` is how its source knows the game, so importing it again is refused;
  * null when nothing does. `playedAt` is when its source says it was played, null when it
  * doesn't; `playedTimeKnown` is false when the source gives only the day, which `playedAt`
- * then holds at midnight UTC.
+ * then holds at midnight UTC. `pgn` is the game's own text, as pasted or fetched, kept but
+ * never sent back; none when it is longer than `IMPORTED_PGN_MAX`, or from a tab open since
+ * before imports sent it.
  */
 const ImportedGameBody = z.object({
   source: z.enum(IMPORTED_SOURCES),
@@ -190,6 +199,7 @@ const ImportedGameBody = z.object({
   externalId: z.string().min(1).max(200).nullable(),
   playedAt,
   playedTimeKnown: z.boolean().default(false),
+  pgn: z.string().min(1).max(IMPORTED_PGN_MAX).optional(),
 });
 
 export const CreateGameBody = z.discriminatedUnion("source", [
