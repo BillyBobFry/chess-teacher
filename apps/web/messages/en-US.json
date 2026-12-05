@@ -172,7 +172,7 @@
   "balance_label": "Balance of power",
   "balance_about": "About this graph",
   "balance_scrubber": "Balance of power, move by move",
-  "balance_note": "The engine's evaluation after each move. The filled part is yours: past the middle line, you're ahead. Not every change is a lesson: lessons are the changes we could explain. A hollow circle marks each lesson's move, and a filled one the move that punished it or took the chance away, with the moves between shaded. Orange marks are for mistakes you made, purple ones for chances you missed.",
+  "balance_note": "The engine's evaluation after each move. The filled part is yours: past the middle line, you're ahead. Not every change is a lesson: lessons are the changes we could explain. A hollow circle marks each lesson's move, and a filled one the move that punished it or took the chance away, with the moves between shaded. Orange is for your mistakes, purple for chances you missed.",
   "balance_position": "{move}: {balance}",
   "balance_even": "About even",
   "balance_ahead": [
