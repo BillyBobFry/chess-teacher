@@ -22,8 +22,8 @@ function gamesOf(text: string): PgnGame[] {
 }
 
 describe("parsePgn", () => {
-  it("reads one game: its moves as UCI from the standard start, and its headers", () => {
-    const [game] = gamesOf(`[Event "Club night"]
+  it("reads one game: its moves as UCI from the standard start, its headers and its text", () => {
+    const text = `[Event "Club night"]
 [Site "https://lichess.org/abcd1234"]
 [Date "2026.11.02"]
 [White "alice"]
@@ -35,11 +35,13 @@ describe("parsePgn", () => {
 [ECO "C20"]
 
 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7# 1-0
-`);
+`;
+    const [game] = gamesOf(text);
     expect(game).toEqual({
       ok: true,
       startFen: STANDARD_START,
       moves: SCHOLARS_UCI,
+      pgn: text.trim(),
       headers: {
         Event: "Club night",
         Site: "https://lichess.org/abcd1234",
@@ -96,7 +98,13 @@ describe("parsePgn", () => {
 
   it("reads Windows line endings, a game with no headers and moves written without spaces", () => {
     const [game] = gamesOf("1.e4 e5\r\n2.Bc4 Nc6\r\n3.Qh5 Nf6 4.Qxf7#\r\n");
-    expect(game).toEqual({ ok: true, startFen: STANDARD_START, moves: SCHOLARS_UCI, headers: {} });
+    expect(game).toEqual({
+      ok: true,
+      startFen: STANDARD_START,
+      moves: SCHOLARS_UCI,
+      pgn: "1.e4 e5\n2.Bc4 Nc6\n3.Qh5 Nf6 4.Qxf7#",
+      headers: {},
+    });
   });
 
   it("starts from a [FEN] position, with or without [SetUp]", () => {
@@ -113,7 +121,7 @@ describe("parsePgn", () => {
     expect(game).toMatchObject({ ok: true, moves: ["e1g1", "e8c8", "h7h8q"] });
   });
 
-  it("reads several games, with headers or without, and reports a broken one while the rest still read", () => {
+  it("reads several games, with headers or without, each with its own text, and reports a broken one while the rest still read", () => {
     const games = gamesOf(`[White "a"]
 [Black "b"]
 [Result "0-1"]
@@ -132,6 +140,7 @@ describe("parsePgn", () => {
         ok: true,
         startFen: STANDARD_START,
         moves: ["f2f3", "e7e5", "g2g4", "d8h4"],
+        pgn: '[White "a"]\n[Black "b"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1',
         headers: { White: "a", Black: "b", Result: "0-1" },
       },
       {
@@ -139,7 +148,13 @@ describe("parsePgn", () => {
         headers: { White: "c", Black: "d", Result: "*" },
         problem: { kind: "illegal_move", moveNumber: 2, colour: "w", san: "Ke3" },
       },
-      { ok: true, startFen: STANDARD_START, moves: ["d2d4", "d7d5"], headers: { Result: "1/2-1/2" } },
+      {
+        ok: true,
+        startFen: STANDARD_START,
+        moves: ["d2d4", "d7d5"],
+        pgn: "1. d4 d5 1/2-1/2",
+        headers: { Result: "1/2-1/2" },
+      },
     ]);
   });
 
@@ -443,7 +458,7 @@ describe("real games, as Lichess and Chess.com export them", () => {
     ]);
   });
 
-  it("reads them all pasted together, each game on its own", () => {
+  it("reads them all pasted together, each game on its own, with its own text", () => {
     const files = [...cases.map(([file]) => file), "lichess-abandoned.pgn"];
     const games = gamesOf(files.map(realGame).join("\n"));
     expect(games.map((g) => (g.ok ? g.moves.length : g.problem.kind))).toEqual([
@@ -454,6 +469,9 @@ describe("real games, as Lichess and Chess.com export them", () => {
       89,
       "no_moves",
     ]);
+    expect(games.flatMap((g) => (g.ok ? [g.pgn] : []))).toEqual(
+      cases.map(([file]) => realGame(file).replace(/\r\n?/g, "\n").trim()),
+    );
   });
 });
 

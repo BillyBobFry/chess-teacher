@@ -165,10 +165,10 @@ describe("a list's fact about where an imported game came from", () => {
   const facts = (source: "played" | "pgn" | "lichess" | "chesscom") =>
     gameFacts({ userColour: "b", outcome: "lost", source });
 
-  it("names the site a game was fetched from, and says only Imported for a pasted one", () => {
-    expect(facts("lichess")).toEqual(["As Black", "Lost", "Imported from Lichess"]);
-    expect(facts("chesscom")).toEqual(["As Black", "Lost", "Imported from Chess.com"]);
-    expect(facts("pgn")).toEqual(["As Black", "Lost", "Imported"]);
+  it("names the site it came from, or PGN for one from no site", () => {
+    expect(facts("lichess")).toEqual(["As Black", "Lost", "Lichess"]);
+    expect(facts("chesscom")).toEqual(["As Black", "Lost", "Chess.com"]);
+    expect(facts("pgn")).toEqual(["As Black", "Lost", "PGN"]);
     expect(facts("played")).toEqual(["As Black", "Lost"]);
   });
 });
