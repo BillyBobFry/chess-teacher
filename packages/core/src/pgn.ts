@@ -7,6 +7,7 @@
 import { Chess } from "chess.js";
 import type { Colour } from "./board.ts";
 import { STANDARD_START, isGameFen } from "./game.ts";
+import type { RecordedResult } from "./session.ts";
 
 /** The most a paste may hold: enough for a session's worth of games, small enough to analyse. */
 export const PGN_LIMITS = { games: 50, characters: 1_000_000 } as const;
@@ -269,4 +270,22 @@ export function serviceOf(headers: PgnHeaders): PgnService {
   if (where.includes("lichess.org")) return "lichess";
   if (where.includes("chess.com")) return "chesscom";
   return "other";
+}
+
+/**
+ * How a game ended for the player who had `colour`, as its `Result` says (1-0, 0-1, 1/2-1/2);
+ * null when it is unknown ("*"), missing or not a result. It says who won, not how: whether on
+ * the board, on time or by resigning is the board's and `Termination`'s to say.
+ */
+export function resultOf(headers: PgnHeaders, colour: Colour): RecordedResult | null {
+  switch (headers.Result?.trim()) {
+    case "1-0":
+      return colour === "w" ? "won" : "lost";
+    case "0-1":
+      return colour === "b" ? "won" : "lost";
+    case "1/2-1/2":
+      return "drawn";
+    default:
+      return null;
+  }
 }

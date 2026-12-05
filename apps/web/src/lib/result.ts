@@ -38,13 +38,17 @@ export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome" | "so
   ...(game.source === "played" ? [] : [m.games_imported()]),
 ];
 
-/** How a finished game ended, in a sentence. */
+/**
+ * How a finished game ended, in a sentence: by checkmate, by the player resigning, or, for a
+ * game played elsewhere, as its source records it, which says who won but not how.
+ */
 export function resultText(game: Game, state: SessionState): string {
   switch (gameOutcome(state)) {
     case "won":
-      return m.result_won();
+      return game.chess.isCheckmate() ? m.result_won() : m.result_won_recorded();
     case "lost":
-      return state.resigned ? m.result_resigned() : m.result_lost();
+      if (game.chess.isCheckmate()) return m.result_lost();
+      return state.resigned ? m.result_resigned() : m.result_lost_recorded();
     case "drawn":
       return game.chess.isStalemate() ? m.result_stalemate() : m.result_draw();
     case "ended":

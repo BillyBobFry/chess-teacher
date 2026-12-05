@@ -55,8 +55,9 @@ new lesson fields and no new statuses:
 - `analysisDepth` stays the live game's (`DEFAULT_CONFIG`) unless the caller passes `config`,
   which goes over it (`levelUp` stays off). The diagnosis keeps its own depths
   (`DIAGNOSE_CONFIG`) either way.
-- Who won is not in the moves: `resigned` stays false, so a game that stops before mate reads
-  as `ended`. The import sets it from the PGN when it says the player resigned
-  (`docs/architecture.md` §7).
+- Who won is not in the moves: `resigned` stays false, and `analyseGame` gives no result, so a
+  game that stops before mate reads as `ended`. The import adds how it ended for the player from
+  the PGN's `Result` (`SessionState.result`, `docs/architecture.md` §7), which `gameOutcome`
+  reads when the board didn't decide.
 - The thresholds are the live game's (`DEFAULT_CONFIG`, `DIAGNOSE_CONFIG`), in centipawns and
   winning chances, with no assumption about the players' rating.

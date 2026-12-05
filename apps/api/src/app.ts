@@ -19,6 +19,7 @@ import type {
   ConfigResponse,
   ExplanationResponse,
   GameRecord,
+  GameSource,
   GameSummary,
   MeResponse,
   PlayerName,
@@ -159,8 +160,9 @@ export function createApp(deps: AppDeps) {
   /**
    * Moves must be legal from the start position, on every line; the server can check that much.
    * Each line has its own id, the line being played the latest, and every lesson is on one of them.
+   * Only an imported game records how it ended (`result`), and only when the board didn't decide.
    */
-  function checkGame(state: CreateGameBody["state"]): ApiErrorCode | null {
+  function checkGame(state: CreateGameBody["state"], source: GameSource): ApiErrorCode | null {
     const line = state.line ?? 0;
     const branches = state.branches ?? [];
     const ids = new Set([line, ...branches.map((b) => b.id)]);
@@ -170,7 +172,9 @@ export function createApp(deps: AppDeps) {
     const fens = [...state.lessons.map((l) => l.fenBefore), ...(state.analysis ? [state.analysis.fen] : [])];
     if (!fens.every(isGameFen)) return "invalid_request";
     try {
-      for (const moves of [state.moves, ...branches.map((b) => b.moves)]) new Game(state.startFen, moves);
+      for (const moves of branches.map((b) => b.moves)) new Game(state.startFen, moves);
+      const game = new Game(state.startFen, state.moves);
+      if (state.result !== undefined && (source === "played" || game.isGameOver())) return "invalid_request";
       return null;
     } catch {
       return "illegal_move";
@@ -378,7 +382,7 @@ export function createApp(deps: AppDeps) {
   app.post("/games", limit, zValidator("json", CreateGameBody), async (c) => {
     const body = c.req.valid("json");
     const userId = c.get("userId");
-    const problem = checkGame(body.state);
+    const problem = checkGame(body.state, body.source);
     if (problem) return c.json(failure(problem), 400);
     const at = body.source === "played" || body.playedAt === null ? null : new Date(body.playedAt);
     // The player's clock checked it, and may be ahead of ours: the game still imports, undated.
@@ -449,7 +453,7 @@ export function createApp(deps: AppDeps) {
     const body = c.req.valid("json");
     const userId = c.get("userId");
     const id = c.req.param("id");
-    const problem = checkGame(body.state);
+    const problem = checkGame(body.state, "played");
     if (problem) return c.json(failure(problem), 400);
     if (!isUuid(id)) return c.json(failure("not_found"), 404);
     // Only saves based on the latest version succeed, so two devices can't overwrite each other.
