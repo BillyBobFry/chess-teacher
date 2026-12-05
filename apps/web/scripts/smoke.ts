@@ -15,8 +15,9 @@
  *   back and forward move between pages → sign out and back in → licences → a forced mate's
  *   line in a review → a missed mate, and a chance to win material missed with the last move,
  *   revealed as they happen → a pack's rule taught in its own words → three wrong guesses at a
- *   cause → import games from PGN (one that can't be read, then the same game again) and review
- *   the imported one → phone layout.
+ *   cause → import games from PGN (one that can't be read, then the same game again), forget
+ *   and remember again the name played under, see it dated as played, review it, and see the
+ *   remembered name choose the side → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -1144,78 +1145,98 @@ try {
     await page.emulateMedia({ colorScheme: null });
   });
 
-  await step("import games from PGN: analysed here, tagged Imported, and reviewed", async () => {
-    // Black's 3... Nf6?? walks into mate; the second game breaks on an illegal move.
-    const scholars = `[White "alice"]\n[Black "bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7# 1-0`;
-    const paste = `${scholars}\n\n[White "carol"]\n[Black "dave"]\n\n1. e4 e5 2. Ke3 *\n`;
-    await page.getByRole("button", { name: "Account" }).click();
-    await page.getByRole("menuitem", { name: "Your games" }).click();
-    await page.getByRole("heading", { name: "Your games" }).waitFor();
-    await page.getByRole("link", { name: "Import games" }).click();
-    await page.getByRole("heading", { name: "Import games" }).waitFor();
-    await page.waitForURL(`${BASE}/app/import`);
-    await page.getByLabel("Games in PGN").fill(paste);
-    await page.getByRole("button", { name: "Read the games" }).click();
-    const game = page.getByRole("checkbox", { name: "Game 1: alice against bob" });
-    if (!(await game.isChecked())) throw new Error("a game that reads isn't chosen to import");
-    await page.getByText("Couldn't be read: 2. Ke3 isn't a legal move in its position.").waitFor();
-    // Neither name is the account's, so the side waits for the player (UX-20).
-    await page.getByRole("button", { name: "Analyse and import" }).click();
-    await page.getByText("Choose the side you played.").waitFor();
-    await shot("8-import-choose", true);
-    const sides = page.getByRole("radiogroup", { name: "You played" });
-    await sides.getByRole("radio", { name: "Black: bob" }).check({ force: true });
-    await page.getByRole("button", { name: "Analyse and import" }).click();
-    await page
-      .locator("main :not(.sr-only)")
-      .getByText("1 game imported.", { exact: true })
-      .waitFor({ timeout: 120_000 });
-    await page
-      .locator("main :not(.sr-only)")
-      .getByText("1 game couldn't be read.", { exact: true })
-      .waitFor();
-    await shot("8b-import-done", true);
-    await page.emulateMedia({ colorScheme: "dark" });
-    await shot("8b-import-done-dark", true);
-    await page.emulateMedia({ colorScheme: null });
+  await step(
+    "import games from PGN: analysed here, dated as played, tagged Imported, and reviewed",
+    async () => {
+      // Black's 3... Nf6?? walks into mate; the second game breaks on an illegal move. The PGN gives
+      // the day it was played and no time.
+      const scholars = `[Date "2024.03.09"]\n[White "alice"]\n[Black "bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7# 1-0`;
+      const paste = `${scholars}\n\n[White "carol"]\n[Black "dave"]\n\n1. e4 e5 2. Ke3 *\n`;
+      const shown = page.locator("main :not(.sr-only)");
+      const bob = () =>
+        page.getByRole("radiogroup", { name: "You played" }).getByRole("radio", { name: "Black: bob" });
+      const remembered = "Remembered bob as your name in games from other sites.";
+      const forgot = "Forgot bob as your name in games from other sites.";
+      await page.getByRole("button", { name: "Account" }).click();
+      await page.getByRole("menuitem", { name: "Your games" }).click();
+      await page.getByRole("heading", { name: "Your games" }).waitFor();
+      await page.getByRole("link", { name: "Import games" }).click();
+      await page.getByRole("heading", { name: "Import games" }).waitFor();
+      await page.waitForURL(`${BASE}/app/import`);
+      await page.getByLabel("Games in PGN").fill(paste);
+      await page.getByRole("button", { name: "Read the games" }).click();
+      const game = page.getByRole("checkbox", { name: "Game 1: alice against bob" });
+      if (!(await game.isChecked())) throw new Error("a game that reads isn't chosen to import");
+      await page.getByText("Couldn't be read: 2. Ke3 isn't a legal move in its position.").waitFor();
+      // Neither name is the account's or remembered, so the side waits for the player (UX-20).
+      await page.getByRole("button", { name: "Analyse and import" }).click();
+      await page.getByText("Choose the side you played.").waitFor();
+      await shot("8-import-choose", true);
+      await bob().check({ force: true });
+      await page.getByRole("button", { name: "Analyse and import" }).click();
+      await shown.getByText("1 game imported.", { exact: true }).waitFor({ timeout: 120_000 });
+      await shown.getByText("1 game couldn't be read.", { exact: true }).waitFor();
+      // The side chosen is remembered, and can be forgotten from here at once, with an Undo (UX-15).
+      await shown.getByText(remembered, { exact: true }).waitFor({ timeout: 10_000 });
+      await shot("8b-import-done", true);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await shot("8b-import-done-dark", true);
+      await page.emulateMedia({ colorScheme: null });
+      const forget = page.getByRole("button", { name: "Forget", exact: true });
+      const box = await forget.boundingBox();
+      if (!box || box.height < 44 || box.width < 44)
+        throw new Error(`the Forget button is ${box?.width}x${box?.height}, under 44px (UX-23)`);
+      await forget.click();
+      await shown.getByText(forgot, { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Undo", exact: true }).waitFor();
 
-    // The same game again is already imported, not an error.
-    await page.getByRole("button", { name: "Import more games" }).click();
-    await page.getByLabel("Games in PGN").fill(scholars);
-    await page.getByRole("button", { name: "Read the games" }).click();
-    await page
-      .getByRole("radiogroup", { name: "You played" })
-      .getByRole("radio", { name: "Black: bob" })
-      .check({
-        force: true,
-      });
-    await page.getByRole("button", { name: "Analyse and import" }).click();
-    await page
-      .locator("main :not(.sr-only)")
-      .getByText("1 game was already imported.", { exact: true })
-      .first()
-      .waitFor({ timeout: 120_000 });
+      // The same game again is already imported, not an error. Forgotten, bob isn't chosen for the
+      // player; chosen again, he is remembered again.
+      await page.getByRole("button", { name: "Import more games" }).click();
+      await page.getByLabel("Games in PGN").fill(scholars);
+      await page.getByRole("button", { name: "Read the games" }).click();
+      if (await bob().isChecked()) throw new Error("a forgotten name still chose the side");
+      await bob().check({ force: true });
+      await page.getByRole("button", { name: "Analyse and import" }).click();
+      await shown
+        .getByText("1 game was already imported.", { exact: true })
+        .first()
+        .waitFor({ timeout: 120_000 });
+      await shown.getByText(remembered, { exact: true }).waitFor({ timeout: 10_000 });
 
-    await page.getByRole("link", { name: "See your games" }).click();
-    // The list visited before the import shows first, while it is fetched again; the imported
-    // game heads the list once it is.
-    const newest = page
-      .getByRole("grid", { name: "Finished games" })
-      .getByRole("row")
-      .first()
-      .filter({ hasText: "As Black · Lost · Imported" });
-    await newest.waitFor({ timeout: 10_000 }).catch(async () => {
-      const first = page.getByRole("grid", { name: "Finished games" }).getByRole("row").first();
-      throw new Error(`the newest game reads "${await first.textContent()}", not the imported one`);
-    });
-    await newest.click();
-    await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
-    // The real opponent played the mate: the review says so, and claims nothing about a bot.
-    await page.getByText("Your opponent punished it in this game").waitFor();
-    if (await page.getByText(/Not shown during the game|stronger player/).count())
-      throw new Error("the review words an imported game as one played here");
-    await shot("8c-import-review", true);
-  });
+      await page.getByRole("link", { name: "See your games" }).click();
+      // Listed by when it was played: its day, with no time, as the PGN gives none.
+      const imported = page
+        .getByRole("grid", { name: "Finished games" })
+        .getByRole("row")
+        .filter({ hasText: "As Black · Lost · Imported" });
+      await imported.first().waitFor({ timeout: 10_000 });
+      await imported
+        .first()
+        .getByText("9 Mar 2024", { exact: true })
+        .waitFor({ timeout: 5_000 })
+        .catch(async () => {
+          throw new Error(
+            `the imported game reads "${await imported.first().textContent()}", not dated 9 Mar 2024`,
+          );
+        });
+      await imported.first().click();
+      await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+      // The real opponent played the mate: the review says so, and claims nothing about a bot.
+      await page.getByText("Your opponent punished it in this game").waitFor();
+      if (await page.getByText(/Not shown during the game|stronger player/).count())
+        throw new Error("the review words an imported game as one played here");
+      await shot("8c-import-review", true);
+
+      // Opened again, the import page chooses the side bob played for the player.
+      await page.goto(`${BASE}/app/import`);
+      await page.getByRole("heading", { name: "Import games" }).waitFor();
+      await page.getByLabel("Games in PGN").fill(scholars);
+      await page.getByRole("button", { name: "Read the games" }).click();
+      await bob().waitFor();
+      if (!(await bob().isChecked())) throw new Error("a remembered name didn't choose the side");
+    },
+  );
 
   // A failed sign-in is expected to log a 401 in the console, importing a game again the 409
   // that refuses it, and the progress page's made-up outage its 503s; nothing else should.
