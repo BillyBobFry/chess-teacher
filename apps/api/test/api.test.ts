@@ -610,6 +610,9 @@ describe("imported games", () => {
     for (const externalIds of [[], tooMany, [""], ["x".repeat(201)], "pgn:a"])
       expect((await check(cookie, { externalIds })).status).toBe(400);
     expect((await check(cookie, { externalIds: tooMany.slice(0, 50) })).status).toBe(200);
+    // As big a body as a game's, and no bigger.
+    const huge = await check(cookie, { externalIds: ["x".repeat(600 * 1024)] });
+    expect(huge.status).toBe(413);
   });
 
   it("lists an imported game with its source, among the finished games", async () => {

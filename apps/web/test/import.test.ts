@@ -1,5 +1,12 @@
-import type { CreateGameBody, PlayerName } from "@chess-teacher/contract";
-import { analyseGame, gameOutcome, parsePgn, type PgnGame, type PgnHeaders } from "@chess-teacher/core";
+import { IMPORTED_CHECK_LIMIT, type CreateGameBody, type PlayerName } from "@chess-teacher/contract";
+import {
+  PGN_LIMITS,
+  analyseGame,
+  gameOutcome,
+  parsePgn,
+  type PgnGame,
+  type PgnHeaders,
+} from "@chess-teacher/core";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -69,6 +76,11 @@ describe("games imported before", () => {
     } finally {
       digest.mockRestore();
     }
+  });
+
+  it("can be asked about all at once, for as many games as a paste holds", () => {
+    // Asking about more than the server takes is refused, and every game would then count as new.
+    expect(IMPORTED_CHECK_LIMIT).toBe(PGN_LIMITS.games);
   });
 
   it("are not asked about when there are no games", async () => {
