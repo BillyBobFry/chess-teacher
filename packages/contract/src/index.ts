@@ -176,9 +176,9 @@ const playedAt = z.iso
   .default(null);
 
 /**
- * The longest PGN of one imported game the server keeps, in characters: a game with every
- * move's clock and a long comment or two is a few thousand, so this is room for an annotated
- * one, well inside a request's size limit.
+ * The longest PGN of one imported game the server keeps, in UTF-16 code units (a string's
+ * length): a game with every move's clock and a long comment or two is a few thousand, so this
+ * is room for an annotated one. The server's limit on a request's body, in bytes, applies too.
  */
 export const IMPORTED_PGN_MAX = 100_000;
 
@@ -188,9 +188,10 @@ export const IMPORTED_PGN_MAX = 100_000;
  * gives none. `externalId` is how its source knows the game, so importing it again is refused;
  * null when nothing does. `playedAt` is when its source says it was played, null when it
  * doesn't; `playedTimeKnown` is false when the source gives only the day, which `playedAt`
- * then holds at midnight UTC. `pgn` is the game's own text, as pasted or fetched, kept but
- * never sent back; none when it is longer than `IMPORTED_PGN_MAX`, or from a tab open since
- * before imports sent it.
+ * then holds at midnight UTC. `pgn` is the game's text as the client sends it, kept as an
+ * archive and never sent back. The server does not check it against `state`: it is untrusted
+ * text, to be parsed again by whatever reads it. None when it is longer than
+ * `IMPORTED_PGN_MAX`, or from a tab open since before imports sent it.
  */
 const ImportedGameBody = z.object({
   source: z.enum(IMPORTED_SOURCES),

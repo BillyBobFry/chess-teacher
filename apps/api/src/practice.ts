@@ -13,10 +13,8 @@ import {
   type Lesson,
   type SavedSessionState,
 } from "@chess-teacher/core";
-import type { games } from "./db/schema.ts";
+import type { GameRow } from "./db/schema.ts";
 import { principleOf, savedLessons } from "./progress.ts";
-
-type GameRow = typeof games.$inferSelect;
 
 export interface Practisable {
   gameId: string;
