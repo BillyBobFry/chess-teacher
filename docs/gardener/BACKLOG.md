@@ -1354,7 +1354,8 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   as `apps/web/test/import.test.ts:91` already does for `IMPORTED_CHECK_LIMIT` and
   `PGN_LIMITS.games`; or William decides whether the contract may depend on the core.
 - **Tier:** T0 (a moved constant; the new test is the pin)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-053` (approved by William in session,
+  2026-12-05: "do a few tends" after the survey)
 - **Needs:** none
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
   `git grep -nw 'PLAYED_FROM_YEAR\|PLAYED_AHEAD_MS\|RecordedResult' -- packages apps`. Not filed:
@@ -1362,6 +1363,10 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   pinned by `import.test.ts:91`; `PgnService` (`pgn.ts:305`) against `PLAYER_SERVICES`
   (`index.ts:321`), already pinned where it matters by typecheck (`nameToRemember` returns the
   core's service as a contract `PlayerName`, `lib/import.ts:215` to `:217`).
+  Shipped from origin/main 8a29913, 2026-12-05, branch `claude/gardener-arch-053`: still true
+  there (the same lines). The core exports `PLAYED_AHEAD_MS` and `app.ts` imports it;
+  `PLAYED_FROM_YEAR` and the recorded result stay declared in both and are pinned together by
+  `apps/web/test/import-contract.test.ts`.
 
 ## ARCH-054: `gameFacts` names three different things
 
