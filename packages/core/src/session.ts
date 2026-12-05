@@ -111,6 +111,13 @@ export interface SessionState {
   mateLines: (string[] | null)[];
   /** The player ended the game before it was over by the rules. */
   resigned: boolean;
+  /**
+   * How a game played elsewhere ended for the player, as its source records it (a PGN's
+   * `Result`), when the board didn't decide it: on time, by resigning, by a draw agreed. Absent
+   * for a game played here, which ends by the rules or by `resigned`, and for an import whose
+   * source doesn't say. Optional, so saves without it need no upgrade.
+   */
+  result?: RecordedResult;
   /** The id of the line being played (`moves`), as its lessons hold it in `Lesson.line`. */
   line: number;
   /** Lines left behind, oldest first. */
@@ -744,15 +751,23 @@ export type GameOutcome =
   | "won"
   | "drawn"
   | "lost"
-  /** Stopped early by a version that didn't record resigning. */
+  /**
+   * Stopped early by a version that didn't record resigning, or a game played elsewhere whose
+   * source doesn't say how it ended.
+   */
   | "ended";
 
+/** How a game played elsewhere ended for the player, as its source records it. */
+export type RecordedResult = Exclude<GameOutcome, "ended">;
+
+/** The board decides first; then the result a game played elsewhere records; then resigning. */
 export function gameOutcome(
-  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "resigned">,
+  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "resigned" | "result">,
 ): GameOutcome {
   const game = gameOf(s);
   if (game.isCheckmate()) return game.turn === s.userColour ? "lost" : "won";
   if (game.isGameOver()) return "drawn";
+  if (s.result) return s.result;
   return s.resigned ? "lost" : "ended";
 }
 

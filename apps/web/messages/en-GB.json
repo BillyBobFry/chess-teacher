@@ -17,6 +17,8 @@
   "result_draw": "Draw.",
   "result_ended": "Game ended.",
   "result_resigned": "You resigned.",
+  "result_won_recorded": "You won this game.",
+  "result_lost_recorded": "You lost this game.",
   "nav_resign": "Resign",
   "nav_new_game": "New game",
   "confirm_new_game_title": "Start a new game?",

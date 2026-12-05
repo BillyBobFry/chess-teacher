@@ -234,10 +234,12 @@ game keeps the rating its source gives the opponent (0 to 4000), or none, and ho
 once. For a pasted PGN that is the first 128 bits of the SHA-256 of the start position and the
 moves, worked out on the device, so the same game pasted twice, or exported by two sites, is
 the same import. Imported games count in progress and practice as played ones do. A pasted
-game says who won, not how: the import records the player resigning only when its
-`Termination` says so (Lichess's "Normal" for a decisive game not ended on the board,
-Chess.com's "won by resignation"); a loss on time, or a win by the opponent resigning, reads
-as a game that ended before the board decided it.
+game says who won (its `Result`), not how: when the board didn't decide it, the import records
+how it ended for the player in the state's `result` (won, drawn or lost: on time, by either
+side resigning, by a draw agreed), and the lists and the review say Won, Lost or Drawn as for a
+game played here, never that the player resigned (`resigned` is a live game's). A `Result` of
+`*`, or none, reads as Ended. The server refuses a `result` on a played game, or on one over on
+the board, whose result is the board's.
 
 An imported game also keeps when it was played (`played_at`), as its PGN says (the core's
 `playedAtOf`): Lichess's `UTCDate` and `UTCTime`; otherwise its `Date` with Chess.com's

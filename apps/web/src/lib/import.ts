@@ -12,8 +12,9 @@ import {
 } from "@chess-teacher/contract";
 import {
   AnalysisCancelled,
-  gameOf,
+  isGameOver,
   playedAtOf,
+  resultOf,
   serviceOf,
   type AnalysisProgress,
   type Colour,
@@ -136,27 +137,18 @@ export function opponentRatingOf(headers: PgnHeaders, userColour: Colour): numbe
 }
 
 /**
- * Whether the PGN says the player lost by resigning: they lost (`Result`), the game didn't end
- * on the board, and `Termination` says resignation. Lichess writes "Normal" for that ("Time
- * forfeit" for a loss on time, "Abandoned" for a game left), Chess.com "... won by resignation".
- * Without a Termination nothing says the player resigned rather than ran out of time.
+ * What the server is sent for an analysed game (`analyseGame`'s state), with how it ended for
+ * the player as its PGN's `Result` says, unless the board decided that itself. The PGN says
+ * who won, not that anyone resigned: `resigned` stays a live game's.
  */
-function resigned(headers: PgnHeaders, state: SessionState): boolean {
-  const lost = headers.Result === (state.userColour === "w" ? "0-1" : "1-0");
-  const termination = headers.Termination?.trim() ?? "";
-  return (
-    lost && !gameOf(state).isGameOver() && (/resign/i.test(termination) || /^normal$/i.test(termination))
-  );
-}
-
-/** What the server is sent for an analysed game (`analyseGame`'s state). */
 async function bodyOf(choice: ImportChoice, analysed: SessionState): Promise<CreateGameBody> {
   const { headers } = choice.game;
   const played = playedAtOf(headers, Date.now());
+  const result = isGameOver(analysed) ? null : resultOf(headers, choice.userColour);
   return {
     source: "pgn",
     // The contract types the state loosely; this is the core's, as for a played game.
-    state: { ...analysed, resigned: resigned(headers, analysed) } as never,
+    state: (result === null ? analysed : { ...analysed, result }) as never,
     opponentRating: opponentRatingOf(headers, choice.userColour),
     externalId: await importIdOf(choice.game),
     playedAt: played?.at ?? null,
