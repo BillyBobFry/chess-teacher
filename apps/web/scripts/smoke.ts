@@ -3,6 +3,7 @@
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
  *   landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
+ *   Ctrl+Z inside the new-game dialog leaves the game alone →
  *   the new-game dialog and its settings' checkbox → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
@@ -354,6 +355,24 @@ try {
     // The board describes the last move in words (UX-106).
     await page.getByText(/^Black's last move: \w/).waitFor();
     await yourMove.waitFor({ timeout: 30_000 });
+  });
+
+  await step("Ctrl+Z inside a confirm dialog leaves the game alone (ARCH-042)", async () => {
+    const moves = page.locator(".moves").getByRole("button", { name: /\(\w+'s move \d+: / });
+    const before = await moves.allTextContents();
+    if (before.length < 4) throw new Error(`expected four moves played, found ${before.length}`);
+    await page.getByRole("button", { name: "New game" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Start a new game?" });
+    await dialog.waitFor();
+    if ((await focusedText(page)) !== "Keep playing") throw new Error("the safe choice isn't focused");
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(500); // give an undo the time to show
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    const after = await moves.allTextContents();
+    if (after.join(" ") !== before.join(" "))
+      throw new Error(`the moves went from "${before.join(" ")}" to "${after.join(" ")}"`);
+    await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor();
   });
 
   await step("new game mid-game asks first, in a dialog (UX-15)", async () => {
