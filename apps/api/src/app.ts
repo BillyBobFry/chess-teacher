@@ -425,7 +425,7 @@ export function createApp(deps: AppDeps) {
    * Which of the games asked about the player imported from a PGN before, so the client doesn't
    * analyse them again. Only theirs: another player's imports are never said to exist.
    */
-  app.post("/games/imported/check", zValidator("json", CheckImportedBody), async (c) => {
+  app.post("/games/imported/check", limit, zValidator("json", CheckImportedBody), async (c) => {
     const { externalIds } = c.req.valid("json");
     const rows = await db
       .select({ externalId: games.externalId, gameId: games.id })

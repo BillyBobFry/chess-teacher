@@ -1364,6 +1364,21 @@
   "import_side_black_unnamed": "Black",
   "import_side_error": "Choose the side you played.",
   "import_none_chosen": "Choose at least one game to import.",
+  "import_nothing_new": "Nothing new to import: every game here that reads was imported before.",
+  "import_found_already": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game was imported before.",
+        "countPlural=other": "{countValue} games were imported before."
+      }
+    }
+  ],
   "import_problem_bad_start": "Couldn't be read: its start position (the FEN) isn't a legal one.",
   "import_problem_variant": "Couldn't be read: it's a {variant} game, and only standard chess can be imported.",
   "import_problem_no_moves": "Couldn't be read: it has no moves.",
