@@ -1626,6 +1626,7 @@ test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftK
   William runs the smoke on `main` and on this branch.
 - **Left deliberately:** the four other copies of the retry pattern stay as they are; no
   rendering test (the web tests have no DOM or React renderer).
+
 ## 2026-12-05: fix ARCH-042 (Cmd/Ctrl+Z behind a confirm dialog)
 
 - **Base:** origin/main 1da1a48; branch `claude/fix-undo-behind-dialog`; PR not opened
