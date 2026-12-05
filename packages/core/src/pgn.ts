@@ -66,6 +66,11 @@ interface RawGame {
 
 const RESULT = /^(1-0|0-1|1\/2-1\/2|½-½|\*)$/;
 const HEADER = /\[\s*([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\s*\]/y;
+/**
+ * A header line whose value holds quotes left unescaped (`[Event "He said "hi""]`): its value
+ * runs from the first quote to the last on the line.
+ */
+const LOOSE_HEADER = /\[\s*([A-Za-z0-9_]+)\s+"(.*)"\s*\][ \t]*(?=\n|$)/y;
 /** A line that starts with a header: where a comment left open ends. */
 const HEADER_LINE = /\n\[\s*[A-Za-z0-9_]+\s+"/;
 const WORD = /[^\s{}()[\];]+/y;
@@ -109,12 +114,14 @@ function rawGames(text: string): RawGame[] {
       i += 1;
     } else if (c === "[") {
       HEADER.lastIndex = i;
-      const header = HEADER.exec(text);
+      LOOSE_HEADER.lastIndex = i;
+      const strict = HEADER.exec(text);
+      const header = strict ?? (lineStart ? LOOSE_HEADER.exec(text) : null);
       if (!header) {
         i += 1;
         continue;
       }
-      i = HEADER.lastIndex;
+      i = strict ? HEADER.lastIndex : LOOSE_HEADER.lastIndex;
       // A header ends any side line left open, and starts a new game after one with moves.
       depth = 0;
       if (ended()) flush();
