@@ -50,22 +50,27 @@ function verdicts(moves: string[]): MoveInput["eval"][] {
 
 describe("every rule on every move of the seeded random games", () => {
   for (const withEngine of [false, true]) {
-    it(withEngine ? "with an engine" : "without an engine", () => {
-      const fired = new Map<string, number>();
-      for (const game of RANDOM_GAMES) {
-        const evals = withEngine ? verdicts(game.moves) : game.moves.map(() => null);
-        for (const facts of gameFacts(STANDARD_START, game.moves, evals)) {
-          for (const rule of rules) {
-            const result = rule.evaluate(facts);
-            if (!withEngine && rule.needsEngine) expect(result.outcome).toBe("skipped");
-            if (result.outcome === "fires") fired.set(rule.id, (fired.get(rule.id) ?? 0) + 1);
+    // The engine sweep takes 23s alone but over 60s on a busy machine, so it gets 180s.
+    it(
+      withEngine ? "with an engine" : "without an engine",
+      () => {
+        const fired = new Map<string, number>();
+        for (const game of RANDOM_GAMES) {
+          const evals = withEngine ? verdicts(game.moves) : game.moves.map(() => null);
+          for (const facts of gameFacts(STANDARD_START, game.moves, evals)) {
+            for (const rule of rules) {
+              const result = rule.evaluate(facts);
+              if (!withEngine && rule.needsEngine) expect(result.outcome).toBe("skipped");
+              if (result.outcome === "fires") fired.set(rule.id, (fired.get(rule.id) ?? 0) + 1);
+            }
           }
         }
-      }
-      // Each rule the sweep can reach fires at least once, so its `fires` path ran too.
-      const reachable = rules.filter((r) => withEngine || !r.needsEngine).map((r) => r.id);
-      expect(reachable.filter((id) => !fired.has(id))).toEqual([]);
-    });
+        // Each rule the sweep can reach fires at least once, so its `fires` path ran too.
+        const reachable = rules.filter((r) => withEngine || !r.needsEngine).map((r) => r.id);
+        expect(reachable.filter((id) => !fired.has(id))).toEqual([]);
+      },
+      withEngine ? 180_000 : undefined,
+    );
   }
 });
 

@@ -1546,3 +1546,35 @@ test/undo-shortcuts.test.ts` 11 of 11; with `stepKey`'s `!e.metaKey && !e.shiftK
 - **Bugs seen:** filed as ARCH-042 (Cmd/Ctrl+Z most likely still undoes behind a React Aria
   confirm dialog, which is a `<section>`, not the `<dialog>` `stepKey` skips; not reproduced in
   a browser).
+
+## 2026-12-05: fix ARCH-039
+
+- **Base:** origin/main 1da1a48; branch `claude/fix-rule-sweep-timeout`; PR not opened (no push
+  from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  rule-lesson symbols and the `rules.ts` and pack names are still declared where the list puts
+  them; `git log 6d22bfa..origin/main` on the frozen paths shows the same five commits the
+  ARCH-023 (undo shortcuts) entry lists, and `8a29877..origin/main` on the rule-lesson paths is
+  empty. `analyseGame` (`packages/core/src/session.ts:593`) is not on the frozen list and is
+  untouched. No source file is touched: only `packages/pack/test/rules.test.ts`.
+- **Skipped (open PRs):** not checked (no `gh` here)
+- **Did:** ARCH-039, a flaky-test fix William approved in session 2026-12-04, option (a): the
+  sweep "every rule on every move of the seeded random games > with an engine" gets its own
+  timeout, `withEngine ? 180_000 : undefined` as the third argument of `it(...)`, with a
+  one-line comment saying why; "without an engine" keeps the config's 60s. The test body and
+  `vitest.config.ts` are unchanged: Prettier re-indents the body (the function is no longer
+  the last argument), and `git diff -w` shows 7 lines added and 2 removed, none in the body.
+- **Proven:** no red/green unit test is possible for a timeout. On origin/main,
+  `npx vitest run packages/pack/test/rules.test.ts --testTimeout=1000`: "with an engine"
+  fails with `TestTimeoutError: Test timed out in 1000ms` (ran 57.5s on a busy machine). On
+  this branch, the same command: "with an engine" passes in 80.4s, so its own timeout applies;
+  the other three slow tests in the file fail at 1s on both, as expected. The file alone with
+  the config's timeout: 72 of 72, the sweep in 15.0s. i18n generated (web and lesson-text);
+  `npx tsc --noEmit` in `packages/pack`, `npx eslint .` and `npx prettier --check .` (whole
+  repo) pass; `packages/pack` Vitest (`--maxWorkers=2 --testTimeout=60000`) 8 files, 454 of 454.
+  Not run here, where pnpm 10 could not be installed: `pnpm check` and CI.
+- **Left deliberately:** the sweep is not made cheaper (option (b), judging each position's
+  rules once for both passes). "without an engine" took 15.4s and the random-games hanging
+  pieces check 11.8s under load: well inside 60s, so left on the config's timeout.
+- **Bugs seen:** none new.
