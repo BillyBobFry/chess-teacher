@@ -176,6 +176,78 @@ describe("parsePgn", () => {
     ]);
   });
 
+  it("reads a header with quotes left unescaped inside it, from its first quote to its last", () => {
+    const [game] = gamesOf(`[Event "He said "hi" twice"]
+[White "a"]
+
+1. e4 e5 *
+`);
+    expect(game).toMatchObject({
+      ok: true,
+      moves: ["e2e4", "e7e5"],
+      headers: { Event: 'He said "hi" twice', White: "a" },
+    });
+  });
+
+  it("ends a comment at the next game's headers, whether it is never closed or closed only in a later game", () => {
+    const neverClosed = gamesOf(`[White "a"]
+
+1. e4 { never closed e5 *
+
+[White "b"]
+
+1. d4 d5 *
+`);
+    const closedLater = gamesOf(`[White "a"]
+
+1. e4 { closed only later e5 *
+
+[White "b"]
+
+1. d4 d5 } 2. c4 *
+`);
+    expect(neverClosed).toMatchObject([
+      { ok: true, moves: ["e2e4"] },
+      { ok: true, moves: ["d2d4", "d7d5"] },
+    ]);
+    expect(closedLater).toMatchObject([
+      { ok: true, moves: ["e2e4"] },
+      { ok: true, moves: ["d2d4", "d7d5", "c2c4"] },
+    ]);
+  });
+
+  it("ends a side line left open at the next game's headers, so the games after it still read", () => {
+    const games = gamesOf(`[White "a"]
+
+1. e4 (1. d4 d5 e5 2. Nf3 *
+
+[White "b"]
+
+1. c4 e5 *
+`);
+    expect(games).toMatchObject([
+      { ok: true, moves: ["e2e4"], headers: { White: "a" } },
+      { ok: true, moves: ["c2c4", "e7e5"], headers: { White: "b" } },
+    ]);
+  });
+
+  it("reads a game with no result followed by one with no headers as one game, whose first move that can't follow is reported", () => {
+    // Nothing marks where the first game ends: the second's moves read as the first's.
+    const games = gamesOf(`[White "a"]
+
+1. e4 e5
+
+1. e4 e5 *
+`);
+    expect(games).toEqual([
+      {
+        ok: false,
+        headers: { White: "a", Result: "*" },
+        problem: { kind: "illegal_move", moveNumber: 2, colour: "w", san: "e4" },
+      },
+    ]);
+  });
+
   it("takes the result from the moves when there is no Result header", () => {
     const [game] = gamesOf("1. e4 e5 0-1");
     expect(game).toMatchObject({ ok: true, headers: { Result: "0-1" } });
