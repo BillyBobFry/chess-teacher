@@ -39,7 +39,22 @@ const rows = (html: string) =>
 const list = (startFen: string, moves: string[], replay: MoveListReplay | null) =>
   renderToStaticMarkup(createElement(MoveList, { startFen, moves, orientation: "white", replay }));
 
-const review: MoveListReplay = { step: 0, onStep: () => {}, lessons: new Map(), levelled: new Set() };
+const review: MoveListReplay = {
+  step: 0,
+  onStep: () => {},
+  lessons: new Map(),
+  punished: new Map(),
+  levelled: new Set(),
+};
+
+/** Each mark a move's cell shows, by its shape and colour, by move. */
+const marksOf = (html: string) =>
+  [...html.matchAll(/<button[^>]*>.*?<\/button>((?:<span aria-hidden="true"[^>]*><\/span>)*)/g)].map(
+    ([, marks = ""]) =>
+      [...marks.matchAll(/data-mark="([^"]*)" class="([^"]*)"/g)].map(
+        ([, mark, cls = ""]) => `${mark} ${cls.includes("chance") ? "chance" : "warning"}`,
+      ),
+  );
 
 describe("MoveList", () => {
   it("names each move with its number and colour, in play and in the review", () => {
@@ -80,7 +95,7 @@ describe("MoveList in the review", () => {
     ]);
   });
 
-  it("says which kind of lesson a move's dot marks", () => {
+  it("says which kind of lesson a move's mark marks", () => {
     const lessons = new Map([
       [0, CONSEQUENCE],
       [2, MISSED_CHANCE],
@@ -95,6 +110,40 @@ describe("MoveList in the review", () => {
     ]);
   });
 
+  it("says which of the opponent's moves punished a lesson's mistake or took its chance away", () => {
+    const punished = new Map([
+      [1, CONSEQUENCE],
+      [3, MISSED_CHANCE],
+    ] as const);
+    const html = list(START, GAME.slice(0, 4), { ...review, punished });
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4)",
+      "(Black's move 1: pawn to e5)",
+      "(punished a mistake)",
+      "(White's move 2: knight to f3)",
+      "(Black's move 2: knight to c6)",
+      "(took away a chance you missed)",
+    ]);
+  });
+
+  it("marks a lesson's move hollow, the move that punished it filled, a full-strength move a diamond", () => {
+    const html = list(START, GAME.slice(0, 4), {
+      ...review,
+      lessons: new Map([
+        [0, CONSEQUENCE],
+        [2, MISSED_CHANCE],
+      ] as const),
+      punished: new Map([[1, CONSEQUENCE]] as const),
+      levelled: new Set([1]),
+    });
+    expect(marksOf(html)).toEqual([
+      ["mistake warning"],
+      ["punished warning", "full-strength warning"],
+      ["mistake chance"],
+      [],
+    ]);
+  });
+
   it("offers to explain the marks only when the list has some", () => {
     const about = "What do the marks mean?";
     const mistake = new Map([[0, CONSEQUENCE]] as const);
@@ -106,7 +155,7 @@ describe("MoveList in the review", () => {
 });
 
 describe("markKinds", () => {
-  const none = { mistake: false, chance: false, fullStrength: false };
+  const none = { mistake: false, punished: false, chance: false, chanceGone: false, fullStrength: false };
 
   it("finds the kinds of lesson among the game's lessons", () => {
     const mistakes = new Map([
@@ -116,6 +165,13 @@ describe("markKinds", () => {
     expect(markKinds({ ...review, lessons: mistakes })).toEqual({ ...none, mistake: true });
     const chances = new Map([[2, MISSED_CHANCE]] as const);
     expect(markKinds({ ...review, lessons: chances })).toEqual({ ...none, chance: true });
+  });
+
+  it("finds the moves that punished a mistake or took a chance away", () => {
+    const punished = new Map([[3, CONSEQUENCE]] as const);
+    expect(markKinds({ ...review, punished })).toEqual({ ...none, punished: true });
+    const gone = new Map([[3, MISSED_CHANCE]] as const);
+    expect(markKinds({ ...review, punished: gone })).toEqual({ ...none, chanceGone: true });
   });
 
   it("finds the moves played at full strength", () => {
@@ -133,30 +189,34 @@ describe("MoveMarksLegend", () => {
       ([, item = ""]) => text(item),
     );
 
+  const all = { mistake: true, punished: true, chance: true, chanceGone: true, fullStrength: true };
+
   it("says what each mark in the list means, in words", () => {
-    expect(legend({ mistake: true, chance: true, fullStrength: true })).toEqual([
+    expect(legend(all)).toEqual([
       "A lesson: a mistake you made",
+      "Your opponent's move that punished it",
       "A lesson: a chance you missed",
+      "Your opponent's move that took that chance away",
       "A move your opponent played at full strength, to punish a mistake",
     ]);
   });
 
   it("shows each meaning beside the list's own mark for it", () => {
-    const html = renderToStaticMarkup(
-      createElement(MoveMarksLegend, { mistake: true, chance: true, fullStrength: true }),
-    );
+    const html = renderToStaticMarkup(createElement(MoveMarksLegend, all));
     const marks = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(
-      ([, item = ""]) => /<span aria-hidden="true" class="([^"]*)"/.exec(item)?.[1]?.split(" ") ?? [],
+      ([, item = ""]) => /<span aria-hidden="true" data-mark="([^"]*)" class="([^"]*)"/.exec(item)?.slice(1),
     );
     expect(marks).toEqual([
-      expect.arrayContaining(["bg-warning"]),
-      expect.arrayContaining(["bg-chance"]),
-      expect.arrayContaining(["border-warning"]),
+      ["mistake", expect.stringContaining("border-warning")],
+      ["punished", expect.stringContaining("bg-warning")],
+      ["mistake", expect.stringContaining("border-chance")],
+      ["punished", expect.stringContaining("bg-chance")],
+      ["full-strength", expect.stringContaining("bg-warning")],
     ]);
   });
 
   it("explains only the marks the game has", () => {
-    expect(legend({ mistake: false, chance: true, fullStrength: false })).toEqual([
+    expect(legend({ ...all, mistake: false, punished: false, chanceGone: false, fullStrength: false })).toEqual([
       "A lesson: a chance you missed",
     ]);
   });
