@@ -103,6 +103,32 @@ describe("readEnv", () => {
   });
 });
 
+describe("the sites games are fetched from", () => {
+  it("are Lichess and Chess.com, unless the environment points elsewhere (tests, the smoke)", () => {
+    expect(readEnv({})).toMatchObject({
+      lichessApiUrl: "https://lichess.org",
+      chesscomApiUrl: "https://api.chess.com",
+    });
+    const env = readEnv({
+      LICHESS_API_URL: "http://127.0.0.1:4100",
+      CHESSCOM_API_URL: "http://127.0.0.1:4101/",
+    });
+    expect(env).toMatchObject({
+      lichessApiUrl: "http://127.0.0.1:4100",
+      chesscomApiUrl: "http://127.0.0.1:4101",
+    });
+  });
+
+  it("take only an http or https URL, naming the variable otherwise", () => {
+    expect(validateEnv({ LICHESS_API_URL: "", CHESSCOM_API_URL: "https://api.chess.com" })).toEqual([]);
+    for (const value of ["lichess.org", "ftp://lichess.org", "javascript:alert(1)"])
+      expect(validateEnv({ LICHESS_API_URL: value, CHESSCOM_API_URL: value })).toEqual([
+        expect.stringContaining("LICHESS_API_URL"),
+        expect.stringContaining("CHESSCOM_API_URL"),
+      ]);
+  });
+});
+
 describe("validateEnv", () => {
   it("finds nothing wrong with an unset, empty or whole-number allowance", () => {
     expect(validateEnv({})).toEqual([]);
