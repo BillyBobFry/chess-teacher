@@ -4,6 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { OPPONENT_RATING } from "@chess-teacher/contract";
 import {
   DEFAULT_CONFIG,
   Game,
@@ -463,17 +464,35 @@ describe("games", () => {
     }
   });
 
-  it("accepts an opponent rating from 0 to 4000, and a played game must have one", async () => {
+  it("takes a played game's opponent rating only as the new-game slider offers it, and needs one", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("ray@example.com");
     const post = (opponentRating: unknown) =>
       call("/api/games", { method: "POST", cookie, json: { ...newGameBody(), opponentRating } });
-    for (const rating of [0, 4000]) {
+    let id = "";
+    for (const rating of [OPPONENT_RATING.min, 1300, OPPONENT_RATING.max]) {
       const res = await post(rating);
       expect(res.status).toBe(201);
-      expect(await res.json()).toMatchObject({ source: "played", externalId: null, opponentRating: rating });
+      const game = await res.json();
+      expect(game).toMatchObject({ source: "played", externalId: null, opponentRating: rating });
+      id = game.id;
     }
-    for (const rating of [-1, 4001, 1500.5, null]) expect((await post(rating)).status).toBe(400);
+    const outside = [
+      0,
+      4000,
+      OPPONENT_RATING.min - OPPONENT_RATING.step,
+      OPPONENT_RATING.max + OPPONENT_RATING.step,
+    ];
+    const bad = [...outside, 1350, 1500.5, null];
+    for (const rating of bad) expect((await post(rating)).status).toBe(400);
+    const put = (opponentRating: unknown) =>
+      call(`/api/games/${id}`, {
+        method: "PUT",
+        cookie,
+        json: { ...newGameBody(), opponentRating, expectedVersion: 1 },
+      });
+    for (const rating of bad) expect((await put(rating)).status).toBe(400);
+    expect((await put(1300)).status).toBe(200);
   });
 
   it("keeps each user's games private", async () => {
