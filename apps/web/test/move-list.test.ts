@@ -27,7 +27,7 @@ const text = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const SPOKEN = /<span class="sr-only">([^<]*)<\/span>/g;
+const SPOKEN = /<span class="sr-only[^"]*">([^<]*)<\/span>/g;
 
 /** What a screen reader hears after each move's visible text. */
 const spoken = (html: string) => [...html.matchAll(SPOKEN)].map(([, words = ""]) => text(words));
