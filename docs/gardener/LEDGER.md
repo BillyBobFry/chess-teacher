@@ -2444,7 +2444,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-06: ARCH-030 (a line of moves wraps with its sentence)
 
-- **Base:** origin/main 21e447d; branch `claude/gardener-arch-030`.
+- **Base:** origin/main 5b37d2c; branch `claude/gardener-arch-030`.
 - **Did:** William approved in session, 2026-12-06: a pressable inline span, because a `<button>`
   is one box in any display and cannot break across lines. New `apps/web/src/ui/InlineButton.tsx`:
   a `<span>` made a button by React Aria's `useButton({ elementType: "span" })`, `useHover` and
