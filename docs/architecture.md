@@ -46,21 +46,22 @@ the measurements behind several decisions are in [`benchmarks.md`](benchmarks.md
 ```
  ┌──────────────────────── Player's device (browser now, app later) ───────────────────────┐
  │                                                                                         │
- │   UI (React)  ◄── events ──  Game session (core)  ── analyse ──►  Engine adapter        │
- │   board, reveal flow,        teaching opponent,                   Web Worker running    │
+ │   UI (React)  ◄── events ──  Game session (core)  ── analyse ──►  Engine adapters       │
+ │   board, reveal flow,        teaching opponent,                   Web Workers running   │
  │   side-by-side futures       lessons, triggers                    Stockfish WASM lite   │
- │                                     │                                                   │
+ │                                     │                             and Maia-3 (ONNX)     │
  └─────────────────────────────────────┼───────────────────────────────────────────────────┘
-                                       │ HTTPS (typed client, schemas from packages/api)
+                                       │ HTTPS (typed client, schemas from packages/contract)
                                        ▼
  ┌──────────────────────────── Vercel ─────────────────────────────┐      ┌──────────────┐
  │  Hono API on Vercel Functions                                   │      │  Claude API  │
- │   auth · save moves & lessons · request explanation · quotas    │ ───► │              │
+ │   auth · save game state · write explanations · quotas          │ ───► │              │
  │   validates games with the same core package (no engine)        │      └──────────────┘
  └────────────────────────────────┬────────────────────────────────┘
                                   ▼
                           Neon Postgres
-             users · games · lessons · explanations · usage
+        Better Auth's tables · games (lessons in their state) ·
+        explanations · coached_games · practice_items · ...
 ```
 
 ## 4. Repository layout
@@ -72,20 +73,29 @@ packages/
   board/     The board primitives of docs/spec/primitives.md: FEN parsing, pieces, attacks.
              No dependencies. Shared by core and pack.
   core/      Pure TypeScript teaching logic. Depends only on board and chess.js.
-             features, principles, lesson detection, triggers, opponent policy,
-             session state machine (moves in → events out). Engine injected via interface.
-  engine/    The Engine interface, a UCI protocol parser, and adapters:
-             - node: spawns a native Stockfish or `node stockfish.js` (tests, simulations)
-             - worker: Stockfish WASM in a Web Worker (browser)          [MS2]
+             features, principles, lesson detection and diagnosis, triggers, opponent
+             policy, PGN reading, session state machine (state and a move in → new state
+             and events out). Engines injected via the `Engine` interface it declares.
+  engine/    Adapters behind core's `Engine`:
+             - UciEngine, a UCI protocol parser over a UciTransport; the node transport
+               spawns a native Stockfish or `node stockfish.js` (tests, simulations)
+             - MaiaEngine: Maia-3's input encoding and move choice; running the network
+               is the caller's (ONNX Runtime in a Web Worker on the web)
+             - RecordedEngine, replaying recorded engine output (tests)
+             - parseEvalTrace: Stockfish 11's classical breakdown (tools/sim only)
              - native module for React Native                            [later]
-  api/       Zod schemas for every request/response; generated OpenAPI.  [MS3]
+  contract/  Zod schemas for every API request and response, and the types clients use.
+  lesson-text/ Lesson text in a given locale: renders what core returns as data
+             (principles, details, triggers, hints, moves) with the message catalogue.
   pack/      Loads and evaluates principle packs (docs/spec/README.md); the web app judges
              each move with the built-in packs' rules through it (core's RuleJudge).
 tools/
   sim/       Simulation harness, recorded games and feature fixtures for tests.
+  maia/      Converts Maia-3's weights to ONNX, once (Python); the model ships as a release.
 apps/
-  web/       Vite + React SPA: the game UI.                              [MS2]
-  api/       (in apps/web or alongside) Hono API on Vercel Functions.    [MS3]
+  web/       Vite + React SPA: the game UI, and the Stockfish WASM and Maia-3 Web
+             Workers (src/engine/).
+  api/       Hono API: a Vercel Function in production, a Node server locally.
   site/      Marketing site (Astro), if and when marketing outgrows one page. [later]
   mobile/    Expo app.                                                   [later]
 ```
@@ -100,18 +110,25 @@ outputs are events. It never calls the network.
 
 ```ts
 interface Engine {
-  analyse(fen: string, opts: { depth: number; multipv: number }): Promise<Candidate[]>;
-  bestMove(fen: string, opts: { skill?: number; movetimeMs?: number }): Promise<string>;
+  // up to `multipv` candidates, best first; `moves` limits the search to those moves
+  analyse(
+    fen: string,
+    opts: { depth: number; multipv: number; moves?: readonly string[] },
+  ): Promise<Candidate[]>;
+  // a move to play; `history` is the positions before `fen`, which Maia reads
+  play(fen: string, opts: { movetimeMs: number; history: readonly string[] }): Promise<string>;
 }
 
-type GameEvent =
-  | { type: "opponentMoved"; move: string; mode: "normal" | "levelled" }
-  | { type: "lessonCreated"; lessonId: string } // hidden from the player
-  | { type: "warning"; lessonId: string } // easy mode only
-  | { type: "lessonTriggered"; lessonId: string; text: string }
-  | { type: "chanceGone"; lessonId: string }
-  | { type: "fixed"; lessonId: string }
-  | { type: "expired"; lessonId: string };
+interface Engines {
+  analyst: Engine; // full-strength analysis, and the opponent's moves while it punishes a mistake
+  opponent: Engine; // the opponent's normal moves (Maia-3 on the web, D16)
+  rules?: RuleJudge; // the principle packs' rules, judged on each of the player's moves
+}
+
+interface GameEvent {
+  kind: "created" | "warning" | "triggered" | "chanceGone" | "fixed" | "expired"; // warning: easy mode only
+  lessonId: number;
+}
 ```
 
 **Serialisable state (D10).** The session is a plain JSON-compatible object, never a live
@@ -125,29 +142,33 @@ interface SessionState {
   userColour: "w" | "b";
   config: TeachingConfig;
   lessons: Lesson[]; // pending ones included, with their trigger conditions
-  line: number; // the id of the line being played; each lesson records its line
-  scores: (number | null)[]; // the engine's evaluation after each move, from the player's side
   modes: ("normal" | "levelled" | null)[]; // how the opponent chose each move; null for the player's
-  branches: {
-    id: number;
-    moves: string[];
-    scores: (number | null)[];
-    modes: ("normal" | "levelled" | null)[];
-  }[]; // lines left behind by going back past a revealed lesson
+  analysis: { fen: string; candidates: Candidate[] } | null; // of the current position, if done
+  scores: (number | null)[]; // the engine's evaluation after each move, from the player's side
+  mateLines: (string[] | null)[]; // the engine's line where that evaluation is a mate to come
+  resigned: boolean;
+  result?: RecordedResult; // how an imported game ended, when the board didn't decide it
+  line: number; // the id of the line being played; each lesson records its line
+  branches: Branch[]; // lines left behind by going back past a revealed lesson, each with
+  // its id, moves, scores, mateLines and modes
   rewinds: number; // how many times the player rewound; undoing a move doesn't count
 }
 
-function step(
+// Each step takes a state and returns a new one with the events it produced.
+type StepResult = { state: SessionState; events: GameEvent[] };
+function startUserTurn(state: SessionState, engines: Engines, paced?: boolean): Promise<StepResult>;
+function userMove(state: SessionState, move: string, engines: Engines): Promise<StepResult>;
+function opponentMove(
   state: SessionState,
-  input: Input,
-  engine: Engine,
-): Promise<{ state: SessionState; events: GameEvent[] }>;
+  engines: Engines,
+): Promise<StepResult & { move: string; mode: OpponentMode }>;
+// and, with no engine: rewind, takeBack, recordFoundCause, resign, finish
 ```
 
-Every step returns a new state, which the client saves (locally first, then to the
-server). Resuming is `load state → create engine → continue`. Rewind is a state
+Every step returns a new state, which the client saves to the server (one queued, coalesced
+save at a time). Resuming is `load state → create engines → continue`. Rewind is a state
 transition like any other, so it is saved and resumable too. Tests check that
-save → load → continue gives exactly the same events as never stopping.
+save → load → continue ends in exactly the same state as never stopping.
 
 Thresholds (eval gap, line length, expiry, cause window) live in a `TeachingConfig` object
 so they can be tuned, and later served from the server for experiments, without an app
@@ -188,13 +209,20 @@ Porting notes from the Python prototype:
 
 ## 7. The server
 
-A Hono API on Vercel Functions, Neon Postgres via Drizzle. Endpoint sketch (finalised in MS3):
+A Hono API on Vercel Functions, Neon Postgres via Drizzle. Endpoints (`apps/api/src/app.ts`),
+all but the first three for a signed-in player only:
 
 ```
+GET  /api/health                                  { ok: true }
 GET  /api/config                                  is Google sign-in / are AI explanations available
 GET|POST /api/auth/*                              Better Auth (sign up, sign in, Google, sign out)
 GET  /api/me                                      user + allowance of coached games + whether
                                                   there is anything to practise
+GET  /api/me/progress                             lessons by principle or concept across the
+                                                  player's 50 most recent games
+GET  /api/me/progress/:source/:id                 one principle, concept or rule (`source`:
+                                                  features, diagnosis or rule): its counts and
+                                                  the lessons behind them
 GET  /api/me/player-names                         the names the player played under on other
                                                   sites, { service, name }[], oldest first
 POST /api/me/player-names                         remember one { service, name }: trimmed, 1 to 100
@@ -228,9 +256,11 @@ PUT  /api/games/:id                               save { state, reveal, finished
                                                   409 if another device saved first. A played
                                                   game only: an imported one stays as played
 GET  /api/games/:id/lessons/:lessonId/explanation the stored AI explanation, if any
-POST /api/games/:id/lessons/:lessonId/explanation generate it (from the *saved* lesson), or
-                                                  return the stored one; the game's first this month
-                                                  counts against the allowance
+POST /api/games/:id/lessons/:lessonId/explanation { locale }: generate it (from the *saved*
+                                                  lesson), or return the stored one; the game's
+                                                  first this month counts against the allowance
+PUT  /api/games/:id/lessons/:lessonId/feedback    "Did this lesson make sense?": { rating: 1|-1,
+                                                  comment? }; rating again replaces it
 ```
 
 A game's `source` says where it came from: `played` here against the app's opponent, or imported
@@ -315,23 +345,26 @@ Postgres) should come before the feature is promoted widely.
 The client saves the whole session state after every step (one queued, coalesced save at
 a time) rather than posting individual moves: simpler, and the state is small.
 
-**Validation.** The server reconstructs each game from its move list with the same core
-package (no engine) to check legality, and checks that each lesson's facts are consistent
-with the game: the move was played at that position, the two lines are legal from it, and
-the fields are within size limits. It cannot check the engine's evaluations; quotas bound
-the cost of anyone faking them.
+**Validation.** The contract's schemas bound the state's fields and sizes, and a request that
+saves a game is at most 512 KB. The server then reconstructs each game from its move list with
+the same core package (no engine), on every line it holds, to check legality (`checkGame`);
+checks that each line has its own id, the line being played the latest, and that every lesson is
+on one of them; checks that each lesson's position, and the saved analysis's position, is one a
+game can be in (the core's `isGameFen`); and refuses a `result` except on an imported game the
+board didn't decide. It does not check a lesson's facts against the game. It cannot check the
+engine's evaluations; quotas bound the cost of anyone faking them.
 
-**Data model (first cut):**
+**Data model** (`apps/api/src/db/schema.ts`):
 
-| Table            | Key columns                                                                                                                                                                                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`          | id, email, plan, created_at                                                                                                                                                                                                   |
-| `games`          | id, user_id, source, external_id, colour, settings (json), moves (UCI[]), state (json, the latest `SessionState`), state_version, status (active/finished), result, created_at, updated_at, played_at, played_time_known, pgn |
-| `player_names`   | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                             |
-| `lessons`        | id, game_id, ply, principle, feature, kind, facts (json), status, found_cause, hints_used, rewound                                                                                                                            |
-| `explanations`   | lesson_id, model, prompt_version, text, input_tokens, output_tokens, cost_usd, guardrail_ok                                                                                                                                   |
-| `coached_games`  | user_id, period, game_id                                                                                                                                                                                                      |
-| `practice_items` | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                          |
+| Table                                        | Key columns                                                                                                                                                                                                                                   |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`, `session`, `account`, `verification` | Better Auth's, with the names and columns it expects; `user` is id, name, email, email_verified, image, created_at, updated_at                                                                                                                |
+| `games`                                      | id, user_id, source (played/pgn/lichess/chesscom), external_id, state (json, the latest `SessionState`, lessons included), state_version, opponent_rating, reveal (json), finished, created_at, updated_at, played_at, played_time_known, pgn |
+| `player_names`                               | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                                             |
+| `explanations`                               | id, user_id, game_id, lesson_id (one per game and lesson), status (pending/ready/rejected/error), model, prompt_version, facts_hash, locale, text, input_tokens, output_tokens, cost_usd, error, attempts                                     |
+| `coached_games`                              | user_id, period, game_id                                                                                                                                                                                                                      |
+| `lesson_feedback`                            | id, user_id, game_id, lesson_id (one per game and lesson), rating (1/-1), comment, feature, principle, kind                                                                                                                                   |
+| `practice_items`                             | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                                          |
 
 Practice items hold only scheduling: the position and its answer stay in the lesson, in its
 game's state, so an item exists only while its game does (deleting the game deletes it). An
@@ -341,12 +374,12 @@ it, but it only moves that user's own schedule. Because grading happens on the d
 practice item carries its whole lesson, better move included; the web app doesn't render
 anything from it that names the principle or the moves until the answer is shown.
 
-Lessons are stored as data from day one: they drive progress tracking and are how the
-teaching gets improved (which principles players rarely find, which explanation versions
-work better, which thresholds feel nitpicky).
+Lessons are stored as data from day one, in their game's `state` (there is no lessons table):
+they drive progress tracking and are how the teaching gets improved (which principles players
+rarely find, which explanation versions work better, which thresholds feel nitpicky).
 
-**Auth:** decided in MS3. Candidates: Better Auth or Auth.js (self-hosted on Neon), or
-Clerk (hosted). Email magic link plus Google sign-in to start.
+**Auth:** Better Auth (decided in MS3), on the same Postgres through Drizzle: email and
+password, and Google when it is configured (`apps/api/src/auth.ts`). A session lasts 30 days.
 
 ### 7.1 Hosting layout
 
@@ -370,8 +403,10 @@ Vercel rewrites, or move the app to `app.example.com`; neither changes the app o
 ## 8. LLM explanations
 
 - Generated server-side only; the API key never reaches a client.
-- Triggered when a lesson is recorded, run in the background (Vercel `waitUntil`), stored
-  in `explanations`, and cached by a hash of the facts plus prompt version.
+- Written when the reveal asks for it (D5): the client posts for it as the lesson is revealed,
+  and the request waits while the coach writes it from the saved lesson's facts and the moves
+  played since. Stored in `explanations`, one per lesson, with a hash of what was sent, the
+  prompt version and the locale; once it is ready, asking again returns the stored one.
 - Only the structured facts are sent, and for a diagnosed lesson the position before the
   move (concept §5.5). The guardrail rejects any output that mentions a square not in the
   facts (for a diagnosed lesson, or one with a piece on it in that position); it is written
@@ -428,7 +463,8 @@ recorded games (those features are still covered by the per-position parity test
 A playable web app (`apps/web`), deployable to Vercel from `vercel.json`:
 
 - Vite + React SPA under `/app/`; Stockfish 19 WASM lite (single-threaded, 1.8 MB) in two
-  Web Workers: full strength for analysis, weakened for the opponent's normal moves.
+  Web Workers: full strength for analysis, weakened for the opponent's normal moves (since
+  D16, Maia-3 plays those, in its own worker, and Stockfish runs in one).
   Analysis depth 12, dropping to 10 if a start-up benchmark is slow.
 - The engine adapter is now transport-agnostic (`UciEngine` over a `UciTransport`): the
   Node child process and the browser Web Worker share all UCI logic.
