@@ -120,7 +120,7 @@ interface Engine {
 }
 
 interface Engines {
-  analyst: Engine; // full-strength analysis, and the opponent's moves while it punishes a mistake
+  analyst: Engine; // full-strength analysis; also the opponent's moves while it punishes a mistake (a rule lesson's comes from its rule)
   opponent: Engine; // the opponent's normal moves (Maia-3 on the web, D16)
   rules?: RuleJudge; // the principle packs' rules, judged on each of the player's moves
 }
@@ -218,8 +218,8 @@ GET  /api/config                                  is Google sign-in / are AI exp
 GET|POST /api/auth/*                              Better Auth (sign up, sign in, Google, sign out)
 GET  /api/me                                      user + allowance of coached games + whether
                                                   there is anything to practise
-GET  /api/me/progress                             lessons by principle or concept across the
-                                                  player's 50 most recent games
+GET  /api/me/progress                             lessons by principle, concept or rule across
+                                                  the player's 50 most recent games
 GET  /api/me/progress/:source/:id                 one principle, concept or rule (`source`:
                                                   features, diagnosis or rule): its counts and
                                                   the lessons behind them
@@ -345,7 +345,7 @@ Postgres) should come before the feature is promoted widely.
 The client saves the whole session state after every step (one queued, coalesced save at
 a time) rather than posting individual moves: simpler, and the state is small.
 
-**Validation.** The contract's schemas bound the state's fields and sizes, and a request that
+**Validation.** The contract's schemas bound the state's shape and sizes, and a request that
 saves a game is at most 512 KB. The server then reconstructs each game from its move list with
 the same core package (no engine), on every line it holds, to check legality (`checkGame`);
 checks that each line has its own id, the line being played the latest, and that every lesson is
@@ -375,11 +375,12 @@ practice item carries its whole lesson, better move included; the web app doesn'
 anything from it that names the principle or the moves until the answer is shown.
 
 Lessons are stored as data from day one, in their game's `state` (there is no lessons table):
-they drive progress tracking and are how the teaching gets improved (which principles players
-rarely find, which explanation versions work better, which thresholds feel nitpicky).
+they drive progress tracking, and the data is there for improving the teaching (which principles
+players rarely find, which explanation versions work better, which thresholds feel nitpicky);
+today only the explanation ratings in `lesson_feedback` are collected for that.
 
 **Auth:** Better Auth (decided in MS3), on the same Postgres through Drizzle: email and
-password, and Google when it is configured (`apps/api/src/auth.ts`). A session lasts 30 days.
+password, and Google when it is configured (`apps/api/src/auth.ts`). A session lasts 30 days from its last use (it is renewed daily).
 
 ### 7.1 Hosting layout
 
@@ -442,7 +443,8 @@ legal check before charging money, particularly for the app stores.
    explanations and the session state machine, ported from the Python prototype.
 5. **Parity tests** on recorded engine output: 268 positions × 11 features, and 8 whole
    games (moves, events at every step, lessons, facts and explanation text), matched the
-   Python prototype exactly at the time, both straight through and with the state saved
+   Python prototype exactly when they were recorded (by the project's history, not something
+   the recordings now show), both straight through and with the state saved
    and reloaded as JSON after every step. Only the feature values are still the prototype's
    recording (`tools/sim/fixtures/features.json`: each feature's value and detail, the
    hanging pieces and the settled material, for both colours). The 8 games have since been
@@ -460,8 +462,9 @@ Performance note: the teaching code itself costs a few milliseconds per move. Th
 spot (resolving exchanges for the material count) was rewritten from chess.js move
 generation to a dedicated capture generator: 20.7 → 0.3 ms per position.
 
-Known gaps carried forward: no checkmate or endgame king-activity _lessons_ occur in the
-recorded games (those features are still covered by the per-position feature test).
+Known gaps carried forward: the recorded games pin steps and engine calls, not lessons, so
+nothing replays a checkmate or endgame king-activity _lesson_ (those features are covered by the
+per-position feature test).
 
 ## 12. Milestone 2 (done)
 

@@ -94,7 +94,7 @@ pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --o
   saving and reloading the session state as JSON after every step changes nothing.
 - Unit tests for the UCI parser, the eval-breakdown parser, the Stockfish adapter, the Maia
   encoding and the classical-evaluation verdict rules (the check games no longer run; only
-  `tools/sim` still calls it).
+  `tools/sim` still calls `classicalVerdict`).
 - **API tests:** the real Hono app with Better Auth on an in-memory Postgres: sign-up and
   sign-in, privacy between users, saving with version conflicts, illegal-move rejection,
   explanation caching, the guardrail, and the monthly allowance (with a fake LLM).

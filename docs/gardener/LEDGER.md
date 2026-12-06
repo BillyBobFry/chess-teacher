@@ -2538,7 +2538,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-06: ARCH-015, ARCH-016 (architecture and test docs) and ARCH-051 (declined)
 
-- **Base:** origin/main dae5a52; branch `claude/gardener-docs-015-016`; PR not opened.
+- **Base:** origin/main dae5a52; branch `claude/gardener-docs-015-016`.
 - **Frozen list:** not re-derived: docs only, no code touched.
 - **Skipped (open PRs):** not checked; no source file changed.
 - **Did:** picked in session, 2026-12-06 (William: "tend a few more open tasks"). Docs only,
