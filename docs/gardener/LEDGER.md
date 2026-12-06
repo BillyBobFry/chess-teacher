@@ -2321,7 +2321,9 @@ check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look
 - **Did:** William's answer in session, 2026-12-06: freeze `analyseGame` and the `paced` checks
   with `replyPlayed`; leave `isGameFen` unfrozen, covered by unit tests (separate branch
   `claude/test-is-game-fen`). `frozen-code.md`: new section 6, a "Decided" note, `analyseGame` and
-  `replyPlayed` in the re-derive greps. ARCH-047 shipped; ARCH-045's `Needs` now says what was decided.
+  `replyPlayed` in the re-derive greps. ARCH-047 shipped; ARCH-045's `Needs` now says what was decided. William also approved ARCH-045 and ruled that
+  type-only signature changes of frozen symbols are fine when no runtime caller is affected
+  (`frozen-code.md`, "What a legitimate move is").
 - **Proven:** `git diff --stat origin/main...HEAD` shows `docs/gardener/` and the one skill reference
   only; no source changed, so the declaration proof was not needed.
 - **Left deliberately:** whether `lessonGap` is frozen (still open, section 4).
