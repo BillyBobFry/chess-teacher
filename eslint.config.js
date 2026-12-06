@@ -77,6 +77,10 @@ export default tseslint.config(
               name: "react-aria-components",
               message: "Use the primitives in apps/web/src/ui/; only they import React Aria.",
             },
+            {
+              name: "react-aria",
+              message: "Use the primitives in apps/web/src/ui/; only they import React Aria.",
+            },
           ],
         },
       ],

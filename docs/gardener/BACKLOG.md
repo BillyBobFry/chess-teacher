@@ -780,7 +780,8 @@ skill's `references/tiers.md`).
 - **Proposed move:** for William: a layout fix in `LineButton` so text after the line follows on
   from it, checked against UX rules and the `modern-web-guidance` skill. Not a refactor.
 - **Tier:** T1 (only the smoke test covers `apps/web/src/components/`)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-030` (approved by William in session,
+  2026-12-06: a pressable inline span; a button cannot wrap)
 - **Needs:** none
 - **Evidence:** smoke screenshot `4-reveal-explain.png`, light and dark, on
   `claude/gardener-arch-10-reveal-state` (type-only change on origin/main 4c373f8), 2026-11-28.

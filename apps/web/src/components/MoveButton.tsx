@@ -4,6 +4,7 @@ import { boardAtStep, moveTitle, spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Board, type Orientation } from "./Board.tsx";
 import { Button } from "../ui/Button.tsx";
+import { InlineButton } from "../ui/InlineButton.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Stepper } from "./Stepper.tsx";
 
@@ -73,10 +74,13 @@ export function LineButton({
   const spoken = moves.map(spokenNumberedMove).join(" ");
   return (
     <PopoverTrigger>
-      {/* One flex item, so a long line wraps inside the button rather than overflowing it. */}
-      <Button variant="inline">
-        <span className="text-start">{children}</span> <span className="sr-only">{spoken}</span>
-      </Button>
+      {/* Not a `Button`, so a long line wraps with the sentence around it. The space before the
+          spoken line is inside it: outside, it would be a place to break before the full stop.
+          Copying the sentence copies what is on screen. */}
+      <InlineButton>
+        {children}
+        <span className="sr-only select-none"> {spoken}</span>
+      </InlineButton>
       <Popover label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })} size="large">
         <LineSteps moves={moves} orientation={orientation} />
       </Popover>

@@ -2441,3 +2441,38 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   seconds): the controls are disabled. Only the server's answer about games imported before can
   change them, and the choices are re-read after the wait for it. No browser run.
 - **Bugs seen:** none.
+
+## 2026-12-06: ARCH-030 (a line of moves wraps with its sentence)
+
+- **Base:** origin/main 21e447d; branch `claude/gardener-arch-030`.
+- **Did:** William approved in session, 2026-12-06: a pressable inline span, because a `<button>`
+  is one box in any display and cannot break across lines. New `apps/web/src/ui/InlineButton.tsx`:
+  a `<span>` made a button by React Aria's `useButton({ elementType: "span" })`, `useHover` and
+  `useFocusRing` (role, tab stop, Enter and Space through `usePress`, press, hover, focus ring),
+  setting the data attributes `Button`'s styles read, with the `inline` look (now `inlineLook` in
+  `ui/Button.tsx`, shared) plus `box-decoration-clone`. `LineButton` uses it; the space before its
+  screen-reader text moved inside that text (outside, it was a place to break before the full
+  stop), which is also `select-none`, so copying the sentence copies what is on screen.
+  `react-aria` 3.53.1 (the version react-aria-components already pulled in) is now a direct
+  dependency of `apps/web`, and ESLint keeps it out of feature code like react-aria-components.
+- **Proven:** `apps/web/test/line-button.test.ts` (static render: one `role="button"` span with
+  `tabindex="0"` and `aria-expanded="false"`, no `aria-disabled`, nothing pressable around it,
+  named by the line then the line spoken, the sentence in order). In headless Chromium, the real
+  `LineButton` in a paragraph swept from 140 to 420px wide: the full stop was alone on its line
+  at 112 of 141 widths before, 0 after; the text before the line was alone with room for the
+  line's first move at 129 widths before, 0 after (at 25 widths it ends its line because that
+  move doesn't fit, as any word would). At 300px: "The engine expects" and the line's first line
+  share top 18, the full stop and the line's last line share top 42. Tab focuses it with a 2px
+  outline; Enter and Space open the popover on key up, Space without scrolling (scrollY 0, 0, 0;
+  Space on the page scrolls to 525); Escape closes it and focus returns to it; five held Enter
+  keydowns open it once; dragging off cancels the press; a tap opens it; light, dark and forced
+  colours keep the outline. Smoke passes (37 steps); `4-reveal-explain`, `4a-reveal-line`,
+  `6f-mate-line` and `6g-missed-mate` show wrapped lines followed by their text.
+- **Left deliberately:** `MoveButton` stays a `Button`: a single move never wraps, and the move
+  list gives it a 44px coarse-pointer target an inline span can't take. Its full stop can still
+  drop alone when the move ends within a few pixels of the edge (148 to 152px in the sweep).
+  Enter activates on key up, as with every React Aria button, not on key down like a native one.
+  Pressed with a mouse, the inline look shows its hover background (`bg-fg/10` as rendered), not
+  the pressed one: the classes are the `Button` it had, unchanged.
+- **Bugs seen:** the three above, and in `4-reveal-explain` a threatened line ("22...f6 ... Bb4")
+  that `MoveText` couldn't place shows bold with only one move pressable.
