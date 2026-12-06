@@ -1492,7 +1492,8 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   types for the scripts only (for instance a `tsconfig.scripts.json` that extends the app's and
   adds `"types": ["node"]`). Not fixed in the ARCH-023 move.
 - **Tier:** T1
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-058` (picked in session, 2026-12-06;
+  William's rule: a bug is its own PR, red then green)
 - **Needs:** none
 - **Evidence:** seen on origin/main d41d6c1, 2026-12-06, while adding a smoke step for ARCH-023
   (branch `claude/gardener-arch-023-moves`): `npx tsc --noEmit` in `apps/web` passes without

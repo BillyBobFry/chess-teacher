@@ -2476,3 +2476,24 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   the pressed one: the classes are the `Button` it had, unchanged.
 - **Bugs seen:** the three above, and in `4-reveal-explain` a threatened line ("22...f6 ... Bb4")
   that `MoveText` couldn't place shows bold with only one move pressable.
+
+## 2026-12-06: ARCH-058 (nothing typechecks the smoke test)
+
+- **Base:** origin/main dae5a52; branch `claude/gardener-arch-058`; PR not opened.
+- **Did:** a bug, its own PR (William's rule: red then green). New
+  `apps/web/tsconfig.scripts.json` extends the app's `tsconfig.json`, includes `scripts` and sets
+  `"types": ["node"]` for the scripts only (the app keeps `vite/client`). `apps/web`'s `typecheck`
+  now runs `tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json`; root `pnpm typecheck` (and so
+  `pnpm check` and CI's `pnpm typecheck` step) runs every package's `typecheck`, so CI runs it.
+  `@types/node` is already a root devDependency (26.6.6); no dependency added. `smoke.ts` needed
+  no type fixes: with Node's types it compiles clean.
+- **Proven:** RED, on the unchanged tree with `.click()` at `scripts/smoke.ts:153` edited to
+  `.click({ timeout: "fast" })`: `npx tsc --noEmit` in `apps/web` exits 0. GREEN, same edit with
+  the new config: `tsc --noEmit -p tsconfig.scripts.json` fails with
+  `scripts/smoke.ts(153,69): error TS2322: Type 'string' is not assignable to type 'number'.`
+  (exit 2). Edit reverted both times; the clean tree passes both `tsc` runs, and `--listFiles`
+  shows `scripts/smoke.ts` and `@types/node` read. `npx eslint apps/web/scripts/smoke.ts` and
+  `npx prettier --check .` pass. Smoke and vitest not run (no behaviour change).
+- **Left deliberately:** `scripts/*.mjs` (`copy-stockfish.mjs`, `fetch-maia.mjs`) stay
+  unchecked: plain JavaScript, no `allowJs` or `checkJs`.
+- **Bugs seen:** none.
