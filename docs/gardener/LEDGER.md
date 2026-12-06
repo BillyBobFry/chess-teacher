@@ -2417,7 +2417,15 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   the buttons and is said by the status region, and the tick boxes, side choices, Edit and Fetch
   more are disabled (UX-11, UX-12). `Checkbox` and `RadioGroup` gained `isDisabled` for it; a
   disabled `RadioGroup` is muted, not struck through like a ruled-out option (UX-36). The
-  `paste` guards stay as defence, and a dropped Analyse clears the pending state.
+  `paste` guards stay as defence, and a dropped Analyse clears the pending state. Second review
+  fix: after the wait, `onAnalyse` reads the choices again from the current choose stage (a
+  `latestStage` ref), through the new pure `rowsToAnalyse(rows)` that the press-time check uses
+  too, so a game the server says was imported before during the wait (which unticks it) is left
+  out and counted as already imported; with nothing left to analyse, the wait just ends. The
+  `waiting` flag is set before the await and cleared on every path, and it can't stick: a stage
+  change replaces the stage, `read` never rejects, and unmounting bumps `paste`. A flag like this
+  is what UX-11 warns against; it is kept on purpose, as the choices must hold still while the
+  name is awaited.
 - **Proven:** a red test first (commit "a failing test", `apps/web/test/import-fetched-name.test.ts`):
   the remember request is a deferred promise resolved only after Analyse reads the name, and the
   results must show "Remembered alice as your Lichess name." with one Forget. On unchanged source
@@ -2427,7 +2435,9 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   the test drives `FetchedName` and renders `Results` with what it gives. After the fix:
   `npx tsc --noEmit` (apps/web), `npx eslint` on the changed files, `npx prettier --check .`, and
   Vitest on the import-fetch, import-choose, import and import-fetched-name files (57 of 57; 60 of
-  60 after the review fix) pass.
-- **Left deliberately:** the choices can't change during the wait (at most 3 seconds): the
-  controls are disabled, so what was chosen at the press is what is analysed. No browser run.
+  60 after the review fix, 61 of 61 after the second, with a
+  `rowsToAnalyse` test of a game found imported before during the wait) pass.
+- **Left deliberately:** the player can't change the choices during the wait (at most 3
+  seconds): the controls are disabled. Only the server's answer about games imported before can
+  change them, and the choices are re-read after the wait for it. No browser run.
 - **Bugs seen:** none.

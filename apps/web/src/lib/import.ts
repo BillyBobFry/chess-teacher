@@ -109,6 +109,28 @@ export type Stage =
 export type Ready = ImportRow & { game: ReadableGame; side: Colour };
 export const isReady = (row: ImportRow): row is Ready => row.game.ok && row.side !== null;
 
+/**
+ * What Analyse takes from the games to choose from: how many readable games are chosen, those of
+ * them ready to import (`targets`, all of them or Analyse can't start), and the games imported
+ * before, whose outcome is already known (`before`).
+ */
+export function rowsToAnalyse(rows: readonly ImportRow[]): {
+  chosen: number;
+  targets: Ready[];
+  before: Map<number, ImportOutcome>;
+} {
+  const chosen = rows.filter((row) => row.chosen && row.game.ok);
+  return {
+    chosen: chosen.length,
+    targets: chosen.filter(isReady),
+    before: new Map(
+      rows.flatMap((row): [number, ImportOutcome][] =>
+        row.already === null ? [] : [[row.number, { kind: "already", gameId: row.already }]],
+      ),
+    ),
+  };
+}
+
 export function problemText(problem: PgnProblem, locale: Locale): string {
   switch (problem.kind) {
     case "bad_start":
