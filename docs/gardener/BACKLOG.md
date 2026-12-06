@@ -1459,7 +1459,9 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 - **Proposed move:** William decides: the ledger is append-only, so either a correcting entry
   that restates the three runs from their branches' own ledgers, or leave it as it stands.
 - **Tier:** T0 (docs only)
-- **Status:** proposed
+- **Status:** shipped in PR #103 (`claude/fix-ledger-interleave`: the three entries rebuilt from their
+  branches' own commits, text unchanged; a repair of the maintainer's own keep-both merge, not an
+  approved item)
 - **Needs:** none
 - **Evidence:** read on origin/main 33818ea, 2026-12-06 (tend ARCH-054), `LEDGER.md` from the
   heading "2026-12-05: tend ARCH-049 and ARCH-055" to the end of ARCH-044's entry.
