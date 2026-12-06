@@ -91,10 +91,10 @@ describe("games imported before", () => {
     expect(asked).toEqual([[await importIdOf(scholars), await importIdOf(other)]]);
   });
 
-  it("are none when the server can't be asked, or the ids can't be worked out", async () => {
+  it("are none when the server can't be asked, or the digest fails", async () => {
     const failing = () => Promise.reject(new TypeError("Failed to fetch"));
     expect(await importedBefore([scholars, other], failing)).toEqual([null, null]);
-    const digest = vi.spyOn(crypto.subtle, "digest").mockRejectedValue(new Error("no secure context"));
+    const digest = vi.spyOn(crypto.subtle, "digest").mockRejectedValue(new Error("digest failed"));
     try {
       const check = vi.fn(() => Promise.resolve({ existing: [] }));
       expect(await importedBefore([scholars], check)).toEqual([null]);
@@ -416,11 +416,10 @@ describe("importing games", () => {
     expect(outcomes[1]).toEqual({ kind: "imported", gameId: "game-1" });
   });
 
-  it("goes on to the next game when one's id can't be worked out, as without secure crypto", async () => {
-    // crypto.subtle is missing on plain http other than localhost.
+  it("goes on to the next game when one's id can't be worked out", async () => {
     const digest = vi
       .spyOn(crypto.subtle, "digest")
-      .mockImplementationOnce(() => Promise.reject(new TypeError("crypto.subtle is undefined")));
+      .mockImplementationOnce(() => Promise.reject(new Error("digest failed")));
     try {
       const { outcomes } = await run([choice("", "b"), choice("", "w")]);
       expect(outcomes[0]).toMatchObject({ kind: "failed" });

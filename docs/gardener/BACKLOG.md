@@ -1291,7 +1291,7 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   refactor: what the player sees changes.
 - **Tier:** T1 (`apps/web/test/import.test.ts` covers the id and the flow with crypto present;
   nothing covers its absence)
-- **Status:** proposed
+- **Status:** shipped on branch claude/fix-import-id-no-subtle (William's decision in session, 2026-12-06: polyfill)
 - **Needs:** none
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey). Reproduced in a throwaway vitest
   file (`apps/web/test/`, run once from the repo root, then deleted; no tracked file changed):
