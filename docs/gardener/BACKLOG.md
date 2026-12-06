@@ -1246,7 +1246,9 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   hold small predicates over its own types is for William (they look deliberate:
   `docs/architecture.md` §7 names `isImportedSource`).
 - **Tier:** T0
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-048` (approved by William in session,
+  2026-12-06: the contract may hold small type-guard predicates; the widened grep also finds
+  `isRuleId`, which the survey's three missed)
 - **Needs:** none
 - **Evidence:** every check run on origin/main e5e66f2, 2026-12-05 (survey); results in the
   ledger entry.

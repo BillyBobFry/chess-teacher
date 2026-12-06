@@ -2383,3 +2383,22 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 - **Left deliberately:** no README note that the dev server needs https. Whether the rest of the
   app (sign-in cookies, say) works on plain http other than localhost is unchecked.
 - **Bugs seen:** none.
+
+## 2026-12-06: ARCH-048 (the drift checks' "Found" lines, and check 7's grep)
+
+- **Base:** origin/main 21e447d; branch `claude/gardener-arch-048`; docs only.
+- **Did:** William's answer in session, 2026-12-06: the contract may hold small type-guard
+  predicates. `drift-checks.md`: check 7's "Found" says so and lists the four predicates;
+  the check gets a second grep, `export const X = (...)`, that finds arrow functions. That grep
+  also found `isRuleId` (`packages/contract/src/index.ts:25`), which the survey's three missed.
+  "Found" of checks 1, 3, 8 and 13 refreshed against the code on origin/main: 1 the core also
+  depends on `@chess-teacher/board`; 3 the FEN parsing left is `maia.ts:100` and
+  `tools/sim/src/bench/build-items.ts:93`; 8 `GameOutcome` and `RevealState` in core and contract
+  are deliberate, `ExplanationParts`, the second `sanToUci` and the web's `RevealState` re-export
+  are gone; 13 env, LLM output and requests are Zod. Checks 2, 4, 5, 6, 9 to 12 and 14 still
+  describe `0c2a6da`, and say so in the file's intro.
+- **Proven:** `git diff --stat origin/main...HEAD` shows `docs/gardener/` and the one skill
+  reference only; `npx prettier --check .` passes; each symbol the refreshed lines name was
+  found with `git grep` on origin/main.
+- **Left deliberately:** the "Found" lines of checks 2, 4, 5, 6, 9, 10, 11, 12 and 14.
+- **Bugs seen:** none.
