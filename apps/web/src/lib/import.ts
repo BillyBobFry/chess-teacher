@@ -9,6 +9,7 @@ import {
   RATING,
   type CheckImportedResponse,
   type CreateGameBody,
+  type FetchCount,
   type FetchService,
   type ImportedSource,
   type PlayerName,
@@ -25,11 +26,14 @@ import {
   type PgnGame,
   type PgnHeaders,
   type PgnParse,
+  type PgnProblem,
   type SessionState,
 } from "@chess-teacher/core";
+import { moveText } from "@chess-teacher/lesson-text";
 import { contractState, HttpError } from "../api/client.ts";
 import { errorText } from "../api/errors.ts";
 import { m } from "../paraglide/messages.js";
+import type { Locale } from "../paraglide/runtime.js";
 
 export type ReadableGame = Extract<PgnGame, { ok: true }>;
 
@@ -58,6 +62,71 @@ export type ImportOutcome =
   | { kind: "unanalysed"; error: unknown }
   /** Cancelled before its analysis finished. */
   | { kind: "cancelled" };
+
+/** A game found in the paste, numbered from 1 as the player sees it, and what they chose for it. */
+export interface ImportRow {
+  number: number;
+  game: PgnGame;
+  chosen: boolean;
+  side: Colour | null;
+  /** The game it was imported as, when the player imported it before: it isn't offered again. */
+  already: string | null;
+}
+
+/** Games fetched from a site by the player's name there, and whether asking for more may find older ones. */
+export interface Fetched {
+  service: FetchService;
+  username: string;
+  count: FetchCount;
+  more: boolean;
+}
+
+export type Stage =
+  | { kind: "edit"; error: string | null }
+  /**
+   * `showErrors`: the player pressed Analyse with something still to choose (UX-20). `fetched`:
+   * the games came from a site, not a paste.
+   */
+  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean; fetched: Fetched | null }
+  /** `fetchedFrom`: the site the games came from; null when they were pasted. */
+  | {
+      kind: "analysing";
+      rows: ImportRow[];
+      fetchedFrom: FetchService | null;
+      progress: ImportProgress | null;
+      stopping: boolean;
+    }
+  | {
+      kind: "done";
+      rows: ImportRow[];
+      fetchedFrom: FetchService | null;
+      outcomes: Map<number, ImportOutcome>;
+    };
+
+/** A game that reads, with the player's side chosen: ready to import. */
+export type Ready = ImportRow & { game: ReadableGame; side: Colour };
+export const isReady = (row: ImportRow): row is Ready => row.game.ok && row.side !== null;
+
+export function problemText(problem: PgnProblem, locale: Locale): string {
+  switch (problem.kind) {
+    case "bad_start":
+      return m.import_problem_bad_start();
+    case "variant":
+      return m.import_problem_variant({ variant: problem.variant });
+    case "no_moves":
+      return m.import_problem_no_moves();
+    case "illegal_move":
+      return m.import_problem_illegal_move({ move: moveText(problem, locale) });
+  }
+}
+
+/** "Game 2: alice against bob". Names are shown as the PGN has them (UX-41). */
+export const gameTitle = (row: ImportRow) =>
+  m.import_game_title({
+    number: row.number,
+    white: playerName(row.game.headers, "w") ?? m.import_unknown_player(),
+    black: playerName(row.game.headers, "b") ?? m.import_unknown_player(),
+  });
 
 /** Lowercase hex, as the id is stored. */
 const hex = (bytes: ArrayBuffer) =>

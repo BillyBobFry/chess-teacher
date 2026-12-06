@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Analysing, Results, type ImportRow } from "../src/components/ImportGames.tsx";
-import type { ImportOutcome, ImportProgress } from "../src/lib/import.ts";
+import { Analysing, Results } from "../src/components/ImportResults.tsx";
+import type { ImportOutcome, ImportProgress, ImportRow } from "../src/lib/import.ts";
 import { hrefOf } from "../src/lib/router.ts";
 
 function game(pgn: string): PgnGame {

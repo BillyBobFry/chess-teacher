@@ -4,8 +4,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../src/api/client.ts";
-import { ChooseGames, type ImportRow } from "../src/components/ImportGames.tsx";
-import { fetchErrorText, latestName, noGamesText, sideOf, unreadText } from "../src/lib/import.ts";
+import { ChooseGames } from "../src/components/ImportGames.tsx";
+import {
+  fetchErrorText,
+  latestName,
+  noGamesText,
+  sideOf,
+  unreadText,
+  type ImportRow,
+} from "../src/lib/import.ts";
 import { gameFacts } from "../src/lib/result.ts";
 
 function game(pgn: string): PgnGame {
