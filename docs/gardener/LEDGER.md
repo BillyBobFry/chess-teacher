@@ -2314,4 +2314,15 @@ check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look
   says). The test does not press anything: the web tests have no DOM or event renderer, so Stop,
   Retry, Forget and Undo are pinned by what they show, and pressed only in the smoke (Forget, Undo,
   Import more, See your games).
+
+## 2026-12-06: ARCH-047 (the imported-game replay is frozen)
+
+- **Base:** origin/main 77c7b8d; branch `claude/gardener-arch-047`; docs only.
+- **Did:** William's answer in session, 2026-12-06: freeze `analyseGame` and the `paced` checks
+  with `replyPlayed`; leave `isGameFen` unfrozen, covered by unit tests (separate branch
+  `claude/test-is-game-fen`). `frozen-code.md`: new section 6, a "Decided" note, `analyseGame` and
+  `replyPlayed` in the re-derive greps. ARCH-047 shipped; ARCH-045's `Needs` now says what was decided.
+- **Proven:** `git diff --stat origin/main...HEAD` shows `docs/gardener/` and the one skill reference
+  only; no source changed, so the declaration proof was not needed.
+- **Left deliberately:** whether `lessonGap` is frozen (still open, section 4).
 - **Bugs seen:** none.

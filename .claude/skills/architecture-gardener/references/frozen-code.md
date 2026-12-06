@@ -1,7 +1,8 @@
 # Frozen code
 
 William's decision: the internals of **lesson detection**, the **classical-evaluation check**,
-**triggers** and (since 2026-12-04) **rule lessons** are frozen. They may be moved, renamed,
+**triggers**, (since 2026-12-04) **rule lessons** and (since 2026-12-06) the **imported-game
+replay** are frozen. They may be moved, renamed,
 split across files, re-imported and have their call sites changed. Their logic, constants,
 thresholds and ordering may not change.
 
@@ -14,10 +15,10 @@ start of every run (next section) and trust what you find.
 
 ```sh
 # The entry points and their callers
-git grep -nE 'export (async )?function (detectMistake|diagnose|lessonFromDossier|consequenceLanded|describeConsequence|lostMaterial|awaitedHappened|describeAwaited|classicalVerdict|verifyLesson|chooseConcepts|judgeLine|moveFacts|winFacts|positionalFacts|chooseOpponentMove|startUserTurn|userMove|opponentMove|balanceOf)\b' -- packages/core/src
+git grep -nE 'export (async )?function (detectMistake|diagnose|lessonFromDossier|consequenceLanded|describeConsequence|lostMaterial|awaitedHappened|describeAwaited|classicalVerdict|verifyLesson|chooseConcepts|judgeLine|moveFacts|winFacts|positionalFacts|chooseOpponentMove|startUserTurn|userMove|opponentMove|balanceOf|analyseGame)\b' -- packages/core/src
 git grep -nE '\b(detectMistake|diagnose|verifyLesson|classicalVerdict|consequenceLanded|awaitedHappened|balanceOf)\(' -- packages apps tools
 # Private helpers, constants and thresholds
-git grep -nE 'function (activeLesson|chanceStillOpen|hasLanded|checkConsequences|sendWaitingToReview|awaitedFor|positionalEvents|towardsEvent|findMotifs|rankConcepts)\b|const (keepsMate|chanceStillThere|isMate|winChance|missedMate)\b' -- packages/core/src
+git grep -nE 'function (activeLesson|chanceStillOpen|hasLanded|checkConsequences|sendWaitingToReview|replyPlayed|awaitedFor|positionalEvents|towardsEvent|findMotifs|rankConcepts)\b|const (keepsMate|chanceStillThere|isMate|winChance|missedMate)\b' -- packages/core/src
 git grep -nE '\b(DEFAULT_CONFIG|DIAGNOSE_CONFIG|DEFAULT_VERDICT_OPTIONS|FEATURE_TERMS|IGNORED_TERMS|OPPORTUNITY_FEATURES|LOWER_BAR_FROM_MOVE|CONCEPT_FAMILIES|MOTIF_ORDER|MOTIF_CONCEPT|MATE_SCORE|MATE_BAND)\b' -- packages/core/src
 git grep -nE '(function|const) (VALUES|material|legalCaptures|settledBalance)\b' -- packages/board/src
 # The rule lessons: where userMove asks the packs, and what makes and reveals their lessons
@@ -33,6 +34,10 @@ Then read `userMove`, `opponentMove` and `startUserTurn` in `session.ts`: whatev
 create, reveal, expire or supersede a lesson is frozen. If a frozen symbol has gone, or a new
 path creates or reveals lessons, stop and ask William which parts are frozen before tending
 anything near it. Record the re-derived list in the ledger entry when it differs from this one.
+
+**Decided** (William, in session, 2026-12-06): the imported-game replay is frozen (section 6),
+except `isGameFen`, which is not: it is an input check, covered by unit tests
+(`packages/core/test/game-fen.test.ts`, on branch `claude/test-is-game-fen` until it merges), so tend it as any other code, by tier.
 
 **Decided** (William, in session, 2026-12-04): the rule lessons are frozen (section 4: the
 path that decides when a pack's rule fires a lesson, `rules.ts` and the pack evaluator).
@@ -115,6 +120,24 @@ doubt, ask him.
 | `packages/core/src/game.ts`     | `plyOf` and the game-over rules in `Game` (python-chess's automatic draws, with `hasInsufficientMaterial` in the core's `board.ts`): they decide ply numbers, expiry and when a game ends; pinned by the fixtures                                                                                                                                                                                      |
 | `packages/board/src/`           | `VALUES` (`board.ts`), `legalCaptures` (`settled.ts`) and the attack helpers (`attacksFrom`, `attackersOf`): material and exchanges are measured with them. The core re-exports them from its `board.ts`; the pack evaluator uses the same board                                                                                                                                                       |
 | `apps/web/src/engine/rules.ts`  | `BUILT_IN`'s packs and their order: live play judges only `material`, `pieces` and `opening` (`packs/king.yaml` and `packs/pawns.yaml` are not in it), and when several rules fire on one move, the first pack's rule is taught and the others are deferred. Only the re-derive `git log` watches this file: the declaration proof and the move diff do not cover `apps/web`, so read its diff by hand |
+
+### 6. The imported-game replay
+
+`analyseGame` analyses a game played elsewhere as if the player had played it here, so it is a
+third path that creates and reveals lessons (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
+
+| File                           | Frozen symbols                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/session.ts` | `analyseGame`'s body: the order it drives `startUserTurn`, `userMove` and `replyPlayed`; `levelUp: false`; the unpaced calls (`paced` false); the closing `startUserTurn` and `finish`. `replyPlayed`'s body. The `paced` parameter and every check of it: in `startUserTurn` (`if (!shown && paced) sendWaitingToReview(...)`) and in `checkConsequences` (`if (shown && paced) sendWaitingToReview(...)`), frozen with the bodies they sit in |
+
+Not frozen: `isGameFen` (`packages/core/src/game.ts`), which `analyseGame`, `pgn.ts` and the API
+use to refuse a start position (its function may change; the call stays first in `analyseGame`, so
+the check still throws before the engine is asked anything); the legality check of the moves, which throws before the engine
+is asked anything; and `AnalysisProgress`, `AnalysisCancelled` and the progress and abort
+plumbing (`goOn`, `onProgress`), which change no lesson.
+
+A change to `analyseGame`'s signature that needs a line inside the body (ARCH-045 builds the never-asked `opponent` there) is William's decision: it
+changes a frozen declaration. `paced` stays.
 
 Shapes that saved games hold (`Lesson`, `RuleLesson`, `Awaited`, `Claim`, `SessionState`,
 `TeachingConfig`) are not frozen logic, but renaming a field changes saved JSON: it needs a
