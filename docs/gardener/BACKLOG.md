@@ -376,7 +376,8 @@ skill's `references/tiers.md`).
 - **Proposed move:** For William: bring those sections in line with the code (the read-only
   comparison in the ledger entry lists each line).
 - **Tier:** T0
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-docs-015-016` (picked in session, 2026-12-06:
+  William said "tend a few more open tasks")
 - **Needs:** none
 - **Evidence:** a read-only comparison of the docs with the code on origin/main 7f729e3,
   2026-11-27; drift check 14. Re-read on origin/main e5e66f2, 2026-12-05 (survey): still true,
@@ -396,7 +397,10 @@ skill's `references/tiers.md`).
   `/me/progress/:source/:id` and lesson feedback (`app.ts:257`, `:262`, `:570`). The game-import
   parts of §6 and §7 (endpoints, sources, dates, the PGN kept, player names, fetching and its
   limits) match the code, re-read once the hold on the import branches was lifted (both were
-  already merged; see the 2026-12-05 survey's ledger entry).
+  already merged; see the 2026-12-05 survey's ledger entry). Re-read on origin/main dae5a52,
+  2026-12-06: still true; §3 to §8 and §12 rewritten against the code (the symbols checked are in
+  the 2026-12-06 ledger entry for ARCH-015, ARCH-016 and ARCH-051). §9's `POST /moves` is left: a
+  plan for offline, not a description of the server.
 
 ## ARCH-016: Test and command docs still describe prototype parity
 
@@ -413,7 +417,8 @@ skill's `references/tiers.md`).
 - **Proposed move:** For William: reword those lines; say `html.d.ts` is created when first
   needed.
 - **Tier:** T0
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-docs-015-016` (picked in session, 2026-12-06:
+  William said "tend a few more open tasks")
 - **Needs:** none
 - **Evidence:** a read-only comparison of the docs with the code on origin/main 7f729e3,
   2026-11-27. Re-read on origin/main e5e66f2, 2026-12-05 (survey): still true, lines moved.
@@ -423,7 +428,10 @@ skill's `references/tiers.md`).
   no longer shows `--verify`; `validate-lessons` is at `:54`, and Tests (`:93` to `:94`) still
   speaks of the classical-evaluation verdict rules, which only
   `tools/sim/test/verify.test.ts` still tests. README's other drift (status, layout, smoke) is
-  ARCH-046.
+  ARCH-046. Re-read on origin/main dae5a52, 2026-12-06: still true for §11 item 5, `AGENTS.md:26`
+  and `:78` (`apps/web/src/html.d.ts` still absent); README's Tests already said what the replays
+  test, but not that they don't pin lessons or that their opponent is a weakened Stockfish;
+  `--verify` is gone and `validate-lessons` already says its report is empty on games played now.
 
 ## ARCH-017: The recorded-game replay loop is written three times
 
@@ -1326,7 +1334,8 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   does) through the day branch of `gameDate`'s formatter, so the regex and the formatter each
   live once. Rare in real exports; the mismatch is the point.
 - **Tier:** T1 (no test of `pgnDate`; `packages/core/test/pgn.test.ts` pins `playedAtOf`)
-- **Status:** proposed
+- **Status:** rejected (William, in session, 2026-12-06: the imported date as a fallback is
+  fine; the chooser still shows a malformed header's rolled-over day, unchanged)
 - **Needs:** none
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey). Reproduced in the same
   throwaway vitest file as ARCH-050: `pgnDate({ Date: "2024.02.30" }, "en-GB")` gives
