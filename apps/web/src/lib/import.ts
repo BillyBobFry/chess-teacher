@@ -149,8 +149,8 @@ export async function importIdOf(game: Pick<ReadableGame, "startFen" | "moves">)
 /**
  * Which of `games` the player imported before, as the server says: for each, the game it was
  * imported as, or null. Asked before anything is analysed, so a game imported before isn't
- * analysed again. Best effort: when the server can't be asked, every game is taken as new, and the server still refuses a second import of
- * one (`already_imported`).
+ * analysed again. Best effort: when the server can't be asked, every game is taken as new, and
+ * the server still refuses a second import of one (`already_imported`).
  */
 export async function importedBefore(
   games: readonly Pick<ReadableGame, "startFen" | "moves">[],
