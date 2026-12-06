@@ -1166,8 +1166,8 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
 - **Tier:** T0 (`apps/web/test/import.test.ts`, `imported-review.test.ts` and the API's
   `analyseGame` tests run it)
 - **Status:** proposed
-- **Needs:** ARCH-047 (whether `analyseGame` is frozen: if it is, this is a signature change on a
-  frozen symbol, and William decides)
+- **Needs:** ARCH-047 (decided 2026-12-06: `analyseGame` is frozen; the change needs one line inside
+  its body, so William decides it, `frozen-code.md` section 6)
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
   `grep -nE 'engines\.(opponent|analyst|rules)' packages/core/src/session.ts packages/core/src/opponent.ts`.
 
@@ -1215,7 +1215,9 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   they are inside them); (c) whether `isGameFen`, which `analyseGame` and the API use to refuse a
   start position, is. The answer goes into `frozen-code.md` in a guidance PR, as ARCH-040's did.
 - **Tier:** FROZEN
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-047` (approved by William in session,
+  2026-12-06: (a) `analyseGame` and (b) the `paced` checks and `replyPlayed` are frozen; (c)
+  `isGameFen` is not, and gets unit tests instead)
 - **Needs:** none
 - **Evidence:** the re-derive commands in `frozen-code.md` on origin/main e5e66f2, 2026-12-05
   (survey): every listed symbol is still declared; `git log 6d22bfa..origin/main` on the frozen
