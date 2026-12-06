@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/client.ts";
 import { playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
-import { getReplayEngines } from "../engine/engines.ts";
+import { getImportEngines } from "../engine/engines.ts";
 import { checkImported, importGame } from "../game/storage.ts";
 import {
   fetchErrorText,
@@ -80,7 +80,7 @@ const countOf = (value: string): FetchCount | undefined => FETCH_COUNTS.find((n)
 
 /** Analyses a game on this device, at the depth a live game is analysed at here. */
 const analyse: Analyse = async (played, onProgress, signal) => {
-  const { engines, depth } = await getReplayEngines();
+  const { engines, depth } = await getImportEngines();
   return analyseGame(played, engines, { analysisDepth: depth }, { onProgress, signal });
 };
 

@@ -109,11 +109,11 @@ export async function getAnalysis(): Promise<{ engine: Engine; depth: number; ru
 }
 
 /**
- * What replaying an imported game needs (the core's `analyseGame`): the analyst and the packs'
+ * What analysing an imported game needs (the core's `analyseGame`): the analyst and the packs'
  * rules, at this device's depth, as a live game has them. No opponent: it doesn't start the
  * opponent's network, a 9 MB download, as the game's own moves stand in for it.
  */
-export async function getReplayEngines(): Promise<{ engines: Omit<Engines, "opponent">; depth: number }> {
+export async function getImportEngines(): Promise<{ engines: Omit<Engines, "opponent">; depth: number }> {
   const engines = startedAnalysis();
   const [{ engine, depth }, rules] = await Promise.all([engines.analyst, engines.rules]);
   return { engines: { analyst: engine, ...(rules ? { rules } : {}) }, depth };

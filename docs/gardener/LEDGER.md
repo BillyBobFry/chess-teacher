@@ -2341,3 +2341,23 @@ PLAYED_ALREADY };`) and the parameter name and type; nothing it does changed.
 - **Left deliberately:** the test `needs no opponent` already ran at runtime before the change (the
   opponent was never read); the change is in the type.
 - **Bugs seen:** none.
+
+## 2026-12-06: tend ARCH-043 (the import's analysis is not a replay)
+
+- **Base:** origin/main e18f68f; branch `claude/gardener-arch-043`.
+- **Did:** William approved the survey's words in session, 2026-12-06: "replay" is the review's
+  board stepping through a finished game; what `analyseGame` does is "analyse an imported game".
+  `getReplayEngines` is `getImportEngines` (`apps/web/src/engine/engines.ts`, its one caller
+  `ImportGames.tsx`), no alias, and its doc comment says analysing. The doc comments of
+  `startUserTurn` and `checkConsequences` (`session.ts`) say "the analysis of an imported game".
+  `GLOSSARY.md`: the replay and imported game rows.
+- **Proven:** the declaration script from `frozen-code.md` on `packages/core/src
+packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` against the
+  branch: empty diff (the comments are outside the bodies). Typecheck of core, web, API and sim;
+  the import and imported-review web tests and `packages/core/test/analyse.test.ts`.
+- **Left deliberately:** ADR 0003's title and file name ("is replayed", a decision record, and the
+  path `analyseGame`'s doc comment cites); `recentUserMoves`'s local `replay` (a frozen body,
+  and a game rebuilt to read its moves, not the import); the test name in `analyse.test.ts`
+  ("as a replay doesn't", the analysis sense, but tests were out of scope); the recorded-game
+  replays in `tools/sim`.
+- **Bugs seen:** none.
