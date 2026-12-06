@@ -2404,7 +2404,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-06: ARCH-052 (a name a fetch remembers after Analyse)
 
-- **Base:** origin/main 21e447d; branch `claude/gardener-arch-052`.
+- **Base:** origin/main 46d0b2d; branch `claude/gardener-arch-052`.
 - **Did:** William's decision in session, 2026-12-06: Analyse waits for the remember request. New
   `FetchedName` (`apps/web/src/lib/import.ts`) keeps the latest fetch's request to remember its
   username as a promise that never rejects (a failed request remembered nothing); `read(fetch)`
