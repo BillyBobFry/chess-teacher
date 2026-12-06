@@ -2330,7 +2330,7 @@ check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look
 
 ## 2026-12-06: tend ARCH-045 (`analyseGame` asks for no opponent)
 
-- **Base:** origin/main 90d33c6; branch `claude/gardener-arch-045`.
+- **Base:** origin/main 9cb08c0; branch `claude/gardener-arch-045`.
 - **Did:** William approved ARCH-045 in session, 2026-12-06, and ruled that type-only signature changes of
   frozen symbols are fine when no runtime caller is affected (PR #106 puts that in `frozen-code.md`). `analyseGame` takes
   `Omit<Engines, "opponent">` and builds the full `Engines` once, with a `PLAYED_ALREADY` opponent
