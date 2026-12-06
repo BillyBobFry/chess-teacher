@@ -155,7 +155,7 @@ const gameTitle = (row: ImportRow) =>
   });
 
 /** Where and when it was played, as far as the PGN says. */
-function gameFacts(row: ImportRow, locale: Locale): string {
+function whereAndWhen(row: ImportRow, locale: Locale): string {
   const event = row.game.headers.Event?.trim();
   return [pgnDate(row.game.headers, locale), event && event !== "?" ? event : null]
     .filter((fact): fact is string => !!fact)
@@ -603,7 +603,7 @@ export function ChooseGames({
       <h2 tabIndex={-1}>{m.import_games_heading()}</h2>
       <ol className="m-0 list-none border-b border-border p-0">
         {stage.rows.map((row) => {
-          const facts = gameFacts(row, locale);
+          const facts = whereAndWhen(row, locale);
           if (row.already !== null) return <ImportedBefore key={row.number} row={row} gameId={row.already} />;
           return (
             <li key={row.number} className="flex flex-col gap-2 border-t border-border py-4">
