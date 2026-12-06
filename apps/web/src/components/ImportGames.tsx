@@ -792,7 +792,13 @@ function SideChoice({
   );
 }
 
-function Analysing({ stage, onStop }: { stage: Extract<Stage, { kind: "analysing" }>; onStop: () => void }) {
+export function Analysing({
+  stage,
+  onStop,
+}: {
+  stage: Extract<Stage, { kind: "analysing" }>;
+  onStop: () => void;
+}) {
   const p = stage.progress;
   const games = stage.rows.filter((row) => row.chosen && row.game.ok).length;
   const where = p
@@ -812,7 +818,7 @@ function Analysing({ stage, onStop }: { stage: Extract<Stage, { kind: "analysing
   );
 }
 
-function Results({
+export function Results({
   stage,
   remembered,
   locale,
