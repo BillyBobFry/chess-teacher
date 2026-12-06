@@ -2317,7 +2317,7 @@ check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look
 
 ## 2026-12-06: ARCH-047 (the imported-game replay is frozen)
 
-- **Base:** origin/main 77c7b8d; branch `claude/gardener-arch-047`; docs only.
+- **Base:** origin/main a3b7bba; branch `claude/gardener-arch-047`; docs only.
 - **Did:** William's answer in session, 2026-12-06: freeze `analyseGame` and the `paced` checks
   with `replyPlayed`; leave `isGameFen` unfrozen, covered by unit tests (separate branch
   `claude/test-is-game-fen`). `frozen-code.md`: new section 6, a "Decided" note, `analyseGame` and
