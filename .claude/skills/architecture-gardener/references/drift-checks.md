@@ -1,7 +1,8 @@
 # Drift checks for a survey
 
 Each check is something the code can be tested for, with a command to start from and what it
-found on `origin/main` at `0c2a6da`. The commands find candidates; confirm each one by reading
+found on `origin/main` at `0c2a6da`; the "Found" of checks 1, 3, 7, 8 and 13 was refreshed on
+`e5e66f2` (ARCH-048, 2026-12-06) and the others still describe `0c2a6da`. The commands find candidates; confirm each one by reading
 the code before it becomes a backlog item. Known instances are starting points, not items:
 check they are still true, and check the backlog before adding them.
 
@@ -17,7 +18,8 @@ git grep -nE 'import\.meta|from "@chess-teacher/' -- packages/core/src
 node -e 'console.log(require("./packages/core/package.json").dependencies)'   # only chess.js
 ```
 
-Found: nothing. `packages/core/package.json` depends on `chess.js` only.
+Found: nothing. `packages/core/package.json` depends on `chess.js` and `@chess-teacher/board`
+(the shared board, documented in `docs/architecture.md:74`).
 
 ## 2. The server doing engine or teaching work (D4)
 
@@ -44,12 +46,12 @@ git grep -nE 'new Chess\(|from "chess.js"' -- apps/web/src
 git grep -nE '\.(source|mistake|feature|kind|awaits) ===' -- apps/web/src
 ```
 
-Found: FEN fields parsed by hand at `apps/web/src/components/MoveList.tsx:21` (`turnOf` exists),
-`packages/engine/src/maia.ts:100`, and the fullmove in `tools/sim/src/record-games.ts:73`,
-`simulate.ts:97`, `validate-lessons.ts:82` (`fullmoveOf` exists). The reveal works out
-"missed material" from lesson fields itself (`apps/web/src/components/Reveal.tsx:58`). The board
-and move list use chess.js `Move` directly (`Board.tsx`, `lib/moves.ts`); that is the UI's own
-representation, not drift by itself.
+Found: FEN fields parsed by hand in `packages/engine/src/maia.ts:100` (`turnOf` exists) and in
+`tools/sim/src/bench/build-items.ts:93` (`fen.split(" ")`); the web uses `turnOf` (`MoveList.tsx`).
+The reveal's "missed material" (ARCH-021) and the web's FEN parsing (ARCH-007) are gone. The
+board and move list use chess.js `Move` directly (`Board.tsx`, `lib/moves.ts`); that is the UI's
+own representation, not drift by itself. `apps/web/scripts/smoke.ts:189` parses by hand: a test
+script.
 
 ## 4. Controls that bypass `apps/web/src/ui/`
 
@@ -110,11 +112,16 @@ engine line (`userLine`, `bestLine`, `LineOutcome`). "Kind" is both `LessonKind`
 ```sh
 git grep -nE 'from "@chess-teacher/core"' -- packages/engine/src
 git grep -nE '^export (async )?function|=> *\{' -- packages/contract/src
+git grep -nE '^export const [A-Za-z]+ = (<[^>]*>)?\(' -- packages/contract/src   # arrow functions, which the first grep misses
 node -e 'console.log(require("./packages/contract/package.json").dependencies)'
 ```
 
 Found: the engine imports core types, `MATE_SCORE` and `Game` (for Maia's move legality,
-`packages/engine/src/maia.ts:12`); no teaching logic. The contract has no functions.
+`packages/engine/src/maia.ts:12`); no teaching logic. The contract holds four small predicates over its own types and strings, which
+William allows (2026-12-06): `isRuleId`, `isImportedSource`, `isImportedGame` and `isUsername`
+(`packages/contract/src/index.ts`), each used by both the server and the web. Nothing else: a
+function that decides what a lesson teaches, or that is not a predicate over the contract's own
+types, is drift.
 
 ## 8. Duplicated helpers and types across packages and `tools/sim`
 
@@ -125,17 +132,16 @@ git grep -nE '^(export )?(async )?function [a-zA-Z]+' -- packages apps tools | a
 git grep -nE '^export (interface|type) [A-Za-z]+' -- packages apps | awk '{print $3}' | sort | uniq -d
 ```
 
-Found: the claim lookup `find` in `packages/core/src/reveals.ts:25`, `concepts.ts:90` (frozen
+Found: the claim lookup `find` in `packages/core/src/reveals.ts:25`, `concepts.ts:91` (frozen
 files: lift verbatim only) and a variant in `tools/sim/src/bench/teacher-next.ts:32`;
-`ExplanationParts` in both `apps/api/src/explain.ts:81` and `packages/contract/src/index.ts:109`;
-`GameOutcome` in `packages/core/src/session.ts:401` and `packages/contract/src/index.ts:77` (the
-contract depends on `zod` only, so this may be deliberate: ask before merging them);
-`sanToUci` in `tools/sim/src/audit-real-games.ts:75` and `tools/sim/src/bench/build-items.ts:120`;
-`RevealState` re-exported by `apps/web/src/game/storage.ts:11` (AGENTS: no re-exports);
-the recorded-game replay loop in both `tools/sim/test/games.ts` and
-`apps/api/test/api.test.ts:37`. `detailText` and `triggerText` exist in both
-`packages/lesson-text` and `tools/sim/src/prototype-text.ts` on purpose (check 9). The material balance written out inline in `claims.ts:113`,
-`lessons.ts` and `session.ts:274` is inside frozen bodies: leave it.
+`GameOutcome` in `packages/core/src/session.ts` and `packages/contract/src/index.ts` and
+`RevealState` in `packages/core/src/find-cause.ts` and the contract (the contract depends on `zod`
+only, so both are deliberate: ask before merging them); the recorded-game replay loop in both
+`tools/sim/test/games.ts` and `apps/api/test/api.test.ts`. `detailText` and `triggerText` exist in
+both `packages/lesson-text` and `tools/sim/src/prototype-text.ts` on purpose (check 9). The
+material balance written out inline in `claims.ts`, `lessons.ts` and `session.ts` is inside
+frozen bodies: leave it. Gone since `0c2a6da`: `ExplanationParts` in two files (ARCH-003), the
+second `sanToUci` (ARCH-008) and the web's re-export of `RevealState`.
 
 ## 9. Leftovers of the removed Python prototype
 
@@ -203,9 +209,9 @@ git grep -nE 'from "zod"' -- apps packages
 git grep -nE 'JSON\.parse\(' -- apps/api/src apps/web/src
 ```
 
-Found: env vars read by hand (`readEnv`, `apps/api/src/env.ts:31`) and LLM output checked by
-hand (`parseParts`, `apps/api/src/explain.ts:140`). Responses are typed interfaces, not
-schemas, in `packages/contract/src/index.ts`.
+Found: nothing. Env vars (`readEnv`, `apps/api/src/env.ts:101`), the LLM's output (`parseParts`,
+`apps/api/src/explain.ts:133`, through `ExplanationPartsSchema`) and requests are Zod now
+(ARCH-005, ARCH-003); the contract's responses are Zod schemas.
 
 ## 14. Docs that no longer match the code
 
