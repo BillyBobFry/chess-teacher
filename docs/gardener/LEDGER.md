@@ -1952,15 +1952,6 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
 
 - **Base:** origin/main 8a29913; branch `claude/gardener-arch-049-055`; PR not opened (no push
   from this run)
-
-## 2026-12-05: tend ARCH-053
-
-- **Base:** origin/main 8a29913; branch `claude/gardener-arch-053`; PR not opened (no push from
-
-## 2026-12-05: tend ARCH-044 (the session state sent through one cast)
-
-- **Base:** origin/main 8a29913; branch `claude/gardener-arch-044`; PR not opened (no push from
-  this run)
 - **Frozen list:** re-derived on this branch's tree with the commands in the skill's
   `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
   board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
@@ -2003,6 +1994,17 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
 - **Left deliberately:** as both items say, the exported types other exports' signatures use
   (`PgnHeaderName`, `PlayedAt`, `PgnService`), the contract's `GAME_SOURCES` and `FETCH_SERVICES`,
   and the rest of drift check 10's list.
+- **Bugs seen:** none.
+
+## 2026-12-05: tend ARCH-053
+
+- **Base:** origin/main 8a29913; branch `claude/gardener-arch-053`; PR not opened (no push from
+  this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
+  contract symbols are still declared where the list puts them. Outside `packages` and `tools`,
+  frozen functions are still called only by `apps/web/src/lib/balance.ts` and `lib/practice.ts`
   (`balanceOf`) and the tests the ARCH-022 entry names. `git log --oneline 8a29877..origin/main
 -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts` is empty;
   `git log --oneline 6d22bfa..origin/main -- packages/core/src packages/board/src packages/engine/src/eval-trace.ts`
@@ -2054,6 +2056,15 @@ origin/feat/import-by-username 89bc9e1` and `git diff origin/feat/games-list-sou
   the API's") is kept as it is. The test reads the contract's `playedAt` through
   `CreateGameBody.options[1]` (the imported game's body, second in the union), as the field's
   schema is not exported; reordering the union fails typecheck there.
+- **Bugs seen:** none.
+
+## 2026-12-05: tend ARCH-044 (the session state sent through one cast)
+
+- **Base:** origin/main 8a29913; branch `claude/gardener-arch-044`; PR not opened (no push from
+  this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
   contract symbols are still declared where the survey's entry puts them. Outside `packages` and
   `tools`, frozen functions are still called only by `apps/web/src/lib/balance.ts` and
   `lib/practice.ts` (`balanceOf`) and tests. `git log --oneline 8a29877..origin/main` on the
