@@ -8,7 +8,7 @@
     "dev": "node scripts/copy-stockfish.mjs && node scripts/fetch-maia.mjs && vite",
     "build": "node scripts/copy-stockfish.mjs && node scripts/fetch-maia.mjs && vite build",
     "preview": "vite preview",
-    "typecheck": "pnpm i18n && tsc --noEmit",
+    "typecheck": "pnpm i18n && tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "smoke": "tsx scripts/smoke.ts",
     "i18n": "paraglide-js compile --project ./project.inlang --silent"
   },
