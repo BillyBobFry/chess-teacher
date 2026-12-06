@@ -2120,7 +2120,7 @@ SavedSessionState` (`queries.ts:129`), which `upgradeSession` then brings up to 
 
 ## 2026-12-06: tend ARCH-054 (`gameFacts` names three different things)
 
-- **Base:** origin/main 33818ea; branch `claude/gardener-arch-054`; PR not opened (no push from
+- **Base:** origin/main d41d6c1 (rebased onto PR #103; the work was cut on 33818ea); branch `claude/gardener-arch-054`; PR not opened (no push from
   this run)
 - **Frozen list:** re-derived on this branch's tree with the commands in the skill's
   `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
