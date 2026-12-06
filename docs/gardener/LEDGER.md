@@ -2231,3 +2231,87 @@ check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look
   reads the drawer, not the Undo and Redo buttons), and the tooltip's ⌘ text on an Apple platform,
   are not pinned.
 - **Bugs seen:** ARCH-058, nothing typechecks `apps/web/scripts/smoke.ts`; filed, not fixed.
+
+## 2026-12-06: tend ARCH-056 (the import's analysing and results views)
+
+- **Base:** origin/main 90d33c6 (rebased onto the moves-panel merge; the work was cut on d41d6c1);
+  branch `claude/gardener-arch-056`; PR not opened (no push from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
+  contract symbols are still declared where the list puts them. Outside `packages` and `tools`,
+  frozen functions are still called only by `apps/web/src/lib/balance.ts` and `lib/practice.ts`
+  (`balanceOf`), the three web tests the ARCH-022 entry names and `apps/api/test/api.test.ts`.
+  `git log --oneline 8a29877..origin/main` on the rule-lesson paths is empty;
+  `6d22bfa..origin/main` on the frozen paths lists the same fourteen commits as the ARCH-054
+  entry. No difference from that entry's list. `analyseGame`
+  (`packages/core/src/session.ts:616`) is not on the frozen list (ARCH-047 is still William's
+  question) and is untouched here: `ImportGames.tsx` calls it through `analyse`, which stays
+  where it was. The files this change touches (`apps/web/src/components/ImportGames.tsx`, the new
+  `components/ImportResults.tsx`, `apps/web/src/lib/import.ts`, and the tests `import-results`,
+  `import-choose` and `import-fetch`) hold no frozen
+  symbol; `git diff --name-only origin/main -- packages tools` prints nothing, so the
+  declaration proof was not needed, and
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing.
+- **Skipped (open PRs):** not checked (no `gh` here). ARCH-054 renamed `gameFacts` to
+  `whereAndWhen` in `ImportGames.tsx` and merged while this ran; the rename is in the part that
+  stays, and the rebase was clean. Another job tends another item in parallel; this branch
+  touches no file outside the three above and `docs/gardener/`.
+- **Did:** ARCH-056, picked in session, 2026-12-06. The evidence held on d41d6c1:
+  `ImportGames.tsx` was 962 lines, with `Analysing` at `:795`, `Results` `:815`,
+  `RememberedName` `:889` and `ResultRow` `:929`. Which views go where, re-read: the item's four
+  later-stage views move, with `REMEMBERED` and `FORGOT`, which only `RememberedName` reads;
+  `ChooseGames`, `FetchForm`, `FetchMore`, `ImportedBefore` and `SideChoice` stay, with the
+  page's state, handlers and `importStatus`, because they are the edit and choose stages, two
+  tests render `ChooseGames` from `ImportGames.tsx`, and `whereAndWhen` (ARCH-054) is theirs.
+  Commit 1 (tests): `apps/web/test/import-results.test.ts`, six tests rendering the views with
+  `renderToStaticMarkup`, as `import-choose.test.ts` does (`Results` inside a
+  `QueryClientProvider`, for `RememberedName`'s mutations): while analysing, the game and move
+  it is on (counting only the games chosen that read, before the first progress), the progress
+  bar's value and name, the note and Stop; once stopping, the message and Stop disabled; the
+  results' summary, each game read or analysed listed with its outcome or why it couldn't be
+  read, a game not chosen left out; a review link for each game saved now or before, and only
+  those; Practise only once a game is saved, Retry only for games failed, unanalysed or
+  cancelled, Import more and See your games; each remembered name said, with Forget. To render
+  them, `Analysing` and `Results` gain `export` (prettier then wraps `Analysing`'s signature).
+  Commit 2 (move): the 168 lines from `Analysing` to the end of the file (174 after that wrap)
+  move to `components/ImportResults.tsx`, byte for byte the same as commit 1's
+  (`cmp` of the two blocks). `ImportGames.tsx` imports `Analysing` and `Results` from it. In the first version it
+  also exported `Stage`, `Ready`, `isReady`, `problemText` and `gameTitle` for the moved views;
+  the cycle section below replaces that (they now live in `lib/import.ts`). The test's one import
+  line becomes two; its assertions are unchanged.
+  `--numstat` against origin/main (non-test, final tree): `ImportGames.tsx` 12 added, 251
+  removed; `ImportResults.tsx` 198 added; `lib/import.ts` 69 added. Moved: the 168 lines of the
+  views (174 in the new file) and the 69 lines of helpers and types. New: the new file's import
+  lines and the `export` keywords. `ImportGames.tsx` is now 723 lines, `ImportResults.tsx` 198.
+- **Proven:** i18n generated (web and lesson-text). Baseline on d41d6c1: `npx tsc --noEmit` in
+  `apps/web` passes; `apps/web` Vitest (`--maxWorkers=2 --testTimeout=60000`) 243 of 243.
+  Commit 1, before the move: `npx vitest run test/import-results.test.ts` 6 of 6; eight hand
+  mutations of the views (then restored) each fail one test: saved only when imported; cancelled
+  games not retried; every row shown; the review link only when imported; analysing counting
+  every row; Stop never disabled; Stop always disabled; remembered names not shown. (Stop never
+  disabled passed at first: the test's pattern matched a `data-disabled:` class name; it now
+  looks for the `disabled` attribute, and the mutation fails.) After the
+  first rebase (onto 77c7b8d), at commit 1: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .`
+  (whole repo) pass, Vitest 26 files, 249 of 249. At commit 2: the same pass, Vitest 26 files,
+  249 of 249, the six new tests unchanged but for their import line. `npx vite build` was tried
+  for the import cycle below: all 4261 modules transformed, then it stopped on
+  `models/maia3-5m-int8.onnx`, a downloaded model not in this worktree, so no bundle was made. Not
+  run in the agent's sandbox, where pnpm 10 could not be installed and there is no Chromium:
+  `pnpm check`, `pnpm smoke` (its import steps read the results' summary, the remembered name,
+  Forget and Undo, Import more and See your games), a look in light and dark, and CI. William runs
+  the smoke on the final tree. Nothing a player sees changed.
+- **Import cycle, fixed in this PR:** the first version of the move left `ImportResults.tsx` importing
+  `gameTitle`, `isReady`, `problemText` and the `Stage`, `Ready` and `ImportRow` types from
+  `ImportGames.tsx`, which imports the views: a cycle (harmless at run time, as the values are read
+  only while rendering, but the repo has no rule for or against cycles). A reviewer asked for it to
+  go in this PR, so those helpers and types (and `Fetched`, which `Stage` uses) moved, unchanged but for
+  `export`, to `lib/import.ts`; `ImportResults.tsx` no longer imports `ImportGames.tsx`, and the tests' import
+  lines changed with them (`import-choose`, `import-fetch`, `import-results`). After it, on the tree rebased onto 90d33c6: `npx tsc --noEmit`, `npx eslint .`,
+  `npx prettier --check .` (whole repo) pass, Vitest 26 files, 249 of 249, and the smoke passes.
+- **Left deliberately:** the views of choosing games, and lifting logic out of `ImportGames` itself (T1, as the item
+  says). The test does not press anything: the web tests have no DOM or event renderer, so Stop,
+  Retry, Forget and Undo are pinned by what they show, and pressed only in the smoke (Forget, Undo,
+  Import more, See your games).
+- **Bugs seen:** none.

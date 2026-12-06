@@ -1446,7 +1446,7 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   Lifting logic out of `ImportGames` itself would be T1 and is not proposed here.
 - **Tier:** T0 (a pure move; typecheck, and `apps/web/test/import-choose.test.ts` and
   `import-fetch.test.ts`, which render `ChooseGames`; smoke for the rest)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-056` (picked in session, 2026-12-06)
 - **Needs:** none
 - **Evidence:** `wc -l` and the file's top-level declarations on origin/main e5e66f2,
   2026-12-05 (survey).
