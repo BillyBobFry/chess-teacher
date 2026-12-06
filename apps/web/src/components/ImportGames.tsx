@@ -5,22 +5,12 @@ import {
   type FetchCount,
   type FetchService,
   type PlayerName,
-  type PlayerService,
 } from "@chess-teacher/contract";
-import {
-  PGN_LIMITS,
-  analyseGame,
-  parsePgn,
-  type Colour,
-  type PgnGame,
-  type PgnProblem,
-} from "@chess-teacher/core";
-import { moveText } from "@chess-teacher/lesson-text";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { PGN_LIMITS, analyseGame, parsePgn, type Colour } from "@chess-teacher/core";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/client.ts";
-import { errorText } from "../api/errors.ts";
-import { forgetNameMutation, playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
+import { playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
 import { getReplayEngines } from "../engine/engines.ts";
 import { checkImported, importGame } from "../game/storage.ts";
 import {
@@ -30,19 +20,24 @@ import {
   importedBefore,
   latestName,
   noGamesText,
-  outcomeText,
   pgnDate,
   playerName,
   sideOf,
   suggestedSide,
   unreadText,
+  gameTitle,
+  isReady,
+  problemText,
   type Analyse,
+  type Fetched,
   type ImportChoice,
   type ImportOutcome,
-  type ImportProgress,
+  type ImportRow,
   type ReadableGame,
+  type Ready,
+  type Stage,
 } from "../lib/import.ts";
-import { hrefOf, navigate } from "../lib/router.ts";
+import { hrefOf } from "../lib/router.ts";
 import { LatestRun } from "../lib/run.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale, type Locale } from "../paraglide/runtime.js";
@@ -51,50 +46,10 @@ import { Button } from "../ui/Button.tsx";
 import { Checkbox } from "../ui/Checkbox.tsx";
 import { FileButton } from "../ui/FileButton.tsx";
 import { Link } from "../ui/Link.tsx";
-import { ProgressBar } from "../ui/ProgressBar.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { TextArea } from "../ui/TextArea.tsx";
 import { TextField } from "../ui/TextField.tsx";
-
-/** A game found in the paste, numbered from 1 as the player sees it, and what they chose for it. */
-export interface ImportRow {
-  number: number;
-  game: PgnGame;
-  chosen: boolean;
-  side: Colour | null;
-  /** The game it was imported as, when the player imported it before: it isn't offered again. */
-  already: string | null;
-}
-
-/** Games fetched from a site by the player's name there, and whether asking for more may find older ones. */
-interface Fetched {
-  service: FetchService;
-  username: string;
-  count: FetchCount;
-  more: boolean;
-}
-
-type Stage =
-  | { kind: "edit"; error: string | null }
-  /**
-   * `showErrors`: the player pressed Analyse with something still to choose (UX-20). `fetched`:
-   * the games came from a site, not a paste.
-   */
-  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean; fetched: Fetched | null }
-  /** `fetchedFrom`: the site the games came from; null when they were pasted. */
-  | {
-      kind: "analysing";
-      rows: ImportRow[];
-      fetchedFrom: FetchService | null;
-      progress: ImportProgress | null;
-      stopping: boolean;
-    }
-  | {
-      kind: "done";
-      rows: ImportRow[];
-      fetchedFrom: FetchService | null;
-      outcomes: Map<number, ImportOutcome>;
-    };
+import { Analysing, Results } from "./ImportResults.tsx";
 
 /** How the player brings their games: pasting PGN, or fetching them from a site. */
 type Method = "pgn" | FetchService;
@@ -128,31 +83,6 @@ const analyse: Analyse = async (played, onProgress, signal) => {
   const { engines, depth } = await getReplayEngines();
   return analyseGame(played, engines, { analysisDepth: depth }, { onProgress, signal });
 };
-
-/** A game that reads, with the player's side chosen: ready to import. */
-type Ready = ImportRow & { game: ReadableGame; side: Colour };
-const isReady = (row: ImportRow): row is Ready => row.game.ok && row.side !== null;
-
-function problemText(problem: PgnProblem, locale: Locale): string {
-  switch (problem.kind) {
-    case "bad_start":
-      return m.import_problem_bad_start();
-    case "variant":
-      return m.import_problem_variant({ variant: problem.variant });
-    case "no_moves":
-      return m.import_problem_no_moves();
-    case "illegal_move":
-      return m.import_problem_illegal_move({ move: moveText(problem, locale) });
-  }
-}
-
-/** "Game 2: alice against bob". Names are shown as the PGN has them (UX-41). */
-const gameTitle = (row: ImportRow) =>
-  m.import_game_title({
-    number: row.number,
-    white: playerName(row.game.headers, "w") ?? m.import_unknown_player(),
-    black: playerName(row.game.headers, "b") ?? m.import_unknown_player(),
-  });
 
 /** Where and when it was played, as far as the PGN says. */
 function whereAndWhen(row: ImportRow, locale: Locale): string {
@@ -789,180 +719,5 @@ function SideChoice({
         { value: "b", label: black ? m.import_side_black({ name: black }) : m.import_side_black_unnamed() },
       ]}
     />
-  );
-}
-
-export function Analysing({
-  stage,
-  onStop,
-}: {
-  stage: Extract<Stage, { kind: "analysing" }>;
-  onStop: () => void;
-}) {
-  const p = stage.progress;
-  const games = stage.rows.filter((row) => row.chosen && row.game.ok).length;
-  const where = p
-    ? m.import_progress({ game: p.game, games: p.games, move: p.ply, moves: p.plies })
-    : m.import_progress({ game: 1, games, move: 0, moves: 0 });
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="m-0 font-semibold tabular-nums" aria-hidden>
-        {stage.stopping ? m.import_stopping() : where}
-      </p>
-      <ProgressBar value={p?.ply ?? 0} max={Math.max(1, p?.plies ?? 1)} label={where} />
-      <p className="m-0 text-sm text-fg-muted">{m.import_progress_note()}</p>
-      <Button className="self-start" onPress={onStop} isDisabled={stage.stopping}>
-        {m.import_stop()}
-      </Button>
-    </div>
-  );
-}
-
-export function Results({
-  stage,
-  remembered,
-  locale,
-  onRetry,
-  onMore,
-}: {
-  stage: Extract<Stage, { kind: "done" }>;
-  /** Names the imports remembered that weren't before. */
-  remembered: PlayerName[];
-  locale: Locale;
-  onRetry: (targets: Ready[]) => void;
-  onMore: () => void;
-}) {
-  const shown = stage.rows.filter((row) => !row.game.ok || stage.outcomes.has(row.number));
-  const unreadable = stage.rows.filter((row) => !row.game.ok).length;
-  const remaining = stage.rows
-    .filter((row) =>
-      ["failed", "unanalysed", "cancelled"].includes(stage.outcomes.get(row.number)?.kind ?? ""),
-    )
-    .filter(isReady);
-  const saved = [...stage.outcomes.values()].some(
-    (outcome) => outcome.kind === "imported" || outcome.kind === "already",
-  );
-  const summary = importSummary(stage.outcomes.values(), unreadable);
-  return (
-    <>
-      <h2 tabIndex={-1}>{m.import_results_heading()}</h2>
-      {/* The page's status region reads this out. */}
-      {summary.map((line) => (
-        <p key={line} className="my-1">
-          {line}
-        </p>
-      ))}
-      {remembered.map((name) => (
-        <RememberedName key={`${name.service}:${name.name}`} name={name} />
-      ))}
-      <ol className="mt-4 mb-0 list-none border-b border-border p-0">
-        {shown.map((row) => (
-          <ResultRow key={row.number} row={row} outcome={stage.outcomes.get(row.number)} locale={locale} />
-        ))}
-      </ol>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {saved && (
-          <Button variant="primary" onPress={() => navigate({ page: "practice" })}>
-            {m.import_practise()}
-          </Button>
-        )}
-        {remaining.length > 0 && <Button onPress={() => onRetry(remaining)}>{m.import_retry()}</Button>}
-        <Button onPress={onMore}>{m.import_more()}</Button>
-        <Link variant="secondary" href={hrefOf({ page: "games" })}>
-          {m.import_to_games()}
-        </Link>
-      </div>
-    </>
-  );
-}
-
-const REMEMBERED: Record<PlayerService, (name: { name: string }) => string> = {
-  lichess: m.import_remembered_lichess,
-  chesscom: m.import_remembered_chesscom,
-  other: m.import_remembered_other,
-};
-
-const FORGOT: Record<PlayerService, (name: { name: string }) => string> = {
-  lichess: m.import_forgot_lichess,
-  chesscom: m.import_forgot_chesscom,
-  other: m.import_forgot_other,
-};
-
-/**
- * A name the import remembered, in a quiet line, with Forget. Forgetting happens at once and
- * offers Undo (UX-15); the one button does both, so focus stays on it.
- */
-function RememberedName({ name }: { name: PlayerName }) {
-  const textId = useId();
-  const forget = useMutation(forgetNameMutation);
-  const undo = useMutation(rememberNameMutation);
-  const forgotten = forget.isSuccess;
-  const failed = forget.isError
-    ? m.import_forget_failed({ reason: errorText(forget.error) })
-    : undo.isError
-      ? m.import_remember_failed({ reason: errorText(undo.error) })
-      : null;
-  const press = () => {
-    if (forgotten) {
-      undo.mutate(name, { onSuccess: () => forget.reset() });
-    } else {
-      undo.reset();
-      forget.mutate(name);
-    }
-  };
-  return (
-    <>
-      <p className="my-1 flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
-        <span id={textId} aria-live="polite" className="[overflow-wrap:anywhere]">
-          {(forgotten ? FORGOT : REMEMBERED)[name.service]({ name: name.name })}
-        </span>
-        {/* UX-23: the line is the link's 44px target. */}
-        <Button
-          variant="link"
-          className="min-h-11 min-w-11"
-          aria-describedby={textId}
-          isPending={forget.isPending || undo.isPending}
-          onPress={press}
-        >
-          {forgotten ? m.import_forget_undo() : m.import_forget()}
-        </Button>
-      </p>
-      {failed && <Alert className="my-1">{failed}</Alert>}
-    </>
-  );
-}
-
-function ResultRow({
-  row,
-  outcome,
-  locale,
-}: {
-  row: ImportRow;
-  outcome: ImportOutcome | undefined;
-  locale: Locale;
-}) {
-  const titleId = useId();
-  const status = !row.game.ok
-    ? problemText(row.game.problem, locale)
-    : outcomeText(outcome ?? { kind: "cancelled" });
-  const gameId = outcome?.kind === "imported" || outcome?.kind === "already" ? outcome.gameId : null;
-  return (
-    <li className="flex flex-col gap-1 border-t border-border py-3">
-      <p id={titleId} className="m-0 font-semibold [overflow-wrap:anywhere]">
-        {gameTitle(row)}
-      </p>
-      <p className={`m-0 text-sm ${row.game.ok && gameId ? "text-fg-muted" : "text-warning"}`}>{status}</p>
-      {/* UX-23: on a line of its own, the link's target is the 44px line it sits on. */}
-      {gameId && (
-        <Link
-          variant="link"
-          className="min-h-11 self-start"
-          aria-describedby={titleId}
-          href={hrefOf({ page: "pastGame", id: gameId })}
-        >
-          {m.import_see_review()}
-        </Link>
-      )}
-    </li>
   );
 }

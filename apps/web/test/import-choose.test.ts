@@ -2,7 +2,8 @@ import { parsePgn, type PgnGame } from "@chess-teacher/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ChooseGames, importStatus, type ImportRow } from "../src/components/ImportGames.tsx";
+import { ChooseGames, importStatus } from "../src/components/ImportGames.tsx";
+import type { ImportRow } from "../src/lib/import.ts";
 
 function game(pgn: string): PgnGame {
   const parsed = parsePgn(pgn);
