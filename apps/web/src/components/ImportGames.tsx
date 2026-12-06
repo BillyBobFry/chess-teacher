@@ -205,7 +205,7 @@ export function ImportGames({
         : suggestedSide(game.headers, userName, knownNames),
       already: null,
     }));
-    setStage({ kind: "choose", showErrors: false, rows, fetched });
+    setStage({ kind: "choose", showErrors: false, rows, fetched, waiting: false });
     void markImportedBefore(rows);
   };
 
@@ -430,10 +430,15 @@ export function ImportGames({
             }
             const at = ++paste.current;
             // The username a fetch remembered is new to the player too: said, with Forget (UX-15).
-            // The request to remember it may still be under way, so this waits for it.
+            // The request to remember it may still be under way, so this waits for it, with the
+            // choices held as they are (UX-12).
+            setStage({ ...stage, waiting: true });
             const fetched = stage.fetched ? await fetchedName.read(fetches.current) : [];
             // Pressed again, or the games were left, while it waited.
-            if (paste.current !== at) return;
+            if (paste.current !== at) {
+              setStage((s) => (s.kind === "choose" ? { ...s, waiting: false } : s));
+              return;
+            }
             setRemembered(fetched);
             const before = new Map<number, ImportOutcome>(
               stage.rows.flatMap((row) =>
@@ -497,6 +502,7 @@ export function importStatus(stage: Stage): string {
         " ",
       );
     case "choose": {
+      if (stage.waiting) return m.import_analyse_waiting();
       const count = stage.rows.filter((row) => row.already !== null).length;
       return count > 0 ? m.import_found_already({ count }) : "";
     }
@@ -517,7 +523,7 @@ export function ChooseGames({
   locale: Locale;
   onChange: (rows: ImportRow[]) => void;
   onEdit: () => void;
-  onAnalyse: () => void;
+  onAnalyse: () => Promise<void>;
   /** Fetch again from the same site, asking for `count` games, to look further back. */
   onFetchMore: (count: FetchCount) => void;
 }) {
@@ -531,6 +537,7 @@ export function ChooseGames({
   const fetched = stage.fetched;
   const bigger = FETCH_COUNTS.filter((n) => fetched !== null && n > fetched.count);
   const lookFurther = nothingNew && fetched !== null && fetched.more && bigger.length > 0;
+  const { waiting } = stage;
   return (
     <>
       <h2 tabIndex={-1}>{m.import_games_heading()}</h2>
@@ -541,7 +548,11 @@ export function ChooseGames({
           return (
             <li key={row.number} className="flex flex-col gap-2 border-t border-border py-4">
               {row.game.ok ? (
-                <Checkbox isSelected={row.chosen} onChange={(chosen) => update(row.number, { chosen })}>
+                <Checkbox
+                  isSelected={row.chosen}
+                  isDisabled={waiting}
+                  onChange={(chosen) => update(row.number, { chosen })}
+                >
                   <span className="font-semibold [overflow-wrap:anywhere]">{gameTitle(row)}</span>
                 </Checkbox>
               ) : (
@@ -555,6 +566,7 @@ export function ChooseGames({
                 <SideChoice
                   row={row}
                   showError={stage.showErrors && row.side === null}
+                  isDisabled={waiting}
                   onChange={(side) => update(row.number, { side })}
                 />
               )}
@@ -566,14 +578,21 @@ export function ChooseGames({
         <Alert className="mt-4">{m.import_none_chosen()}</Alert>
       )}
       {nothingNew && !lookFurther && <p className="mt-4 mb-0">{m.import_nothing_new()}</p>}
-      {lookFurther && <FetchMore counts={bigger} onFetchMore={onFetchMore} />}
+      {lookFurther && <FetchMore counts={bigger} isDisabled={waiting} onFetchMore={onFetchMore} />}
+      {waiting && (
+        <p className="mt-4 mb-0 font-semibold" aria-hidden>
+          {m.import_analyse_waiting()}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         {!nothingNew && (
-          <Button variant="primary" onPress={onAnalyse}>
+          <Button variant="primary" isPending={waiting} onPress={() => void onAnalyse()}>
             {m.import_analyse()}
           </Button>
         )}
-        <Button onPress={onEdit}>{m.import_edit()}</Button>
+        <Button isDisabled={waiting} onPress={onEdit}>
+          {m.import_edit()}
+        </Button>
       </div>
     </>
   );
@@ -653,9 +672,11 @@ function FetchForm({
 /** Every game fetched was imported before: fetching more of them may reach older ones. */
 function FetchMore({
   counts,
+  isDisabled,
   onFetchMore,
 }: {
   counts: FetchCount[];
+  isDisabled: boolean;
   onFetchMore: (count: FetchCount) => void;
 }) {
   const [first] = counts;
@@ -669,8 +690,13 @@ function FetchMore({
         value={count === undefined ? null : String(count)}
         onChange={(value) => setCount(countOf(value))}
         options={countOptions(counts)}
+        isDisabled={isDisabled}
       />
-      <Button className="self-start" onPress={() => count !== undefined && onFetchMore(count)}>
+      <Button
+        className="self-start"
+        isDisabled={isDisabled}
+        onPress={() => count !== undefined && onFetchMore(count)}
+      >
         {m.import_fetch_more()}
       </Button>
     </div>
@@ -702,10 +728,12 @@ function ImportedBefore({ row, gameId }: { row: ImportRow; gameId: string }) {
 function SideChoice({
   row,
   showError,
+  isDisabled,
   onChange,
 }: {
   row: ImportRow;
   showError: boolean;
+  isDisabled: boolean;
   onChange: (side: Colour) => void;
 }) {
   const white = playerName(row.game.headers, "w");
@@ -717,6 +745,7 @@ function SideChoice({
       value={row.side}
       onChange={onChange}
       errorMessage={showError ? m.import_side_error() : undefined}
+      isDisabled={isDisabled}
       options={[
         { value: "w", label: white ? m.import_side_white({ name: white }) : m.import_side_white_unnamed() },
         { value: "b", label: black ? m.import_side_black({ name: black }) : m.import_side_black_unnamed() },

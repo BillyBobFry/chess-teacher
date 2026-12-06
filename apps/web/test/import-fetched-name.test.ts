@@ -3,9 +3,10 @@ import { parsePgn } from "@chess-teacher/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ChooseGames } from "../src/components/ImportGames.tsx";
 import { Results } from "../src/components/ImportResults.tsx";
-import { FetchedName, type ImportOutcome, type ImportRow } from "../src/lib/import.ts";
+import { FETCHED_NAME_WAIT_MS, FetchedName, type ImportOutcome, type ImportRow } from "../src/lib/import.ts";
 
 // The page has no DOM to render in here, so this drives what the page does with the fetch's
 // remember request: it starts the request when the fetch finds games, and Analyse reads it.
@@ -49,5 +50,54 @@ describe("a username a fetch remembered", () => {
     const html = results(await analysed);
     expect(html).toContain("Remembered alice as your Lichess name.");
     expect(html.match(/<button[^>]*>Forget<\/button>/g)).toHaveLength(1);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("isn't waited for longer than the limit when the request never answers", async () => {
+    vi.useFakeTimers();
+    const fetched = new FetchedName();
+    fetched.remember(1, { service: "lichess", name: "alice" }, new Promise<boolean>(() => {}));
+
+    const analysed = fetched.read(1);
+    await vi.advanceTimersByTimeAsync(FETCHED_NAME_WAIT_MS);
+
+    expect(await analysed).toEqual([]);
+  });
+
+  it("isn't said when another fetch came since", async () => {
+    const fetched = new FetchedName();
+    fetched.remember(1, { service: "lichess", name: "alice" }, Promise.resolve(true));
+
+    expect(await fetched.read(2)).toEqual([]);
+  });
+});
+
+describe("Analyse while it waits for the remembered username", () => {
+  it("shows it is waiting, and nothing can be pressed or changed meanwhile", () => {
+    if (!game) throw new Error("expected a game");
+    const html = renderToStaticMarkup(
+      createElement(ChooseGames, {
+        stage: {
+          kind: "choose",
+          rows: [{ number: 1, game, chosen: true, side: "w", already: null }],
+          showErrors: false,
+          fetched: { service: "lichess", username: "alice", count: 10, more: false },
+          waiting: true,
+        },
+        locale: "en-GB",
+        onChange: () => {},
+        onEdit: () => {},
+        onAnalyse: async () => {},
+        onFetchMore: () => {},
+      }),
+    );
+    expect(html).toContain("Starting the analysis…");
+    const controls = html.match(/<(input|button)[^>]*>/g) ?? [];
+    expect(controls).toHaveLength(5);
+    // Analyse is pending (aria-disabled, so it keeps focus); the rest are disabled.
+    for (const control of controls) expect(control).toMatch(/ (aria-)?disabled="(true)?"/);
   });
 });

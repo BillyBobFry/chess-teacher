@@ -138,11 +138,12 @@ describe("fetched games all imported before", () => {
           rows: [row(1), row(2)],
           showErrors: false,
           fetched: { service: "lichess", username: "alice", ...fetched },
+          waiting: false,
         },
         locale: "en-GB",
         onChange: () => {},
         onEdit: () => {},
-        onAnalyse: () => {},
+        onAnalyse: async () => {},
         onFetchMore: () => {},
       }),
     );
