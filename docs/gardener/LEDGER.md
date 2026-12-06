@@ -2157,3 +2157,77 @@ SavedSessionState` (`queries.ts:129`), which `upgradeSession` then brings up to 
   updates it. The rest of `ImportGames.tsx` (ARCH-056).
 - **Bugs seen:** ARCH-057 (three 2026-12-05 ledger entries spliced into one another; not
   rewritten here, the ledger is append-only).
+
+## 2026-12-06: tend ARCH-023 (the moves panel)
+
+- **Base:** origin/main 77c7b8d (rebased; the work was cut on d41d6c1); branch `claude/gardener-arch-023-moves`; PR not opened (no push
+  from this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
+  contract symbols are still declared where the list puts them. Outside `packages`, `tools` and
+  tests, frozen functions are still called only by `apps/web/src/lib/balance.ts` and
+  `lib/practice.ts` (`balanceOf`). `git log --oneline 8a29877..origin/main` on the rule-lesson
+  paths is empty. `6d22bfa..origin/main` on the frozen paths now lists fourteen commits, two more
+  than the ARCH-044 entry: `d7e822a` (ARCH-049 and ARCH-055: `export` dropped from `PGN_HEADERS`
+  in `pgn.ts` and `practiceJudging` in `practice.ts`) and `f225701` (ARCH-053: `pgn.ts` exports
+  `PLAYED_AHEAD_MS`). Neither touches a frozen symbol; the list is otherwise as the ARCH-044
+  entry has it. `analyseGame` (`packages/core/src/session.ts:616`) is not on the frozen list
+  (ARCH-047 is still William's question) and is untouched here. The files this change touches
+  (`apps/web/src/App.tsx`, the new `apps/web/src/components/MovesPanel.tsx` and
+  `apps/web/scripts/smoke.ts`) hold no frozen symbol: `App.tsx` imports only `gameOf` and
+  `isUserTurn` from the core, neither on the list. `git diff --stat origin/main...HEAD -- packages
+tools apps/web/src/engine` is empty, so the declaration proof was not needed, and
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing.
+- **Skipped (open PRs):** not checked (no `gh` here). Another job tends another item on its own
+  branch at the same time, and a third PR renames one helper in `ImportGames.tsx`; this branch
+  does not touch `ImportGames.tsx`, and in `App.tsx` only replaces the moves panel block with one
+  `MovesPanel` element and removes the imports and the `APPLE` constant only it used, so rebases
+  stay mechanical.
+- **Smoke harness:** commit 1 also makes a failing smoke step print the first four lines of the
+  error instead of the first (`smoke.ts:324`), because the Playwright call log (which locator
+  timed out) is on lines 2 to 4; the maintainer ran the step on the pre-move code and on the
+  final tree, and it passes on both.
+- **Did:** ARCH-023, the moves panel concept only, picked in session, 2026-12-06, under the item's
+  approval of one PR per concept. The evidence held on d41d6c1: `App.tsx` 449 lines, the panel
+  at `:404` to `:442`, `APPLE` (`:55` to `:56`) used only by it. Commit 1 (tests): no test pinned
+  the panel (the smoke reads the move list's buttons, never the heading, the hints, or the Undo
+  and Redo buttons; the ARCH-042 step presses Ctrl+Z, not a button), and the web tests have
+  no DOM or React renderer, so the panel's outcomes go in a smoke step, "the moves panel's Undo
+  and Redo take back a move and play it again", after the Ctrl+Z-in-a-dialog step: the "Moves"
+  heading (level 2) and the two hints show; Undo announces `Control+Z Meta+Z` and Redo
+  `Control+Shift+Z Meta+Shift+Z Control+Y` (`aria-keyshortcuts`); focusing Undo (the earlier steps used the keyboard) shows the tooltip
+  "Undo Ctrl+Z" (headless Chromium on Linux is not an Apple platform); with nothing undone Undo is
+  on and Redo off; Undo takes back the player's move and the reply (two moves fewer); Redo plays
+  the same moves again and is off after. Commit 2 (move): the heading, the two `IconButton`s, the
+  `MoveList`, the two hints, the comment and `APPLE` move into `MovesPanel({ startFen, moves,
+orientation, onUndo, onRedo, canUndo, canRedo })` in `apps/web/src/components/MovesPanel.tsx`;
+  `GameApp` renders it where the block was, passing `state.startFen`, `state.moves`,
+  `orientation`, `undo`, `redo`, `g.canUndo` and `g.canRedo`. Markup, classes, labels, shortcuts
+  and the message keys are as before. `--numstat` (non-test): `App.tsx` 10 added, 46 removed;
+  `MovesPanel.tsx` 65 added. Of those 65, 32 lines moved unchanged but for indentation (the
+  `ParaglideMessage` and `lucide-react` imports, `APPLE` and its comment, and the panel's markup);
+  changed in the move: the three imports' paths, the four props read from `onUndo`, `onRedo`,
+  `canUndo`, `canRedo` in place of `undo`, `redo`, `g.canUndo`, `g.canRedo`, and the `MoveList`
+  element on one line (prettier) reading `startFen` and `moves` in place of `state.startFen` and
+  `state.moves`; new: the `m` and `Orientation` imports, the doc comment, the signature and its
+  types, and the `return`. In `App.tsx`, new: the import and the nine-line element.
+- **Proven:** i18n generated (web and lesson-text). Baseline on d41d6c1: `npx tsc --noEmit` in
+  `apps/web` passes; `apps/web` Vitest (`--maxWorkers=2 --testTimeout=60000`) 25 files, 243 of 243.
+  Commit 1: `npx eslint apps/web/scripts/smoke.ts` and `npx prettier --check` pass; the smoke is
+  not typechecked by `apps/web`'s `tsc` (ARCH-058), so it was checked with a throwaway config
+  including it, which reports only the file's missing Node types, none in the new step. Commit 2,
+  smoke step unchanged: `npx tsc --noEmit` in `apps/web`, `npx eslint .` and
+  `npx prettier --check .` (whole repo) pass; `apps/web` Vitest 25 files, 243 of 243. Not run in
+  the agent's sandbox, where pnpm 10 could not be installed and there is no Chromium: `pnpm
+check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look in light and
+  dark, and CI. William runs the smoke on the final tree; the new step should pass on both
+  commits.
+- **Left deliberately:** the redo stack in `useGame.ts` (the item's last part); `useUndoShortcuts`
+  and where `undo` and `redo` come from (`App.tsx` still destructures them from `g` for both the
+  shortcuts and the panel); the `Reveal` the panel alternates with, and the ternary that chooses
+  between them (the reveal's rules go with ARCH-019). The panel on a phone (the smoke's phone step
+  reads the drawer, not the Undo and Redo buttons), and the tooltip's ⌘ text on an Apple platform,
+  are not pinned.
+- **Bugs seen:** ARCH-058, nothing typechecks `apps/web/scripts/smoke.ts`; filed, not fixed.
