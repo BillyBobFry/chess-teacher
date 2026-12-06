@@ -57,6 +57,24 @@ describe("an imported game's id", () => {
     expect(await importIdOf({ ...game, moves: game.moves.slice(0, -1) })).not.toBe(id);
     expect(await importIdOf({ ...game, startFen: at(["e2e4"]) })).not.toBe(id);
   });
+
+  it("is the same without crypto.subtle, as on plain http other than localhost", async () => {
+    const scholars = readable(SCHOLARS_PGN(""));
+    // Knights out and back, 200 plies: a long game.
+    const shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+    const games = [
+      { ...scholars, moves: [] },
+      scholars,
+      { ...scholars, moves: Array.from({ length: 200 }, (_, i) => shuffle[i % 4] ?? "") },
+    ];
+    const ids = await Promise.all(games.map(importIdOf));
+    vi.stubGlobal("crypto", {});
+    try {
+      expect(await Promise.all(games.map(importIdOf))).toEqual(ids);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("games imported before", () => {
