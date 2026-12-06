@@ -15,7 +15,7 @@ The ESLint rule in `eslint.config.js` bans Node built-in imports and the globals
 ```sh
 git grep -nwE 'globalThis|self|navigator|Worker|performance|setTimeout|setInterval|crypto|console|structuredClone|TextEncoder|Intl' -- packages/core/src
 git grep -nE 'import\.meta|from "@chess-teacher/' -- packages/core/src
-node -e 'console.log(require("./packages/core/package.json").dependencies)'   # only chess.js
+node -e 'console.log(require("./packages/core/package.json").dependencies)'   # chess.js and @chess-teacher/board
 ```
 
 Found: nothing. `packages/core/package.json` depends on `chess.js` and `@chess-teacher/board`
