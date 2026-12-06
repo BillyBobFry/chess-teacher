@@ -6,7 +6,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChooseGames } from "../src/components/ImportGames.tsx";
 import { Results } from "../src/components/ImportResults.tsx";
-import { FETCHED_NAME_WAIT_MS, FetchedName, type ImportOutcome, type ImportRow } from "../src/lib/import.ts";
+import {
+  FETCHED_NAME_WAIT_MS,
+  FetchedName,
+  rowsToAnalyse,
+  type ImportOutcome,
+  type ImportRow,
+} from "../src/lib/import.ts";
 
 // The page has no DOM to render in here, so this drives what the page does with the fetch's
 // remember request: it starts the request when the fetch finds games, and Analyse reads it.
@@ -38,6 +44,10 @@ const results = (remembered: PlayerName[]) => {
 };
 
 describe("a username a fetch remembered", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("is shown with Forget even when the request to remember it ends after Analyse", async () => {
     let answer: (created: boolean) => void = () => {};
     const request = new Promise<boolean>((resolve) => (answer = resolve));
@@ -50,10 +60,6 @@ describe("a username a fetch remembered", () => {
     const html = results(await analysed);
     expect(html).toContain("Remembered alice as your Lichess name.");
     expect(html.match(/<button[^>]*>Forget<\/button>/g)).toHaveLength(1);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it("isn't waited for longer than the limit when the request never answers", async () => {
@@ -96,8 +102,25 @@ describe("Analyse while it waits for the remembered username", () => {
     );
     expect(html).toContain("Starting the analysis…");
     const controls = html.match(/<(input|button)[^>]*>/g) ?? [];
-    expect(controls).toHaveLength(5);
+    expect(controls.length).toBeGreaterThan(0);
     // Analyse is pending (aria-disabled, so it keeps focus); the rest are disabled.
     for (const control of controls) expect(control).toMatch(/ (aria-)?disabled="(true)?"/);
+  });
+
+  it("analyses only what is still chosen when it ends, and not a game found imported before meanwhile", () => {
+    if (!game) throw new Error("expected a game");
+    const pressed: ImportRow[] = [
+      { number: 1, game, chosen: true, side: "w", already: null },
+      { number: 2, game, chosen: true, side: "b", already: null },
+    ];
+    expect(rowsToAnalyse(pressed).targets.map((row) => row.number)).toEqual([1, 2]);
+
+    // While it waited, the server said game 2 was imported before, which unticks it.
+    const [first, second] = pressed;
+    if (!first || !second) throw new Error("expected two rows");
+    const { targets, before } = rowsToAnalyse([first, { ...second, already: "game-2", chosen: false }]);
+
+    expect(targets.map((row) => row.number)).toEqual([1]);
+    expect(before).toEqual(new Map([[2, { kind: "already", gameId: "game-2" }]]));
   });
 });

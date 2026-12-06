@@ -27,8 +27,8 @@ import {
   suggestedSide,
   unreadText,
   gameTitle,
-  isReady,
   problemText,
+  rowsToAnalyse,
   type Analyse,
   type Fetched,
   type ImportChoice,
@@ -108,6 +108,11 @@ export function ImportGames({
   const locale = getLocale();
   const [text, setText] = useState("");
   const [stage, setStage] = useState<Stage>({ kind: "edit", error: null });
+  /** The stage last shown, for what an await finds changed when it ends. */
+  const latestStage = useRef(stage);
+  useEffect(() => {
+    latestStage.current = stage;
+  }, [stage]);
   // Until they load, or if they don't, the account's name alone suggests a side.
   const { data: knownNames = [] } = useQuery(playerNamesQuery);
   /**
@@ -421,9 +426,8 @@ export function ImportGames({
             setStage({ kind: "edit", error: null });
           }}
           onAnalyse={async () => {
-            const chosen = stage.rows.filter((row) => row.chosen && row.game.ok);
-            const targets = chosen.filter(isReady);
-            if (chosen.length === 0 || targets.length < chosen.length) {
+            const { chosen, targets } = rowsToAnalyse(stage.rows);
+            if (chosen === 0 || targets.length < chosen) {
               setStage({ ...stage, showErrors: true });
               setFocusInvalid((n) => n + 1);
               return;
@@ -434,18 +438,16 @@ export function ImportGames({
             // choices held as they are (UX-12).
             setStage({ ...stage, waiting: true });
             const fetched = stage.fetched ? await fetchedName.read(fetches.current) : [];
-            // Pressed again, or the games were left, while it waited.
-            if (paste.current !== at) {
+            // Games found imported before while it waited were unticked: the choices are read again.
+            const now = latestStage.current;
+            const ready = now.kind === "choose" && paste.current === at ? rowsToAnalyse(now.rows) : null;
+            // Pressed again, the games left, or nothing left to analyse, while it waited.
+            if (now.kind !== "choose" || !ready || ready.targets.length === 0) {
               setStage((s) => (s.kind === "choose" ? { ...s, waiting: false } : s));
               return;
             }
             setRemembered(fetched);
-            const before = new Map<number, ImportOutcome>(
-              stage.rows.flatMap((row) =>
-                row.already === null ? [] : [[row.number, { kind: "already", gameId: row.already }]],
-              ),
-            );
-            void run(stage.rows, targets, before, stage.fetched?.service ?? null);
+            void run(now.rows, ready.targets, ready.before, now.fetched?.service ?? null);
           }}
           onFetchMore={(more) => {
             if (!stage.fetched) return;
