@@ -1389,10 +1389,14 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   (`whereAndWhen`, after its comment "Where and when it was played"). `lib/result.ts`'s and the
   pack's stay.
 - **Tier:** T0 (a private rename; typecheck)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-054` (approved by William in session,
+  2026-12-05: "let's do a few more")
 - **Needs:** none
 - **Evidence:** `git grep -nw gameFacts -- apps packages` on origin/main e5e66f2, 2026-12-05
-  (survey).
+  (survey). Still true on origin/main 33818ea (the definition at `ImportGames.tsx:158`, its one
+  caller at `:606`, no `whereAndWhen` anywhere). Shipped on branch `claude/gardener-arch-054`:
+  the private function is `whereAndWhen`; `lib/result.ts`'s and the pack's `gameFacts` are
+  unchanged.
 
 ## ARCH-055: Five import exports no other file uses
 
@@ -1440,3 +1444,22 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 - **Needs:** none
 - **Evidence:** `wc -l` and the file's top-level declarations on origin/main e5e66f2,
   2026-12-05 (survey).
+
+## ARCH-057: Three ledger entries of 2026-12-05 are spliced into one another
+
+- **Concept:** (records)
+- **Kind:** bug
+- **Files:** `docs/gardener/LEDGER.md`, the entries "tend ARCH-049 and ARCH-055", "tend
+  ARCH-053" and "tend ARCH-044" (2026-12-05)
+- **Why it matters:** the three headings sit together with only a **Base** line (ARCH-053's cut
+  off mid-sentence), and the bodies follow under ARCH-044's heading, interleaved: ARCH-049 and
+  ARCH-055's in full, then ARCH-053's from the middle of its **Frozen list** line, then the end
+  of ARCH-044's **Frozen list** and the rest of its entry. A reader cannot tell which run proved
+  what. Likely a merge of three branches that each appended at the same place.
+- **Proposed move:** William decides: the ledger is append-only, so either a correcting entry
+  that restates the three runs from their branches' own ledgers, or leave it as it stands.
+- **Tier:** T0 (docs only)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main 33818ea, 2026-12-06 (tend ARCH-054), `LEDGER.md` from the
+  heading "2026-12-05: tend ARCH-049 and ARCH-055" to the end of ARCH-044's entry.

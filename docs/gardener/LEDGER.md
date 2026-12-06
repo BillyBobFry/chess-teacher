@@ -2117,3 +2117,43 @@ SavedSessionState` (`queries.ts:129`), which `upgradeSession` then brings up to 
   `as never` in `apps/api/src/explain.ts` (the Anthropic SDK, ARCH-003's ledger) and in
   `apps/api/test/api.test.ts` (tests sending bodies the server should refuse or old saves).
 - **Bugs seen:** none.
+
+## 2026-12-06: tend ARCH-054 (`gameFacts` names three different things)
+
+- **Base:** origin/main 33818ea; branch `claude/gardener-arch-054`; PR not opened (no push from
+  this run)
+- **Frozen list:** re-derived on this branch's tree with the commands in the skill's
+  `references/frozen-code.md`: the 20 entry points, the 15 private helpers and constants, the
+  board's `VALUES`, `material`, `legalCaptures` and `settledBalance`, and the rule-lesson and
+  contract symbols are still declared where the list puts them, the pack's `gameFacts` among
+  them (`packages/pack/src/move.ts:235`). Outside `packages` and `tools`, frozen functions are
+  still called only by `apps/web/src/lib/balance.ts` and `lib/practice.ts` (`balanceOf`), the
+  three web tests the ARCH-022 entry names and `apps/api/test/api.test.ts`.
+  `git log --oneline 8a29877..origin/main` on the rule-lesson paths is empty;
+  `6d22bfa..origin/main` on the frozen paths now lists fourteen commits, the two since the
+  survey (`d7e822a`, ARCH-049 and ARCH-055; `f225701`, ARCH-053) touching only `pgn.ts` and
+  `practice.ts`, neither frozen. No difference from the survey's list. `analyseGame`
+  (`packages/core/src/session.ts:616`) is not on the frozen list (ARCH-047 is still William's
+  question) and is untouched here. The one file this change touches,
+  `apps/web/src/components/ImportGames.tsx`, holds no frozen symbol;
+  `git diff --name-only origin/main -- packages tools` prints nothing, so the declaration proof
+  was not needed.
+- **Skipped (open PRs):** not checked (no `gh` here). Another job will split `ImportGames.tsx`
+  (ARCH-056); this branch changes two lines there, so a rebase stays mechanical.
+- **Did:** ARCH-054, approved by William in session 2026-12-05 ("let's do a few more"). The
+  evidence held on 33818ea: `gameFacts` at `ImportGames.tsx:158`, called once at `:606`; no
+  `whereAndWhen` in the repo. Commit 1: the private function renamed to `whereAndWhen`, after its
+  comment "Where and when it was played"; the `facts` variable at its call site kept its name.
+  `--numstat` (non-test): 2 added, 2 removed in one file; no moves. No tests-first commit:
+  typecheck is the proof (T0).
+- **Proven:** i18n generated (web and lesson-text). After the change: `npx tsc --noEmit` in
+  `apps/web` passes; `npx eslint .` and `npx prettier --check .` (whole repo) pass; `apps/web`
+  Vitest (`--maxWorkers=2 --testTimeout=60000`) 243 of 243. `git grep -nw gameFacts -- apps/web`
+  finds only `lib/result.ts`'s and its callers. Not run in the agent's sandbox, where pnpm 10
+  could not be installed: `pnpm check`, `pnpm smoke`, a look in light and dark, and CI. Nothing a
+  player sees changed.
+- **Left deliberately:** `lib/result.ts`'s `gameFacts` and the pack's, as the item says.
+  ARCH-051's **Files** still says "shown by `gameFacts` in `ImportGames.tsx`"; the next survey
+  updates it. The rest of `ImportGames.tsx` (ARCH-056).
+- **Bugs seen:** ARCH-057 (three 2026-12-05 ledger entries spliced into one another; not
+  rewritten here, the ledger is append-only).
