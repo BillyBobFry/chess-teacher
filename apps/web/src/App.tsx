@@ -1,8 +1,6 @@
 import type { ConfigResponse } from "@chess-teacher/contract";
 import { gameOf, isUserTurn } from "@chess-teacher/core";
-import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
-import { Redo2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
@@ -13,7 +11,7 @@ import { GameReview } from "./components/GameReview.tsx";
 import { Games } from "./components/Games.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
-import { MoveList } from "./components/MoveList.tsx";
+import { MovesPanel } from "./components/MovesPanel.tsx";
 import { NewGame } from "./components/NewGame.tsx";
 import { PastGame } from "./components/PastGame.tsx";
 import { Practice } from "./components/Practice.tsx";
@@ -24,8 +22,6 @@ import { Shell } from "./components/Shell.tsx";
 import { Alert } from "./ui/Alert.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ConfirmDialog } from "./ui/Dialog.tsx";
-import { IconButton } from "./ui/IconButton.tsx";
-import { Kbd } from "./ui/Kbd.tsx";
 import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { browserStorage, loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
@@ -51,9 +47,6 @@ const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
   checking: m.busy_checking,
   opponent: m.busy_opponent,
 };
-
-// Apple platforms use Cmd for shortcuts; everywhere else, Ctrl.
-const APPLE = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** The game (or choosing a new one); every other page leads back to it. */
 const PLAY: Route = { page: "play" };
@@ -402,44 +395,15 @@ function GameApp({
               onContinue={g.closeReveal}
             />
           ) : (
-            // The list scrolls and the rest stays put, so Undo and Redo are always in reach.
-            <div className="flex min-h-0 flex-1 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="m-0 me-auto text-base">{m.panel_moves()}</h2>
-                <IconButton
-                  icon={Undo2}
-                  label={m.moves_undo()}
-                  shortcut={APPLE ? m.shortcut_undo_apple() : m.shortcut_undo()}
-                  aria-keyshortcuts="Control+Z Meta+Z"
-                  onPress={undo}
-                  isDisabled={!g.canUndo}
-                />
-                <IconButton
-                  icon={Redo2}
-                  label={m.moves_redo()}
-                  shortcut={APPLE ? m.shortcut_redo_apple() : m.shortcut_redo()}
-                  aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-                  onPress={redo}
-                  isDisabled={!g.canRedo}
-                />
-              </div>
-              <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <MoveList
-                  startFen={state.startFen}
-                  moves={state.moves}
-                  orientation={orientation}
-                  replay={null}
-                />
-                <p className="muted small">{m.panel_play_hint()}</p>
-                <p className="muted small">
-                  <ParaglideMessage
-                    message={m.board_keyboard_hint}
-                    inputs={{}}
-                    markup={{ kbd: ({ children }) => <Kbd>{children}</Kbd> }}
-                  />
-                </p>
-              </div>
-            </div>
+            <MovesPanel
+              startFen={state.startFen}
+              moves={state.moves}
+              orientation={orientation}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={g.canUndo}
+              canRedo={g.canRedo}
+            />
           )
         }
       />
