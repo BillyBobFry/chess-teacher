@@ -14,8 +14,8 @@ theme of semantic tokens, and one folder of wrapped controls (D15 in
   `NewGame`, `Futures`). They compose primitives and lay them out with Tailwind utilities.
 
 Feature code never renders a raw interactive element (`<button>`, `<input>`, `<select>`,
-`<textarea>`, `<dialog>`) and never imports `react-aria-components`; it uses `ui/`. Lint
-enforces both. If the control you need isn't in `ui/`, add it there first, following the
+`<textarea>`, `<dialog>`) and never imports `react-aria-components` or `react-aria`; it uses
+`ui/`. Lint enforces both. If the control you need isn't in `ui/`, add it there first, following the
 pattern below, rather than building it inside a feature.
 
 The board is the exception: `Board.tsx` and its keyboard grid are a chess-specific widget built
@@ -25,6 +25,9 @@ on react-chessboard (UX-100), not a primitive.
 
 - **Wrap the React Aria component** and pass its props through, so callers get its API
   (`onPress`, `isDisabled`, `isSelected`...). Don't rename them.
+  The one exception is `InlineButton`: React Aria Components' `Button` can only render a
+  `<button>`, which can't wrap across lines, so it is a span built with the `react-aria` hooks
+  (`useButton`, `useHover`, `useFocusRing`), and it is only ever a `PopoverTrigger`'s trigger.
 - **Variants are a small, closed union** declared with `tv()` from `tailwind-variants`
   (`variant: "primary" | "secondary" | "critical" | "link"`). A default must be what nearly
   every caller wants (UX-37); otherwise the prop is required.

@@ -11,7 +11,8 @@ const inlineButton = tv({ base: [...pressable, ...inlineLook, "box-decoration-cl
  * of a `PopoverTrigger`, which supplies its press. A `<button>` is one box in any display, so a
  * long one drops to a line of its own and leaves the text around it alone; this is an inline
  * span that React Aria makes a button (role, tab stop, Enter and Space, press, hover, focus
- * ring). Like a text link, its target is the line it sits on (UX-23).
+ * ring). Like a text link, its target is the line it sits on (UX-23). It takes no `onPress`:
+ * used outside a trigger it is a tab stop that does nothing.
  */
 export function InlineButton({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
