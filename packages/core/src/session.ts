@@ -8,7 +8,7 @@
 
 import { Position, material, opposite, settledBalance, type Colour } from "./board.ts";
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
-import { balanceOf, type Candidate, type Engines } from "./engine.ts";
+import { balanceOf, type Candidate, type Engine, type Engines } from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
 import {
   Game,
@@ -600,6 +600,11 @@ export class AnalysisCancelled extends Error {
   }
 }
 
+/** An imported game's opponent: its moves were played already (`replyPlayed`), so it is never asked. */
+const playedAlready = () =>
+  Promise.reject(new Error("analyseGame asked the opponent, whose moves were played already."));
+const PLAYED_ALREADY: Engine = { analyse: playedAlready, play: playedAlready };
+
 /**
  * A game played elsewhere (imported), analysed as if the player had played it here: each of
  * the player's moves goes through `userMove` as in a live game, and the opponent's moves are
@@ -611,11 +616,12 @@ export class AnalysisCancelled extends Error {
  * caller with time to spare can analyse deeper. Throws, before asking the engine anything, if
  * the start position or a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
  * `progress.onProgress` hears after each move how many of the game's moves are analysed, and
- * once `progress.signal` is aborted it throws `AnalysisCancelled` before the next move.
+ * once `progress.signal` is aborted it throws `AnalysisCancelled` before the next move. It needs
+ * no opponent: the game's own moves are its moves.
  */
 export async function analyseGame(
   played: { startFen: string; moves: readonly string[]; userColour: Colour },
-  engines: Engines,
+  withoutOpponent: Omit<Engines, "opponent">,
   config?: Partial<TeachingConfig>,
   progress?: AnalysisProgress,
 ): Promise<SessionState> {
@@ -629,6 +635,7 @@ export async function analyseGame(
   const goOn = () => {
     if (progress?.signal?.aborted) throw new AnalysisCancelled();
   };
+  const engines: Engines = { ...withoutOpponent, opponent: PLAYED_ALREADY };
   // The opponent was no bot: it never levelled up.
   let s = newSession({
     userColour: played.userColour,

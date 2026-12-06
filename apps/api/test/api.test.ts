@@ -68,11 +68,7 @@ async function importedState(): Promise<SessionState> {
     },
     play: () => Promise.reject(new Error("the analyst doesn't play")),
   };
-  const opponent: Engine = {
-    analyse: () => Promise.reject(new Error("an imported game's opponent doesn't move")),
-    play: () => Promise.reject(new Error("an imported game's opponent doesn't move")),
-  };
-  return analyseGame({ startFen: STANDARD_START, moves, userColour: "b" }, { analyst, opponent });
+  return analyseGame({ startFen: STANDARD_START, moves, userColour: "b" }, { analyst });
 }
 const imported = await importedState();
 
