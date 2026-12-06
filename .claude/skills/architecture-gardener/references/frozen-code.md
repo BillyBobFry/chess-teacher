@@ -136,9 +136,6 @@ the check still throws before the engine is asked anything); the legality check 
 is asked anything; and `AnalysisProgress`, `AnalysisCancelled` and the progress and abort
 plumbing (`goOn`, `onProgress`), which change no lesson.
 
-A change to `analyseGame`'s signature that needs a line inside the body (ARCH-045 builds the never-asked `opponent` there) is William's decision: it
-changes a frozen declaration. `paced` stays.
-
 Shapes that saved games hold (`Lesson`, `RuleLesson`, `Awaited`, `Claim`, `SessionState`,
 `TeachingConfig`) are not frozen logic, but renaming a field changes saved JSON: it needs a
 `SESSION_STATE_VERSION` bump and an `upgradeSession` step, so it is T1, never mechanical.
@@ -156,6 +153,11 @@ Allowed:
   inside frozen bodies left byte-identical (for example the identical `find` helpers in
   `reveals.ts` and `concepts.ts`).
 - Moving or editing comments outside frozen bodies.
+- Changing the type signature of a frozen symbol, when no runtime caller is affected (William,
+  in session, 2026-12-06): narrower or wider parameter types, optional parameters. Any line a
+  signature change forces inside a frozen body is shown in the PR and stays minimal (ARCH-045:
+  `analyseGame` takes `Omit<Engines, "opponent">` and supplies the never-asked opponent itself,
+  approved the same day).
 
 Not allowed (these are `finding` items, not refactors): changing a constant, threshold,
 condition, ordering, tie-break, rounding, default, loop bound or the order of claims; inlining

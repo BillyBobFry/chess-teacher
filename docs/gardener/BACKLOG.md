@@ -1166,8 +1166,8 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
 - **Tier:** T0 (`apps/web/test/import.test.ts`, `imported-review.test.ts` and the API's
   `analyseGame` tests run it)
 - **Status:** proposed
-- **Needs:** ARCH-047 (decided 2026-12-06: `analyseGame` is frozen; the change needs one line inside
-  its body, so William decides it, `frozen-code.md` section 6)
+- **Needs:** ARCH-047 (decided 2026-12-06: `analyseGame` is frozen; William approved this change in
+  session the same day, and type-only signature changes that touch no runtime caller are allowed)
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
   `grep -nE 'engines\.(opponent|analyst|rules)' packages/core/src/session.ts packages/core/src/opponent.ts`.
 
