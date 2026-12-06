@@ -590,8 +590,9 @@ skill's `references/tiers.md`).
 - **Status:** approved by William in session, 2026-12-04, one PR per concept; parts shipped: `Shell` and
   the account menu on branch `claude/gardener-arch-023-shell`; page titles and focus on branch
   `claude/gardener-arch-023-title`; the undo shortcuts on branch `claude/gardener-arch-023-undo`; the
-  drawer on branch `claude/gardener-arch-023-drawer`; toasts on branch `claude/gardener-arch-023-toasts`; the other concepts (the moves panel, the redo
-  stack) are not done
+  drawer on branch `claude/gardener-arch-023-drawer`; toasts on branch `claude/gardener-arch-023-toasts`; the moves panel
+  (picked in session, 2026-12-06) on branch `claude/gardener-arch-023-moves`; the other concept (the
+  redo stack) is not done
 - **Needs:** none for pure moves; the smoke test and a look in light and dark for each PR
 - **Evidence:** read on origin/main 7f729e3, 2026-11-27; drift check 12. On ea03d9c, 2026-11-28,
   `App.tsx` is 544 lines and everything below the imports sits 2 lines lower, the moves panel
@@ -620,6 +621,11 @@ skill's `references/tiers.md`).
   `MoveList` :427 to :432, the two hints :433 to :441); `useGame.ts` is 382 lines, the redo stack
   at :70 to :76 (`redoStates`, `redoRef`, `setRedoStates`), cleared at :113, :162, :235, :278 and
   :316, used by `undo` and `redo` at :325 to :341 and `canRedo` at :377.
+  Re-read on origin/main d41d6c1, 2026-12-06, for branch `claude/gardener-arch-023-moves`:
+  `App.tsx` is 449 lines, the moves panel at :404 to :442 (its comment, heading, the two
+  `IconButton`s :409 to :424, `MoveList` :427 to :432, the two hints :433 to :441), with `APPLE`
+  at :55 to :56 used only by it; moved to `components/MovesPanel.tsx`, with a smoke step for the
+  panel's heading, hints, shortcuts, Undo and Redo first.
 
 ## ARCH-024: Small helpers written twice in the web app
 
@@ -1465,3 +1471,25 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 - **Needs:** none
 - **Evidence:** read on origin/main 33818ea, 2026-12-06 (tend ARCH-054), `LEDGER.md` from the
   heading "2026-12-05: tend ARCH-049 and ARCH-055" to the end of ARCH-044's entry.
+
+## ARCH-058: Nothing typechecks the smoke test
+
+- **Concept:** (structure)
+- **Kind:** bug
+- **Files:** `apps/web/tsconfig.json:8` (`"include": ["src", "test", "vite.config.ts"]`);
+  `apps/web/package.json:11` (`typecheck`), `:12` (`smoke`: `tsx scripts/smoke.ts`)
+- **Why it matters:** `pnpm check` typechecks `apps/web` with that `include`, so
+  `apps/web/scripts/smoke.ts` (about 1,500 lines) is never typechecked, and `tsx` strips types
+  without checking them: a type error in a smoke step (a wrong locator option, a misspelt helper)
+  shows only when someone runs the smoke, or not at all.
+- **Proposed move:** For William: typecheck `scripts/` in `apps/web`'s `typecheck`, with Node's
+  types for the scripts only (for instance a `tsconfig.scripts.json` that extends the app's and
+  adds `"types": ["node"]`). Not fixed in the ARCH-023 move.
+- **Tier:** T1
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** seen on origin/main d41d6c1, 2026-12-06, while adding a smoke step for ARCH-023
+  (branch `claude/gardener-arch-023-moves`): `npx tsc --noEmit` in `apps/web` passes without
+  reading `scripts/`; a throwaway config extending `apps/web/tsconfig.json` with `include`
+  `scripts/smoke.ts` reports only missing Node types (`TS2591` on `node:*`, `process`, `Buffer`;
+  `TS7006` on the server's `req`, `res`), none on the smoke steps themselves.
