@@ -111,6 +111,15 @@ describe("analyseGame", () => {
     expect(e.opponentCalls).toBe(0);
   });
 
+  it("needs no opponent: the game's own moves stand in for it", async () => {
+    const { analyst } = engines(blunder());
+    const without = await analyseGame(
+      { startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" },
+      { analyst },
+    );
+    expect(without).toEqual(await scholars(SCHOLARS, engines(blunder())));
+  });
+
   it("refuses an illegal move before asking the engine anything", async () => {
     let asked = 0;
     const counting: Engines = {
