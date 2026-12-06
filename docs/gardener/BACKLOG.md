@@ -1110,8 +1110,8 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   doc comments say "the analysis of an imported game". Comments outside frozen bodies only; no
   behaviour change. ADR 0003's title ("is replayed") is a decision record and stays.
 - **Tier:** T0 (a rename and comments; typecheck pins the call)
-- **Status:** proposed
-- **Needs:** William's choice of word
+- **Status:** shipped on branch claude/gardener-arch-043 (approved by William in session, 2026-12-06)
+- **Needs:** none (William chose the survey's words, 2026-12-06)
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);
   `git grep -nwiE 'replay|replays|replayed' -- packages/core/src apps/web/src`.
 

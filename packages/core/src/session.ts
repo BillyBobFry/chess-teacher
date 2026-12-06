@@ -290,7 +290,7 @@ function chanceStillOpen(lesson: Lesson, now: Candidate, fen: string, s: Session
 
 /**
  * Call when it's the user's turn. Checks whether missed chances have gone. `paced` is a live
- * game's one lesson at a time; a replay of a game played elsewhere isn't (`analyseGame`).
+ * game's one lesson at a time; the analysis of an imported game isn't (`analyseGame`).
  */
 export async function startUserTurn(
   state: SessionState,
@@ -685,8 +685,9 @@ function describeLanded(lesson: Lesson, game: Game, last: string, fenBefore: str
 
 /**
  * Revealed after the opponent's `last` move (played from `fenBefore`). `paced`: a live game's
- * one lesson at a time. Unpaced (a replay), the lessons still waiting stay pending once one is
- * revealed; which lessons are bound for the review doesn't change.
+ * one lesson at a time. Unpaced (the analysis of an imported game, `analyseGame`), the lessons
+ * still waiting stay pending once one is revealed; which lessons are bound for the review doesn't
+ * change.
  */
 function checkConsequences(
   s: SessionState,
