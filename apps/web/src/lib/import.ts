@@ -215,6 +215,47 @@ export function latestName(names: readonly PlayerName[], service: FetchService):
   return names.filter((n) => n.service === service).at(-1)?.name ?? null;
 }
 
+/**
+ * How long Analyse waits for a fetch's request to remember its username. The API client sets no
+ * timeout, so a request that hangs would otherwise hold the analysis until the browser gives up.
+ */
+const FETCHED_NAME_WAIT_MS = 3000;
+
+/**
+ * The username the latest fetch asked the server to remember, so Analyse can say a new one was
+ * remembered, with Forget (UX-15). The request may still be under way when Analyse is pressed,
+ * so `read` waits for it.
+ */
+export class FetchedName {
+  private latest: { fetch: number; name: Promise<PlayerName | null> } | null = null;
+
+  /** Keeps fetch number `fetch`'s request to remember `name`, which answers whether it was new. */
+  remember(fetch: number, name: PlayerName, request: Promise<boolean>): void {
+    // Remembering is best-effort: a request that fails remembered nothing, and stops nothing.
+    this.latest = {
+      fetch,
+      name: request.then(
+        (created) => (created ? name : null),
+        () => null,
+      ),
+    };
+  }
+
+  /** The name fetch `fetch` remembered that wasn't before, once it's known; none if another fetch came since. */
+  async read(fetch: number): Promise<PlayerName[]> {
+    const latest = this.latest;
+    if (latest?.fetch !== fetch) return [];
+    const name = await new Promise<PlayerName | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), FETCHED_NAME_WAIT_MS);
+      void latest.name.then((answer) => {
+        clearTimeout(timer);
+        resolve(answer);
+      });
+    });
+    return name ? [name] : [];
+  }
+}
+
 const SITE_ERRORS: Record<
   FetchService,
   {

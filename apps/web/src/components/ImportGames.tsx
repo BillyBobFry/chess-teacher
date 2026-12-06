@@ -14,6 +14,7 @@ import { playerNamesQuery, rememberNameMutation, runMutation } from "../api/quer
 import { getImportEngines } from "../engine/engines.ts";
 import { checkImported, importGame } from "../game/storage.ts";
 import {
+  FetchedName,
   fetchErrorText,
   importGames,
   importSummary,
@@ -109,7 +110,10 @@ export function ImportGames({
   const [stage, setStage] = useState<Stage>({ kind: "edit", error: null });
   // Until they load, or if they don't, the account's name alone suggests a side.
   const { data: knownNames = [] } = useQuery(playerNamesQuery);
-  /** Names newly remembered by this paste's imports, and which paste that is. */
+  /**
+   * Names newly remembered by this paste's imports, and which paste that is. Leaving the games to
+   * choose from counts as another, so an Analyse still waiting for a name doesn't start.
+   */
   const [remembered, setRemembered] = useState<PlayerName[]>([]);
   const paste = useRef(0);
   /** Which reading of the games this is, so a late answer about an earlier one is dropped. */
@@ -124,7 +128,7 @@ export function ImportGames({
   const [fetchRun] = useState(() => new LatestRun());
   /** Which fetch this is, and the username a fetch remembered that wasn't before. */
   const fetches = useRef(0);
-  const fetchedName = useRef<{ fetch: number; name: PlayerName } | null>(null);
+  const [fetchedName] = useState(() => new FetchedName());
   const [focusUsername, setFocusUsername] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
   const [focusInvalid, setFocusInvalid] = useState(0);
@@ -135,6 +139,7 @@ export function ImportGames({
   // Leaving the page stops the analysis, and a fetch; the games already saved stay saved.
   useEffect(
     () => () => {
+      paste.current += 1;
       running.current?.abort();
       fetchRun.stop();
     },
@@ -245,12 +250,7 @@ export function ImportGames({
     setFetching(null);
     if (found.games.length === 0) return failFetch({ alert: noGamesText(service, username, found.more) });
     const name = { service, name: username };
-    runMutation(rememberNameMutation, name).then(
-      (created) => {
-        if (created) fetchedName.current = { fetch: at, name };
-      },
-      () => {},
-    );
+    fetchedName.remember(at, name, runMutation(rememberNameMutation, name));
     read(found.games.join("\n\n"), { service, username, count: games, more: found.more });
   };
 
@@ -416,10 +416,11 @@ export function ImportGames({
           locale={locale}
           onChange={(rows) => setStage({ ...stage, rows })}
           onEdit={() => {
+            paste.current += 1;
             reading.current += 1;
             setStage({ kind: "edit", error: null });
           }}
-          onAnalyse={() => {
+          onAnalyse={async () => {
             const chosen = stage.rows.filter((row) => row.chosen && row.game.ok);
             const targets = chosen.filter(isReady);
             if (chosen.length === 0 || targets.length < chosen.length) {
@@ -427,12 +428,13 @@ export function ImportGames({
               setFocusInvalid((n) => n + 1);
               return;
             }
-            paste.current += 1;
+            const at = ++paste.current;
             // The username a fetch remembered is new to the player too: said, with Forget (UX-15).
-            const fetched = fetchedName.current;
-            setRemembered(
-              fetched && stage.fetched && fetched.fetch === fetches.current ? [fetched.name] : [],
-            );
+            // The request to remember it may still be under way, so this waits for it.
+            const fetched = stage.fetched ? await fetchedName.read(fetches.current) : [];
+            // Pressed again, or the games were left, while it waited.
+            if (paste.current !== at) return;
+            setRemembered(fetched);
             const before = new Map<number, ImportOutcome>(
               stage.rows.flatMap((row) =>
                 row.already === null ? [] : [[row.number, { kind: "already", gameId: row.already }]],
@@ -442,6 +444,7 @@ export function ImportGames({
           }}
           onFetchMore={(more) => {
             if (!stage.fetched) return;
+            paste.current += 1;
             setMethod(stage.fetched.service);
             setCount(more);
             setStage({ kind: "edit", error: null });
