@@ -2496,4 +2496,43 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   `npx prettier --check .` pass. Smoke and vitest not run (no behaviour change).
 - **Left deliberately:** `scripts/*.mjs` (`copy-stockfish.mjs`, `fetch-maia.mjs`) stay
   unchecked: plain JavaScript, no `allowJs` or `checkJs`.
+
+## 2026-12-06: tend ARCH-023 (the redo stack)
+
+- **Base:** origin/main dae5a52; branch `claude/gardener-arch-023-redo`; PR not opened (no push
+  from this run)
+- **Frozen list:** not re-derived in this run. The change touches no file under `packages` or
+  `tools`: `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is empty, and
+  `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
+  prints nothing. In `useGame.ts` only the `type SessionState` import from the core goes (it moved
+  with the stack); no call of a core function changes.
+- **Skipped (open PRs):** not checked (no `gh` here). This branch touches `useGame.ts` only where
+  the stack was declared, and the two dependency lists of `undo` and `redo`.
+- **Did:** ARCH-023, the redo stack, the last concept, picked in session, 2026-12-06, under the
+  item's approval of one PR per concept. The evidence held on dae5a52: `useGame.ts` 382 lines,
+  the stack at `:70` to `:76` (`redoStates`, `redoRef`, `setRedoStates`), emptied at `:113` (the
+  saver's conflict: another device's version loaded), `:162` (`handle`, when a lesson is
+  revealed), `:235` (`move`), `:278` (`newGame`) and `:316` (`rewindTo`), pushed by `undo`
+  (`:330`), popped by `redo` (`:338` to `:340`), read by `canRedo` (`:377`). Commit 1 (tests):
+  the smoke step from the moves-panel PR pins undo then redo and Redo off after, but none of the
+  five places the stack is emptied. `apps/web/test/redo-stack.test.ts` drives `useGame` itself with
+  a stand-in for React's hooks (as `toasts.test.ts` does; no DOM library), the server, the engines
+  and the four engine-bound core steps stubbed: the stack is empty on load; it gives back the
+  undone states latest first, and redo does nothing once it is empty; and it is emptied by a new
+  move, a revealed lesson (seen after the lesson is closed, as the reveal itself turns Redo off),
+  rewinding to a lesson, a new game, and loading another device's version after a conflict. The
+  seven pass on the unmoved code; with each of the five `setRedoStates([])` calls replaced by a
+  no-op in turn, exactly its own test fails. Commit 2 (move): the comment, the state, the ref and
+  the setter move unchanged into `useRedoStack()` in `apps/web/src/game/useRedoStack.ts`,
+  returning `{ redoStates, redoRef, setRedoStates }`; `useGame` calls it where they were, so the
+  hooks run in the same order, and every clearing point, `undo`, `redo` and `canRedo` read as
+  before. New: the file's imports, a doc comment, the signature and the `return`; `redoRef` is
+  added to `undo`'s and `redo`'s dependency lists, because `react-hooks/exhaustive-deps` cannot
+  see that a ref from a custom hook is stable (it is the same object every render, so the
+  callbacks change exactly when they did).
+- **Proven:** `npx tsc --noEmit` (apps/web), `npx eslint` on the three changed files (no
+  warnings), `npx prettier --check .`, and Vitest on `redo-stack.test.ts` (7 of 7) on both
+  commits.
+- **Left deliberately:** the stack's API stays as it was (a setter and a ref, not push, pop and
+  clear), so the move changes no line that uses it. No smoke run and no browser look in this run.
 - **Bugs seen:** none.

@@ -28,7 +28,6 @@ import {
   userMove,
   type Colour,
   type GameEvent,
-  type SessionState,
 } from "@chess-teacher/core";
 import { hintText, moveText } from "@chess-teacher/lesson-text";
 import { errorText } from "../api/errors.ts";
@@ -37,6 +36,7 @@ import { getEngines, startEngines } from "../engine/engines.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ConflictError, Saver, createGame, loadActiveGame, type SavedGame } from "./storage.ts";
+import { useRedoStack } from "./useRedoStack.ts";
 import { useToasts } from "./useToasts.ts";
 
 export type Busy = null | "loading" | "engine" | "preparing" | "checking" | "opponent";
@@ -67,13 +67,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
   const llmEnabled = opts.llmEnabled;
   /** The user's move is being checked: too late to undo the move before it. */
   const checking = useRef(false);
-  /** States undo replaced, latest last: redo goes back to them. Not saved. */
-  const [redoStates, setRedoStatesState] = useState<SessionState[]>([]);
-  const redoRef = useRef<SessionState[]>([]);
-  const setRedoStates = useCallback((states: SessionState[]) => {
-    redoRef.current = states;
-    setRedoStatesState(states);
-  }, []);
+  const { redoStates, redoRef, setRedoStates } = useRedoStack();
 
   const me = useQuery(meQuery).data ?? null;
 
@@ -331,7 +325,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
     // Anything the engine is working on for the old position is dropped when it returns.
     commit({ ...g, state: back });
     void advance();
-  }, [advance, commit, setRedoStates]);
+  }, [advance, commit, redoRef, setRedoStates]);
 
   const redo = useCallback(() => {
     const g = gameRef.current;
@@ -340,7 +334,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
     setRedoStates(redoRef.current.slice(0, -1));
     commit({ ...g, state: next });
     void advance();
-  }, [advance, commit, setRedoStates]);
+  }, [advance, commit, redoRef, setRedoStates]);
 
   const resign = useCallback(() => {
     const g = gameRef.current;
