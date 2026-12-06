@@ -2401,4 +2401,28 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   reference only; `npx prettier --check .` passes; each symbol the refreshed lines name was
   found with `git grep` on origin/main.
 - **Left deliberately:** the "Found" lines of checks 2, 4, 5, 6, 9, 10, 11, 12 and 14.
+
+## 2026-12-06: ARCH-052 (a name a fetch remembers after Analyse)
+
+- **Base:** origin/main 21e447d; branch `claude/gardener-arch-052`.
+- **Did:** William's decision in session, 2026-12-06: Analyse waits for the remember request. New
+  `FetchedName` (`apps/web/src/lib/import.ts`) keeps the latest fetch's request to remember its
+  username as a promise that never rejects (a failed request remembered nothing); `read(fetch)`
+  waits for it, at most 3 seconds (the API client sets no timeout, so a hung request would
+  otherwise hold the analysis), and gives the name if it was new and no other fetch came since.
+  `ImportGames`'s `onAnalyse` awaits it before setting `remembered` and starting the run. Pressing
+  Analyse again, Edit, Fetch more or leaving the page while it waits bumps `paste`, and the
+  waiting Analyse then doesn't start.
+- **Proven:** a red test first (commit "a failing test", `apps/web/test/import-fetched-name.test.ts`):
+  the remember request is a deferred promise resolved only after Analyse reads the name, and the
+  results must show "Remembered alice as your Lichess name." with one Forget. On unchanged source
+  it failed with `TypeError: FetchedName is not a constructor`; with `FetchedName` holding the old
+  logic (the name set when the request resolves, read once) it failed the assertion (the results
+  had no remembered line). The web tests can't render `ImportGames` itself (no DOM in Vitest), so
+  the test drives `FetchedName` and renders `Results` with what it gives. After the fix:
+  `npx tsc --noEmit` (apps/web), `npx eslint` on the changed files, `npx prettier --check .`, and
+  Vitest on the import-fetch, import-choose, import and import-fetched-name files (57 of 57) pass.
+- **Left deliberately:** a change to the chosen games or sides during the wait (only while the
+  request is still under way, at most 3 seconds) is not picked up: the analysis uses what was
+  chosen when Analyse was pressed. No browser run.
 - **Bugs seen:** none.
