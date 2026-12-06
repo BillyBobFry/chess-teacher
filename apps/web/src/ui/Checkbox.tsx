@@ -5,11 +5,14 @@ import { Checkbox as AriaCheckbox } from "react-aria-components";
 /** An on or off choice that takes effect when the form it's in is used. */
 export function Checkbox({
   isSelected,
+  isDisabled,
   onChange,
   children,
   className,
 }: {
   isSelected: boolean;
+  /** Can't be changed right now, e.g. while what was chosen is in use. */
+  isDisabled?: boolean;
   onChange: (isSelected: boolean) => void;
   children: ReactNode;
   /** Placement only. */
@@ -18,8 +21,12 @@ export function Checkbox({
   return (
     <AriaCheckbox
       isSelected={isSelected}
+      isDisabled={isDisabled}
       onChange={onChange}
-      className={["group flex min-h-11 cursor-pointer items-center gap-2.5 outline-none", className]
+      className={[
+        "group flex min-h-11 cursor-pointer items-center gap-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-50",
+        className,
+      ]
         .filter(Boolean)
         .join(" ")}
     >

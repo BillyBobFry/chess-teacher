@@ -2412,7 +2412,12 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   otherwise hold the analysis), and gives the name if it was new and no other fetch came since.
   `ImportGames`'s `onAnalyse` awaits it before setting `remembered` and starting the run. Pressing
   Analyse again, Edit, Fetch more or leaving the page while it waits bumps `paste`, and the
-  waiting Analyse then doesn't start.
+  waiting Analyse then doesn't start. Review fix: while it waits, the choose stage is pending
+  (`waiting` on the `choose` stage): Analyse shows as pending, "Starting the analysis…" shows by
+  the buttons and is said by the status region, and the tick boxes, side choices, Edit and Fetch
+  more are disabled (UX-11, UX-12). `Checkbox` and `RadioGroup` gained `isDisabled` for it; a
+  disabled `RadioGroup` is muted, not struck through like a ruled-out option (UX-36). The
+  `paste` guards stay as defence, and a dropped Analyse clears the pending state.
 - **Proven:** a red test first (commit "a failing test", `apps/web/test/import-fetched-name.test.ts`):
   the remember request is a deferred promise resolved only after Analyse reads the name, and the
   results must show "Remembered alice as your Lichess name." with one Forget. On unchanged source
@@ -2421,8 +2426,8 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   had no remembered line). The web tests can't render `ImportGames` itself (no DOM in Vitest), so
   the test drives `FetchedName` and renders `Results` with what it gives. After the fix:
   `npx tsc --noEmit` (apps/web), `npx eslint` on the changed files, `npx prettier --check .`, and
-  Vitest on the import-fetch, import-choose, import and import-fetched-name files (57 of 57) pass.
-- **Left deliberately:** a change to the chosen games or sides during the wait (only while the
-  request is still under way, at most 3 seconds) is not picked up: the analysis uses what was
-  chosen when Analyse was pressed. No browser run.
+  Vitest on the import-fetch, import-choose, import and import-fetched-name files (57 of 57; 60 of
+  60 after the review fix) pass.
+- **Left deliberately:** the choices can't change during the wait (at most 3 seconds): the
+  controls are disabled, so what was chosen at the press is what is analysed. No browser run.
 - **Bugs seen:** none.

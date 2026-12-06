@@ -24,11 +24,11 @@ const OTHER = '[White "erin"]\n[Black "bob"]\n\n1. d4 d5 *';
 const choose = (rows: ImportRow[]) =>
   renderToStaticMarkup(
     createElement(ChooseGames, {
-      stage: { kind: "choose", rows, showErrors: false, fetched: null },
+      stage: { kind: "choose", rows, showErrors: false, fetched: null, waiting: false },
       locale: "en-GB",
       onChange: () => {},
       onEdit: () => {},
-      onAnalyse: () => {},
+      onAnalyse: async () => {},
       onFetchMore: () => {},
     }),
   );
@@ -49,7 +49,7 @@ describe("choosing games to import", () => {
 
   it("announces the games found imported before, once the server says", () => {
     const stage = (rows: ImportRow[]) =>
-      importStatus({ kind: "choose", rows, showErrors: false, fetched: null });
+      importStatus({ kind: "choose", rows, showErrors: false, fetched: null, waiting: false });
     expect(stage([row(1, SCHOLARS), row(2, OTHER)])).toBe("");
     expect(stage([row(1, SCHOLARS, "game-1"), row(2, OTHER)])).toBe("1 game was imported before.");
     expect(stage([row(1, SCHOLARS, "game-1"), row(2, OTHER, "game-2")])).toBe(

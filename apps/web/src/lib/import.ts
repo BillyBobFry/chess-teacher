@@ -86,9 +86,10 @@ export type Stage =
   | { kind: "edit"; error: string | null }
   /**
    * `showErrors`: the player pressed Analyse with something still to choose (UX-20). `fetched`:
-   * the games came from a site, not a paste.
+   * the games came from a site, not a paste. `waiting`: Analyse was pressed and waits to learn
+   * whether the fetch remembered a new username; nothing can be changed meanwhile.
    */
-  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean; fetched: Fetched | null }
+  | { kind: "choose"; rows: ImportRow[]; showErrors: boolean; fetched: Fetched | null; waiting: boolean }
   /** `fetchedFrom`: the site the games came from; null when they were pasted. */
   | {
       kind: "analysing";
@@ -219,7 +220,7 @@ export function latestName(names: readonly PlayerName[], service: FetchService):
  * How long Analyse waits for a fetch's request to remember its username. The API client sets no
  * timeout, so a request that hangs would otherwise hold the analysis until the browser gives up.
  */
-const FETCHED_NAME_WAIT_MS = 3000;
+export const FETCHED_NAME_WAIT_MS = 3000;
 
 /**
  * The username the latest fetch asked the server to remember, so Analyse can say a new one was

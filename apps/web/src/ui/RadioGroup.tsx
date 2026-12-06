@@ -9,12 +9,13 @@ const styles = tv({
     options: "",
     option: [
       "group cursor-pointer bg-surface text-fg",
-      // UX-36: a ruled-out option is struck through as well as muted.
-      "data-disabled:cursor-default data-disabled:text-fg-muted data-disabled:line-through",
+      "data-disabled:cursor-default data-disabled:text-fg-muted",
       focusRing,
     ],
   },
   variants: {
+    // UX-36: a ruled-out option is struck through as well as muted; a disabled group is not.
+    ruledOut: { true: { option: "line-through" } },
     variant: {
       // UX-56: 2 to 4 short options.
       segmented: {
@@ -52,6 +53,7 @@ export function RadioGroup<T extends string>({
   options,
   variant,
   errorMessage,
+  isDisabled,
   className,
 }: {
   label: string;
@@ -62,6 +64,8 @@ export function RadioGroup<T extends string>({
   variant: "segmented" | "cards";
   /** Shown, and the group marked invalid, after a submit found nothing chosen (UX-20). */
   errorMessage?: string;
+  /** Nothing can be chosen right now, e.g. while what was chosen is in use. */
+  isDisabled?: boolean;
   /** Placement only. */
   className?: string;
 }) {
@@ -70,6 +74,7 @@ export function RadioGroup<T extends string>({
     <AriaRadioGroup
       value={value}
       isInvalid={errorMessage !== undefined}
+      isDisabled={isDisabled}
       onChange={(v) => {
         const picked = options.find((o) => o.value === v);
         if (picked) onChange(picked.value);
@@ -80,7 +85,12 @@ export function RadioGroup<T extends string>({
       <FieldError className="mb-2 block text-sm text-warning">{errorMessage}</FieldError>
       <div className={s.options()}>
         {options.map((o) => (
-          <Radio key={o.value} value={o.value} isDisabled={o.isDisabled} className={s.option()}>
+          <Radio
+            key={o.value}
+            value={o.value}
+            isDisabled={o.isDisabled}
+            className={s.option({ ruledOut: o.isDisabled })}
+          >
             <span className={variant === "cards" ? "font-semibold" : undefined}>{o.label}</span>
             {o.description && (
               // UX-47: on the selected fill, the fill's own text colour.

@@ -1385,6 +1385,7 @@
   "import_problem_illegal_move": "Couldn't be read: {move} isn't a legal move in its position.",
   "import_edit": "Change the games",
   "import_analyse": "Analyse and import",
+  "import_analyse_waiting": "Starting the analysis…",
   "import_progress": [
     {
       "declarations": [
