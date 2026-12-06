@@ -441,9 +441,14 @@ legal check before charging money, particularly for the app stores.
 4. `packages/core`: features, principles, lesson detection, triggers, teaching opponent,
    explanations and the session state machine, ported from the Python prototype.
 5. **Parity tests** on recorded engine output: 268 positions × 11 features, and 8 whole
-   games (moves, events at every step, lessons, facts and explanation text) match the
-   Python prototype exactly, both straight through and with the state saved and reloaded
-   as JSON after every step. A deliberate one-constant change makes all of them fail.
+   games (moves, events at every step, lessons, facts and explanation text), matched the
+   Python prototype exactly at the time, both straight through and with the state saved
+   and reloaded as JSON after every step. Only the feature values are still the prototype's
+   recording (`tools/sim/fixtures/features.json`: each feature's value and detail, the
+   hanging pieces and the settled material, for both colours). The 8 games have since been
+   re-recorded and hold only their steps and engine calls (`RecordedGame`), no lessons or
+   text: replaying them pins that saving and reloading changes nothing, rewind, take back
+   and the scores, not what a lesson says or when it fires.
 6. `tools/sim`: the simulation harness in TypeScript against real Stockfish. First run
    (6 games per configuration): 90% of predicted consequences landed with the teaching
    opponent vs 61% without, consistent with the Python results; ~64 ms per user move
@@ -456,7 +461,7 @@ spot (resolving exchanges for the material count) was rewritten from chess.js mo
 generation to a dedicated capture generator: 20.7 → 0.3 ms per position.
 
 Known gaps carried forward: no checkmate or endgame king-activity _lessons_ occur in the
-recorded games (those features are still covered by the per-position parity test).
+recorded games (those features are still covered by the per-position feature test).
 
 ## 12. Milestone 2 (done)
 

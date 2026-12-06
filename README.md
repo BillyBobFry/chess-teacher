@@ -86,12 +86,15 @@ pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --o
 - **Features:** all 11 strategic features measured on 268 positions (both colours) must
   match the recorded values exactly. They were recorded from the Python prototype the core
   was ported from, and are frozen: never edit them to make a test pass.
-- **Recorded games:** 8 games played by a simulated student against the teaching opponent,
-  with every engine result recorded, replayed through the core with no engine. They test
-  takeback, rewind and the recorded scores in real positions, and that saving
-  and reloading the session state as JSON after every step changes nothing.
-- Unit tests for the UCI parser, the eval-breakdown parser, the Stockfish adapter and the
-  classical-evaluation verdict rules.
+- **Recorded games:** 8 games played by a simulated student against the teaching opponent
+  (a weakened Stockfish for its normal moves, not Maia), with every engine result recorded,
+  replayed through the core with no engine. A recording holds the steps and the engine
+  results only, not the lessons, so the replays don't pin what a lesson says or when it
+  fires. They test takeback, rewind and the recorded scores in real positions, and that
+  saving and reloading the session state as JSON after every step changes nothing.
+- Unit tests for the UCI parser, the eval-breakdown parser, the Stockfish adapter, the Maia
+  encoding and the classical-evaluation verdict rules (the check games no longer run; only
+  `tools/sim` still calls it).
 - **API tests:** the real Hono app with Better Auth on an in-memory Postgres: sign-up and
   sign-in, privacy between users, saving with version conflicts, illegal-move rejection,
   explanation caching, the guardrail, and the monthly allowance (with a fake LLM).

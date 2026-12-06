@@ -23,7 +23,8 @@ it as mandatory; don't load everything up front.
 ## Commands
 
 - Install: `pnpm install`. Run locally: `pnpm dev` (API and web; open the URL it prints).
-- Before a PR: `pnpm check` (typecheck, lint, unit, parity and API tests). It is what CI runs.
+- Before a PR: `pnpm check` (typecheck, lint, unit, feature-fixture, recorded-game replay and
+  API tests). It is what CI runs.
 - UI changes: also `pnpm smoke <dir>` (production build driven in headless Chromium; needs
   Playwright and Chromium). Check the change yourself in a browser, in light and dark (UX-38).
 - Format: `pnpm format`.
@@ -75,7 +76,8 @@ it as mandatory; don't load everything up front.
   detection, with the fallback the `modern-web-guidance` guide gives.
 - Guides from `modern-web-guidance` use plain HTML, CSS and JS; adapt them to React. When a
   guide spreads new HTML attributes with `as any`, declare the attribute instead (module
-  augmentation of React's `HTMLAttributes` in `apps/web/src/html.d.ts`).
+  augmentation of React's `HTMLAttributes` in `apps/web/src/html.d.ts`, created when first
+  needed).
 
 ## User-facing text
 
