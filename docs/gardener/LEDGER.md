@@ -2363,7 +2363,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-06: ARCH-050 (an import id without `crypto.subtle`)
 
-- **Base:** origin/main e18f68f; branch `claude/fix-import-id-no-subtle`.
+- **Base:** origin/main fa87d80; branch `claude/fix-import-id-no-subtle`.
 - **Did:** William's decision in session, 2026-12-06: polyfill. New `apps/web/src/lib/sha256.ts`, a
   small synchronous pure-TypeScript SHA-256; `importIdOf` uses it only when `crypto.subtle` is
   missing (plain http other than localhost), and `crypto.subtle.digest` otherwise. The id is
