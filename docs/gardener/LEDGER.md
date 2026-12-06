@@ -2535,3 +2535,56 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 - **Left deliberately:** the stack's API stays as it was (a setter and a ref, not push, pop and
   clear), so the move changes no line that uses it. No smoke run and no browser look in this run.
 - **Bugs seen:** none.
+
+## 2026-12-06: ARCH-015, ARCH-016 (architecture and test docs) and ARCH-051 (declined)
+
+- **Base:** origin/main dae5a52; branch `claude/gardener-docs-015-016`; PR not opened.
+- **Frozen list:** not re-derived: docs only, no code touched.
+- **Skipped (open PRs):** not checked; no source file changed.
+- **Did:** picked in session, 2026-12-06 (William: "tend a few more open tasks"). Docs only,
+  one commit each. ARCH-015: `docs/architecture.md` §3 (diagram: Stockfish and Maia-3 workers,
+  schemas from `packages/contract`, what the server does, the tables), §4 (layout: `engine`'s
+  adapters without the `Engine` interface, which core declares; `contract`, `lesson-text` and
+  `tools/maia` added; `packages/api` gone; the Stockfish and Maia workers in `apps/web`), §5
+  (`Engine`, `Engines`, `GameEvent`, `SessionState` and the step functions as the core declares
+  them; saved to the server, not locally first; the resume test compares state, not events), §7
+  (`/health`, `/me/progress`, `/me/progress/:source/:id` and lesson feedback in the endpoint
+  list; validation as `checkGame` does it; the data model from the schema, with Better Auth's
+  tables and `lesson_feedback`, no `users` or `lessons`; lessons live in `games.state`; auth is
+  Better Auth), §8 (explanations written when the reveal asks, D5, no `waitUntil`), §12 (Maia-3
+  has played the opponent's normal moves since D16). ARCH-016: §11 item 5 says the parity was
+  with the prototype at the time and what the fixtures and the re-recorded games pin now; the
+  "parity test" in §11's known gaps is the feature test; README's Tests says a recording holds
+  steps and engine results only, so lessons are not pinned, that its opponent is a weakened
+  Stockfish, and that the verdict rules are a check games no longer run; `AGENTS.md` names the
+  feature-fixture and recorded-game replay tests and says `html.d.ts` is created when first
+  needed. ARCH-051: rejected by William (the imported date as a fallback is fine).
+- **Proven:** each rewritten claim read in the code on dae5a52. Server: `createApp`'s routes and
+  `requireUser` paths, `checkGame` (line ids, `isGameFen`, `Game` per line, `result` only on an
+  imported source the board didn't decide), `bodyLimit` (512 KB), the explanation POST (writes
+  in the request, `factsHash`, `MAX_ATTEMPTS`), the feedback PUT, `isPrinciple`,
+  `PROGRESS_GAMES`, `createAuth` (email and password, Google, 30-day session). Schema: `user`,
+  `session`, `account`, `verification`, `games`, `gameColumns`, `playerNames`, `explanations`,
+  `coachedGames`, `lessonFeedback`, `practiceItems`. Contract: `SessionStateSchema` bounds,
+  `FeedbackBody`, `ExplanationBody`, `IMPORTED_SOURCES`. Core: `Engine`, `AnalyseOptions`,
+  `Engines`, `GameEvent`, `GameEventKind`, `SessionState`, `Branch`, `StepResult`,
+  `startUserTurn`, `userMove`, `opponentMove`, `rewind`, `takeBack`, `recordFoundCause`,
+  `resign`, `finish`, `OpponentMode`, `chooseOpponentMove`. Engine: `UciEngine`, `UciTransport`,
+  `processTransport`, `MaiaEngine`, `RecordedEngine`, `parseEvalTrace`. Web: `getEngines`,
+  `getImportEngines` and the worker setup in `apps/web/src/engine/engines.ts`, the queued save in
+  `apps/web/src/game/storage.ts` (no local storage of games). Tests and recordings:
+  `RecordedGame`, `RecordedStep`, `enginesFor`, the resume, scores, rewind, takeback, features
+  and verify tests, `record-games.ts` (opponent at Stockfish skill 3), `features.json` (268
+  rows, 11 features, hanging and settled, both colours); `classicalVerdict` called only from
+  `tools/sim`. `npx prettier --check .` passes. No test or smoke run (docs only, as asked).
+- **Left deliberately:** design questions, for William: whether the server should check a
+  lesson's facts against the game, as §7 used to say (it now says it doesn't); §9's
+  `POST /moves` for offline sync (a plan, not the server today); D9's "OpenAPI is generated"
+  (none is; §2 is settled, untouched); §5's `TeachingConfig` "later served from the server" and
+  §7.1's token-based mobile sessions (plans). Out of scope: §6 says 1.7 MB and §12 1.8 MB for
+  the same Stockfish build; §11's "no checkmate or king-activity lessons occur in the recorded
+  games" was not re-checked (recordings no longer hold lessons); README's smoke and layout drift
+  stays ARCH-046.
+- **Bugs seen:** none filed. Noticed: `explanations.facts_hash` is written but never read (the
+  row is one per lesson, not a cache by hash); `startUserTurn`'s `paced` defaults to true, a
+  behaviour only `analyseGame` turns off (AGENTS.md: such a parameter should be required).
