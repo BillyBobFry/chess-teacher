@@ -2360,4 +2360,26 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   and a game rebuilt to read its moves, not the import); the test name in `analyse.test.ts`
   ("as a replay doesn't", the analysis sense, but tests were out of scope); the recorded-game
   replays in `tools/sim`.
+
+## 2026-12-06: ARCH-050 (an import id without `crypto.subtle`)
+
+- **Base:** origin/main e18f68f; branch `claude/fix-import-id-no-subtle`.
+- **Did:** William's decision in session, 2026-12-06: polyfill. New `apps/web/src/lib/sha256.ts`, a
+  small synchronous pure-TypeScript SHA-256; `importIdOf` uses it only when `crypto.subtle` is
+  missing (plain http other than localhost), and `crypto.subtle.digest` otherwise. The id is
+  unchanged: the first 32 lowercase hex characters of SHA-256 of `${startFen}\n${moves}` as UTF-8, so
+  ids already stored in the games table still match. The comments on `importedBefore` and `save`
+  that said the id fails without secure crypto are gone or reworded. The two tests that mocked a
+  rejecting `crypto.subtle.digest` stay (the code still catches a failing digest in both places),
+  renamed to no longer claim it is what plain http does. The server's own sha256
+  (`apps/api/src/app.ts`) is untouched.
+- **Proven:** a red test first (commit "a failing test"): with `vi.stubGlobal("crypto", {})`,
+  `importIdOf` rejected with `TypeError: Cannot read properties of undefined (reading 'digest')`;
+  after the fix it gives the same ids as with `crypto.subtle` for no moves, Scholar's mate and a
+  200-ply game. `apps/web/test/sha256.test.ts` checks the published digests of "" and "abc" and
+  agrees with `node:crypto` on 0, 3, 55, 56, 57, 63, 64, 65 and 1000 bytes. `npx tsc --noEmit`
+  (apps/web), `npx eslint` on the changed files, `npx prettier --check .`, and Vitest on the
+  sha256, import, imported-review, import-choose and import-fetch files (62 of 62) pass.
+- **Left deliberately:** no README note that the dev server needs https. Whether the rest of the
+  app (sign-in cookies, say) works on plain http other than localhost is unchecked.
 - **Bugs seen:** none.

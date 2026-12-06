@@ -34,6 +34,7 @@ import { contractState, HttpError } from "../api/client.ts";
 import { errorText } from "../api/errors.ts";
 import { m } from "../paraglide/messages.js";
 import type { Locale } from "../paraglide/runtime.js";
+import { sha256 } from "./sha256.ts";
 
 export type ReadableGame = Extract<PgnGame, { ok: true }>;
 
@@ -129,25 +130,26 @@ export const gameTitle = (row: ImportRow) =>
   });
 
 /** Lowercase hex, as the id is stored. */
-const hex = (bytes: ArrayBuffer) =>
+const hex = (bytes: ArrayBuffer | Uint8Array) =>
   Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /**
  * How an imported game is known, so importing it again is refused (`externalId`): the same
  * start and moves give the same id, whichever site exported it and whatever its headers say.
- * 128 bits of SHA-256: plenty for one player's games.
+ * 128 bits of SHA-256: plenty for one player's games. Ids are stored, so they never change.
  */
 export async function importIdOf(game: Pick<ReadableGame, "startFen" | "moves">): Promise<string> {
-  const text = `${game.startFen}\n${game.moves.join(" ")}`;
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const bytes = new TextEncoder().encode(`${game.startFen}\n${game.moves.join(" ")}`);
+  // Plain http other than localhost has no crypto.subtle, whatever the DOM types say.
+  const subtle: SubtleCrypto | undefined = crypto.subtle;
+  const digest = subtle ? await subtle.digest("SHA-256", bytes) : sha256(bytes);
   return hex(digest).slice(0, 32);
 }
 
 /**
  * Which of `games` the player imported before, as the server says: for each, the game it was
  * imported as, or null. Asked before anything is analysed, so a game imported before isn't
- * analysed again. Best effort: when the ids can't be worked out (no secure crypto) or the server
- * can't be asked, every game is taken as new, and the server still refuses a second import of
+ * analysed again. Best effort: when the server can't be asked, every game is taken as new, and the server still refuses a second import of
  * one (`already_imported`).
  */
 export async function importedBefore(
@@ -406,7 +408,6 @@ async function save(
   create: (body: CreateGameBody) => Promise<{ id: string }>,
 ): Promise<ImportOutcome> {
   try {
-    // The id needs crypto.subtle, which plain http other than localhost doesn't have.
     return { kind: "imported", gameId: (await create(await bodyOf(choice, analysed, fetchedFrom))).id };
   } catch (error) {
     if (error instanceof HttpError && error.body.error === "already_imported" && error.body.gameId)
