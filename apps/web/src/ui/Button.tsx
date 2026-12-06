@@ -18,6 +18,16 @@ export const secondaryLook = [
   "data-hovered:border-fg-muted data-pressed:border-fg-muted data-pressed:bg-surface-muted",
 ];
 
+/**
+ * Text inside a sentence that opens something (a move's preview): the text's own colour, with a
+ * dotted underline so it reads as pressable (UX-61). Shared with `InlineButton`.
+ */
+export const inlineLook = [
+  "-mx-0.5 rounded-inline border-0 bg-transparent px-0.5 text-inherit",
+  "underline decoration-fg-muted decoration-dotted underline-offset-[0.2em]",
+  "data-hovered:bg-fg/10 data-pressed:bg-fg/15 aria-expanded:bg-fg/10",
+];
+
 /** Shared with `Link`, which can look like a button. */
 export const button = tv({
   base: ["inline-flex items-center justify-center gap-2 text-center", ...pressable],
@@ -44,15 +54,8 @@ export const button = tv({
         "border-0 bg-transparent p-0 text-primary underline underline-offset-2",
         "data-hovered:decoration-2 data-pressed:text-primary-pressed",
       ],
-      /**
-       * Text inside a sentence that opens something (a move's preview): the text's own colour,
-       * with a dotted underline so it reads as pressable (UX-61).
-       */
-      inline: [
-        "-mx-0.5 rounded-inline border-0 bg-transparent px-0.5 text-inherit",
-        "underline decoration-fg-muted decoration-dotted underline-offset-[0.2em]",
-        "data-hovered:bg-fg/10 data-pressed:bg-fg/15 aria-expanded:bg-fg/10",
-      ],
+      /** A move inside a sentence; a longer stretch of text that wraps is an `InlineButton`. */
+      inline: inlineLook,
       /**
        * An item in a list that shows something when pressed, like a move that puts the board
        * there. `aria-current` marks the one being shown.
