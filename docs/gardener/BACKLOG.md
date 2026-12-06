@@ -1345,7 +1345,7 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   `remembered` when it resolves after Analyse (same paste), or Analyse could wait for it. Not
   reproduced: found by reading only.
 - **Tier:** T1 (`apps/web/test/import-fetch.test.ts` covers fetching, not this timing)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-052` (William's decision in session, 2026-12-06: Analyse waits for the remember request)
 - **Needs:** none
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey). Not reproduced (no browser
   run, no test written).
