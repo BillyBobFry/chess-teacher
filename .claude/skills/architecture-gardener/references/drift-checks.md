@@ -2,8 +2,8 @@
 
 Each check is something the code can be tested for, with a command to start from and what it
 found on `origin/main` at `0c2a6da`; the "Found" of checks 1, 3, 7, 8 and 13 was refreshed on
-`e5e66f2` (ARCH-048, 2026-12-06) and the others still describe `0c2a6da`. The commands find candidates; confirm each one by reading
-the code before it becomes a backlog item. Known instances are starting points, not items:
+`21e447d` (ARCH-048, 2026-12-06) and the others still describe `0c2a6da`. The commands find
+candidates; confirm each one by reading the code before it becomes a backlog item. Known instances are starting points, not items:
 check they are still true, and check the backlog before adding them.
 
 ## 1. Platform code leaking into `packages/core` by indirect routes
@@ -46,7 +46,7 @@ git grep -nE 'new Chess\(|from "chess.js"' -- apps/web/src
 git grep -nE '\.(source|mistake|feature|kind|awaits) ===' -- apps/web/src
 ```
 
-Found: FEN fields parsed by hand in `packages/engine/src/maia.ts:100` (`turnOf` exists) and in
+Found: FEN fields parsed by hand in `packages/engine/src/maia.ts:41` (`turnOf` exists) and in
 `tools/sim/src/bench/build-items.ts:93` (`fen.split(" ")`); the web uses `turnOf` (`MoveList.tsx`).
 The reveal's "missed material" (ARCH-021) and the web's FEN parsing (ARCH-007) are gone. The
 board and move list use chess.js `Move` directly (`Board.tsx`, `lib/moves.ts`); that is the UI's
@@ -117,9 +117,9 @@ node -e 'console.log(require("./packages/contract/package.json").dependencies)'
 ```
 
 Found: the engine imports core types, `MATE_SCORE` and `Game` (for Maia's move legality,
-`packages/engine/src/maia.ts:12`); no teaching logic. The contract holds four small predicates over its own types and strings, which
-William allows (2026-12-06): `isRuleId`, `isImportedSource`, `isImportedGame` and `isUsername`
-(`packages/contract/src/index.ts`), each used by both the server and the web. Nothing else: a
+`packages/engine/src/maia.ts:12`); no teaching logic. The contract holds four small predicates over its own types and strings,
+which William allows (2026-12-06): `isRuleId`, `isImportedSource`, `isImportedGame` and `isUsername`
+(`packages/contract/src/index.ts`), the first three used by both the server and the web, `isUsername` by the web only. Nothing else: a
 function that decides what a lesson teaches, or that is not a predicate over the contract's own
 types, is drift.
 

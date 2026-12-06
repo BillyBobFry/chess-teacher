@@ -2392,7 +2392,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   the check gets a second grep, `export const X = (...)`, that finds arrow functions. That grep
   also found `isRuleId` (`packages/contract/src/index.ts:25`), which the survey's three missed.
   "Found" of checks 1, 3, 8 and 13 refreshed against the code on origin/main: 1 the core also
-  depends on `@chess-teacher/board`; 3 the FEN parsing left is `maia.ts:100` and
+  depends on `@chess-teacher/board`; 3 the FEN parsing left is `maia.ts:41` and
   `tools/sim/src/bench/build-items.ts:93`; 8 `GameOutcome` and `RevealState` in core and contract
   are deliberate, `ExplanationParts`, the second `sanToUci` and the web's `RevealState` re-export
   are gone; 13 env, LLM output and requests are Zod. Checks 2, 4, 5, 6, 9 to 12 and 14 still
