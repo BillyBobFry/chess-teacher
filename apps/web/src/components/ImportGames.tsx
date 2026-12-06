@@ -8,7 +8,7 @@ import {
 } from "@chess-teacher/contract";
 import { PGN_LIMITS, analyseGame, parsePgn, type Colour } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/client.ts";
 import { playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
 import { getImportEngines } from "../engine/engines.ts";
@@ -107,12 +107,16 @@ export function ImportGames({
 }) {
   const locale = getLocale();
   const [text, setText] = useState("");
-  const [stage, setStage] = useState<Stage>({ kind: "edit", error: null });
-  /** The stage last shown, for what an await finds changed when it ends. */
+  const [stage, setStageState] = useState<Stage>({ kind: "edit", error: null });
+  /**
+   * The stage last set, for what an await finds changed when it ends. Written when the stage is
+   * set, not when it renders: a render can come after the await resumes.
+   */
   const latestStage = useRef(stage);
-  useEffect(() => {
-    latestStage.current = stage;
-  }, [stage]);
+  const setStage = useCallback((next: Stage | ((now: Stage) => Stage)) => {
+    latestStage.current = typeof next === "function" ? next(latestStage.current) : next;
+    setStageState(latestStage.current);
+  }, []);
   // Until they load, or if they don't, the account's name alone suggests a side.
   const { data: knownNames = [] } = useQuery(playerNamesQuery);
   /**
