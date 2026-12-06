@@ -2327,4 +2327,17 @@ check`, `pnpm smoke` (so the new step has not yet run, on either commit), a look
 - **Proven:** `git diff --stat origin/main...HEAD` shows `docs/gardener/` and the one skill reference
   only; no source changed, so the declaration proof was not needed.
 - **Left deliberately:** whether `lessonGap` is frozen (still open, section 4).
+
+## 2026-12-06: tend ARCH-045 (`analyseGame` asks for no opponent)
+
+- **Base:** origin/main 90d33c6; branch `claude/gardener-arch-045`.
+- **Did:** William approved ARCH-045 in session, 2026-12-06, and ruled that type-only signature changes of
+  frozen symbols are fine when no runtime caller is affected (PR #106 puts that in `frozen-code.md`). `analyseGame` takes
+  `Omit<Engines, "opponent">` and builds the full `Engines` once, with a `PLAYED_ALREADY` opponent
+  that rejects if asked (`session.ts`); the web's `PLAYED_ALREADY` and the throwing opponents in
+  `apps/api/test/api.test.ts`, `apps/web/test/scholars.ts` and the core's `analyse.test.ts` are gone.
+  The frozen body changes by one line (`const engines: Engines = { ...withoutOpponent, opponent:
+PLAYED_ALREADY };`) and the parameter name and type; nothing it does changed.
+- **Left deliberately:** the test `needs no opponent` already ran at runtime before the change (the
+  opponent was never read); the change is in the type.
 - **Bugs seen:** none.

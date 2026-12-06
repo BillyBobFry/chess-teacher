@@ -1165,7 +1165,8 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   test's stub go. `startUserTurn`, `userMove` and every frozen body stay as they are.
 - **Tier:** T0 (`apps/web/test/import.test.ts`, `imported-review.test.ts` and the API's
   `analyseGame` tests run it)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-045` (approved by William in session,
+  2026-12-06)
 - **Needs:** ARCH-047 (decided 2026-12-06: `analyseGame` is frozen; William approved this change in
   session the same day, and type-only signature changes that touch no runtime caller are allowed)
 - **Evidence:** read on origin/main e5e66f2, 2026-12-05 (survey);

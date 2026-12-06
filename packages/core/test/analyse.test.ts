@@ -26,12 +26,15 @@ import {
 const SCHOLARS = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
 const at = (moves: string[]) => new Game(STANDARD_START, moves).fen;
 
+/** An opponent that fails the test if it is asked anything. */
+const neverAsked = () => Promise.reject(new Error("the opponent was asked"));
+const NEVER_ASKED: Engine = { analyse: neverAsked, play: neverAsked };
+
 /**
  * Engines whose analyst sees `lines` in those positions and a level position anywhere else,
- * and whose opponent fails the test if it is asked anything: an imported game's opponent
- * already played its moves.
+ * and no opponent: an imported game's opponent already played its moves.
  */
-function engines(lines: Record<string, Candidate[]> = {}): Engines & { opponentCalls: number } {
+function engines(lines: Record<string, Candidate[]> = {}): Omit<Engines, "opponent"> {
   const analyst: Engine = {
     analyse: (fen) => {
       const seen = lines[fen];
@@ -41,21 +44,7 @@ function engines(lines: Record<string, Candidate[]> = {}): Engines & { opponentC
     },
     play: () => Promise.reject(new Error("the analyst doesn't play")),
   };
-  const e = {
-    analyst,
-    opponentCalls: 0,
-    opponent: {
-      analyse: () => {
-        e.opponentCalls += 1;
-        return Promise.reject(new Error("an imported game's opponent doesn't move"));
-      },
-      play: () => {
-        e.opponentCalls += 1;
-        return Promise.reject(new Error("an imported game's opponent doesn't move"));
-      },
-    },
-  };
-  return e;
+  return { analyst };
 }
 
 /** The analyst sees 3... Nf6 walk into mate, where 3... g6 holds. */
@@ -76,7 +65,7 @@ const laterLines = () => ({
   [at(LATER.slice(0, 10))]: [{ move: "h5f7", score: MATE_SCORE - 1, pv: ["h5f7"] }],
 });
 
-const scholars = (moves: string[], e: Engines) =>
+const scholars = (moves: string[], e: Omit<Engines, "opponent">) =>
   analyseGame({ startFen: STANDARD_START, moves, userColour: "b" }, e);
 
 describe("analyseGame", () => {
@@ -105,24 +94,15 @@ describe("analyseGame", () => {
     expect(s.lessons).toEqual([]);
   });
 
-  it("never asks the opponent for a move", async () => {
-    const e = engines(blunder());
-    await scholars(SCHOLARS, e);
-    expect(e.opponentCalls).toBe(0);
-  });
-
   it("needs no opponent: the game's own moves stand in for it", async () => {
-    const { analyst } = engines(blunder());
-    const without = await analyseGame(
-      { startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" },
-      { analyst },
-    );
-    expect(without).toEqual(await scholars(SCHOLARS, engines(blunder())));
+    const s = await scholars(SCHOLARS, engines(blunder()));
+    expect(s.lessons.length).toBeGreaterThan(0);
+    expect(s.moves).toEqual(SCHOLARS);
   });
 
   it("refuses an illegal move before asking the engine anything", async () => {
     let asked = 0;
-    const counting: Engines = {
+    const counting: Omit<Engines, "opponent"> = {
       ...engines(),
       analyst: {
         analyse: () => {
@@ -368,7 +348,8 @@ describe("one lesson at a time, in a live game", () => {
   it("sends them to the review when a missed chance goes, as a replay doesn't", async () => {
     // White misses the mate with 4. d3, and 4... a6 takes it away, while a lesson of White's
     // waits to be punished.
-    const e = engines(blunder());
+    // `startUserTurn` takes a full `Engines`, so this one has an opponent that fails if asked.
+    const e: Engines = { ...engines(blunder()), opponent: NEVER_ASKED };
     const played = await analyseGame(
       { startFen: at(SCHOLARS.slice(0, 6)), moves: ["d2d3"], userColour: "w" },
       e,

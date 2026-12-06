@@ -7,9 +7,9 @@ export const at = (moves: string[]) => new Game(STANDARD_START, moves).fen;
 
 /**
  * Engines whose analyst sees 3... Nf6 walk into mate where 3... g6 holds, and a level position
- * anywhere else. An imported game's opponent never moves, so it fails if asked.
+ * anywhere else. An imported game's opponent never moves, so there is none.
  */
-export const scholarsEngines: Engines = {
+export const scholarsEngines: Omit<Engines, "opponent"> = {
   analyst: {
     analyse: (fen) => {
       const lines: Record<string, Candidate[]> = {
@@ -22,9 +22,5 @@ export const scholarsEngines: Engines = {
       return Promise.resolve(move ? [{ move: move.lan, score: 0, pv: [move.lan] }] : []);
     },
     play: () => Promise.reject(new Error("the analyst doesn't play")),
-  },
-  opponent: {
-    analyse: () => Promise.reject(new Error("an imported game's opponent doesn't move")),
-    play: () => Promise.reject(new Error("an imported game's opponent doesn't move")),
   },
 };
