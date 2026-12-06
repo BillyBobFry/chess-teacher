@@ -3,7 +3,7 @@
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
  *   landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
- *   Ctrl+Z inside the new-game dialog leaves the game alone →
+ *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
@@ -321,7 +321,7 @@ async function step(name: string, fn: () => Promise<void>) {
     console.log(`✓ ${name}`);
   } catch (e) {
     failed = true;
-    console.log(`✗ ${name}: ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+    console.log(`✗ ${name}: ${e instanceof Error ? e.message.split("\n").slice(0, 4).join(" | ") : e}`);
   }
 }
 
@@ -428,6 +428,46 @@ try {
     if (after.join(" ") !== before.join(" "))
       throw new Error(`the moves went from "${before.join(" ")}" to "${after.join(" ")}"`);
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor();
+  });
+
+  await step("the moves panel's Undo and Redo take back a move and play it again", async () => {
+    await page.getByRole("heading", { name: "Moves", level: 2, exact: true }).waitFor();
+    await page.getByText(/^Play normally\. If a mistake comes back to bite you/).waitFor();
+    await page
+      .getByText(/^With a keyboard: Tab to the board, the arrow keys to move between squares/)
+      .waitFor();
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    if ((await undo.getAttribute("aria-keyshortcuts")) !== "Control+Z Meta+Z")
+      throw new Error("Undo doesn't announce its shortcuts");
+    if ((await redo.getAttribute("aria-keyshortcuts")) !== "Control+Shift+Z Meta+Shift+Z Control+Y")
+      throw new Error("Redo doesn't announce its shortcuts");
+    if (!(await undo.isEnabled()) || (await redo.isEnabled()))
+      throw new Error("expected Undo on and Redo off with nothing undone");
+    // Headless Chromium on Linux isn't an Apple platform, so the tooltip shows Ctrl.
+    // The earlier steps used the keyboard, so focus shows the tooltip (UX-23: hover or keyboard focus).
+    await undo.focus();
+    await page
+      .getByRole("tooltip")
+      .filter({ hasText: /^Undo\s*Ctrl\+Z$/ })
+      .waitFor({ timeout: 5_000 });
+    await page.keyboard.press("Escape");
+    const moves = page.locator(".moves").getByRole("button", { name: /\(\w+'s move \d+: / });
+    const before = await moves.allTextContents();
+    await undo.click();
+    await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+    // The player's move and the reply both go.
+    await moves.nth(before.length - 2).waitFor({ state: "detached" });
+    if ((await moves.count()) !== before.length - 2)
+      throw new Error(`undo left ${await moves.count()} of ${before.length} moves`);
+    if (!(await redo.isEnabled())) throw new Error("Redo is off after an undo");
+    await redo.click();
+    await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+    await moves.nth(before.length - 1).waitFor();
+    const after = await moves.allTextContents();
+    if (after.join(" ") !== before.join(" "))
+      throw new Error(`redo played "${after.join(" ")}", not "${before.join(" ")}"`);
+    if (await redo.isEnabled()) throw new Error("Redo is still on with nothing left to redo");
   });
 
   await step("new game mid-game asks first, in a dialog (UX-15)", async () => {
