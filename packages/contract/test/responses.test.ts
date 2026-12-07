@@ -1,0 +1,87 @@
+/**
+ * The response schemas describe what the server sends. The API's tests check every answer they
+ * get against them (apps/api/test/api.test.ts); these pin the cases its answers don't reach.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  ApiErrorSchema,
+  ExplanationResponseSchema,
+  GameSummarySchema,
+  OkResponseSchema,
+  PracticeResponseSchema,
+  PrincipleDetailResponseSchema,
+} from "../src/index.ts";
+
+const ID = "3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f";
+
+const summary = {
+  id: ID,
+  source: "pgn",
+  userColour: "b",
+  moves: 7,
+  finished: true,
+  outcome: "lost",
+  opponentRating: null,
+  lessons: 1,
+  rewinds: 0,
+  updatedAt: "2026-12-07T09:30:00.000Z",
+  playedAt: "2026-12-01T00:00:00.000Z",
+  playedTimeKnown: false,
+};
+
+describe("response schemas", () => {
+  it("take a game's summary, and refuse an outcome or a date the server never sends", () => {
+    expect(GameSummarySchema.safeParse(summary).success).toBe(true);
+    expect(GameSummarySchema.safeParse({ ...summary, outcome: "resigned" }).success).toBe(false);
+    expect(GameSummarySchema.safeParse({ ...summary, updatedAt: "7 December 2026" }).success).toBe(false);
+    expect(GameSummarySchema.safeParse({ ...summary, moves: -1 }).success).toBe(false);
+  });
+
+  it("take an explanation with parts, with old plain text, or with neither, but only a status it has", () => {
+    const parts = { headline: "A", what_it_allowed: "B", why_better: "C" };
+    expect(
+      ExplanationResponseSchema.safeParse({ status: "ready", parts, coachedGamesRemaining: 3 }).success,
+    ).toBe(true);
+    expect(
+      ExplanationResponseSchema.safeParse({ status: "ready", text: "Old", coachedGamesRemaining: 3 }).success,
+    ).toBe(true);
+    expect(
+      ExplanationResponseSchema.safeParse({ status: "error", coachedGamesRemaining: 0, canRetry: false })
+        .success,
+    ).toBe(true);
+    expect(ExplanationResponseSchema.safeParse({ status: "done", coachedGamesRemaining: 0 }).success).toBe(
+      false,
+    );
+    expect(ExplanationResponseSchema.safeParse({ status: "pending" }).success).toBe(false);
+  });
+
+  it("take an error only with a code the client words", () => {
+    expect(ApiErrorSchema.safeParse({ error: "conflict", stateVersion: 2 }).success).toBe(true);
+    expect(ApiErrorSchema.safeParse({ error: "already_imported", gameId: ID }).success).toBe(true);
+    expect(ApiErrorSchema.safeParse({ error: "upstream_rate_limited", retryAfterSeconds: 60 }).success).toBe(
+      true,
+    );
+    expect(ApiErrorSchema.safeParse({ error: "Not Found" }).success).toBe(false);
+  });
+
+  it("take a principle's page with no counts, and a practice session with nothing due", () => {
+    expect(
+      PrincipleDetailResponseSchema.safeParse({ games: 0, progress: null, occurrences: [] }).success,
+    ).toBe(true);
+    expect(PracticeResponseSchema.safeParse({ items: [], positions: 0, nextDue: null }).success).toBe(true);
+    expect(
+      PracticeResponseSchema.safeParse({
+        items: [{ id: ID, gameId: ID, lesson: { id: 1 }, history: null }],
+        positions: 1,
+        nextDue: "2026-12-08T09:30:00.000Z",
+      }).success,
+    ).toBe(true);
+    expect(PracticeResponseSchema.safeParse({ items: [], positions: 0 }).success).toBe(false);
+  });
+
+  it("take only `ok: true` as done", () => {
+    expect(OkResponseSchema.safeParse({ ok: true }).success).toBe(true);
+    expect(OkResponseSchema.safeParse({ ok: false }).success).toBe(false);
+  });
+});

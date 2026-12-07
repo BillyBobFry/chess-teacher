@@ -5,7 +5,27 @@
 
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { IMPORTED_PGN_MAX, OPPONENT_RATING } from "@chess-teacher/contract";
+import {
+  ApiErrorSchema,
+  CheckImportedResponseSchema,
+  ConfigResponseSchema,
+  ExplanationResponseSchema,
+  FetchGamesResponseSchema,
+  GameRecordSchema,
+  GameSummarySchema,
+  IMPORTED_PGN_MAX,
+  MeResponseSchema,
+  OkResponseSchema,
+  OPPONENT_RATING,
+  PlayerNamesResponseSchema,
+  PracticeResponseSchema,
+  PracticeResultResponseSchema,
+  PrincipleDetailResponseSchema,
+  ProgressResponseSchema,
+  RememberPlayerNameResponseSchema,
+  SaveGameResponseSchema,
+} from "@chess-teacher/contract";
+import { z } from "zod";
 import {
   DEFAULT_CONFIG,
   Game,
@@ -140,6 +160,46 @@ function fakeLlm() {
   return fake;
 }
 
+/** What each route answers when it succeeds, as the contract has it. */
+const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
+  ["GET", /^\/api\/health$/, OkResponseSchema],
+  ["GET", /^\/api\/config$/, ConfigResponseSchema],
+  ["GET", /^\/api\/me$/, MeResponseSchema],
+  ["GET", /^\/api\/me\/progress$/, ProgressResponseSchema],
+  ["GET", /^\/api\/me\/progress\/[^/]+\/[^/]+$/, PrincipleDetailResponseSchema],
+  ["GET", /^\/api\/me\/player-names$/, PlayerNamesResponseSchema],
+  ["POST", /^\/api\/me\/player-names$/, RememberPlayerNameResponseSchema],
+  ["DELETE", /^\/api\/me\/player-names$/, OkResponseSchema],
+  ["GET", /^\/api\/me\/practice\/next$/, PracticeResponseSchema],
+  ["POST", /^\/api\/me\/practice\/[^/]+\/result$/, PracticeResultResponseSchema],
+  ["GET", /^\/api\/games$/, z.array(GameSummarySchema)],
+  ["POST", /^\/api\/games$/, GameRecordSchema],
+  ["POST", /^\/api\/games\/imported\/check$/, CheckImportedResponseSchema],
+  ["POST", /^\/api\/import\/fetch$/, FetchGamesResponseSchema],
+  ["GET", /^\/api\/games\/[^/]+$/, GameRecordSchema],
+  ["PUT", /^\/api\/games\/[^/]+$/, SaveGameResponseSchema],
+  ["GET", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/explanation$/, ExplanationResponseSchema],
+  ["POST", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/explanation$/, ExplanationResponseSchema],
+  ["PUT", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/feedback$/, OkResponseSchema],
+];
+
+/**
+ * Every answer of ours the tests get is as the contract says: a route's own response when it
+ * succeeds, an `ApiError` when it fails. Better Auth's answers are its own.
+ */
+async function expectContract(method: string, path: string, res: Response): Promise<void> {
+  const { pathname } = new URL(path, "http://localhost");
+  if (pathname.startsWith("/api/auth/")) return;
+  const body: unknown = await res.clone().json();
+  if (!res.ok) {
+    ApiErrorSchema.parse(body);
+    return;
+  }
+  const route = RESPONSES.find(([m, p]) => m === method && p.test(pathname));
+  if (!route) throw new Error(`no response schema for ${method} ${pathname}`);
+  route[2].parse(body);
+}
+
 async function setup(
   opts: {
     llm?: LlmClient | null;
@@ -162,16 +222,18 @@ async function setup(
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
   });
-  const call = (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
+  const call = async (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers(init.headers);
     headers.set("origin", ORIGIN);
     if (init.cookie) headers.set("cookie", init.cookie);
     if (init.json !== undefined) headers.set("content-type", "application/json");
-    return server.app.request(`http://localhost${path}`, {
+    const res = await server.app.request(`http://localhost${path}`, {
       ...init,
       headers,
       body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
     });
+    await expectContract(init.method ?? "GET", path, res);
+    return res;
   };
   const signUp = async (email: string) => {
     const res = await call("/api/auth/sign-up/email", {
@@ -243,6 +305,11 @@ describe("auth", () => {
       json: { email: "bob@example.com", password: "wrong password!" },
     });
     expect(bad.status).toBe(401);
+  });
+
+  it("answers the health check without a session", async () => {
+    const { call } = await setup();
+    expect(await (await call("/api/health")).json()).toEqual({ ok: true });
   });
 
   it("reports whether Google and AI explanations are available", async () => {
