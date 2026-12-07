@@ -20,7 +20,8 @@ export const secondaryLook = [
 
 /**
  * Text inside a sentence that opens something (a move's preview): the text's own colour, with a
- * dotted underline so it reads as pressable (UX-61). Shared with `InlineButton`.
+ * dotted underline so it reads as pressable (UX-61). Shared with `InlineButton`, and the
+ * `inline` variant (a move in the move list) adds its target to it.
  */
 export const inlineLook = [
   "-mx-0.5 rounded-inline border-0 bg-transparent px-0.5 text-inherit",

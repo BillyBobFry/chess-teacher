@@ -28,9 +28,6 @@ on react-chessboard (UX-100), not a primitive.
   The one exception is `InlineButton`: React Aria Components' `Button` can only render a
   `<button>`, which can't wrap across lines, so it is a span built with the `react-aria` hooks
   (`useButton`, `useHover`, `useFocusRing`), and it is only ever a `PopoverTrigger`'s trigger.
-  A move or a line of moves inside a sentence is one. A span can't take a 44px target, so a move
-  in the move list is a `Button` instead, whose `inline` variant gives it the target on a coarse
-  pointer (UX-23) rather than a caller's `className`.
 - **Variants are a small, closed union** declared with `tv()` from `tailwind-variants`
   (`variant: "primary" | "secondary" | "critical" | "link"`). A default must be what nearly
   every caller wants (UX-37); otherwise the prop is required.

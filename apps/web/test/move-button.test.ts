@@ -41,9 +41,10 @@ describe("a move inside a sentence", () => {
   });
 
   it("is named by the move as written, then spoken, which copying the sentence leaves out", () => {
-    const spoken = /<span class="([^"]*)">([^<]*)<\/span>$/.exec(content);
-    expect(spoken?.[1]?.split(" ")).toEqual(expect.arrayContaining(["sr-only", "select-none"]));
-    // The space is inside the spoken text: outside, it would be a place to break.
-    expect(spoken?.[2]?.replaceAll("&#x27;", "'")).toBe(" (Black's move 1: pawn to e5)");
+    // Copying the sentence leaving the spoken text out is checked in a browser (the ledger); here:
+    // the spoken text comes last, and its leading space is inside it: outside, it would be a place
+    // to break before the full stop.
+    const spoken = /<span class="[^"]*">([^<]*)<\/span>$/.exec(content);
+    expect(spoken?.[1]?.replaceAll("&#x27;", "'")).toBe(" (Black's move 1: pawn to e5)");
   });
 });
