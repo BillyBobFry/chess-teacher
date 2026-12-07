@@ -1,5 +1,4 @@
 import type { PlayerName } from "@chess-teacher/contract";
-import { parsePgn, type PgnGame } from "@chess-teacher/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,17 +6,9 @@ import { describe, expect, it } from "vitest";
 import { Analysing, Results } from "../src/components/ImportResults.tsx";
 import type { ImportOutcome, ImportProgress, ImportRow } from "../src/lib/import.ts";
 import { hrefOf } from "../src/lib/router.ts";
+import { ILLEGAL, OTHER, game, scholarsPgn } from "./pgn.ts";
 
-function game(pgn: string): PgnGame {
-  const parsed = parsePgn(pgn);
-  const [first] = parsed.kind === "games" ? parsed.games : [];
-  if (!first) throw new Error("expected a game");
-  return first;
-}
-
-const SCHOLARS = '[White "alice"]\n[Black "bob"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0';
-const ILLEGAL = '[White "carol"]\n[Black "dave"]\n\n1. e4 e5 2. Ke3 *';
-const OTHER = '[White "erin"]\n[Black "bob"]\n\n1. d4 d5 *';
+const SCHOLARS = scholarsPgn("alice");
 const THIRD = '[White "frank"]\n[Black "bob"]\n\n1. c4 e5 *';
 
 const row = (number: number, pgn: string, chosen = true): ImportRow => {

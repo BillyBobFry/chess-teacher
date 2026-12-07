@@ -1,5 +1,5 @@
 import type { PlayerName } from "@chess-teacher/contract";
-import { PGN_LIMITS, parsePgn, type PgnGame } from "@chess-teacher/core";
+import { PGN_LIMITS } from "@chess-teacher/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -14,15 +14,10 @@ import {
   type ImportRow,
 } from "../src/lib/import.ts";
 import { gameFacts } from "../src/lib/result.ts";
+import { game, scholarsPgn } from "./pgn.ts";
 
-function game(pgn: string): PgnGame {
-  const parsed = parsePgn(pgn);
-  const [first] = parsed.kind === "games" ? parsed.games : [];
-  if (!first) throw new Error("expected a game");
-  return first;
-}
-
-const SCHOLARS = '[White "Alice"]\n[Black "bob"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0';
+// Capitalised, so the side is found whatever the case of the username asked for.
+const SCHOLARS = scholarsPgn("Alice");
 
 describe("the side a fetched game's player had", () => {
   it("is the side whose name is the username asked for, whatever its case", () => {
