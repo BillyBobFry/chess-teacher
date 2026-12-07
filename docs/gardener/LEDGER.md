@@ -2758,7 +2758,7 @@ test/import-choose.test.ts test/import-fetched-name.test.ts test/import.test.ts`
 
 ## 2026-12-07: tend ARCH-065 (the import tests' PGN reader)
 
-- **Base:** ebac2e9 (stacked on survey PR #118, where ARCH-065 was filed); branch
+- **Base:** 717bba1 (stacked on survey PR #118, where ARCH-065 was filed); branch
   `claude/gardener-arch-065`.
 - **Frozen list:** not re-derived: tests only, no file under `src/`, `packages` or `tools`.
 - **Skipped (open PRs):** not checked (no `gh` here).
