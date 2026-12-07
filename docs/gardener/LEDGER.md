@@ -2499,7 +2499,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-06: tend ARCH-023 (the redo stack)
 
-- **Base:** origin/main dae5a52; branch `claude/gardener-arch-023-redo`
+- **Base:** origin/main cf415f1; branch `claude/gardener-arch-023-redo`
 - **Frozen list:** not re-derived in this run. The change touches no file under `packages` or
   `tools`: `git diff --stat origin/main...HEAD -- packages tools apps/web/src/engine` is empty, and
   `git diff --name-only origin/main -- tools/sim/fixtures tools/sim/games packages/engine/test/fixtures`
