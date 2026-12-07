@@ -2588,3 +2588,142 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 - **Bugs seen:** none filed. Noticed: `explanations.facts_hash` is written but never read (the
   row is one per lesson, not a cache by hash); `startUserTurn`'s `paced` defaults to true, a
   behaviour only `analyseGame` turns off (AGENTS.md: such a parameter should be required).
+
+## 2026-12-07: survey
+
+- **Base:** origin/main 665729f; branch `claude/gardener-survey-2026-12-07`; PR not opened
+  (committed locally only, as William asked: no push)
+- **Frozen list:** re-derived with the commands in `references/frozen-code.md`. Every symbol it
+  names is still declared: `diagnose` `diagnose.ts:90` (`DIAGNOSE_CONFIG` :42, `winChance` :55,
+  `isMate` :57, `missedMate` :124); `balanceOf` `engine.ts:17` (`MATE_SCORE` :5, `MATE_BAND` :8);
+  `detectMistake` `lessons.ts:270`, `consequenceLanded` :451, `lostMaterial` :461,
+  `describeConsequence` :485 (`DEFAULT_CONFIG` :83, `OPPORTUNITY_FEATURES` :26,
+  `LOWER_BAR_FROM_MOVE` :32); `lessonFromDossier` `reveals.ts:34`, `positionalEvents` :79,
+  `awaitedFor` :107, `awaitedHappened` :121, `describeAwaited` :151, `describeReply` :193,
+  `chanceStillThere` :203; `chooseConcepts` `concepts.ts:191`, `rankConcepts` :140
+  (`CONCEPT_FAMILIES` :18, `MOTIF_CONCEPT` :65, `MOTIF_ORDER` :75); `judgeLine`, `moveFacts`,
+  `winFacts`, `positionalFacts`, `findMotifs` in `claims.ts`; `chooseOpponentMove`
+  `opponent.ts:18`, `towardsEvent` :89; in `session.ts`, `activeLesson` :244, `chanceStillOpen`
+  :273, `startUserTurn` :295 (`paced = true` :298, its check :325), `keepsMate` :332, `userMove`
+  :342 (the packs' block from `engines.rules` :423), `ruleLessons` :474, `advisedMove` :483,
+  `ruleLesson` :508, `opponentMove` :550, `replyPlayed` :567, `analyseGame` :622, `hasLanded`
+  :663, `describeLanded` :675, `checkConsequences` :692 (its `paced` check :723),
+  `sendWaitingToReview` :732; `classicalVerdict` and `verifyLesson` `validate.ts:69`, :150; the
+  board's `VALUES`, `material`, `legalCaptures`, `settledBalance`; the rule contract and the
+  pack's named symbols. Outside `packages`, `tools` and tests, frozen functions are still called
+  only by `apps/web/src/lib/balance.ts:10`, `:26` and `lib/practice.ts:124` (`balanceOf`).
+  `git log 8a29877..origin/main` on the rule-lesson paths is empty. `git log e5e66f2..origin/main`
+  on the frozen paths lists four commits, none changing frozen logic: `d7e822a` (ARCH-049 and
+  ARCH-055: `export` dropped in `pgn.ts` and `practice.ts`), `f225701` (ARCH-053: `pgn.ts`
+  exports `PLAYED_AHEAD_MS`), `9c99e40` (ARCH-045: `analyseGame` takes `Omit<Engines,
+"opponent">`, approved as a type-only signature change) and `a522aab` (ARCH-043: doc comments).
+  **Differences from the reference:** (1) `playedAlready` and `PLAYED_ALREADY`
+  (`session.ts:603` to `:606`), added by ARCH-045 after section 6 was written, are read by
+  `analyseGame`'s body (`:638`) but declared outside it, and the list doesn't name them; (2) the
+  `isGameFen` tests the Decided note places "on branch `claude/test-is-game-fen` until it merges"
+  are on `main` (`packages/core/test/game-fen.test.ts`). Both filed as ARCH-068 (guidance, for
+  William); nothing here proposes a logic change to a frozen symbol.
+- **Skipped (open PRs):** none. No `gh` here; William said no PRs are open, so no file was held
+  back.
+- **Did:** read the 62 commits since the last survey (`git log --oneline e5e66f2..origin/main`,
+  `git diff --stat e5e66f2 origin/main -- apps packages tools`: 43 files) and, in full,
+  `ImportGames.tsx`, `ImportResults.tsx`'s imports, `lib/import.ts`'s `importIdOf`,
+  `importedBefore`, `rowsToAnalyse`, `FetchedName` and `Stage`, `lib/sha256.ts`,
+  `ui/InlineButton.tsx`, `ui/Button.tsx`, `ui/Checkbox.tsx`, `ui/RadioGroup.tsx`,
+  `components/MoveButton.tsx`, `MoveText.tsx`, `MovesPanel.tsx`, `game/useRedoStack.ts`,
+  `apps/web/tsconfig.scripts.json`, `analyseGame`, `replyPlayed`, `startUserTurn` and
+  `checkConsequences` in `session.ts`, the explanation routes and `sha256` in
+  `apps/api/src/app.ts`, the `explanations` and `games` tables, `docs/design/components.md`,
+  `docs/architecture.md` §2 (D9), §6, §8, §9. The diffs of `apps/api/src/sites.ts`, `pgn.ts`,
+  `practice.ts` and `packages/lesson-text` since e5e66f2 are export drops and `PLAYED_AHEAD_MS`
+  only. Concept pass: imported game, replay, move and explanation, traced through core,
+  contract, API, web and tests.
+  - Added: ARCH-059 (bug, T1: a single move in a sentence is still a `<button>`, so its full stop
+    can drop alone; an in-sentence variant apart from the move list's 44px one), ARCH-060 (bug,
+    T1: three handlers of the import's choose stage set it from the render's copy and can undo
+    an "imported before" mark that just arrived; not reproduced), ARCH-061 (refactor, T1 +
+    guard: `explanations.facts_hash` is written and never read), ARCH-062 (refactor, T0: the
+    contract says `externalId` is the source's id; it is the app's hash of the moves), ARCH-063
+    (refactor, T0: `ImportGames.tsx` 761 lines; move the fetch form and Fetch more), ARCH-064
+    (refactor, T0: `session.ts` 894 lines; move rewind and take-back out of the frozen flow),
+    ARCH-065 (refactor, T0: three import tests write the same PGN reader and Scholar's mate),
+    ARCH-066 (guidance: architecture §6 still says the import "replays"), ARCH-067 (decision:
+    D9 says OpenAPI is generated; nothing generates it), ARCH-068 (guidance, FROZEN:
+    section 6 of the frozen list lags `main`).
+  - Updated: ARCH-046's evidence (still true on 665729f).
+  - Glossary: new rows for import id, fetched name, pending Analyse and inline button; the
+    imported game and game result rows' anchors moved to 665729f.
+  - What William asked about, answered:
+    (a) `waiting` is set before the await (`ImportGames.tsx:443`) and cleared on every path: the
+    run replaces the stage, the dropped branch clears it (`:450`), Edit and Fetch more replace
+    the stage, unmounting bumps `paste`, and `FetchedName.read` never rejects (its 3 s timer,
+    `lib/import.ts:272`). `latestStage` is written by `setStage` itself, so it is never behind a
+    render. The stale reads are elsewhere: ARCH-060.
+    (b) `InlineButton` has one use, `LineButton` (`MoveButton.tsx:80`); it takes no `onPress`, so
+    any other use compiles and is a tab stop that does nothing, which its doc comment and
+    `components.md:28` say. Not filed: nothing uses it so. `MoveButton` is still a `Button`
+    (`:38`): ARCH-059.
+    (c) Not two implementations of the same id. The import id is made only on the client
+    (`importIdOf`, `crypto.subtle` or `lib/sha256.ts`); the server stores and compares the string
+    it is sent. The API's `sha256` (`app.ts:735`) hashes the coach's facts for `facts_hash`, a
+    different input; it goes if ARCH-061 drops the column.
+    (d) `getReplayEngines` and `PLAYED_ALREADY` appear nowhere in `apps/web` or docs (the core's
+    `PLAYED_ALREADY` is ARCH-045's); "replay" for the import is left in `docs/architecture.md:197`
+    and `:201` (ARCH-066) and in what ARCH-043 left deliberately (the ADR's file name, cited by
+    `session.ts:617` and `frozen-code.md:127`; the test name at `analyse.test.ts:348`).
+    (e) to (g): drift checks 12, 10 and 11 below.
+    (h) `docs/design/components.md` already names `InlineButton`, its `react-aria` hooks
+    (`:28`) and the ESLint ban on `react-aria` in feature code (`:17`), which `eslint.config.js:81`
+    enforces; `ui/` has every file it implies. The move list's 44px target through `className`
+    goes against its "placement only" (`:46`): inside ARCH-059.
+    (i) `facts_hash`: confirmed, ARCH-061. `startUserTurn`'s `paced = true` is frozen (section 6):
+    only a note. Every caller but `analyseGame` (`session.ts:649`, `:659`) takes the default:
+    `useGame.ts:178`, the five `tools/sim` scripts, the smoke and the tests, so it meets
+    `AGENTS.md`'s rule (what nearly every caller wants), as the 2026-12-05 survey found. If William
+    prefers it required, William's 2026-12-06 rule on type-only signature changes would allow it;
+    not filed.
+    (j) D9: ARCH-067. §9's `POST /moves` is not filed: §9 ("Doors left open") says it is still
+    needed, a plan, as ARCH-015's evidence already says.
+  - Drift checks, what differs from their "Found": 1 clean (core depends on `chess.js` and
+    `@chess-teacher/board`). 2 clean (no engine or `analyseGame` in `apps/api/src`). 3 the hand
+    parsing in `maia.ts` and `build-items.ts` is gone; left are the core's own `game.ts:34`,
+    `:35`, `:77`, the smoke (`smoke.ts:189`) and two tests. 4 the board's grid (`Board.tsx:269`,
+    `:283`) and `tabIndex={-1}` on the import's headings (`ImportGames.tsx:355`, `:549`,
+    `ImportResults.tsx:78`, focus targets). 5 only comments and `console.error` text; the
+    `Intl` formatters take the locale. 6 unchanged; new names in the glossary. 7 the four
+    predicates William allows, nothing else; the engine imports core types, `MATE_SCORE`,
+    `Game` and `turnOf`. 8 new duplicate name `sha256` (web and API, different jobs: (c));
+    `GameOutcome`, `RevealState`, `FiredRule` and `Feature` duplicates as before. 9 clean. 10
+    40 names, all types in exported signatures or the contract's and the pack's public names
+    (`GAME_SOURCES`, `FETCH_SERVICES`, `API_ERROR_CODES`, `PRIMITIVES`, `DEF_TYPES`,
+    `RULE_OUTCOMES`, `CAPABILITIES`); widened to `components`, `game`, `ui`, `engine` and `api`
+    it adds the types `KnownMoves` and `SettingsStorage`. No dead function: nothing filed. 11
+    `detectMistake` hand-built in one more web test (`redo-stack.test.ts:116`), not filed as
+    before; the import tests' PGN reader, ARCH-065. 12 over 700 lines: `session.ts` 894
+    (ARCH-064), `claims.ts` 766 (frozen whole file: a split is a move, not proposed),
+    `ImportGames.tsx` 761 (ARCH-063), `apps/api/src/app.ts` 740 (below). 13 clean: Zod on env,
+    LLM output, requests and the sites' JSON (`sites.ts:178`). 14 ARCH-046 (still true),
+    ARCH-066, ARCH-067; `components.md` matches `ui/`.
+- **Proven:** no source changes. `npx prettier --write docs/gardener`, then
+  `npx prettier --check .` (whole repo) passes; `git status` shows changes under
+  `docs/gardener/` only. Which of `data-disabled:text-fg-muted` and
+  `data-selected:text-on-primary` wins on a disabled group's chosen option (UX-47): a throwaway
+  script outside the repo compiled both with the repo's Tailwind 4.3.5 and found the selected
+  rule later, so the chosen option keeps its `on-primary` text; deleted after. No vitest file was
+  needed: ARCH-060 needs a DOM the web tests lack, ARCH-059 a browser. `pnpm check`, vitest and
+  the smoke were not run (docs only, as asked).
+- **Left deliberately:**
+  - `apps/api/src/app.ts` (740 lines): its routes share `createApp`'s closure (`ownGame`,
+    `usedThisMonth`, `remaining`, `period`, `db`, `llm`), so moving the explanation routes out
+    is not a pure move. Not filed; for William if he wants the API split.
+  - ARCH-030's other notes: Enter activating on key up (every React Aria button does), and the
+    inline look showing its hover background when pressed with a mouse (cosmetic, not looked at
+    in a browser here). Not filed. Its "threatened line that `MoveText` couldn't place shows bold
+    with only one move pressable" (`4-reveal-explain`) was not confirmed: reproducing it needs the
+    smoke's lesson; `MoveText` shows an unplaced move as plain bold text by design
+    (`MoveText.tsx:43` to `:48`, "a move we can't place stays text").
+  - ARCH-051 stays rejected: the chooser's date was not re-raised.
+  - A disabled `RadioGroup`'s chosen option looks the same as an enabled one (only the others
+    are muted). Not a UX-47 problem (above); whether it should look disabled was not judged.
+- **Bugs seen:** ARCH-059 (measured by ARCH-030; not measured again) and ARCH-060 (by reading;
+  not reproduced). None fixed.
