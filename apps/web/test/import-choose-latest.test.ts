@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyRows, withChoose, type ImportRow, type Stage } from "../src/lib/import.ts";
+import { applyRowChange, withChoose, type ImportRow, type Stage } from "../src/lib/import.ts";
 import { OTHER, game, scholarsPgn } from "./pgn.ts";
 
 const row = (number: number, pgn: string): ImportRow => ({
@@ -32,22 +32,16 @@ const rowOf = (stage: Stage, number: number) =>
 
 describe("changing the games to choose from while a mark is on its way", () => {
   it("keeps a game found imported before when the player changes another", () => {
-    // As the handler did: the rows ChooseGames built from the stage it rendered.
-    const next =
-      rendered.kind === "choose"
-        ? applyRows(
-            rendered,
-            rendered.rows.map((r) => (r.number === 1 ? { ...r, side: "b" as const } : r)),
-          )
-        : rendered;
+    // As the handler does: the change alone, applied to the latest stage.
+    const next = applyRowChange(latest, 1, { side: "b" });
     expect(rowOf(next, 1)?.side).toBe("b");
     expect(rowOf(next, 2)).toMatchObject({ already: "game-2", chosen: false });
   });
 
   it("keeps a game found imported before when Analyse shows what's missing or waits", () => {
     for (const patch of [{ showErrors: true }, { waiting: true }]) {
-      // As the handlers did: from the stage the last render closed over.
-      const next = withChoose(rendered, patch);
+      // As the handlers do: from the latest stage.
+      const next = withChoose(latest, patch);
       expect(next).toMatchObject(patch);
       expect(rowOf(next, 2)).toMatchObject({ already: "game-2", chosen: false });
     }
@@ -55,7 +49,7 @@ describe("changing the games to choose from while a mark is on its way", () => {
 
   it("leaves a stage that isn't choosing as it is", () => {
     const edit: Stage = { kind: "edit", error: null };
-    expect(applyRows(edit, [])).toBe(edit);
+    expect(applyRowChange(edit, 1, { chosen: false })).toBe(edit);
     expect(withChoose(edit, { waiting: true })).toBe(edit);
   });
 });
