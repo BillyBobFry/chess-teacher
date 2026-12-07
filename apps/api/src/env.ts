@@ -20,7 +20,10 @@ export interface Env {
    * taken from each request, so the web dev server can run on any port.
    */
   authUrl?: string;
-  /** Running on a developer's machine (not on Vercel, not production). */
+  /**
+   * Running on a developer's machine: not production (NODE_ENV or VERCEL_ENV), not on Vercel
+   * (VERCEL), and no PUBLIC_URL, which only a hosted site sets.
+   */
   local: boolean;
   authSecret: string;
   trustedOrigins: string[];
@@ -64,11 +67,12 @@ const coachedGames = nonEmpty
   )
   .transform((n) => n ?? DEFAULT_COACHED_GAMES);
 
+/** An http or https URL with no trailing slash; unset or empty → undefined. */
+const httpUrl = nonEmpty
+  .pipe(z.url({ protocol: /^https?$/ }).optional())
+  .transform((url) => url?.replace(/\/+$/, ""));
 /** An http or https URL; unset or empty → the site's own. */
-const siteUrl = (fallback: string) =>
-  nonEmpty
-    .pipe(z.url({ protocol: /^https?$/ }).optional())
-    .transform((url) => (url ?? fallback).replace(/\/+$/, ""));
+const siteUrl = (fallback: string) => httpUrl.transform((url) => url ?? fallback);
 
 const EnvSchema = z.object({
   DATABASE_URL: nonEmpty,
@@ -78,6 +82,9 @@ const EnvSchema = z.object({
   // refuses to start, an empty site URL is trusted by no one.
   BETTER_AUTH_URL: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().optional(),
+  // Some tools also read PUBLIC_URL (Create React App takes it as a path prefix), so a value
+  // that is not a full http or https URL fails validation rather than being half-used.
+  PUBLIC_URL: httpUrl,
   VERCEL: nonEmpty,
   VERCEL_ENV: z.string().optional(),
   NODE_ENV: z.string().optional(),
@@ -109,11 +116,18 @@ export function validateEnv(e: Record<string, string | undefined>): string[] {
 
 export function readEnv(e: Record<string, string | undefined> = process.env): Env {
   const v = RuntimeEnvSchema.parse(e);
-  const authUrl = v.BETTER_AUTH_URL ?? v.VERCEL_URL;
-  const production = v.VERCEL_ENV === "production" || v.NODE_ENV === "production";
-  const local = !v.VERCEL && !production;
-  const authSecret = v.BETTER_AUTH_SECRET ?? (production ? undefined : DEV_SECRET);
-  if (!authSecret) throw new Error("BETTER_AUTH_SECRET must be set in production.");
+  // The site's URL: BETTER_AUTH_URL, else PUBLIC_URL, else (on Vercel) the deployment's own.
+  const authUrl = v.BETTER_AUTH_URL ?? v.PUBLIC_URL ?? v.VERCEL_URL;
+  // Production is NODE_ENV=production anywhere; on Vercel, also VERCEL_ENV. Any Vercel
+  // deployment, preview included, is not local.
+  const production = v.NODE_ENV === "production" || v.VERCEL_ENV === "production";
+  // A site with a PUBLIC_URL is hosted, even if NODE_ENV=production was forgotten: it must
+  // neither trust localhost nor sign sessions with the well-known DEV_SECRET. BETTER_AUTH_URL
+  // doesn't count, as developers set it locally.
+  const local = !v.VERCEL && !production && !v.PUBLIC_URL;
+  const secretRequired = production || !!v.PUBLIC_URL;
+  const authSecret = v.BETTER_AUTH_SECRET ?? (secretRequired ? undefined : DEV_SECRET);
+  if (!authSecret) throw new Error("BETTER_AUTH_SECRET must be set in production or when PUBLIC_URL is set.");
   return {
     databaseUrl: v.DATABASE_URL,
     databaseDriver: v.DATABASE_DRIVER,
@@ -121,7 +135,9 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
     authUrl,
     local,
     authSecret,
-    trustedOrigins: [authUrl, v.VERCEL_URL, v.VERCEL_BRANCH_URL].filter((x): x is string => !!x),
+    trustedOrigins: [
+      ...new Set([authUrl, v.PUBLIC_URL, v.VERCEL_URL, v.VERCEL_BRANCH_URL].filter((x): x is string => !!x)),
+    ],
     google:
       v.GOOGLE_CLIENT_ID && v.GOOGLE_CLIENT_SECRET
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }

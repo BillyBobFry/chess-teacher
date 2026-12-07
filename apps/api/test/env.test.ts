@@ -54,6 +54,20 @@ describe("readEnv", () => {
     expect(env.local).toBe(false);
   });
 
+  it("with PUBLIC_URL set, refuses to start without BETTER_AUTH_SECRET, as in production", () => {
+    expect(() => readEnv({ PUBLIC_URL: "https://chess.example.com" })).toThrow("BETTER_AUTH_SECRET");
+  });
+
+  it("with PUBLIC_URL set, uses the configured secret and is not local, even without NODE_ENV", () => {
+    const env = readEnv({ PUBLIC_URL: "https://chess.example.com", BETTER_AUTH_SECRET: SECRET });
+    expect(env.authSecret).toBe(SECRET);
+    expect(env.local).toBe(false);
+  });
+
+  it("with BETTER_AUTH_URL set, as a developer may, is still local", () => {
+    expect(readEnv({ BETTER_AUTH_URL: "http://localhost:5173" }).local).toBe(true);
+  });
+
   it("on a Vercel preview, starts without a secret but is not local", () => {
     const env = readEnv({ VERCEL: "1", VERCEL_ENV: "preview" });
     expect(env.local).toBe(false);
@@ -80,6 +94,40 @@ describe("readEnv", () => {
     expect(new Set(configured.trustedOrigins)).toEqual(
       new Set(["https://chess.example.com", "https://app-abc.vercel.app"]),
     );
+  });
+
+  it("takes the site from PUBLIC_URL anywhere, trusting it, before Vercel's URL and after BETTER_AUTH_URL", () => {
+    const hosted = readEnv({ PUBLIC_URL: "https://chess.example.com/", BETTER_AUTH_SECRET: SECRET });
+    expect(hosted.authUrl).toBe("https://chess.example.com");
+    expect(hosted.trustedOrigins).toEqual(["https://chess.example.com"]);
+
+    const onVercel = readEnv({
+      VERCEL: "1",
+      VERCEL_URL: "app-abc.vercel.app",
+      PUBLIC_URL: "https://chess.example.com",
+      BETTER_AUTH_SECRET: SECRET,
+    });
+    expect(onVercel.authUrl).toBe("https://chess.example.com");
+    expect(new Set(onVercel.trustedOrigins)).toEqual(
+      new Set(["https://chess.example.com", "https://app-abc.vercel.app"]),
+    );
+
+    const auth = readEnv({
+      PUBLIC_URL: "https://chess.example.com",
+      BETTER_AUTH_SECRET: SECRET,
+      BETTER_AUTH_URL: "https://auth.example.com",
+    });
+    expect(auth.authUrl).toBe("https://auth.example.com");
+    expect(new Set(auth.trustedOrigins)).toEqual(
+      new Set(["https://auth.example.com", "https://chess.example.com"]),
+    );
+  });
+
+  it("takes PUBLIC_URL only as an http or https URL, naming the variable otherwise", () => {
+    expect(validateEnv({ PUBLIC_URL: "" })).toEqual([]);
+    expect(readEnv({ PUBLIC_URL: "" }).authUrl).toBeUndefined();
+    for (const value of ["chess.example.com", "ftp://chess.example.com"])
+      expect(validateEnv({ PUBLIC_URL: value })).toEqual([expect.stringContaining("PUBLIC_URL")]);
   });
 
   it("offers Google sign-in only when both the client id and secret are set", () => {

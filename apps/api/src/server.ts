@@ -29,7 +29,7 @@ export async function createServer(
       ? opts.llm
       : env.anthropicApiKey
         ? createLlmClient(env.anthropicApiKey)
-        : process.env.FAKE_LLM === "1" && !process.env.VERCEL
+        : process.env.FAKE_LLM === "1" && env.local
           ? createFakeLlmClient()
           : null;
   const app = createApp({

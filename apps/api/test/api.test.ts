@@ -1652,6 +1652,35 @@ describe("trusted origins", () => {
   });
 });
 
+describe("the fake LLM (FAKE_LLM=1)", () => {
+  const llmEnabledIn = async (vars: Record<string, string>) => {
+    vi.stubEnv("FAKE_LLM", "1");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const server = await createServer({ env: readEnv(vars), migrate: true });
+    onTestFinished(() => server.close());
+    return (await server.app.request("http://localhost/api/config")).json();
+  };
+
+  it("answers locally", async () => {
+    expect(await llmEnabledIn({})).toMatchObject({ llmEnabled: true });
+  });
+
+  const secret = "a-long-production-secret-for-tests-0123456789";
+  it.each([
+    ["in production", { NODE_ENV: "production", BETTER_AUTH_SECRET: secret }],
+    ["in production on Vercel", { VERCEL: "1", VERCEL_ENV: "production", BETTER_AUTH_SECRET: secret }],
+    ["on a Vercel preview", { VERCEL: "1", VERCEL_ENV: "preview" }],
+    [
+      "on a host with PUBLIC_URL set",
+      { PUBLIC_URL: "https://chess.example.com", BETTER_AUTH_SECRET: secret },
+    ],
+  ])("is refused %s", async (_where, vars) => {
+    expect(await llmEnabledIn(vars)).toMatchObject({ llmEnabled: false });
+  });
+});
+
 describe("lesson feedback", () => {
   it("records a rating, replaces it on re-rating, and 404s for other users", async () => {
     const { server, call, signUp } = await setup({ llm: null });
