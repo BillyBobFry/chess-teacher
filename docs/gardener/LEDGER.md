@@ -2845,7 +2845,7 @@ number, change)` changes one row's `chosen` or `side` in the choose stage and ke
 
 ## 2026-12-07: ARCH-059 (a move inside a sentence is a span)
 
-- **Base:** origin/main 774eb85; branch `claude/fix-in-sentence-move-button`; PR not opened.
+- **Base:** origin/main 42a20f9; branch `claude/fix-in-sentence-move-button`; PR not opened.
 - **Did:** a bug, its own PR (William's rule: red then green). William decided in session,
   2026-12-07: a single move inside a sentence is a span with role button that behaves like a
   button, as `InlineButton` does for `LineButton`. `MoveButton` (`moveMarkup` and its callers in
