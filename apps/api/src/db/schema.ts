@@ -85,7 +85,9 @@ export const verification = pgTable("verification", {
 /**
  * One row per game; `state` is the core's SessionState as JSON (architecture D10). A game is
  * played here or imported (`source`); an import is made once per player and `externalId`,
- * from whichever source.
+ * from whichever source. `externalId` is the client's hash of the game's start and moves, the
+ * same from any source (never a site's own game id), so a second import of the game from
+ * another site is refused; null for a game played here, or an import sent without one.
  * Games are listed, and counted in progress, by their date (`gameDate`).
  */
 export const games = pgTable(
