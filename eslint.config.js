@@ -17,6 +17,7 @@ export default tseslint.config(
       "apps/web/src/paraglide/**",
       "packages/lesson-text/src/paraglide/**",
       ".vercel/**",
+      "dist-node/**",
       "apps/api/drizzle/**",
     ],
   },

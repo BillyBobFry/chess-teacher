@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .vercel/
+dist-node/
 .env
 
 # Lichess game pool and raw benchmark candidates: large, kept locally to rebuild the benchmark
