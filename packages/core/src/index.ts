@@ -7,6 +7,7 @@ export * from "./explain.ts";
 export * from "./features.ts";
 export * from "./find-cause.ts";
 export * from "./game.ts";
+export * from "./going-back.ts";
 export * from "./lessons.ts";
 export * from "./opponent.ts";
 export * from "./pgn.ts";

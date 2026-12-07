@@ -3111,4 +3111,48 @@ body`. GREEN: the `errors` describe (2 tests) passes; the 413 test ("says which 
 - **Left deliberately:** the "Found" of checks 1, 3, 7, 8 and 13 (refreshed on 21e447d, not
   asked). Whether `lessonGap` is frozen (section 4) stays for William. The recordings' `weak`
   key is recorded data: not renamed.
+
+## 2026-12-07: tend ARCH-064 (going back out of session.ts)
+
+- **Base:** 270abc3 (origin/main); branch `claude/gardener-arch-064`. Picked by William in session,
+  2026-12-07. Frozen list re-derived: the 17 frozen declarations in `session.ts` (`activeLesson`,
+  `chanceStillOpen`, `startUserTurn`, `keepsMate`, `userMove`, `awaitsMaterial`, `ruleLessons`,
+  `advisedMove`, `ruleLesson`, `opponentMove`, `replyPlayed`, `PLAYED_ALREADY`, `analyseGame`,
+  `hasLanded`, `describeLanded`, `checkConsequences`, `sendWaitingToReview`) are where the
+  reference says; no difference from it.
+- **Did:** a pure move. `backTo`, `LineRecords`, `firstMoves`, `rewind`, `lastUserMoveIndex`,
+  `canTakeBack` and `takeBack` moved, with their comments, to `packages/core/src/going-back.ts`
+  (no `export` added or removed). `clone` and `currentLine` moved to
+  `packages/core/src/session-copy.ts`, which `index.ts` does not re-export; each gained `export`
+  and nothing else. `lineOf` stays in `session.ts`: it was listed only because it calls
+  `currentLine`, which it now imports. `index.ts` gains `export * from "./going-back.ts"`. In
+  `session.ts` the only lines added are imports: `clone, currentLine` from `./session-copy.ts`,
+  and the `./game.ts` import without `turnOf` (only `lastUserMoveIndex` used it), which Prettier
+  put on one line. `session.ts` 894 to 783 lines; `going-back.ts` 103, `session-copy.ts` 14.
+- **Proven:** (1) the declaration script of `references/frozen-code.md` over `packages/core/src`,
+  `board`, `engine`, `pack`: origin/main against the working tree, 998 lines each, `diff` empty.
+  A stricter raw-text check (no whitespace folding) of every top-level declaration in
+  `session.ts`: all 45 that remain are byte-identical to origin/main, the 17 frozen ones
+  included; with leading comments counted too, 44 are, and `gameOf` differs only because the
+  `// --- helpers` section header now sits above it rather than above `clone`. (2) Moved,
+  byte-identical with their leading comments: `backTo`, `LineRecords`, `firstMoves`, `rewind`,
+  `lastUserMoveIndex`, `canTakeBack`, `takeBack`; identical after stripping the added `export`:
+  `clone`, `currentLine`. (3) `@chess-teacher/core`'s public API unchanged: the runtime keys of
+  `await import("packages/core/src/index.ts")` via tsx, 128 names, identical; the type checker's
+  exports of `index.ts` with each one's kind and type, 211 lines, identical; neither lists
+  `clone`, `currentLine`, `backTo`, `firstMoves`, `lastUserMoveIndex` or `LineRecords`. (4) No
+  import cycle: a script following the runtime relative imports (skipping `import type`) in
+  `packages/core/src` finds 0 cycles in 24 files (0 in 22 on origin/main); `session-copy.ts`
+  has no runtime import, `going-back.ts` imports `game.ts` and `session-copy.ts`, and both take
+  `Branch`, `SessionState` (and `Lesson`) as types only. (5) vitest
+  `packages/core tools/sim --maxWorkers=2`, in two runs (`rewind.test.ts`, `takeback.test.ts`,
+  `core.test.ts`: 3 files, 74 tests; the rest: 10 files, 180 tests): 13 files and 254 tests
+  passing before the move and the same after. `npx tsc --noEmit` in `packages/core`,
+  `tools/sim`, `apps/web` and `apps/api`; `npx eslint` on the four changed source files;
+  `npx prettier --check .`. No recorded data, expected value or test file changed.
+- **Left deliberately:** `.claude/skills/architecture-gardener/references/tiers.md` still says
+  rewind and take back are in `session.ts` (the T0 row): guidance, for its own change; this run
+  had no permission to edit it. `frozen-code.md` names none of the moved functions. Drift check
+  12's file sizes are left for the next survey. `docs/architecture.md` §5 names the functions,
+  not the file, so stays true.
 - **Bugs seen:** none.
