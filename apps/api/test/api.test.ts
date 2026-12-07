@@ -190,7 +190,12 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
 async function expectContract(method: string, path: string, res: Response): Promise<void> {
   const { pathname } = new URL(path, "http://localhost");
   if (pathname.startsWith("/api/auth/")) return;
-  const body: unknown = await res.clone().json();
+  const body: unknown = await res
+    .clone()
+    .json()
+    .catch(() => {
+      throw new Error(`${method} ${pathname} answered ${res.status} with a body that isn't JSON`);
+    });
   if (!res.ok) {
     ApiErrorSchema.parse(body);
     return;
