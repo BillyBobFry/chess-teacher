@@ -2751,5 +2751,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 - **Left deliberately:** the `row` builders (`already` in the choose test, `chosen` in the
   results test) differ on purpose and stay. `import.test.ts` keeps its own `readable` (it demands
   a game that reads) and `SCHOLARS_PGN(headers)` (any headers, not just White's name); `THIRD`
-  is used by the results test only and stays there.
+  is used by the results test only and stays there. `import-fetched-name.test.ts` had a fourth copy of the PGN
+  and its own reader (found in review): it now uses `scholarsPgn("alice")` and `game` too, with its
+  three unreachable `if (!game)` guards gone.
 - **Bugs seen:** none.
