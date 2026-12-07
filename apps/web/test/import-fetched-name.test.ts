@@ -1,5 +1,4 @@
 import type { PlayerName } from "@chess-teacher/contract";
-import { parsePgn } from "@chess-teacher/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,15 +12,14 @@ import {
   type ImportOutcome,
   type ImportRow,
 } from "../src/lib/import.ts";
+import { game as readGame, scholarsPgn } from "./pgn.ts";
 
 // The page has no DOM to render in here, so this drives what the page does with the fetch's
 // remember request: it starts the request when the fetch finds games, and Analyse reads it.
 
-const parsed = parsePgn('[White "alice"]\n[Black "bob"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0');
-const [game] = parsed.kind === "games" ? parsed.games : [];
+const game = readGame(scholarsPgn("alice"));
 
 const results = (remembered: PlayerName[]) => {
-  if (!game) throw new Error("expected a game");
   const rows: ImportRow[] = [{ number: 1, game, chosen: true, side: "w", already: null }];
   return renderToStaticMarkup(
     createElement(
@@ -83,7 +81,6 @@ describe("a username a fetch remembered", () => {
 
 describe("Analyse while it waits for the remembered username", () => {
   it("shows it is waiting, and nothing can be pressed or changed meanwhile", () => {
-    if (!game) throw new Error("expected a game");
     const html = renderToStaticMarkup(
       createElement(ChooseGames, {
         stage: {
@@ -108,7 +105,6 @@ describe("Analyse while it waits for the remembered username", () => {
   });
 
   it("analyses only what is still chosen when it ends, and not a game found imported before meanwhile", () => {
-    if (!game) throw new Error("expected a game");
     const pressed: ImportRow[] = [
       { number: 1, game, chosen: true, side: "w", already: null },
       { number: 2, game, chosen: true, side: "b", already: null },
