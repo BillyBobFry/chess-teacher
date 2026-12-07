@@ -67,6 +67,7 @@ it as mandatory; don't load everything up front.
 - Zod (`packages/contract`) at every untrusted boundary: API requests and responses, env vars
   and LLM output. Don't validate data we read from our own database or pass between our own
   functions.
+- Changing a contract schema or an API route means running `pnpm --filter @chess-teacher/contract openapi` and committing `docs/spec/openapi.json` (a test fails otherwise).
 - Tests assert outcomes a user or caller can observe, not implementation detail. One test per
   behaviour, at the level that owns it. No `.skip` or `.only` left behind.
 
