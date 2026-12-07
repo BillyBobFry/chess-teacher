@@ -2727,3 +2727,33 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
     are muted). Not a UX-47 problem (above); whether it should look disabled was not judged.
 - **Bugs seen:** ARCH-059 (measured by ARCH-030; not measured again) and ARCH-060 (by reading;
   not reproduced). None fixed.
+
+## 2026-12-07: tend ARCH-063 (the import's fetch form and Fetch more)
+
+- **Base:** ebac2e9, the head of the unmerged survey PR #118 (`claude/gardener-survey-2026-12-07`):
+  ARCH-063 exists only there, so this branch is stacked on it, not on `origin/main`, and waits for
+  #118 to merge before its own PR; branch `claude/gardener-arch-063`; PR not opened (no push from
+  this run)
+- **Did:** ARCH-063, picked in session, 2026-12-07 (William: "tend 3 of the ready ones"). The
+  evidence held on ebac2e9: `ImportGames.tsx` was 761 lines, `FetchProblem` at `:59`,
+  `USERNAME_LABEL` `:61`, `FETCH_WHAT` `:65`, `FETCHING` `:69`, `countOptions` `:78`, `countOf`
+  `:80`, `FetchForm` `:611` to `:676`, `FetchMore` `:679` to `:710`. All of them moved unchanged,
+  doc comments included, to the new `apps/web/src/components/ImportFetch.tsx` (132 lines).
+  `ImportGames.tsx` is now 637 lines; it keeps `USERNAME_EMPTY` and imports `FETCHING`,
+  `FetchForm`, `FetchMore` and `type FetchProblem`, the four names `ImportFetch.tsx` exports.
+  `FETCHING` is exported because the page's status region (`ImportGames.tsx:358` before) reads it;
+  the item listed it among the moved names but not among the shared ones. `TextField`'s import
+  moved with `FetchForm`, its only user. No symbol renamed, no markup or class changed. No test
+  changed: the tests import only `ChooseGames` and `importStatus`, which stay.
+- **Proven:** `git diff --color-moved=dimmed-zebra --color-moved-ws=allow-indentation-change`
+  on `apps/web/src` shows every moved block as moved; the only new lines are `ImportFetch.tsx`'s
+  imports, three blank lines between blocks, the `export` keyword on `FetchProblem`, `FETCHING`,
+  `FetchForm` and `FetchMore`, and `ImportGames.tsx`'s import from `./ImportFetch.tsx`. No cycle:
+  `ImportFetch.tsx` imports nothing from `components/`. In `apps/web`: `npx tsc --noEmit` passes;
+  `npx eslint` on the two files passes; `npx vitest run test/import-fetch.test.ts
+test/import-choose.test.ts test/import-fetched-name.test.ts test/import.test.ts` passes (4
+  files, 61 tests). `npx prettier --check .` passes. `pnpm check`, the full vitest suite and the
+  smoke were not run (not asked for this run); no browser look (no visible change).
+- **Left deliberately:** `USERNAME_EMPTY` stays in `ImportGames.tsx`, read only by `fetchGames`.
+  The fetch state and `fetchGames` stay with the page's state, as the item proposed.
+- **Bugs seen:** none.
