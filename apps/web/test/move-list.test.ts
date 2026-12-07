@@ -76,6 +76,16 @@ describe("MoveList", () => {
     expect(spoken(list(START, GAME, review))).toEqual(expected);
   });
 
+  it("makes each move in play a button with a 44px target on a coarse pointer", () => {
+    const buttons = [...list(START, GAME.slice(0, 2), null).matchAll(/<button[^>]*class="([^"]*)"/g)];
+    expect(buttons).toHaveLength(2);
+    for (const [, cls = ""] of buttons) {
+      expect(cls.split(" ")).toEqual(
+        expect.arrayContaining(["pointer-coarse:min-h-11", "pointer-coarse:min-w-11"]),
+      );
+    }
+  });
+
   it("pairs the moves by number, with a gap for White when Black moved first", () => {
     expect(rows(list(START, GAME.slice(0, 3), null))).toEqual(["1. e4 e5", "2. Nf3"]);
     expect(rows(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual(["1. … e5", "2. Nf3"]);
