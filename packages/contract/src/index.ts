@@ -223,9 +223,10 @@ export const CheckImportedBody = z.object({
 export type CheckImportedBody = z.infer<typeof CheckImportedBody>;
 
 /** The games asked about that the player imported before, from wherever, each with its game. */
-export interface CheckImportedResponse {
-  existing: { externalId: string; gameId: string }[];
-}
+export const CheckImportedResponseSchema = z.object({
+  existing: z.array(z.object({ externalId: z.string(), gameId: z.uuid() })),
+});
+export type CheckImportedResponse = z.infer<typeof CheckImportedResponseSchema>;
 
 /** The sites the server fetches a player's recent games from, by their name there. */
 export const FETCH_SERVICES = ["lichess", "chesscom"] as const satisfies readonly (ImportedSource &
@@ -255,12 +256,13 @@ export const FetchGamesBody = z.object({
 });
 export type FetchGamesBody = z.infer<typeof FetchGamesBody>;
 
-export interface FetchGamesResponse {
+export const FetchGamesResponseSchema = z.object({
   /** One PGN text per game, newest first, as the site exported it; read on the device (`parsePgn`). */
-  games: string[];
+  games: z.array(z.string()),
   /** Whether asking for more games may find older ones. */
-  more: boolean;
-}
+  more: z.boolean(),
+});
+export type FetchGamesResponse = z.infer<typeof FetchGamesResponseSchema>;
 
 /**
  * Saving requires the version you loaded, so two devices can't overwrite each other. Only a
@@ -269,50 +271,59 @@ export interface FetchGamesResponse {
 export const SaveGameBody = z.object({ ...gameFields, expectedVersion: z.number().int().min(0) });
 export type SaveGameBody = z.infer<typeof SaveGameBody>;
 
-export interface GameRecord {
-  id: string;
-  source: GameSource;
+/** A count of things: a game's moves or lessons, a version, an allowance. */
+const count = z.number().int().min(0);
+
+/** An instant the server sends, as `Date.toISOString()` writes it. */
+const instant = z.iso.datetime();
+
+export const GameRecordSchema = z.object({
+  id: z.uuid(),
+  source: z.enum(GAME_SOURCES),
   /** How an imported game's source knows it; null for a played game, or one nothing knows. */
-  externalId: string | null;
-  state: z.infer<typeof SessionStateSchema>;
-  stateVersion: number;
+  externalId: z.string().nullable(),
+  state: SessionStateSchema,
+  stateVersion: count,
   /** The app's opponent's rating for a played game, which always has one; the source's for an imported game, or null. */
-  opponentRating: number | null;
-  reveal: RevealState | null;
-  finished: boolean;
-  createdAt: string;
-  updatedAt: string;
+  opponentRating: z.number().int().nullable(),
+  reveal: RevealSchema.nullable(),
+  finished: z.boolean(),
+  createdAt: instant,
+  updatedAt: instant,
   /** When an imported game was played, as its source says; null for a played game, or one it doesn't say. */
-  playedAt: string | null;
+  playedAt: instant.nullable(),
   /** False when `playedAt` is only a day (held at midnight UTC), or there is none. */
-  playedTimeKnown: boolean;
-}
+  playedTimeKnown: z.boolean(),
+});
+export type GameRecord = z.infer<typeof GameRecordSchema>;
 
 /** How a game ended for the player (core's `GameOutcome`); "ended" is an early stop not recorded as resigning. */
-export type GameOutcome = "won" | "drawn" | "lost" | "ended";
+export const GameOutcomeSchema = z.enum(["won", "drawn", "lost", "ended"]);
+export type GameOutcome = z.infer<typeof GameOutcomeSchema>;
 
-export interface GameSummary {
-  id: string;
-  source: GameSource;
-  userColour: "w" | "b";
-  moves: number;
-  finished: boolean;
+export const GameSummarySchema = z.object({
+  id: z.uuid(),
+  source: z.enum(GAME_SOURCES),
+  userColour: z.enum(["w", "b"]),
+  moves: count,
+  finished: z.boolean(),
   /** For a finished game; null while it's being played. */
-  outcome: GameOutcome | null;
+  outcome: GameOutcomeSchema.nullable(),
   /** As the game's record has it: null for an imported game whose source gave none. */
-  opponentRating: number | null;
+  opponentRating: z.number().int().nullable(),
   /** Lessons the review shows. */
-  lessons: number;
+  lessons: count,
   /** Times the player rewound to before a lesson's mistake (core's `rewindsOf`). */
-  rewinds: number;
-  updatedAt: string;
+  rewinds: count,
+  updatedAt: instant,
   /**
    * As the game's record has it. A list's games are in order of their date: `playedAt` when
    * there is one, otherwise `updatedAt`.
    */
-  playedAt: string | null;
-  playedTimeKnown: boolean;
-}
+  playedAt: instant.nullable(),
+  playedTimeKnown: z.boolean(),
+});
+export type GameSummary = z.infer<typeof GameSummarySchema>;
 
 /**
  * The sites a player's names are remembered for, so their side in an imported game can be
@@ -336,30 +347,45 @@ export const PlayerNameBody = z.object({
 });
 export type PlayerName = z.infer<typeof PlayerNameBody>;
 
-export interface RememberPlayerNameResponse {
+/**
+ * The names the user played under on other sites, oldest first, as `PlayerNameBody` stored them.
+ * Its trimming and its refusal of "?" are checks on what a client sends, so they aren't here.
+ */
+export const PlayerNamesResponseSchema = z.array(
+  z.object({ service: z.enum(PLAYER_SERVICES), name: z.string().min(1).max(100) }),
+);
+export type PlayerNamesResponse = z.infer<typeof PlayerNamesResponseSchema>;
+
+export const RememberPlayerNameResponseSchema = z.object({
   /** False when the name was already remembered for the site, is the account's own name, or the player has 100 already. */
-  created: boolean;
-}
+  created: z.boolean(),
+});
+export type RememberPlayerNameResponse = z.infer<typeof RememberPlayerNameResponseSchema>;
 
-export interface SaveGameResponse {
-  stateVersion: number;
-}
+/** What a request that only does something answers: the health check, forgetting a name, rating a lesson. */
+export const OkResponseSchema = z.object({ ok: z.literal(true) });
+export type OkResponse = z.infer<typeof OkResponseSchema>;
 
-export type ExplanationStatus =
+export const SaveGameResponseSchema = z.object({ stateVersion: count });
+export type SaveGameResponse = z.infer<typeof SaveGameResponseSchema>;
+
+export const ExplanationStatusSchema = z.enum([
   /** An AI explanation is ready in `text`. */
-  | "ready"
+  "ready",
   /** Being generated; ask again shortly. */
-  | "pending"
+  "pending",
   /**
    * No AI explanation: none on this server (no API key configured), or none for this lesson (a
    * rule's lesson is taught with its pack's own text).
    */
-  | "unavailable"
+  "unavailable",
   /** The user's monthly allowance is used up. */
-  | "quota"
+  "quota",
   /** Generated, but failed the guardrail (mentioned something not in the facts). */
-  | "rejected"
-  | "error";
+  "rejected",
+  "error",
+]);
+export type ExplanationStatus = z.infer<typeof ExplanationStatusSchema>;
 
 /** Each part is shown as written, so whitespace alone doesn't count as one. */
 const explanationPart = z.string().refine((s) => s.trim() !== "");
@@ -377,36 +403,36 @@ export const ExplanationPartsSchema = z.object({
 });
 export type ExplanationParts = z.infer<typeof ExplanationPartsSchema>;
 
-export interface ExplanationResponse {
-  status: ExplanationStatus;
+export const ExplanationResponseSchema = z.object({
+  status: ExplanationStatusSchema,
   /** Structured explanation (current prompt). */
-  parts?: ExplanationParts;
+  parts: ExplanationPartsSchema.optional(),
   /** Plain-text explanation (stored before structured explanations). */
-  text?: string;
+  text: z.string().optional(),
   /** Coached games left this month (D13). */
-  coachedGamesRemaining: number;
+  coachedGamesRemaining: count,
   /**
    * On a failed explanation ("error" or "rejected"): whether asking again (POST) writes it
    * again. False once it has failed too many times; the facts then stand alone.
    */
-  canRetry?: boolean;
-}
+  canRetry: z.boolean().optional(),
+});
+export type ExplanationResponse = z.infer<typeof ExplanationResponseSchema>;
 
-export interface MeResponse {
-  user: { id: string; name: string; email: string };
+export const MeResponseSchema = z.object({
+  user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   /** The monthly allowance of coached games: games with an AI explanation (D13). */
-  coachedGames: { enabled: boolean; used: number; limit: number; remaining: number };
+  coachedGames: z.object({ enabled: z.boolean(), used: count, limit: count, remaining: count }),
   /**
    * Whether a finished game of the user's has a lesson, so there is something to practise: the
    * app offers practice only then.
    */
-  hasLessons: boolean;
-}
+  hasLessons: z.boolean(),
+});
+export type MeResponse = z.infer<typeof MeResponseSchema>;
 
-export interface ConfigResponse {
-  googleEnabled: boolean;
-  llmEnabled: boolean;
-}
+export const ConfigResponseSchema = z.object({ googleEnabled: z.boolean(), llmEnabled: z.boolean() });
+export type ConfigResponse = z.infer<typeof ConfigResponseSchema>;
 
 /** Shortest password Better Auth accepts (the client says so when one is too short). */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -431,15 +457,16 @@ export const API_ERROR_CODES = [
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
-export interface ApiError {
-  error: ApiErrorCode;
+export const ApiErrorSchema = z.object({
+  error: z.enum(API_ERROR_CODES),
   /** For "conflict": the version currently on the server. */
-  stateVersion?: number;
+  stateVersion: count.optional(),
   /** For "already_imported": the game it was imported as. */
-  gameId?: string;
+  gameId: z.uuid().optional(),
   /** For "upstream_rate_limited": how long to wait, when the site said. */
-  retryAfterSeconds?: number;
-}
+  retryAfterSeconds: count.optional(),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;
 
 /** Asking for an AI explanation: the player's locale, which it's written in (BCP 47, e.g. en-GB). */
 export const ExplanationBody = z.object({ locale: z.string().max(35) });
@@ -456,103 +483,115 @@ export type FeedbackBody = z.infer<typeof FeedbackBody>;
  * (core `PrincipleId`), a diagnosed lesson's concept (core `ConceptId`), or a pack's rule (its
  * full id, `isRuleId`).
  */
-export type PrincipleSource = "features" | "diagnosis" | "rule";
+export const PrincipleSourceSchema = z.enum(["features", "diagnosis", "rule"]);
+export type PrincipleSource = z.infer<typeof PrincipleSourceSchema>;
 
-export interface PrincipleProgress {
-  source: PrincipleSource;
+export const PrincipleProgressSchema = z.object({
+  source: PrincipleSourceSchema,
   /**
    * A principle or concept id from the core, or a rule's full id. The client shows a
    * principle's or concept's title from its catalogue, in the player's locale.
    */
-  id: string;
+  id: z.string(),
   /**
    * A rule's title by locale (en-GB always), from its pack as the newest lesson on it was
    * taught: the client has no catalogue entry for a rule. Plain text. Only for a rule.
    */
-  title?: Record<string, string>;
+  title: z.record(z.string(), z.string()).optional(),
   /** Lessons about this principle across the recent games. */
-  lessons: number;
+  lessons: count,
   /** Revealed during a game and the user found the cause themselves. */
-  foundYourself: number;
+  foundYourself: count,
   /** Revealed during a game (found or not). */
-  revealed: number;
+  revealed: count,
   /** The user fixed the weakness before it cost them. */
-  fixed: number;
+  fixed: count,
   /** Of the games counted, how many of the most recent 5 had a lesson on this. */
-  recentGames: number;
-}
+  recentGames: count,
+});
+export type PrincipleProgress = z.infer<typeof PrincipleProgressSchema>;
 
-export interface ProgressResponse {
+export const ProgressResponseSchema = z.object({
   /** Games counted (the most recent ones). */
-  games: number;
-  lessons: number;
-  principles: PrincipleProgress[];
-}
+  games: count,
+  lessons: count,
+  principles: z.array(PrincipleProgressSchema),
+});
+export type ProgressResponse = z.infer<typeof ProgressResponseSchema>;
+
+/**
+ * The core's `Lesson`, brought up to date by the server. The contract doesn't depend on the
+ * core, so only its id is typed here; the client reads it as a `Lesson`, as it reads a saved
+ * game's state. A plain object, not a loose one, so the core's lesson interfaces (which have no
+ * index signature) can be sent as it; its other fields are still sent.
+ */
+const sentLesson = z.object({ id: z.number().int() });
 
 /** One lesson on a principle's page. */
-export interface PrincipleLesson {
-  /**
-   * The core's `Lesson`, brought up to date by the server. The contract doesn't depend on the
-   * core, so only its id is typed here; the client reads it as a `Lesson`, as it reads a
-   * saved game's state.
-   */
-  lesson: { id: number };
+export const PrincipleLessonSchema = z.object({
+  lesson: sentLesson,
   /** The moves really played from the mistake on (core's `playedLine`), for its futures. */
-  played: string[];
+  played: z.array(uci),
   /** False for a lesson in an earlier try: a line the player went back from. */
-  onGameLine: boolean;
-}
+  onGameLine: z.boolean(),
+});
+export type PrincipleLesson = z.infer<typeof PrincipleLessonSchema>;
 
 /** A game with lessons on a principle, and those lessons in the order its review lists them. */
-export interface PrincipleGame {
-  game: GameSummary;
-  lessons: PrincipleLesson[];
-}
+export const PrincipleGameSchema = z.object({
+  game: GameSummarySchema,
+  lessons: z.array(PrincipleLessonSchema),
+});
+export type PrincipleGame = z.infer<typeof PrincipleGameSchema>;
 
 /** One principle or concept across the user's recent games, for its own page. */
-export interface PrincipleDetailResponse {
+export const PrincipleDetailResponseSchema = z.object({
   /** Games counted (the most recent ones), as on the progress page. */
-  games: number;
+  games: count,
   /** Its counts, as on the progress page; null when none of the games counted has a lesson on it. */
-  progress: PrincipleProgress | null;
+  progress: PrincipleProgressSchema.nullable(),
   /** The games with a lesson on it, newest first. */
-  occurrences: PrincipleGame[];
-}
+  occurrences: z.array(PrincipleGameSchema),
+});
+export type PrincipleDetailResponse = z.infer<typeof PrincipleDetailResponseSchema>;
 
 /**
  * One position to practise: the position before one of the user's past mistakes, where they
  * look for a better move (core's practice.ts).
  */
-export interface PracticeItem {
+export const PracticeItemSchema = z.object({
   /** The practice item's id, for reporting how it went. */
-  id: string;
-  gameId: string;
+  id: z.uuid(),
+  gameId: z.uuid(),
   /**
-   * The core's `Lesson`, brought up to date by the server, as on a principle's page. The client
-   * keeps its title, the move played and the better move hidden until the answer.
+   * The core's `Lesson`, as on a principle's page. The client keeps its title, the move played
+   * and the better move hidden until the answer.
    */
-  lesson: { id: number };
+  lesson: sentLesson,
   /**
    * The game's start and its moves up to the lesson's position (core's `PracticeHistory`), so a
    * rule can judge an answer as a move in its game. Null when the save doesn't lead there.
    */
-  history: { start: string; moves: string[] } | null;
-}
+  history: z.object({ start: z.string(), moves: z.array(uci) }).nullable(),
+});
+export type PracticeItem = z.infer<typeof PracticeItemSchema>;
 
-export interface PracticeResponse {
+export const PracticeResponseSchema = z.object({
   /** A session's positions, due now, mixed across principles. Empty when none is due. */
-  items: PracticeItem[];
+  items: z.array(PracticeItemSchema),
   /** Positions the user can practise at all: lessons from their recent finished games. */
-  positions: number;
+  positions: count,
   /** When the next position not in `items` is due, or null when none is waiting. */
-  nextDue: string | null;
-}
+  nextDue: instant.nullable(),
+});
+export type PracticeResponse = z.infer<typeof PracticeResponseSchema>;
 
 /** How an exercise went (core's `PracticeResult`). */
 export const PracticeResultBody = z.object({ result: z.enum(["first_try", "second_try", "missed"]) });
 export type PracticeResultBody = z.infer<typeof PracticeResultBody>;
 
-export interface PracticeResultResponse {
+export const PracticeResultResponseSchema = z.object({
   /** When the position comes back. */
-  dueAt: string;
-}
+  dueAt: instant,
+});
+export type PracticeResultResponse = z.infer<typeof PracticeResultResponseSchema>;
