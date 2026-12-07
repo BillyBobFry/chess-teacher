@@ -2785,7 +2785,7 @@ test/import-choose.test.ts test/import-fetched-name.test.ts test/import.test.ts`
 
 ## 2026-12-07: tend ARCH-066 (architecture §6 says the import analyses a game)
 
-- **Base:** ebac2e9, stacked on survey PR #118 (ARCH-066 exists only there); branch
+- **Base:** 31c35f7 (ARCH-066 exists only there); branch
   `claude/gardener-arch-066`.
 - **Did:** William chose ARCH-066 in session, 2026-12-07; the words are ARCH-043's ("analyse an
   imported game"). Both sentences read against `analyseGame` (`session.ts:622`: each move goes
