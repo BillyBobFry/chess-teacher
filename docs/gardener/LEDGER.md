@@ -2730,7 +2730,7 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-07: tend ARCH-063 (the import's fetch form and Fetch more)
 
-- **Base:** ebac2e9, the head of the survey PR #118 (`claude/gardener-survey-2026-12-07`):
+- **Base:** ac11f5a (origin/main, after #118 merged), the head of the survey PR #118 (`claude/gardener-survey-2026-12-07`):
   ARCH-063 exists only there, so this branch is stacked on it, not on `origin/main` (William:
   stacked PRs are fine for tending); branch `claude/gardener-arch-063`.
 - **Did:** ARCH-063, picked in session, 2026-12-07 (William: "tend 3 of the ready ones"). The
