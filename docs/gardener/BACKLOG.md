@@ -1545,11 +1545,15 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   `Futures` take the sentence one; `MoveList` the list one.
 - **Tier:** T1 (`apps/web/test/move-list.test.ts:228` pins the spoken name only; the wrap is seen
   only in a browser)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/fix-in-sentence-move-button` (picked in session, 2026-12-07;
+  William: a span with role button, behaving like a button)
 - **Needs:** none
 - **Evidence:** read on origin/main 665729f, 2026-12-07 (survey); `git grep -n 'MoveButton\b\|moveMarkup('
 -- apps/web/src`. The wrap was measured by ARCH-030 in headless Chromium (ledger 2026-12-06,
-  "Left deliberately"); not measured again here.
+  "Left deliberately"); not measured again here. Re-read on origin/main 774eb85, 2026-12-07 (the
+  files and lines above held); in headless Chromium, "Your move was e4." swept from 120 to 260px
+  wide: the full stop alone on its line at 5 of 141 widths (148 to 152px) with the old
+  `MoveButton`, 0 with the new.
 
 ## ARCH-060: The import's choose stage is set from the render's copy, which can undo a mark that just arrived
 

@@ -2842,4 +2842,38 @@ number, change)` changes one row's `chosen` or `side` in the choose stage and ke
   stage the handlers started from. `onAnalyse`'s press-time check still reads `stage.rows` (the
   item named only the setters; after the await it reads `latestStage`, as before). Nothing a
   player sees changes.
+
+## 2026-12-07: ARCH-059 (a move inside a sentence is a span)
+
+- **Base:** origin/main 774eb85; branch `claude/fix-in-sentence-move-button`; PR not opened.
+- **Did:** a bug, its own PR (William's rule: red then green). William decided in session,
+  2026-12-07: a single move inside a sentence is a span with role button that behaves like a
+  button, as `InlineButton` does for `LineButton`. `MoveButton` (`moveMarkup` and its callers in
+  `Reveal`, `Explanation`, `AiExplanation` and `Practice`, `MoveText`, `Practice`'s `MoveName`,
+  `Futures`) is now an `InlineButton`, with the space before its spoken text inside the
+  `sr-only select-none` span, and loses its `className` prop. New `ListMoveButton` for
+  `MoveList`'s moves in play: still a `Button variant="inline"`; the 44px coarse-pointer target
+  moved from `MoveList`'s `className` into the `inline` variant, now used only there
+  (`docs/design/components.md` says so). Both open the same popover (`MovePopover`, extracted).
+- **Proven:** RED, commit 7884425 on the unchanged source: new `apps/web/test/move-button.test.ts`
+  fails 3 of 3 (`expected 'button' to be 'span'`; no `role="button"` on the element,
+  `Target cannot be null or undefined`; the spoken span's classes `[ 'sr-only' ]` lack
+  `select-none`); the new move-list test (each move in play a `<button>` with
+  `pointer-coarse:min-h-11` and `pointer-coarse:min-w-11`) passes before and after. GREEN:
+  `move-button`, `move-list`, `line-button` and `line-steps` pass (4 files, 30 tests), the older
+  tests unchanged. In headless Chromium (a throwaway Vite page rendering the real component,
+  deleted), "Your move was e4." swept from 120 to 260px every 1px: the full stop alone on its
+  line at 5 of 141 widths (148 to 152px) with the old `MoveButton`, 0 with the new. The new one,
+  light and dark: Tab focuses it with a 2px solid outline offset 2px (rgb(47, 111, 79) light,
+  rgb(95, 184, 138) dark); Enter and Space open the popover, Space without scrolling (scrollY 0;
+  Space on the page scrolls to 630); Escape closes it and focus returns to it; its name is
+  "e4 (White's move 1: pawn to e4)"; selecting the sentence and pressing Control+C copies
+  "Your move was e4." (the old one copied "Your move was \ne4\n(White's move 1: pawn to e4).").
+  `npx tsc --noEmit` (apps/web), `npx eslint` on the changed files, `npx prettier --check .`.
+  The smoke was not run here.
+- **Left deliberately:** the move list's review moves (`variant="item"`) and its marks link keep
+  the 44px target through `className` (`size` in `MoveList.tsx`): not the move this item is
+  about. `Futures`' moves take the sentence variant: a wrapping row of moves that had no 44px
+  target before. The list move was not driven in a browser (no change to it but where its target
+  classes come from; the static test pins them).
 - **Bugs seen:** none new.
