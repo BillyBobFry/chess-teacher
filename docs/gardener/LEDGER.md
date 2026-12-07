@@ -2881,7 +2881,7 @@ number, change)` changes one row's `chosen` or `side` in the choose stage and ke
 
 ## 2026-12-07: tend ARCH-061 (drop `explanations.facts_hash`)
 
-- **Base:** origin/main 774eb85; branch `claude/gardener-arch-061-drop-facts-hash`.
+- **Base:** origin/main f054711; branch `claude/gardener-arch-061-drop-facts-hash`.
 - **Did:** William decided in session, 2026-12-07: drop it if we don't use it. Nothing reads it,
   so the column is gone: `factsHash` from `apps/api/src/db/schema.ts`; from `app.ts` the hash's
   computation, its two writes (the claim's update and insert) and the API's `sha256`, whose only
