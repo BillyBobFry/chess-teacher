@@ -9,13 +9,16 @@ import { join } from "node:path";
 import { createServer } from "./server.ts";
 
 process.env.PGLITE_DIR ??= join(import.meta.dirname, "..", ".data", "pglite");
-const { app, env } = await createServer({ migrate: true });
+const { app, env, databaseKind } = await createServer({ migrate: true });
+const DATABASE_LABELS = {
+  neon: "Neon (DATABASE_URL)",
+  postgres: "Postgres (DATABASE_URL)",
+  pglite: `embedded Postgres in ${env.pgliteDir}`,
+} satisfies Record<typeof databaseKind, string>;
 const port = Number(process.env.API_PORT ?? process.env.PORT ?? 8787);
 serve({ fetch: app.fetch, port }, () => {
   console.log(`API on http://localhost:${port}/api`);
-  console.log(
-    `  database: ${env.databaseUrl ? "Neon (DATABASE_URL)" : `embedded Postgres in ${env.pgliteDir}`}`,
-  );
+  console.log(`  database: ${DATABASE_LABELS[databaseKind]}`);
   console.log(`  sign-in: email + password${env.google ? " + Google" : ""}`);
   console.log(
     `  AI explanations: ${

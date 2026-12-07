@@ -17,7 +17,11 @@ export async function createServer(
   } = {},
 ) {
   const env = opts.env ?? readEnv();
-  const handle = await connect({ databaseUrl: env.databaseUrl, pgliteDir: env.pgliteDir });
+  const handle = await connect({
+    databaseUrl: env.databaseUrl,
+    databaseDriver: env.databaseDriver,
+    pgliteDir: env.pgliteDir,
+  });
   if (opts.migrate) await handle.migrate(MIGRATIONS);
   const auth = createAuth(handle.db, env);
   const llm =
@@ -36,5 +40,5 @@ export async function createServer(
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
   });
-  return { app, env, db: handle.db, close: () => handle.close() };
+  return { app, env, db: handle.db, databaseKind: handle.kind, close: () => handle.close() };
 }
