@@ -15,6 +15,9 @@ is in the other pages:
 | [`findings.md`](findings.md)                         | What writing the spec found in the core, and the decisions it forced.                                              |
 | [`benchmark.md`](benchmark.md)                       | How fast packs evaluate against the core's features, and rules per move.                                           |
 
+Changing a contract schema or an API route means running the `openapi` script and committing
+`openapi.json` (a test fails otherwise: `packages/contract/test/openapi-file.test.ts`).
+
 ## What we are doing
 
 A lesson's principle ("you created pawn weaknesses", "don't bring your queen out early")
