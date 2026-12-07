@@ -1,16 +1,24 @@
 import { isImportedGame } from "@chess-teacher/contract";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ListFilter } from "lucide-react";
+import { useRef } from "react";
 import { finishedGamesQuery } from "../api/queries.ts";
+import { filterCount, filtersOf, searchOf, type GameFilters } from "../lib/filters.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
-import { hrefOf } from "../lib/router.ts";
+import { hrefOf, replaceSearch, useSearch } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ActionList, ActionListItem } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
+import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
+import { RadioGroup } from "../ui/RadioGroup.tsx";
 
-/** The player's finished games, newest first; each opens its review. */
+/**
+ * The player's finished games, newest first; each opens its review. Filters narrow the list,
+ * and live in the page's URL, so a reload or a shared link keeps them.
+ */
 export function Games({
   onNewGame,
   onBackToGame,
@@ -21,22 +29,56 @@ export function Games({
   onBackToGame: (() => void) | null;
   onBack: () => void;
 }) {
-  const { data: games, isError, isFetching, refetch } = useQuery(finishedGamesQuery);
+  const filters = filtersOf(useSearch());
+  const filtered = filterCount(filters) > 0;
+  const {
+    data: games,
+    isError,
+    isFetching,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...finishedGamesQuery(filters),
+    // The list stays while the filtered one loads, rather than giving way to "Loading".
+    placeholderData: keepPreviousData,
+  });
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const locale = getLocale();
   const list = new Intl.ListFormat(locale, { style: "narrow", type: "unit" });
 
+  // While another filter's list loads, the one shown is the last one's: what the page offers
+  // (the Filter button, an empty state) waits for the list it is about.
+  const settled = games && !isPlaceholderData ? games : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+
   const retry = () => void refetch();
+  const setFilters = (next: GameFilters) => replaceSearch(searchOf(next));
+  const clearFilters = () => {
+    setFilters({});
+    // The button pressed goes with the empty state it was in: focus goes to the page's heading.
+    heading.current?.focus();
+  };
 
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1>{m.games_title()}</h1>
-        {/* Secondary: playing here is what this list is mostly for (UX-12). */}
-        <Link variant="secondary" href={hrefOf({ page: "import" })}>
-          {m.games_import()}
-        </Link>
+        <h1 ref={heading} tabIndex={-1}>
+          {m.games_title()}
+        </h1>
+        {/* gap-x-4: the Filter button's count overhangs its corner, and stays 8px clear of
+            Import games (UX-23). */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {/* With no games at all there's nothing to narrow (UX-17). Shown from the first paint,
+              before the list has loaded, so a player with games never sees the row move (UX-27). */}
+          {(filtered || settled?.length !== 0) && (
+            <Filters filters={filters} onChange={setFilters} isLoading={isPlaceholderData} />
+          )}
+          {/* Secondary: playing here is what this list is mostly for (UX-12). */}
+          <Link variant="secondary" href={hrefOf({ page: "import" })}>
+            {m.games_import()}
+          </Link>
+        </div>
       </div>
       {error && (
         <Alert className="mb-4">
@@ -46,16 +88,28 @@ export function Games({
           </Button>
         </Alert>
       )}
-      {!games && !error && <p className="muted">{m.loading()}</p>}
-      {games?.length === 0 && (
-        <>
-          <p className="max-w-[65ch]">{m.games_empty()}</p>
-          {/* Finishing the game in progress is what fills this list (UX-17). */}
-          <Button variant="primary" className="mb-4" onPress={onBackToGame ?? onNewGame}>
-            {onBackToGame ? m.game_back_to_current() : m.nav_new_game()}
-          </Button>
-        </>
+      {(!games || (isPlaceholderData && games.length === 0)) && !error && (
+        <p className="muted">{m.loading()}</p>
       )}
+      {/* Each empty state's action has a line of its own, apart from Back below it (UX-49). */}
+      {settled?.length === 0 &&
+        (filtered ? (
+          <>
+            <p className="max-w-[65ch]">{m.games_filtered_empty()}</p>
+            {/* The filters hide every game: clearing them is the fix (UX-17). */}
+            <Button variant="primary" className="mb-4 flex w-fit" onPress={clearFilters}>
+              {m.games_filter_clear()}
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="max-w-[65ch]">{m.games_empty()}</p>
+            {/* Finishing the game in progress is what fills this list (UX-17). */}
+            <Button variant="primary" className="mb-4 flex w-fit" onPress={onBackToGame ?? onNewGame}>
+              {onBackToGame ? m.game_back_to_current() : m.nav_new_game()}
+            </Button>
+          </>
+        ))}
       {games && games.length > 0 && (
         <ActionList label={m.games_list()} className="mb-4">
           {games.map((g) => {
@@ -84,5 +138,84 @@ export function Games({
       )}
       <Button onPress={onBack}>{m.back()}</Button>
     </section>
+  );
+}
+
+/** A filter's "every game" option, which leaves the filter off. */
+const ANY = "any";
+
+/**
+ * The Filter button, its count of filters on, and the popover that sets them. Each choice
+ * applies at once, and the popover says while the list it asked for loads (UX-11, UX-43).
+ */
+function Filters({
+  filters,
+  onChange,
+  isLoading,
+}: {
+  filters: GameFilters;
+  onChange: (next: GameFilters) => void;
+  isLoading: boolean;
+}) {
+  const count = filterCount(filters);
+  const any = { value: ANY, label: m.games_filter_any() } as const;
+  const on = <T extends string>(value: T | typeof ANY): T | undefined => (value === ANY ? undefined : value);
+  return (
+    <PopoverTrigger>
+      <Button
+        {...(count > 0 && {
+          badge: {
+            text: new Intl.NumberFormat(getLocale()).format(count),
+            label: m.games_filter_on({ count }),
+          },
+        })}
+      >
+        <ListFilter aria-hidden className="size-5 shrink-0" />
+        {m.games_filter()}
+      </Button>
+      <Popover label={m.games_filter_label()} size="large">
+        <div className="flex flex-col gap-5">
+          <RadioGroup
+            variant="segmented"
+            label={m.games_filter_source()}
+            value={filters.source ?? ANY}
+            options={[
+              any,
+              { value: "played", label: m.games_filter_played_here() },
+              { value: "imported", label: m.games_filter_imported() },
+            ]}
+            onChange={(v) => onChange({ ...filters, source: on(v) })}
+          />
+          <RadioGroup
+            variant="segmented"
+            label={m.games_filter_outcome()}
+            value={filters.outcome ?? ANY}
+            options={[
+              any,
+              { value: "won", label: m.games_won() },
+              { value: "lost", label: m.games_lost() },
+              { value: "drawn", label: m.games_drawn() },
+            ]}
+            onChange={(v) => onChange({ ...filters, outcome: on(v) })}
+          />
+          <RadioGroup
+            variant="segmented"
+            label={m.games_filter_colour()}
+            value={filters.colour ?? ANY}
+            options={[any, { value: "w", label: m.colour_white() }, { value: "b", label: m.colour_black() }]}
+            onChange={(v) => onChange({ ...filters, colour: on(v) })}
+          />
+          {/* Always there, so pressing it never takes away the control focus is on (UX-22). */}
+          <div className="flex items-center justify-between gap-4">
+            <Button variant="link" onPress={() => onChange({})}>
+              {m.games_filter_clear()}
+            </Button>
+            <span role="status" className="text-sm text-fg-muted">
+              {isLoading ? m.loading() : ""}
+            </span>
+          </div>
+        </div>
+      </Popover>
+    </PopoverTrigger>
   );
 }

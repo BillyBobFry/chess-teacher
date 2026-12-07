@@ -19,6 +19,7 @@ import {
   type MutationObserverOptions,
 } from "@tanstack/react-query";
 import type { LoadedGame, NewGame, SavedGame } from "../game/storage.ts";
+import type { GameFilters } from "../lib/filters.ts";
 import { getLocale } from "../paraglide/runtime.js";
 import { api, contractState, HttpError } from "./client.ts";
 
@@ -104,10 +105,15 @@ export const practiceQuery = queryOptions({
 export const principleQuery = (source: PrincipleSource, id: string) =>
   queryOptions({ queryKey: ["progress", source, id], queryFn: () => api.principle(source, id) });
 
-export const finishedGamesQuery = queryOptions({
-  queryKey: ["games", { status: "finished" }],
-  queryFn: api.finishedGames,
-});
+/**
+ * The latest finished games that match the filters. With none, its key is every such list's
+ * prefix, so invalidating it invalidates the filtered lists too.
+ */
+export const finishedGamesQuery = (filters: GameFilters) =>
+  queryOptions({
+    queryKey: ["games", { status: "finished", ...filters }],
+    queryFn: () => api.finishedGames(filters),
+  });
 
 export const activeGamesQuery = queryOptions({
   queryKey: ["games", { status: "active" }],
@@ -149,7 +155,7 @@ export const createGameMutation = {
 export const importGameMutation = {
   mutationFn: (body: CreateGameBody) => api.createGame(body),
   onSuccess: () => {
-    for (const queryKey of [finishedGamesQuery.queryKey, progressQuery.queryKey, meQuery.queryKey])
+    for (const queryKey of [finishedGamesQuery({}).queryKey, progressQuery.queryKey, meQuery.queryKey])
       void queryClient.invalidateQueries({ queryKey });
   },
 };

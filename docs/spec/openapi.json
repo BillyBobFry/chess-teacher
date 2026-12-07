@@ -528,7 +528,8 @@
     "/games": {
       "get": {
         "operationId": "listGames",
-        "summary": "The user's latest 20 games, newest first by their date",
+        "summary": "The user's latest 20 games that match every filter given, newest first by their date",
+        "description": "`status` active lists unfinished games, finished the finished ones. `source` imported matches a game from any imported source. `outcome` matches finished games only. `colour` is the colour the user had.",
         "security": [
           {
             "session": []
@@ -539,10 +540,36 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Only unfinished games (active) or finished ones. Any other value, or none, lists both.",
             "schema": {
               "type": "string",
               "enum": ["active", "finished"]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["played", "imported"]
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["won", "lost", "drawn"]
+            }
+          },
+          {
+            "name": "colour",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["w", "b"]
             }
           }
         ],
@@ -553,6 +580,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GameSummaryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
                 }
               }
             }
@@ -1869,6 +1911,27 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/GameSummary"
+        }
+      },
+      "GamesQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["active", "finished"]
+          },
+          "source": {
+            "type": "string",
+            "enum": ["played", "imported"]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["won", "lost", "drawn"]
+          },
+          "colour": {
+            "type": "string",
+            "enum": ["w", "b"]
+          }
         }
       },
       "Lesson": {

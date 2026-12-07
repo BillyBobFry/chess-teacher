@@ -167,14 +167,18 @@ describe("importing a game", () => {
 
   it("sends the game and refreshes the lists of games, the progress page and the account", async () => {
     const calls = serve(() => ({ id: "imported", stateVersion: 0 }));
-    queryClient.setQueryData(finishedGamesQuery.queryKey, []);
+    // A filtered list too: the unfiltered key is its prefix.
+    const filtered = finishedGamesQuery({ outcome: "won" }).queryKey;
+    queryClient.setQueryData(finishedGamesQuery({}).queryKey, []);
+    queryClient.setQueryData(filtered, []);
     queryClient.setQueryData(progressQuery.queryKey, { games: 0, lessons: 0, principles: [] });
     queryClient.setQueryData(meQuery.queryKey, me);
-    const keys = [finishedGamesQuery.queryKey, progressQuery.queryKey, meQuery.queryKey];
+    const keys = [finishedGamesQuery({}).queryKey, filtered, progressQuery.queryKey, meQuery.queryKey];
 
     expect(await importGame(imported)).toEqual({ id: "imported", stateVersion: 0 });
     expect(calls).toEqual([{ method: "POST", url: "/api/games", body: imported }]);
     expect(keys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([
+      true,
       true,
       true,
       true,

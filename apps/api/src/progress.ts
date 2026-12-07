@@ -6,6 +6,7 @@
 
 import {
   isRuleId,
+  type GameOutcome,
   type GameSummary,
   type PrincipleDetailResponse,
   type PrincipleGame,
@@ -63,6 +64,15 @@ const titlesOf = (l: Lesson): Record<string, string> | undefined =>
     ? Object.fromEntries(Object.entries(l.text).map(([locale, copy]) => [locale, copy.title]))
     : undefined;
 
+/**
+ * How a finished game ended (core's `gameOutcome`), or null while it is being played. A save
+ * from before resigning was recorded reads as not resigned.
+ */
+export const outcomeOf = (
+  s: Omit<Parameters<typeof gameOutcome>[0], "resigned"> & { resigned?: boolean },
+  finished: boolean,
+): GameOutcome | null => (finished ? gameOutcome({ ...s, resigned: s.resigned ?? false }) : null);
+
 /** A game for a list: read as saved, as only its count of rewinds differs between versions. */
 export function summaryOf(row: GameRow): GameSummary {
   const s = row.state as SavedSessionState;
@@ -72,7 +82,8 @@ export function summaryOf(row: GameRow): GameSummary {
     userColour: s.userColour,
     moves: s.moves.length,
     finished: row.finished,
-    outcome: row.finished ? gameOutcome({ ...s, resigned: s.resigned ?? false }) : null,
+    // As stored, so a list narrowed by outcome shows the outcome it was narrowed by.
+    outcome: row.outcome ?? outcomeOf(s, row.finished),
     opponentRating: row.opponentRating,
     lessons: reviewLessons(s).length,
     rewinds: rewindsOf(s),

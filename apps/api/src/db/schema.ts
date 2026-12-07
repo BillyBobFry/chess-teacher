@@ -3,7 +3,7 @@
  * expects); the rest are the app's.
  */
 
-import type { GameSource, PlayerService } from "@chess-teacher/contract";
+import type { GameOutcome, GameSource, PlayerService } from "@chess-teacher/contract";
 import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
@@ -105,6 +105,12 @@ export const games = pgTable(
     opponentRating: integer("opponent_rating"),
     reveal: jsonb("reveal"),
     finished: boolean("finished").notNull().default(false),
+    /**
+     * How a finished game ended (core's `gameOutcome`), kept so a list can be narrowed to it.
+     * Null while the game is unfinished, and for a game finished before it was kept, until a
+     * list narrowed by outcome is first read (`fillOutcomes` in app.ts).
+     */
+    outcome: text("outcome").$type<GameOutcome>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     /** When an imported game was played, as its source says; null for a game played here. */
@@ -157,6 +163,7 @@ export const gameColumns = {
   opponentRating: games.opponentRating,
   reveal: games.reveal,
   finished: games.finished,
+  outcome: games.outcome,
   createdAt: games.createdAt,
   updatedAt: games.updatedAt,
   playedAt: games.playedAt,

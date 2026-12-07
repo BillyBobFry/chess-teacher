@@ -9,6 +9,7 @@ import {
   ExplanationBody,
   FeedbackBody,
   FetchGamesBody,
+  GamesQuery,
   IMPORTED_SOURCES,
   isImportedGame,
   isImportedSource,
@@ -53,7 +54,7 @@ import {
 } from "@chess-teacher/core";
 import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { zValidator as validator } from "@hono/zod-validator";
-import { and, count, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
@@ -72,7 +73,14 @@ import {
   practiceItems,
 } from "./db/schema.ts";
 import { practisableOf } from "./practice.ts";
-import { isPrinciple, principleDetailOf, progressOf, PROGRESS_GAMES, summaryOf } from "./progress.ts";
+import {
+  isPrinciple,
+  outcomeOf,
+  principleDetailOf,
+  progressOf,
+  PROGRESS_GAMES,
+  summaryOf,
+} from "./progress.ts";
 import type { Env } from "./env.ts";
 import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts, type LlmClient } from "./explain.ts";
 import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
@@ -381,26 +389,64 @@ export function createApp(deps: AppDeps) {
   // ------------------------------------------------------------------ games
 
   /**
-   * The user's latest games by their date: `?status=active` for unfinished ones,
-   * `?status=finished` for done.
+   * The user's latest games by their date that match every filter given (`GamesQuery`):
+   * `?status=active` for unfinished ones, `?status=finished` for done.
    */
-  app.get("/games", async (c) => {
-    const status = c.req.query("status");
-    const userId = eq(games.userId, c.get("userId"));
+  app.get("/games", zValidator("query", GamesQuery), async (c) => {
+    const { status, source, outcome, colour } = c.req.valid("query");
+    const userId = c.get("userId");
+    if (outcome) await fillOutcomes(userId);
     const rows = await db
       .select(gameColumns)
       .from(games)
       .where(
-        status === "active"
-          ? and(userId, eq(games.finished, false))
-          : status === "finished"
-            ? and(userId, eq(games.finished, true))
-            : userId,
+        and(
+          eq(games.userId, userId),
+          status && eq(games.finished, status === "finished"),
+          source &&
+            (source === "played" ? eq(games.source, "played") : inArray(games.source, [...IMPORTED_SOURCES])),
+          outcome && eq(games.outcome, outcome),
+          colour && sql`${games.state}->>'userColour' = ${colour}`,
+        ),
       )
       .orderBy(desc(gameDate))
       .limit(20);
     return c.json<GameSummary[]>(rows.map(summaryOf));
   });
+
+  /** Games whose outcome one statement of `fillOutcomes` keeps: well within Postgres's limit of parameters. */
+  const FILL_OUTCOMES_CHUNK = 1000;
+
+  /**
+   * Keeps the outcome of the player's games finished before outcomes were kept. Drizzle's
+   * migrations are SQL and can't run the core, so the server does it, once per game, in one
+   * statement per `FILL_OUTCOMES_CHUNK` games.
+   */
+  async function fillOutcomes(userId: string) {
+    const rows = await db
+      .select({
+        id: games.id,
+        // Only what an outcome is worked out from, not a whole state with its lessons; a field
+        // the save doesn't have stays absent, as in the state.
+        state: sql<Parameters<typeof outcomeOf>[0]>`jsonb_strip_nulls(jsonb_build_object(
+          'startFen', ${games.state}->'startFen', 'moves', ${games.state}->'moves',
+          'userColour', ${games.state}->'userColour', 'resigned', ${games.state}->'resigned',
+          'result', ${games.state}->'result'))`,
+      })
+      .from(games)
+      .where(and(eq(games.userId, userId), eq(games.finished, true), isNull(games.outcome)));
+    if (rows.length === 0) return;
+    for (let i = 0; i < rows.length; i += FILL_OUTCOMES_CHUNK) {
+      const chunk = rows.slice(i, i + FILL_OUTCOMES_CHUNK);
+      const ids = chunk.map((row) => row.id);
+      const outcomes = chunk.map((row) => sql`when ${row.id}::uuid then ${outcomeOf(row.state, true)}`);
+      await db
+        .update(games)
+        .set({ outcome: sql`case ${games.id} ${sql.join(outcomes, sql` `)} end` })
+        // A save in between keeps the outcome it wrote.
+        .where(and(inArray(games.id, ids), eq(games.finished, true), isNull(games.outcome)));
+    }
+  }
 
   app.post("/games", limit, zValidator("json", CreateGameBody), async (c) => {
     const body = c.req.valid("json");
@@ -423,12 +469,18 @@ export function createApp(deps: AppDeps) {
               externalId: body.externalId,
               reveal: null,
               finished: true,
+              outcome: outcomeOf(body.state, true),
               playedAt,
               // A time can't be known of a date there isn't.
               playedTimeKnown: playedAt !== null && body.playedTimeKnown,
               pgn: body.pgn ?? null,
             }
-          : { source: body.source, reveal: body.reveal, finished: body.finished }),
+          : {
+              source: body.source,
+              reveal: body.reveal,
+              finished: body.finished,
+              outcome: outcomeOf(body.state, body.finished),
+            }),
       })
       // The one conflict a new game can have: an import of a game this player already imported,
       // from any source: the same game pasted and fetched from a site is one game.
@@ -506,6 +558,7 @@ export function createApp(deps: AppDeps) {
         state: body.state,
         reveal: body.reveal,
         finished: body.finished,
+        outcome: outcomeOf(body.state, body.finished),
         opponentRating: body.opponentRating,
         stateVersion: sql`${games.stateVersion} + 1`,
         updatedAt: now(),

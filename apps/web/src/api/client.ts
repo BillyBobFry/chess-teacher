@@ -28,6 +28,7 @@ import type {
   SaveGameResponse,
 } from "@chess-teacher/contract";
 import type { SessionState } from "@chess-teacher/core";
+import { searchOf, type GameFilters } from "../lib/filters.ts";
 import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient({ basePath: "/api/auth" });
@@ -82,7 +83,8 @@ export const api = {
       json: body,
     }),
   activeGames: () => request<GameSummary[]>("/games?status=active"),
-  finishedGames: () => request<GameSummary[]>("/games?status=finished"),
+  finishedGames: (filters: GameFilters) =>
+    request<GameSummary[]>(`/games?${searchOf({ status: "finished", ...filters })}`),
   game: (id: string) => request<GameRecord>(`/games/${id}`),
   createGame: (body: CreateGameBody) => request<GameRecord>("/games", { method: "POST", json: body }),
   fetchGames: (body: FetchGamesBody, signal: AbortSignal) =>
