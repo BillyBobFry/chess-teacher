@@ -2854,7 +2854,8 @@ number, change)` changes one row's `chosen` or `side` in the choose stage and ke
   `sr-only select-none` span, and loses its `className` prop. New `ListMoveButton` for
   `MoveList`'s moves in play: still a `Button variant="inline"`; the 44px coarse-pointer target
   moved from `MoveList`'s `className` into the `inline` variant, now used only there
-  (`docs/design/components.md` says so). Both open the same popover (`MovePopover`, extracted).
+  (`docs/design/components.md` is not changed here: AGENTS.md puts guidance in its own PR, so its
+  three lines are a separate docs PR). Both open the same popover (`MovePopover`, extracted).
 - **Proven:** RED, commit 7884425 on the unchanged source: new `apps/web/test/move-button.test.ts`
   fails 3 of 3 (`expected 'button' to be 'span'`; no `role="button"` on the element,
   `Target cannot be null or undefined`; the spoken span's classes `[ 'sr-only' ]` lack
