@@ -27,12 +27,14 @@ import type {
   GameSource,
   GameSummary,
   MeResponse,
-  PlayerName,
+  OkResponse,
+  PlayerNamesResponse,
   PracticeResponse,
   PracticeResultResponse,
   PrincipleDetailResponse,
   ProgressResponse,
   RememberPlayerNameResponse,
+  SaveGameResponse,
 } from "@chess-teacher/contract";
 import {
   Game,
@@ -120,7 +122,7 @@ export function createApp(deps: AppDeps) {
     return c.json(failure("internal"), 500);
   });
 
-  app.get("/health", (c) => c.json({ ok: true }));
+  app.get("/health", (c) => c.json<OkResponse>({ ok: true }));
 
   app.get("/config", (c) => c.json<ConfigResponse>({ googleEnabled: !!env.google, llmEnabled: !!llm }));
 
@@ -273,7 +275,7 @@ export function createApp(deps: AppDeps) {
       .from(playerNames)
       .where(eq(playerNames.userId, c.get("userId")))
       .orderBy(playerNames.createdAt, playerNames.id);
-    return c.json<PlayerName[]>(rows);
+    return c.json<PlayerNamesResponse>(rows);
   });
 
   /**
@@ -310,7 +312,7 @@ export function createApp(deps: AppDeps) {
           sql`lower(${playerNames.name}) = lower(${name})`,
         ),
       );
-    return c.json({ ok: true });
+    return c.json<OkResponse>({ ok: true });
   });
 
   // ------------------------------------------------------------------ practice
@@ -514,7 +516,7 @@ export function createApp(deps: AppDeps) {
         ),
       )
       .returning({ stateVersion: games.stateVersion });
-    if (row) return c.json({ stateVersion: row.stateVersion });
+    if (row) return c.json<SaveGameResponse>({ stateVersion: row.stateVersion });
     const existing = await ownGame(userId, id);
     if (!existing) return c.json(failure("not_found"), 404);
     if (isImportedSource(existing.source)) return c.json(failure("invalid_request"), 400);
@@ -587,7 +589,7 @@ export function createApp(deps: AppDeps) {
         target: [lessonFeedback.gameId, lessonFeedback.lessonId],
         set: { rating, comment: comment ?? null, updatedAt: now() },
       });
-    return c.json({ ok: true });
+    return c.json<OkResponse>({ ok: true });
   });
 
   /**

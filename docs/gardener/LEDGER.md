@@ -2905,4 +2905,37 @@ explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): 
   migration runs during the next Vercel build; nothing reads them, and they can't be rebuilt.
   The old migrations and snapshots keep the column (history). The web's `lib/sha256.ts` (the
   import id's fallback) is a different hash and stays.
+
+## 2026-12-07: tend ARCH-067 step 1 (the contract's responses as Zod schemas)
+
+- **Base:** 774eb85 (origin/main); branch `claude/gardener-arch-067-response-schemas`.
+- **Did:** William chose option 1 in session, 2026-12-07: the response types become Zod schemas,
+  then an OpenAPI spec is generated from them and CI fails when it differs. This is step 1 only.
+  In `packages/contract/src/index.ts` the 18 response interfaces (`CheckImportedResponse`,
+  `FetchGamesResponse`, `GameRecord`, `GameSummary`, `RememberPlayerNameResponse`,
+  `SaveGameResponse`, `ExplanationResponse`, `MeResponse`, `ConfigResponse`, `ApiError`,
+  `PrincipleProgress`, `ProgressResponse`, `PrincipleLesson`, `PrincipleGame`,
+  `PrincipleDetailResponse`, `PracticeItem`, `PracticeResponse`, `PracticeResultResponse`) and the
+  unions `GameOutcome`, `ExplanationStatus` and `PrincipleSource` are each a `FooSchema` with
+  `type Foo = z.infer<typeof FooSchema>` under the old name. Two answers that had no type get one:
+  `OkResponse` (`{ ok: true }`: health, forgetting a name, rating a lesson) and
+  `PlayerNamesResponse` (GET /me/player-names, without `PlayerNameBody`'s trimming and "?" check,
+  which are about what a client sends). `app.ts` types its four untyped answers
+  (`c.json<OkResponse>` three times, `c.json<SaveGameResponse>` on PUT /games/:id) and the names
+  list; the web client reads the same two types. Compile-time only: nothing parses a response in
+  production.
+- **Proven:** the API tests' `call` checks every JSON answer against its route's schema (and every
+  failure against `ApiErrorSchema`); a new test calls GET /health, the one route no test called.
+  An instrumented run (not committed) logged a 2xx answer passing its schema on all 19 routes.
+  `packages/contract/test/responses.test.ts` pins valid and invalid cases. Vitest: api 96 of 96,
+  env 14 of 14, contract 5 of 5, web `contract-state` and `storage` 14 of 14. `npx tsc --noEmit` in
+  contract, api, web and sim; `npx eslint` on the changed files; `npx prettier --check .`. A
+  wrong type in `c.json<SaveGameResponse>` fails `tsc`.
+- **Left deliberately:** steps 2 and 3 (the route table, `buildOpenApi()`, `docs/spec/openapi.json`,
+  the CI test) and D9's wording. Response schemas that reuse a request schema keep its `.refine`
+  checks, which a JSON Schema can't show: `GameRecord.state` (`SessionStateSchema`: a rule
+  lesson's id and text) and `ExplanationResponse.parts` (`ExplanationPartsSchema`: no blank
+  part). A lesson sent whole (`PrincipleLesson.lesson`, `PracticeItem.lesson`) is a plain object
+  of its id, as the type was: a loose one would need an index signature the core's lesson
+  interfaces lack, so step 2 decides how the spec shows the other fields.
 - **Bugs seen:** none.
