@@ -2641,8 +2641,8 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
   - Added: ARCH-059 (bug, T1: a single move in a sentence is still a `<button>`, so its full stop
     can drop alone; an in-sentence variant apart from the move list's 44px one), ARCH-060 (bug,
     T1: three handlers of the import's choose stage set it from the render's copy and can undo
-    an "imported before" mark that just arrived; not reproduced), ARCH-061 (refactor, T1 +
-    guard: `explanations.facts_hash` is written and never read), ARCH-062 (refactor, T0: the
+    an "imported before" mark that just arrived; not reproduced), ARCH-061 (decision, T0 or a
+    migration: `explanations.facts_hash` is written and never read), ARCH-062 (refactor, T0: the
     contract says `externalId` is the source's id; it is the app's hash of the moves), ARCH-063
     (refactor, T0: `ImportGames.tsx` 761 lines; move the fetch form and Fetch more), ARCH-064
     (refactor, T0: `session.ts` 894 lines; move rewind and take-back out of the frozen flow),

@@ -1525,7 +1525,7 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 - **Kind:** bug
 - **Files:** `apps/web/src/components/MoveButton.tsx:19` (`MoveButton`), `:38` (`<Button variant="inline">`),
   `:39` (the space and the screen-reader text, without `select-none`); its in-sentence callers
-  `moveMarkup` (`:128`, ten call sites in `Reveal.tsx`, `Explanation.tsx`, `AiExplanation.tsx`
+  `moveMarkup` (`:128`, eleven calls on ten lines in `Reveal.tsx`, `Explanation.tsx`, `AiExplanation.tsx`
   and `Practice.tsx`), `MoveText.tsx:53`, `Practice.tsx:407`, `Futures.tsx:37`; its list caller
   `MoveList.tsx:139` (`size`, the 44px coarse-pointer target passed as `className`) and `:148`;
   `apps/web/src/ui/InlineButton.tsx:17`; `apps/web/src/ui/Button.tsx:57` (the `inline` variant)
@@ -1557,7 +1557,7 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 - **Kind:** bug
 - **Files:** `apps/web/src/components/ImportGames.tsx:115` to `:118` (`latestStage` and `setStage`),
   `:271` to `:291` (`markImportedBefore`, which marks games imported before through
-  `setStage((s) => ...)`), `:426` (`onChange={(rows) => setStage({ ...stage, rows })}`), `:435`
+  `setStage((s) => ...)`), `:426` (`onChange={(rows) => setStage({ ...stage, rows })}`) and `:523` to `:537` (`ChooseGames`'s `update`, which builds `rows` from its prop), `:435`
   (`setStage({ ...stage, showErrors: true })`), `:443` (`setStage({ ...stage, waiting: true })`)
 - **Why it matters:** `latestStage` exists because "a render can come after the await resumes"
   (its comment, `:111` to `:114`), and `onAnalyse` reads it after waiting. But three handlers
@@ -1570,7 +1570,10 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   path (the run replaces the stage; otherwise `:450`), so it does not stick.
 - **Proposed move:** For William: the three handlers update from the latest stage
   (`setStage((s) => (s.kind === "choose" ? { ...s, ... } : s))`), as `markImportedBefore` and the
-  analysing stage's handlers already do. Nothing else a player sees changes.
+  analysing stage's handlers already do. `onChange` needs more than that: `ChooseGames` builds the
+  whole new `rows` array from its own `stage.rows` prop (`:537`), so it is the stale copy too.
+  It passes the change instead (the row number and what changed) and the handler applies it to
+  the latest stage's rows. Nothing else a player sees changes.
 - **Tier:** T1 (the web tests have no DOM, so `ImportGames` itself is not rendered; the smoke
   drives the import, not this timing)
 - **Status:** proposed
@@ -1581,7 +1584,7 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 ## ARCH-061: `explanations.facts_hash` is written and never read
 
 - **Concept:** explanation
-- **Kind:** refactor
+- **Kind:** decision
 - **Files:** `apps/api/src/db/schema.ts:197` (`factsHash: text("facts_hash").notNull()`);
   `apps/api/src/app.ts:633` (computed), `:642` and `:667` (written), `:735` to `:738` (`sha256`,
   used only for it); `docs/architecture.md:364`, `:409` ("with a hash of what was sent")
@@ -1594,7 +1597,8 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
 - **Proposed move:** For William: keep it as a record of what the coach was sent (then the schema
   says so in a comment), or drop the column with a Drizzle migration and the API's `sha256` with
   it. Either way no player sees a difference.
-- **Tier:** T1 + guard (the schema; `db:check`)
+- **Tier:** T0 if kept as a record (a comment); a schema migration (`db:check`) if dropped, which
+  gets its own tests-first item then
 - **Status:** proposed
 - **Needs:** none
 - **Evidence:** `git grep -n 'factsHash\|facts_hash' -- apps packages docs ':!docs/gardener'` on
@@ -1634,10 +1638,11 @@ packages`.
 - **Why it matters:** ARCH-056 left it at 723 lines; ARCH-052's pending Analyse brought it to 761,
   over drift check 12's line again. The fetch form and Fetch more are views of their own with
   their own message tables, read past by anyone changing how games are chosen.
-- **Proposed move:** Move `FetchForm` and `FetchMore`, with `FetchProblem`, `USERNAME_LABEL`,
-  `FETCH_WHAT`, `countOptions` and `countOf` (used only by them), unchanged, to
-  `components/ImportFetch.tsx`. `FETCHING` and `USERNAME_EMPTY` stay or are exported, as
-  `ImportGames` reads them too (`:358`, `:242`). A pure move, as ARCH-056 was.
+- **Proposed move:** Move `FetchForm` and `FetchMore`, with `USERNAME_LABEL`, `FETCH_WHAT`,
+  `countOptions`, `countOf` and `FETCHING` (used by them), unchanged, to `components/ImportFetch.tsx`,
+  so the two files don't import each other. `FetchProblem` (`:59`) is used by `ImportGames`
+  too (`:136`, `:226`): it moves and is exported. `USERNAME_EMPTY` is read only by `ImportGames`
+  (`:242`) and stays. A pure move, as ARCH-056 was.
 - **Tier:** T0 (a pure move; typecheck; `import-fetch.test.ts` renders `ChooseGames` with Fetch
   more; the smoke fetches from a fake Lichess)
 - **Status:** proposed
