@@ -2,9 +2,17 @@
 
 import { z } from "zod";
 
+export const DATABASE_DRIVERS = ["neon", "postgres"] as const;
+export type DatabaseDriver = (typeof DATABASE_DRIVERS)[number];
+
 export interface Env {
-  /** Neon connection string. Unset → embedded PGlite (local development and tests). */
+  /** Postgres connection string (Neon or any other). Unset → embedded PGlite (local development and tests). */
   databaseUrl?: string;
+  /**
+   * How to reach DATABASE_URL: Neon's serverless HTTP driver or a standard Postgres connection
+   * pool. Unset → chosen from the URL's host (`pickDriver` in db/client.ts).
+   */
+  databaseDriver?: DatabaseDriver;
   /** Where PGlite stores data locally. Unset → in memory. */
   pgliteDir?: string;
   /**
@@ -64,6 +72,7 @@ const siteUrl = (fallback: string) =>
 
 const EnvSchema = z.object({
   DATABASE_URL: nonEmpty,
+  DATABASE_DRIVER: nonEmpty.pipe(z.enum(DATABASE_DRIVERS).optional()),
   PGLITE_DIR: nonEmpty,
   // An empty BETTER_AUTH_URL or BETTER_AUTH_SECRET stays empty, as before: an empty secret
   // refuses to start, an empty site URL is trusted by no one.
@@ -107,6 +116,7 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
   if (!authSecret) throw new Error("BETTER_AUTH_SECRET must be set in production.");
   return {
     databaseUrl: v.DATABASE_URL,
+    databaseDriver: v.DATABASE_DRIVER,
     pgliteDir: v.PGLITE_DIR,
     authUrl,
     local,

@@ -10,6 +10,7 @@ describe("readEnv", () => {
     const env = readEnv({});
     expect(env.local).toBe(true);
     expect(env.databaseUrl).toBeUndefined();
+    expect(env.databaseDriver).toBeUndefined();
     expect(env.pgliteDir).toBeUndefined();
     expect(env.authUrl).toBeUndefined();
     expect(env.trustedOrigins).toEqual([]);
@@ -20,20 +21,23 @@ describe("readEnv", () => {
     expect(env.authSecret.length).toBeGreaterThan(0);
   });
 
-  it("treats an empty DATABASE_URL or LLM_MODEL as unset", () => {
-    const env = readEnv({ DATABASE_URL: "", LLM_MODEL: "" });
+  it("treats an empty DATABASE_URL, DATABASE_DRIVER or LLM_MODEL as unset", () => {
+    const env = readEnv({ DATABASE_URL: "", DATABASE_DRIVER: "", LLM_MODEL: "" });
     expect(env.databaseUrl).toBeUndefined();
+    expect(env.databaseDriver).toBeUndefined();
     expect(env.llmModel).toBe("claude-opus-5-5");
   });
 
   it("takes the database, model and allowance from the environment when set", () => {
     const env = readEnv({
       DATABASE_URL: "postgres://user@db.invalid/chess",
+      DATABASE_DRIVER: "postgres",
       PGLITE_DIR: ".pglite",
       LLM_MODEL: "claude-sonnet-5",
       FREE_COACHED_GAMES_PER_MONTH: "5",
     });
     expect(env.databaseUrl).toBe("postgres://user@db.invalid/chess");
+    expect(env.databaseDriver).toBe("postgres");
     expect(env.pgliteDir).toBe(".pglite");
     expect(env.llmModel).toBe("claude-sonnet-5");
     expect(env.coachedGamesPerMonth).toBe(5);
@@ -134,6 +138,15 @@ describe("validateEnv", () => {
     expect(validateEnv({})).toEqual([]);
     for (const value of ["", "0", "12"]) {
       expect(validateEnv({ FREE_COACHED_GAMES_PER_MONTH: value })).toEqual([]);
+    }
+  });
+
+  it("reports a DATABASE_DRIVER other than neon or postgres, and refuses to start on one", () => {
+    expect(validateEnv({ DATABASE_DRIVER: "neon" })).toEqual([]);
+    expect(validateEnv({ DATABASE_DRIVER: "postgres" })).toEqual([]);
+    for (const value of ["mysql", "Neon", "pglite", " "]) {
+      expect(validateEnv({ DATABASE_DRIVER: value })).toEqual([expect.stringContaining("DATABASE_DRIVER")]);
+      expect(() => readEnv({ DATABASE_DRIVER: value })).toThrow("DATABASE_DRIVER");
     }
   });
 
