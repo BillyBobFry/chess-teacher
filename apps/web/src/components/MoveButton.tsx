@@ -12,45 +12,67 @@ import { Stepper } from "./Stepper.tsx";
 export const MOVE_ARROW = "#3f6fb0";
 
 /**
- * A move that opens a popover with the board before it and the move as an arrow, like a
- * lesson's futures. The title's notation covers what an arrow can't show (castling's rook,
- * a promotion). `children` is the move as the text around it writes it.
+ * A move inside a sentence that opens a popover with the board before it and the move as an
+ * arrow, like a lesson's futures. The title's notation covers what an arrow can't show
+ * (castling's rook, a promotion). `children` is the move as the text around it writes it.
  */
 export function MoveButton({
   move,
   orientation,
   children,
-  className,
 }: {
   move: Move;
   orientation: Orientation;
   children: ReactNode;
-  /** Placement only. */
-  className?: string;
 }) {
-  const id = useId();
-  const boardId = id.replace(/[^\w-]/g, "");
-  const title = moveTitle(move);
   // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
   const spoken = spokenNumberedMove(move);
   return (
     <PopoverTrigger>
-      <Button variant="inline" className={className}>
-        <span className="move">{children}</span> <span className="sr-only">{spoken}</span>
-      </Button>
-      <Popover label={title}>
-        <p className="m-0 mb-2 font-semibold">{title}</p>
-        <Board
-          id={boardId}
-          label={m.moves_board_before({ move: title })}
-          fen={move.before}
-          orientation={orientation}
-          focusable={false}
-          arrows={[{ from: move.from, to: move.to, color: MOVE_ARROW }]}
-          showNotation={false}
-        />
-      </Popover>
+      {/* Not a `Button`, so the text after it stays on its line, as with `LineButton`. */}
+      <InlineButton>
+        <span className="move">{children}</span>
+        <span className="sr-only select-none"> {spoken}</span>
+      </InlineButton>
+      <MovePopover move={move} orientation={orientation} />
     </PopoverTrigger>
+  );
+}
+
+/**
+ * A move in the move list, with the same popover as `MoveButton`: a control in a list rather
+ * than text in a sentence, so it takes a full target.
+ */
+export function ListMoveButton({ move, orientation }: { move: Move; orientation: Orientation }) {
+  // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
+  const spoken = spokenNumberedMove(move);
+  return (
+    <PopoverTrigger>
+      <Button variant="inline">
+        <span className="move">{move.san}</span> <span className="sr-only">{spoken}</span>
+      </Button>
+      <MovePopover move={move} orientation={orientation} />
+    </PopoverTrigger>
+  );
+}
+
+function MovePopover({ move, orientation }: { move: Move; orientation: Orientation }) {
+  const id = useId();
+  const boardId = id.replace(/[^\w-]/g, "");
+  const title = moveTitle(move);
+  return (
+    <Popover label={title}>
+      <p className="m-0 mb-2 font-semibold">{title}</p>
+      <Board
+        id={boardId}
+        label={m.moves_board_before({ move: title })}
+        fen={move.before}
+        orientation={orientation}
+        focusable={false}
+        arrows={[{ from: move.from, to: move.to, color: MOVE_ARROW }]}
+        showNotation={false}
+      />
+    </Popover>
   );
 }
 

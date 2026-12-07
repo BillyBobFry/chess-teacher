@@ -54,8 +54,11 @@ export const button = tv({
         "border-0 bg-transparent p-0 text-primary underline underline-offset-2",
         "data-hovered:decoration-2 data-pressed:text-primary-pressed",
       ],
-      /** A move inside a sentence; a longer stretch of text that wraps is an `InlineButton`. */
-      inline: inlineLook,
+      /**
+       * A move in a list of moves, which looks like text but is a control there, so it takes a
+       * 44px target on a coarse pointer (UX-23). Text inside a sentence is an `InlineButton`.
+       */
+      inline: [...inlineLook, "pointer-coarse:min-h-11 pointer-coarse:min-w-11"],
       /**
        * An item in a list that shows something when pressed, like a move that puts the board
        * there. `aria-current` marks the one being shown.

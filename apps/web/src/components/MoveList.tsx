@@ -5,7 +5,7 @@ import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import type { Orientation } from "./Board.tsx";
-import { MoveButton } from "./MoveButton.tsx";
+import { ListMoveButton } from "./MoveButton.tsx";
 
 /**
  * Marks a move the opponent played at full strength: a diamond, a different shape from a
@@ -145,9 +145,7 @@ export function MoveList({
     if (!replay) {
       return (
         <span>
-          <MoveButton move={move} orientation={orientation} className={size}>
-            {move.san}
-          </MoveButton>
+          <ListMoveButton move={move} orientation={orientation} />
         </span>
       );
     }
