@@ -1744,9 +1744,10 @@ packages`.
   non-TypeScript client needs it"), or a generator is added. Not reopened here. §9's `POST /moves`
   is not filed: §9 is "Doors left open" and says it is still needed.
 - **Tier:** T0
-- **Status:** approved by William in session, 2026-12-07 (option 1); step 1 shipped (PR 128); step 2
-  shipped on branch `claude/gardener-arch-067-openapi`: the generator and docs/spec/openapi.json;
-  step 3 (the CI test that the committed file equals buildOpenApi()) not done
+- **Status:** shipped, all three steps of William's option 1 (approved in session, 2026-12-07):
+  step 1 the responses as Zod schemas (PR 128), step 2 the generator and docs/spec/openapi.json
+  (PR 130), step 3 the CI test that the committed file is what the contract generates, and D9's
+  wording (branch `claude/gardener-arch-067-spec-ci`)
 - **Needs:** none
 - **Evidence:** `git grep -n -i openapi -- . ':!docs/gardener'` on origin/main 665729f, 2026-12-07
   (survey): D9 and `vercel.json`'s `$schema` URL only. Noted by the docs run (ledger 2026-12-06,
@@ -1754,7 +1755,10 @@ packages`.
   1): the same two hits, and the contract's 18 response shapes were plain `interface`s, with
   `GameOutcome`, `ExplanationStatus` and `PrincipleSource` plain unions. Re-read on origin/main 499499d, 2026-12-07
   (step 2): D9 and `vercel.json` still the only hits; the response shapes are Zod schemas; 19
-  routes in `apps/api/src/app.ts` besides Better Auth's.
+  routes in `apps/api/src/app.ts` besides Better Auth's. Re-read on origin/main 169b592, 2026-12-07
+  (step 3): `buildOpenApi()`, `scripts/generate-openapi.ts` and `docs/spec/openapi.json` present;
+  no test compared the committed file with the generator; D9 still said OpenAPI "is generated
+  ... for any future Swift/Kotlin app" without saying where.
 
 ## ARCH-068: The frozen list's section 6 lags `main`: `PLAYED_ALREADY`, and the `isGameFen` tests merged
 

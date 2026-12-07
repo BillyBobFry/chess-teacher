@@ -98,6 +98,9 @@ pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --o
 - **API tests:** the real Hono app with Better Auth on an in-memory Postgres: sign-up and
   sign-in, privacy between users, saving with version conflicts, illegal-move rejection,
   explanation caching, the guardrail, and the monthly allowance (with a fake LLM).
+- **API spec:** `docs/spec/openapi.json` must be what the contract generates. Changing a
+  contract schema or an API route means running `pnpm --filter @chess-teacher/contract openapi`
+  and committing `docs/spec/openapi.json` (a test fails otherwise).
 - **End-to-end browser test** (`pnpm smoke <dir>`): runs the _production build_ locally and
   drives it in headless Chromium: landing page, account creation, playing against
   Stockfish, resuming after a reload, a reveal with the AI explanation and rewind, the

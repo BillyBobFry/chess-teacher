@@ -2989,3 +2989,35 @@ explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): 
   (`ExplanationParts`). `checkGame`'s checks are in the create and save operations' descriptions.
 - **Bugs seen:** a malformed JSON body on a signed-in route answers 500 `internal`, not 400:
   Hono's validator throws an `HTTPException(400)` and `app.onError` answers every error with 500. The spec says what the server does (the `default` response); not fixed here.
+
+## 2026-12-07: tend ARCH-067 step 3 (CI fails when docs/spec/openapi.json and the contract differ)
+
+- **Base:** 169b592 (origin/main, steps 1 and 2 merged as PRs 128 and 130); branch
+  `claude/gardener-arch-067-spec-ci`.
+- **Did:** step 3 of William's option 1, which finishes the item.
+  `packages/contract/scripts/openapi-file.ts` holds where the document is committed
+  (`OPENAPI_FILE`) and its text exactly as the script writes it (`openApiText()`: `buildOpenApi()`
+  through prettier with the repo's config); `generate-openapi.ts` now only writes that text, so the
+  generator and the test share one formatting. `packages/contract/test/openapi-file.test.ts`
+  checks that the committed file parses to `buildOpenApi()` (deep equal) and that its text is
+  exactly `openApiText()` (so a reordered key or broken formatting with the same data fails too);
+  each failure says to run `pnpm --filter @chess-teacher/contract openapi` and commit the file.
+  CI's `pnpm test` is the root `vitest run`, whose `include` has `packages/*/test/**/*.test.ts`,
+  so it runs the test with nothing wired. D9 says where the document is generated, by what
+  command, and that CI fails when it and the schemas differ; `README.md` (Tests) and
+  `docs/spec/README.md` say a schema or route change means running the script and committing the
+  file; AGENTS.md says it in one line, in a commit of its own (guidance).
+- **Proven:** the test passes on the committed file. Each change below, made without
+  regenerating, failed it with "docs/spec/openapi.json is not what the contract generates. Run
+  `pnpm --filter @chess-teacher/contract openapi` and commit docs/spec/openapi.json.", and was
+  reverted: (a) a `nickname` field added to `MeResponseSchema`'s `user` (both tests fail);
+  (b) `/health`'s summary hand-edited in `docs/spec/openapi.json` (both); (c) `/health`'s
+  summary changed in `API_ROUTES` (both); and `info` moved to the end of the document and
+  reformatted by prettier (the text test alone). The generator run twice writes the committed
+  file byte for byte. `npx tsc --noEmit` in contract (and the scripts and test with a throwaway
+  tsconfig); `npx eslint` on the changed files; `npx prettier --check .`; vitest
+  `packages/contract`.
+- **Left deliberately:** no external OpenAPI validator (only ajv 6, draft-07, is installed; step
+  2's structural tests stand in). The `.refine` checks the conversion drops still live only in
+  descriptions.
+- **Bugs seen:** none new (step 2's malformed-JSON 500 stands).
