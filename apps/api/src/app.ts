@@ -619,10 +619,11 @@ export function createApp(deps: AppDeps) {
       return c.json<ExplanationResponse>({ status: "quota", coachedGamesRemaining: 0 });
     }
 
-    let lessonFacts;
     let soFar;
     try {
-      lessonFacts = lesson.source === "features" ? facts(lesson) : diagnosisFacts(lesson);
+      // Reading the facts here turns a malformed lesson into a 400 before any work is claimed.
+      if (lesson.source === "features") facts(lesson);
+      else diagnosisFacts(lesson);
       soFar = {
         movesPlayed: variationSan(lesson.fenBefore, playedLine(state, lesson)),
         trigger: lesson.trigger,
@@ -630,7 +631,6 @@ export function createApp(deps: AppDeps) {
     } catch {
       return c.json(failure("malformed_lesson"), 400);
     }
-    const factsHash = await sha256(JSON.stringify([lessonFacts, soFar]) + PROMPT_VERSION + locale);
 
     // Claim the work: insert a pending row, or take over a stale or failed one.
     const claimed = current
@@ -639,7 +639,6 @@ export function createApp(deps: AppDeps) {
           .set({
             status: "pending",
             locale,
-            factsHash,
             attempts: sql`${explanations.attempts} + 1`,
             updatedAt: now(),
           })
@@ -664,7 +663,6 @@ export function createApp(deps: AppDeps) {
             lessonId: lesson.id,
             status: "pending",
             promptVersion: PROMPT_VERSION,
-            factsHash,
             locale,
           })
           .onConflictDoNothing()
@@ -730,11 +728,6 @@ function feedbackLabels(lesson: Lesson): { feature: string; principle: string | 
     case "rule":
       return { feature: "rule", principle: lesson.rule };
   }
-}
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export type App = ReturnType<typeof createApp>;

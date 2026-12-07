@@ -1605,11 +1605,18 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   it. Either way no player sees a difference.
 - **Tier:** T0 if kept as a record (a comment); a schema migration (`db:check`) if dropped, which
   gets its own tests-first item then
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-061-drop-facts-hash` (William's decision in
+  session, 2026-12-07: drop it if unused)
 - **Needs:** none
 - **Evidence:** `git grep -n 'factsHash\|facts_hash' -- apps packages docs ':!docs/gardener'` on
   origin/main 665729f, 2026-12-07 (survey): the schema, the three lines in `app.ts` and the
   architecture doc only. Noticed by the docs run (ledger 2026-12-06, ARCH-015 and ARCH-016).
+  Re-read on origin/main 774eb85, 2026-12-07 (tend):
+  `git grep -n 'factsHash\|facts_hash\|sha256' -- apps packages tools docs ':!docs/gardener'` finds
+  nothing that reads it: the schema, the write in `app.ts` (`:633`, `:642`, `:667`), the API's
+  `sha256` (`:735`, its only caller `:633`), `architecture.md:364`, and the column in the old
+  migrations and snapshots. Every other `sha256` is a different one (the web's import id, the
+  Maia download check, the pack goldens, the bench).
 
 ## ARCH-062: The contract says `externalId` is how the game's source knows it; it is the app's own hash of the moves
 

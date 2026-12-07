@@ -1,0 +1,1 @@
+ALTER TABLE "explanations" DROP COLUMN "facts_hash";
