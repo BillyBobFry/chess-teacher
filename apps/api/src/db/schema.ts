@@ -194,7 +194,6 @@ export const explanations = pgTable(
     status: text("status").notNull(), // pending | ready | rejected | error
     model: text("model"),
     promptVersion: integer("prompt_version").notNull(),
-    factsHash: text("facts_hash").notNull(),
     /** The locale the explanation is written in (BCP 47). */
     locale: text("locale").notNull().default("en-GB"),
     text: text("text"),

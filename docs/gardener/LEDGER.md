@@ -2878,3 +2878,31 @@ number, change)` changes one row's `chosen` or `side` in the choose stage and ke
   target before. The list move was not driven in a browser (no change to it but where its target
   classes come from; the static test pins them).
 - **Bugs seen:** none new.
+
+## 2026-12-07: tend ARCH-061 (drop `explanations.facts_hash`)
+
+- **Base:** origin/main 774eb85; branch `claude/gardener-arch-061-drop-facts-hash`.
+- **Did:** William decided in session, 2026-12-07: drop it if we don't use it. Nothing reads it,
+  so the column is gone: `factsHash` from `apps/api/src/db/schema.ts`; from `app.ts` the hash's
+  computation, its two writes (the claim's update and insert) and the API's `sha256`, whose only
+  caller it was (the only `crypto.subtle` use in the API). The lesson's facts are still read
+  inside the `try`, so a malformed lesson is still a 400 (`malformed_lesson`) before any work is
+  claimed; only the unused `lessonFacts` variable went. Migration
+  `0012_explanation_drop_facts_hash` generated with `npx drizzle-kit generate --name
+explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): the SQL is
+  `ALTER TABLE "explanations" DROP COLUMN "facts_hash";` and nothing else; the snapshot differs
+  from 0011's by the column and the ids only. `docs/architecture.md`: the `explanations` row no
+  longer lists `facts_hash` (`:364`), and §8 no longer says it is stored "with a hash of what was
+  sent" (`:409`). No test added: "generates once, caches, and counts against the allowance"
+  already pins that a second POST returns the stored explanation with one LLM call.
+- **Proven:** the grep (BACKLOG Evidence) before. `db:check` equivalent after the commit
+  (`npx drizzle-kit generate` in `apps/api`, then `git status --porcelain -- drizzle`): "No schema
+  changes, nothing to migrate", porcelain empty. `npx vitest run apps/api --maxWorkers=2
+--testTimeout=60000` from the root: 109 of 109 before, the same 109 after (PGlite runs the real
+  migrations, 0012 included). `npx tsc --noEmit` in apps/api and apps/web, `npx eslint` on the
+  changed files, `npx prettier --check .`.
+- **Left deliberately:** production data: the column and its values are dropped when the
+  migration runs during the next Vercel build; nothing reads them, and they can't be rebuilt.
+  The old migrations and snapshots keep the column (history). The web's `lib/sha256.ts` (the
+  import id's fallback) is a different hash and stays.
+- **Bugs seen:** none.

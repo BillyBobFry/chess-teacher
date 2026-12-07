@@ -361,7 +361,7 @@ engine's evaluations; quotas bound the cost of anyone faking them.
 | `user`, `session`, `account`, `verification` | Better Auth's, with the names and columns it expects; `user` is id, name, email, email_verified, image, created_at, updated_at                                                                                                                |
 | `games`                                      | id, user_id, source (played/pgn/lichess/chesscom), external_id, state (json, the latest `SessionState`, lessons included), state_version, opponent_rating, reveal (json), finished, created_at, updated_at, played_at, played_time_known, pgn |
 | `player_names`                               | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                                             |
-| `explanations`                               | id, user_id, game_id, lesson_id (one per game and lesson), status (pending/ready/rejected/error), model, prompt_version, facts_hash, locale, text, input_tokens, output_tokens, cost_usd, error, attempts                                     |
+| `explanations`                               | id, user_id, game_id, lesson_id (one per game and lesson), status (pending/ready/rejected/error), model, prompt_version, locale, text, input_tokens, output_tokens, cost_usd, error, attempts                                                 |
 | `coached_games`                              | user_id, period, game_id                                                                                                                                                                                                                      |
 | `lesson_feedback`                            | id, user_id, game_id, lesson_id (one per game and lesson), rating (1/-1), comment, feature, principle, kind                                                                                                                                   |
 | `practice_items`                             | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                                          |
@@ -406,8 +406,8 @@ Vercel rewrites, or move the app to `app.example.com`; neither changes the app o
 - Generated server-side only; the API key never reaches a client.
 - Written when the reveal asks for it (D5): the client posts for it as the lesson is revealed,
   and the request waits while the coach writes it from the saved lesson's facts and the moves
-  played since. Stored in `explanations`, one per lesson, with a hash of what was sent, the
-  prompt version and the locale; once it is ready, asking again returns the stored one.
+  played since. Stored in `explanations`, one per lesson, with the prompt version and the
+  locale; once it is ready, asking again returns the stored one.
 - Only the structured facts are sent, and for a diagnosed lesson the position before the
   move (concept §5.5). The guardrail rejects any output that mentions a square not in the
   facts (for a diagnosed lesson, or one with a piece on it in that position); it is written
