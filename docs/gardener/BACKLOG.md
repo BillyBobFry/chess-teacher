@@ -1684,10 +1684,13 @@ packages`. Re-read on origin/main 270abc3, 2026-12-07 (tend): the contract's com
   proof shows only moves.
 - **Tier:** T0 (`tools/sim/test/rewind.test.ts`, `takeback.test.ts`, the rewind tests in
   `packages/core/test/core.test.ts`)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-064` (picked in session, 2026-12-07)
 - **Needs:** none
 - **Evidence:** `wc -l` and `grep -n '^export\|^function\|^const'` on origin/main 665729f, 2026-12-07
   (survey); none of the six is on the frozen list (`references/frozen-code.md` sections 1, 3, 4, 6).
+  Re-read on origin/main 270abc3, 2026-12-07: still 894 lines, the eight at `:203` to `:877`.
+  After the move `session.ts` is 783 lines, `going-back.ts` 103 and `session-copy.ts` 14;
+  `lineOf` stays in `session.ts` (it needs only `currentLine`, now imported).
 
 ## ARCH-065: Three import tests each write the same PGN reader and Scholar's mate
 
