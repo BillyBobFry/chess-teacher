@@ -57,6 +57,7 @@ import { and, count, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
+import { HTTPException } from "hono/http-exception";
 import type { Auth } from "./auth.ts";
 import type { Db } from "./db/client.ts";
 import {
@@ -118,6 +119,9 @@ export function createApp(deps: AppDeps) {
   const app = new Hono<Vars>().basePath("/api");
 
   app.onError((err, c) => {
+    // Hono's validator throws a 400 for a body that is not JSON, before our hook can answer it.
+    // The player's request is at fault, not the server: say so, without hono's English message.
+    if (err instanceof HTTPException && err.status === 400) return c.json(failure("invalid_request"), 400);
     console.error(err);
     return c.json(failure("internal"), 500);
   });
