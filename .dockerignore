@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+dist-node
+.vercel
+.git
+**/.env*
+**/.data
+apps/web/models
+apps/web/public/stockfish
+apps/web/src/paraglide
+packages/lesson-text/src/paraglide
+reports
+tools/sim/bench/raw

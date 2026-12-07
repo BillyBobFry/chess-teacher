@@ -12,13 +12,14 @@ export async function createServer(
     env?: Env;
     llm?: LlmClient | null;
     migrate?: boolean;
+    migrationsFolder?: string;
     now?: () => Date;
     fetchLimits?: FetchLimits;
   } = {},
 ) {
   const env = opts.env ?? readEnv();
   const handle = await connect({ databaseUrl: env.databaseUrl, pgliteDir: env.pgliteDir });
-  if (opts.migrate) await handle.migrate(MIGRATIONS);
+  if (opts.migrate) await handle.migrate(opts.migrationsFolder ?? MIGRATIONS);
   const auth = createAuth(handle.db, env);
   const llm =
     opts.llm !== undefined
