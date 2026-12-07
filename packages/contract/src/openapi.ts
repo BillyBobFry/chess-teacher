@@ -1,0 +1,643 @@
+/**
+ * The API as an OpenAPI 3.1 document, generated from the contract's schemas and a hand-written
+ * table of routes (D9), for clients that don't run TypeScript. `docs/spec/openapi.json` is its
+ * output (`pnpm --filter @chess-teacher/contract openapi`). The table is checked against the
+ * API's real routes by `apps/api/test/openapi-routes.test.ts`.
+ */
+
+import { z } from "zod";
+import {
+  ApiErrorSchema,
+  CheckImportedBody,
+  CheckImportedResponseSchema,
+  ConfigResponseSchema,
+  CreateGameBody,
+  ExplanationBody,
+  ExplanationPartsSchema,
+  ExplanationResponseSchema,
+  ExplanationStatusSchema,
+  FeedbackBody,
+  FetchGamesBody,
+  FetchGamesResponseSchema,
+  GameOutcomeSchema,
+  GameRecordSchema,
+  GameSummarySchema,
+  MeResponseSchema,
+  OkResponseSchema,
+  PlayerNameBody,
+  PlayerNamesResponseSchema,
+  PracticeItemSchema,
+  PracticeResponseSchema,
+  PracticeResultBody,
+  PracticeResultResponseSchema,
+  PrincipleDetailResponseSchema,
+  PrincipleGameSchema,
+  PrincipleLessonSchema,
+  PrincipleProgressSchema,
+  PrincipleSourceSchema,
+  ProgressResponseSchema,
+  RememberPlayerNameResponseSchema,
+  RevealSchema,
+  SaveGameBody,
+  SaveGameResponseSchema,
+  SessionStateSchema,
+  type ApiErrorCode,
+} from "./index.ts";
+
+/** The contract package's version (its package.json): nothing versions the API apart from it yet. */
+export const API_VERSION = "0.1.0";
+
+type Schema = z.core.JSONSchema.JSONSchema;
+
+// `.refine` checks have no JSON Schema form, so the conversion drops them: each component that
+// loses one says so in its description, in words.
+const RULE_LESSON =
+  'A lesson whose `source` is "rule" must also carry `rule`, its rule\'s full id (lower-case `pack/id`, at most 200 ' +
+  "characters), and `text`, its title (1 to 80 characters) and text (1 to 600) by locale, with en-GB " +
+  "among at most 16 locales.";
+
+/** Request bodies, by the name the contract exports them under: as a client sends them. */
+const BODIES = {
+  CreateGameBody,
+  SaveGameBody,
+  CheckImportedBody,
+  FetchGamesBody,
+  PlayerNameBody,
+  PracticeResultBody,
+  ExplanationBody,
+  FeedbackBody,
+} as const;
+export type BodyName = keyof typeof BODIES;
+
+const BODY_NOTES: Partial<Record<string, string>> = {
+  CreateGameBody:
+    "A game played here, or an imported one. An imported game's `playedAt` is in the year 1000 or later; " +
+    "the server keeps it undated when it is more than a day ahead of the server's clock.",
+  FetchGamesBody:
+    "`username` is trimmed, then must be 1 to 40 characters, each a letter, a digit, `_` or `-`.",
+  PlayerNameBody:
+    '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
+};
+
+/** Responses, by the name of their component: as the server sends them. */
+const RESPONSES = {
+  OkResponse: OkResponseSchema,
+  ConfigResponse: ConfigResponseSchema,
+  MeResponse: MeResponseSchema,
+  ProgressResponse: ProgressResponseSchema,
+  PrincipleDetailResponse: PrincipleDetailResponseSchema,
+  PlayerNamesResponse: PlayerNamesResponseSchema,
+  RememberPlayerNameResponse: RememberPlayerNameResponseSchema,
+  PracticeResponse: PracticeResponseSchema,
+  PracticeResultResponse: PracticeResultResponseSchema,
+  GameSummaryList: z.array(GameSummarySchema),
+  GameRecord: GameRecordSchema,
+  CheckImportedResponse: CheckImportedResponseSchema,
+  FetchGamesResponse: FetchGamesResponseSchema,
+  SaveGameResponse: SaveGameResponseSchema,
+  ExplanationResponse: ExplanationResponseSchema,
+} as const;
+export type ResponseName = keyof typeof RESPONSES;
+
+interface Component {
+  schema: z.ZodType;
+  description?: string;
+  /** Sent with fields the schema doesn't name: a plain object here only for TypeScript's sake. */
+  open?: true;
+}
+
+/** Schemas more than one response shares, given a component of their own. */
+const SHARED_OUTPUT: Record<string, Component> = {
+  ApiError: { schema: ApiErrorSchema, description: "What went wrong, as a code: the client words it." },
+  SessionState: { schema: SessionStateSchema, description: `A saved game session. ${RULE_LESSON}` },
+  Reveal: { schema: RevealSchema },
+  GameSummary: { schema: GameSummarySchema },
+  GameOutcome: { schema: GameOutcomeSchema },
+  ExplanationStatus: { schema: ExplanationStatusSchema },
+  ExplanationParts: {
+    schema: ExplanationPartsSchema,
+    description: "`headline`, `what_it_allowed` and `why_better` are never blank (whitespace alone).",
+  },
+  PrincipleSource: { schema: PrincipleSourceSchema },
+  PrincipleProgress: { schema: PrincipleProgressSchema },
+  PrincipleLesson: { schema: PrincipleLessonSchema },
+  PrincipleGame: { schema: PrincipleGameSchema },
+  PracticeItem: { schema: PracticeItemSchema },
+  Lesson: {
+    schema: PracticeItemSchema.shape.lesson,
+    description:
+      "The core's Lesson, as the server brought it up to date. Only its id is described here; its other " +
+      "fields are sent too, and the client reads it as the core's Lesson.",
+    open: true,
+  },
+};
+
+/** The same, as a client sends them: a request's objects may carry fields the server drops. */
+const SHARED_INPUT: Record<string, Component> = {
+  SessionStateInput: {
+    schema: SessionStateSchema,
+    description: `A game session, as a client saves it. ${RULE_LESSON}`,
+  },
+  RevealInput: { schema: RevealSchema },
+};
+
+type Method = "get" | "post" | "put" | "delete";
+type ErrorStatus = 400 | 404 | 409 | 413 | 429 | 502 | 504;
+
+interface Parameter {
+  name: string;
+  in: "path" | "query";
+  required: boolean;
+  description?: string;
+  schema: Schema;
+}
+
+/** One route of the API, as `apps/api/src/app.ts` handles it. */
+export interface ApiRoute {
+  method: Method;
+  /** Under `/api`, with `{name}` for a path parameter. */
+  path: string;
+  operationId: string;
+  summary: string;
+  description?: string;
+  /** Behind `requireUser`: answers 401 `not_signed_in` without a session. */
+  signedIn: boolean;
+  /** Path parameters first, in the path's order, then query parameters. */
+  parameters?: readonly Parameter[];
+  /** The query parameters a schema validates (`zValidator("query", ...)`): each of its fields. */
+  queryFrom?: BodyName;
+  /** The JSON body a schema validates (`zValidator("json", ...)`). */
+  body?: BodyName;
+  success: { status: 200 | 201; description: string; schema: ResponseName };
+  /** What the handler can fail with, by status, beyond 401 and a 500's `internal`. */
+  errors: Partial<Record<ErrorStatus, readonly ApiErrorCode[]>>;
+}
+
+const gameId: Parameter = {
+  name: "id",
+  in: "path",
+  required: true,
+  description: "The game's id. One that isn't a UUID, or isn't one of the player's games, is not found.",
+  schema: { type: "string" },
+};
+const lessonId: Parameter = {
+  name: "lessonId",
+  in: "path",
+  required: true,
+  description: "The lesson's id in the game's saved state. One the game has no lesson for is not found.",
+  schema: { type: "integer" },
+};
+
+/** Every route of the API but Better Auth's, in the order `app.ts` declares them. */
+export const API_ROUTES: readonly ApiRoute[] = [
+  {
+    method: "get",
+    path: "/health",
+    operationId: "getHealth",
+    summary: "Whether the API is up",
+    signedIn: false,
+    success: { status: 200, description: "Up.", schema: "OkResponse" },
+    errors: {},
+  },
+  {
+    method: "get",
+    path: "/config",
+    operationId: "getConfig",
+    summary: "Which optional features this server has: Google sign-in, AI explanations",
+    signedIn: false,
+    success: { status: 200, description: "The server's features.", schema: "ConfigResponse" },
+    errors: {},
+  },
+  {
+    method: "get",
+    path: "/me",
+    operationId: "getMe",
+    summary: "The signed-in user, their monthly allowance of coached games, and whether they have lessons",
+    signedIn: true,
+    success: { status: 200, description: "The user.", schema: "MeResponse" },
+    errors: {},
+  },
+  {
+    method: "get",
+    path: "/me/progress",
+    operationId: "getProgress",
+    summary: "Lessons by principle or concept across the user's recent games, most common first",
+    signedIn: true,
+    success: { status: 200, description: "The user's progress.", schema: "ProgressResponse" },
+    errors: {},
+  },
+  {
+    method: "get",
+    path: "/me/progress/{source}/{id}",
+    operationId: "getPrincipleDetail",
+    summary: "One principle, concept or rule: its counts and the lessons behind them",
+    signedIn: true,
+    parameters: [
+      {
+        name: "source",
+        in: "path",
+        required: true,
+        schema: { $ref: "#/components/schemas/PrincipleSource" },
+      },
+      {
+        name: "id",
+        in: "path",
+        required: true,
+        description:
+          "A principle id (features) or concept id (diagnosis) the core knows, or a rule's full id (rule). " +
+          "Any other is not found.",
+        schema: { type: "string" },
+      },
+    ],
+    success: { status: 200, description: "The principle's page.", schema: "PrincipleDetailResponse" },
+    errors: { 404: ["not_found"] },
+  },
+  {
+    method: "get",
+    path: "/me/player-names",
+    operationId: "listPlayerNames",
+    summary: "The names the user played under on other sites, oldest first",
+    signedIn: true,
+    success: { status: 200, description: "The names.", schema: "PlayerNamesResponse" },
+    errors: {},
+  },
+  {
+    method: "post",
+    path: "/me/player-names",
+    operationId: "rememberPlayerName",
+    summary: "Remember a name the user played under on a site; asking again is no error",
+    description:
+      "The account's own name is not stored (it chooses the user's side already), nor is a name past the first 100.",
+    signedIn: true,
+    body: "PlayerNameBody",
+    success: {
+      status: 200,
+      description: "Whether the name was stored.",
+      schema: "RememberPlayerNameResponse",
+    },
+    errors: { 400: ["invalid_request"] },
+  },
+  {
+    method: "delete",
+    path: "/me/player-names",
+    operationId: "forgetPlayerName",
+    summary: "Forget a name the user played under on a site; forgetting it again is no error",
+    description: "Names are told apart regardless of case.",
+    signedIn: true,
+    queryFrom: "PlayerNameBody",
+    success: { status: 200, description: "Forgotten.", schema: "OkResponse" },
+    errors: { 400: ["invalid_request"] },
+  },
+  {
+    method: "get",
+    path: "/me/practice/next",
+    operationId: "nextPractice",
+    summary: "A practice session: positions from past lessons that are due, mixed across principles",
+    signedIn: true,
+    success: { status: 200, description: "The session's positions.", schema: "PracticeResponse" },
+    errors: {},
+  },
+  {
+    method: "post",
+    path: "/me/practice/{id}/result",
+    operationId: "reportPracticeResult",
+    summary: "How a practice position went, which says when it comes back",
+    signedIn: true,
+    parameters: [
+      {
+        name: "id",
+        in: "path",
+        required: true,
+        description: "The practice item's id. One that isn't a UUID, or isn't the user's, is not found.",
+        schema: { type: "string" },
+      },
+    ],
+    body: "PracticeResultBody",
+    success: { status: 200, description: "When the position comes back.", schema: "PracticeResultResponse" },
+    errors: { 400: ["invalid_request"], 404: ["not_found"] },
+  },
+  {
+    method: "get",
+    path: "/games",
+    operationId: "listGames",
+    summary: "The user's latest 20 games, newest first by their date",
+    signedIn: true,
+    parameters: [
+      {
+        name: "status",
+        in: "query",
+        required: false,
+        description: "Only unfinished games (active) or finished ones. Any other value, or none, lists both.",
+        schema: { type: "string", enum: ["active", "finished"] },
+      },
+    ],
+    success: { status: 200, description: "The games' summaries.", schema: "GameSummaryList" },
+    errors: {},
+  },
+  {
+    method: "post",
+    path: "/games",
+    operationId: "createGame",
+    summary: "Start a game played here, or keep an imported one",
+    description:
+      "The server also checks that every move is legal on every line (`illegal_move`), and refuses " +
+      "(`invalid_request`) lines and lessons whose line ids don't agree, a lesson or analysis position no " +
+      "game can reach, and a `result` on a played game or on one the board decided.",
+    signedIn: true,
+    body: "CreateGameBody",
+    success: { status: 201, description: "The game, as kept.", schema: "GameRecord" },
+    errors: {
+      400: ["invalid_request", "illegal_move"],
+      409: ["already_imported"],
+      413: ["game_too_large"],
+    },
+  },
+  {
+    method: "post",
+    path: "/games/imported/check",
+    operationId: "checkImported",
+    summary: "Which of the games asked about the user imported before, from any source",
+    signedIn: true,
+    body: "CheckImportedBody",
+    success: { status: 200, description: "The games imported before.", schema: "CheckImportedResponse" },
+    errors: { 400: ["invalid_request"], 413: ["game_too_large"] },
+  },
+  {
+    method: "post",
+    path: "/import/fetch",
+    operationId: "fetchGames",
+    summary: "The user's most recent rated games on Lichess or Chess.com, by their name there, as PGN",
+    description: "A site's failure is answered with its own code; nothing the site said is passed on.",
+    signedIn: true,
+    body: "FetchGamesBody",
+    success: { status: 200, description: "The games' PGN, newest first.", schema: "FetchGamesResponse" },
+    errors: {
+      400: ["invalid_request"],
+      404: ["user_not_found"],
+      413: ["game_too_large"],
+      429: ["upstream_rate_limited"],
+      502: ["upstream_unavailable"],
+      504: ["upstream_unavailable"],
+    },
+  },
+  {
+    method: "get",
+    path: "/games/{id}",
+    operationId: "getGame",
+    summary: "One of the user's games",
+    signedIn: true,
+    parameters: [gameId],
+    success: { status: 200, description: "The game.", schema: "GameRecord" },
+    errors: { 404: ["not_found"] },
+  },
+  {
+    method: "put",
+    path: "/games/{id}",
+    operationId: "saveGame",
+    summary: "Save a game played here, from the version loaded",
+    description:
+      "Only a save from the version on the server succeeds, so two devices can't overwrite each other " +
+      "(`conflict`, with the server's `stateVersion`). An imported game is never saved over " +
+      "(`invalid_request`). The game's state is checked as on creating one.",
+    signedIn: true,
+    parameters: [gameId],
+    body: "SaveGameBody",
+    success: { status: 200, description: "The game's new version.", schema: "SaveGameResponse" },
+    errors: {
+      400: ["invalid_request", "illegal_move"],
+      404: ["not_found"],
+      409: ["conflict"],
+      413: ["game_too_large"],
+    },
+  },
+  {
+    method: "get",
+    path: "/games/{id}/lessons/{lessonId}/explanation",
+    operationId: "getExplanation",
+    summary: "A lesson's AI explanation, as far as it has got",
+    signedIn: true,
+    parameters: [gameId, lessonId],
+    success: {
+      status: 200,
+      description: "The explanation, or why there is none.",
+      schema: "ExplanationResponse",
+    },
+    errors: { 404: ["not_found"] },
+  },
+  {
+    method: "put",
+    path: "/games/{id}/lessons/{lessonId}/feedback",
+    operationId: "rateLesson",
+    summary: "Whether a lesson made sense; rating again replaces the earlier rating",
+    signedIn: true,
+    parameters: [gameId, lessonId],
+    body: "FeedbackBody",
+    success: { status: 200, description: "Kept.", schema: "OkResponse" },
+    errors: { 400: ["invalid_request"], 404: ["not_found"] },
+  },
+  {
+    method: "post",
+    path: "/games/{id}/lessons/{lessonId}/explanation",
+    operationId: "explainLesson",
+    summary: "Write a lesson's AI explanation, once, from the saved game",
+    description:
+      "The facts come from the saved game, not the request. A locale the app doesn't have is written in " +
+      "en-GB. A rule's lesson, or a server with no AI, answers `unavailable`.",
+    signedIn: true,
+    parameters: [gameId, lessonId],
+    body: "ExplanationBody",
+    success: {
+      status: 200,
+      description: "The explanation, or why there is none.",
+      schema: "ExplanationResponse",
+    },
+    errors: { 400: ["invalid_request", "malformed_lesson"], 404: ["not_found"] },
+  },
+];
+
+interface Response {
+  description: string;
+  headers?: Record<string, { description: string; schema: Schema }>;
+  content?: { "application/json": { schema: Schema } };
+}
+
+interface Operation {
+  operationId: string;
+  summary: string;
+  description?: string;
+  security?: Record<string, string[]>[];
+  parameters?: Parameter[];
+  requestBody?: { required: true; content: { "application/json": { schema: Schema } } };
+  responses: Record<string, Response | { $ref: string }>;
+}
+
+export interface OpenApiDocument {
+  openapi: "3.1.0";
+  info: { title: string; version: string; description: string };
+  servers: { url: string }[];
+  paths: Record<string, Partial<Record<Method, Operation>>>;
+  components: {
+    schemas: Record<string, Schema>;
+    responses: Record<string, Response>;
+    securitySchemes: Record<string, { type: "apiKey"; in: "cookie"; name: string; description: string }>;
+  };
+}
+
+const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
+const json = (schema: Schema) => ({ "application/json": { schema } });
+
+/**
+ * Converts named schemas to components, each in its own registry so `$ref`s between them
+ * resolve, in the direction (`io`) they travel: a request's defaults are optional, a
+ * response's plain objects have no other fields.
+ */
+function components(named: Record<string, Component>, io: "input" | "output"): Record<string, Schema> {
+  const registry = z.registry<{ id: string }>();
+  for (const [id, { schema }] of Object.entries(named)) registry.add(schema, { id });
+  const { schemas } = z.toJSONSchema(registry, {
+    io,
+    target: "draft-2020-12",
+    uri: (id) => `#/components/schemas/${id}`,
+  });
+  const out: Record<string, Schema> = {};
+  for (const [id, schema] of Object.entries(schemas)) {
+    // OpenAPI 3.1's dialect is draft 2020-12 already, and a fragment is no `$id` a schema may have.
+    const component = { ...schema };
+    delete component.$id;
+    delete component.$schema;
+    if (named[id]?.open) component.additionalProperties = {};
+    // Zod reads a description from its global registry only, which the contract leaves alone.
+    const description = named[id]?.description;
+    out[id] = description === undefined ? component : { description, ...component };
+  }
+  return out;
+}
+
+const describeErrors = (codes: readonly ApiErrorCode[]) =>
+  `Fails with ${codes.map((code) => `\`${code}\``).join(" or ")}.`;
+
+function errorResponse(status: number, codes: readonly ApiErrorCode[]): Response {
+  const response: Response = {
+    description: describeErrors(codes),
+    content: json({
+      $ref: "#/components/schemas/ApiError",
+      properties: { error: { enum: [...codes] } },
+    }),
+  };
+  if (status === 429)
+    response.headers = {
+      "Retry-After": {
+        description: "Seconds to wait before asking again, when the site said (as `retryAfterSeconds`).",
+        schema: { type: "integer", minimum: 0 },
+      },
+    };
+  return response;
+}
+
+function parametersOf(route: ApiRoute, inputs: Record<string, Schema>): Parameter[] {
+  const parameters = [...(route.parameters ?? [])];
+  if (route.queryFrom) {
+    const { properties = {}, required = [] } = inputs[route.queryFrom] ?? {};
+    for (const [name, schema] of Object.entries(properties))
+      parameters.push({
+        name,
+        in: "query",
+        required: required.includes(name),
+        schema: typeof schema === "boolean" ? {} : schema,
+      });
+  }
+  return parameters;
+}
+
+function operationOf(route: ApiRoute, inputs: Record<string, Schema>): Operation {
+  const responses: Operation["responses"] = {
+    [route.success.status]: {
+      description: route.success.description,
+      content: json(ref(route.success.schema)),
+    },
+  };
+  const errors: [number, readonly ApiErrorCode[]][] = Object.entries(route.errors).map(([s, c]) => [
+    Number(s),
+    c ?? [],
+  ]);
+  if (route.signedIn) errors.push([401, ["not_signed_in"]]);
+  for (const [status, codes] of errors.sort(([a], [b]) => a - b))
+    responses[status] = errorResponse(status, codes);
+  responses.default = { $ref: "#/components/responses/Error" };
+  const parameters = parametersOf(route, inputs);
+  // A query a schema validates loses its `.refine`s as a body does: say them where they apply.
+  const description = [route.description, route.queryFrom && BODY_NOTES[route.queryFrom]]
+    .filter((text) => !!text)
+    .join(" ");
+  return {
+    operationId: route.operationId,
+    summary: route.summary,
+    ...(description ? { description } : {}),
+    ...(route.signedIn ? { security: [{ session: [] }] } : {}),
+    ...(parameters.length > 0 ? { parameters } : {}),
+    ...(route.body ? { requestBody: { required: true, content: json(ref(route.body)) } } : {}),
+    responses,
+  };
+}
+
+const sorted = <T>(record: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+/** The API's OpenAPI document. The same every call: its keys are in a fixed order. */
+export function buildOpenApi(): OpenApiDocument {
+  const inputs = components(
+    {
+      ...SHARED_INPUT,
+      ...Object.fromEntries(
+        Object.entries(BODIES).map(([id, schema]) => [
+          id,
+          { schema, ...(BODY_NOTES[id] === undefined ? {} : { description: BODY_NOTES[id] }) },
+        ]),
+      ),
+    },
+    "input",
+  );
+  const outputs = components(
+    {
+      ...SHARED_OUTPUT,
+      ...Object.fromEntries(Object.entries(RESPONSES).map(([id, schema]) => [id, { schema }])),
+    },
+    "output",
+  );
+
+  const paths: OpenApiDocument["paths"] = {};
+  for (const route of API_ROUTES) (paths[route.path] ??= {})[route.method] = operationOf(route, inputs);
+
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Chess Teacher API",
+      version: API_VERSION,
+      description:
+        "Generated from the contract's Zod schemas (packages/contract) and its table of routes. Sign-in, " +
+        "under /api/auth/*, is Better Auth's own and not described here. Checks a JSON Schema can't " +
+        "express are stated in the descriptions of the schemas they belong to.",
+    },
+    servers: [{ url: "/api" }],
+    paths,
+    components: {
+      schemas: sorted({ ...inputs, ...outputs }),
+      responses: {
+        Error: {
+          description: "Any other failure, such as `internal` (500): a code the client words.",
+          content: json(ref("ApiError")),
+        },
+      },
+      securitySchemes: {
+        session: {
+          type: "apiKey",
+          in: "cookie",
+          name: "__Secure-better-auth.session_token",
+          description:
+            "The session cookie Better Auth sets on signing in under /api/auth. Over plain HTTP (local " +
+            "development) it is named `better-auth.session_token`, without the `__Secure-` prefix.",
+        },
+      },
+    },
+  };
+}
