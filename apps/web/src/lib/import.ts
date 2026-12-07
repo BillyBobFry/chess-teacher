@@ -107,9 +107,17 @@ export type Stage =
 
 type Choose = Extract<Stage, { kind: "choose" }>;
 
-/** The choose stage with the player's rows; any other stage unchanged. */
-export const applyRows = (stage: Stage, rows: ImportRow[]): Stage =>
-  stage.kind === "choose" ? { ...stage, rows } : stage;
+/** What the player changes in a game's row: whether it's chosen, and their side in it. */
+export type RowChange = Partial<Pick<ImportRow, "chosen" | "side">>;
+
+/**
+ * The choose stage with one row changed and the others as they are; any other stage unchanged.
+ * Applied to the latest stage, so a game marked imported before since the last render stays marked.
+ */
+export const applyRowChange = (stage: Stage, number: number, change: RowChange): Stage =>
+  stage.kind === "choose"
+    ? { ...stage, rows: stage.rows.map((row) => (row.number === number ? { ...row, ...change } : row)) }
+    : stage;
 
 /** The choose stage with its flags changed and its rows kept; any other stage unchanged. */
 export const withChoose = (stage: Stage, patch: Partial<Pick<Choose, "showErrors" | "waiting">>): Stage =>

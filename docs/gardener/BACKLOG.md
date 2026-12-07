@@ -1576,10 +1576,12 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   the latest stage's rows. Nothing else a player sees changes.
 - **Tier:** T1 (the web tests have no DOM, so `ImportGames` itself is not rendered; the smoke
   drives the import, not this timing)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/fix-choose-stage-stale-copy` (picked in session, 2026-12-07;
+  William: do the suggested fix)
 - **Needs:** none
 - **Evidence:** read on origin/main 665729f, 2026-12-07 (survey). Not reproduced: the web tests
-  can't render `ImportGames` (no DOM in Vitest), and no browser was run.
+  can't render `ImportGames` (no DOM in Vitest), and no browser was run. Re-read on origin/main
+  774eb85, 2026-12-07 (tend): the three handlers and `ChooseGames`'s `update` as described.
 
 ## ARCH-061: `explanations.facts_hash` is written and never read
 

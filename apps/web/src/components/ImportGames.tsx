@@ -18,6 +18,7 @@ import {
   fetchErrorText,
   importGames,
   importSummary,
+  applyRowChange,
   importedBefore,
   latestName,
   noGamesText,
@@ -36,7 +37,9 @@ import {
   type ImportRow,
   type ReadableGame,
   type Ready,
+  type RowChange,
   type Stage,
+  withChoose,
 } from "../lib/import.ts";
 import { hrefOf } from "../lib/router.ts";
 import { LatestRun } from "../lib/run.ts";
@@ -404,7 +407,7 @@ export function ImportGames({
         <ChooseGames
           stage={stage}
           locale={locale}
-          onChange={(rows) => setStage({ ...stage, rows })}
+          onChange={(number, change) => setStage((s) => applyRowChange(s, number, change))}
           onEdit={() => {
             paste.current += 1;
             reading.current += 1;
@@ -413,7 +416,7 @@ export function ImportGames({
           onAnalyse={async () => {
             const { chosen, targets } = rowsToAnalyse(stage.rows);
             if (chosen === 0 || targets.length < chosen) {
-              setStage({ ...stage, showErrors: true });
+              setStage((s) => withChoose(s, { showErrors: true }));
               setFocusInvalid((n) => n + 1);
               return;
             }
@@ -421,14 +424,14 @@ export function ImportGames({
             // The username a fetch remembered is new to the player too: said, with Forget (UX-15).
             // The request to remember it may still be under way, so this waits for it, with the
             // choices held as they are (UX-12).
-            setStage({ ...stage, waiting: true });
+            setStage((s) => withChoose(s, { waiting: true }));
             const fetched = stage.fetched ? await fetchedName.read(fetches.current) : [];
             // Games found imported before while it waited were unticked: the choices are read again.
             const now = latestStage.current;
             const ready = now.kind === "choose" && paste.current === at ? rowsToAnalyse(now.rows) : null;
             // Pressed again, the games left, or nothing left to analyse, while it waited.
             if (now.kind !== "choose" || !ready || ready.targets.length === 0) {
-              setStage((s) => (s.kind === "choose" ? { ...s, waiting: false } : s));
+              setStage((s) => withChoose(s, { waiting: false }));
               return;
             }
             setRemembered(fetched);
@@ -508,14 +511,13 @@ export function ChooseGames({
 }: {
   stage: Extract<Stage, { kind: "choose" }>;
   locale: Locale;
-  onChange: (rows: ImportRow[]) => void;
+  /** A change to one game's row, applied to the latest rows, not to this render's. */
+  onChange: (number: number, change: RowChange) => void;
   onEdit: () => void;
   onAnalyse: () => Promise<void>;
   /** Fetch again from the same site, asking for `count` games, to look further back. */
   onFetchMore: (count: FetchCount) => void;
 }) {
-  const update = (number: number, change: Partial<ImportRow>) =>
-    onChange(stage.rows.map((row) => (row.number === number ? { ...row, ...change } : row)));
   const noneChosen = !stage.rows.some((row) => row.chosen && row.game.ok);
   // Every game that reads was imported before: there's nothing to analyse, so it isn't offered.
   const readable = stage.rows.filter((row) => row.game.ok);
@@ -538,7 +540,7 @@ export function ChooseGames({
                 <Checkbox
                   isSelected={row.chosen}
                   isDisabled={waiting}
-                  onChange={(chosen) => update(row.number, { chosen })}
+                  onChange={(chosen) => onChange(row.number, { chosen })}
                 >
                   <span className="font-semibold [overflow-wrap:anywhere]">{gameTitle(row)}</span>
                 </Checkbox>
@@ -554,7 +556,7 @@ export function ChooseGames({
                   row={row}
                   showError={stage.showErrors && row.side === null}
                   isDisabled={waiting}
-                  onChange={(side) => update(row.number, { side })}
+                  onChange={(side) => onChange(row.number, { side })}
                 />
               )}
             </li>

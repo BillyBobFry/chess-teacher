@@ -2808,3 +2808,38 @@ test/import-choose.test.ts test/import-fetched-name.test.ts test/import.test.ts`
   left it. `GLOSSARY.md` already says it. The test name at `analyse.test.ts:348` (code, out of
   scope). Ledger and backlog history.
 - **Bugs seen:** none.
+
+## 2026-12-07: fix ARCH-060 (the import's choose stage set from the render's copy)
+
+- **Base:** origin/main 774eb85; branch `claude/fix-choose-stage-stale-copy`.
+- **Did:** William in session, 2026-12-07: do the suggested fix, as a bug (a failing test first,
+  then the fix). Two pure functions in `apps/web/src/lib/import.ts`: `applyRowChange(stage,
+number, change)` changes one row's `chosen` or `side` in the choose stage and keeps the others,
+  and `withChoose(stage, patch)` sets `showErrors` or `waiting` and keeps the rows; both leave any
+  other stage as it is. In `ImportGames.tsx` the handlers now update from the latest stage through
+  `setStage((s) => ...)`: `onChange` (`:410`) applies the change with `applyRowChange`, and
+  `onAnalyse`'s validation failure (`:419`) and pending set (`:427`) use `withChoose`; the
+  existing `waiting: false` updater (`:434`) uses it too (same result). `ChooseGames`'s
+  `onChange` prop is now `(number, change: RowChange) => void` (`:515`): it passes the change, not
+  a whole `rows` array built from its own `stage.rows` prop, and its `update` helper is gone. The
+  three test files that render `ChooseGames` pass `onChange: () => {}`, which fits the new type,
+  so they are unchanged. `onAnalyse` still reads `latestStage` after its await.
+- **Proven:** commit "a failing test" (`apps/web/test/import-choose-latest.test.ts`): a rendered
+  choose stage, and the latest stage in which row 2 was just marked imported before (`already:
+"game-2"`, `chosen: false`). The test first held the old handlers' logic in a stub
+  (`applyRows(stage, rows)`, the rows rebuilt from the rendered stage, and `withChoose` from the
+  rendered stage) and failed, 2 of 3:
+  `AssertionError: expected { number: 2, …(4) } to match object { already: 'game-2', chosen: false }`
+  (received `already: null`, `chosen: true`) for both the row change and the two flags. After the
+  fix the test applies the change and the flags to the latest stage, as the handlers now do, and
+  passes. `npx tsc --noEmit` (apps/web), `npx eslint` on the three changed files,
+  `npx prettier --check .`, and Vitest on import-choose, import-fetch, import-fetched-name, import,
+  import-results and import-choose-latest: 70 of 70.
+- **Left deliberately:** the race itself was not reproduced in a browser (the web tests have no
+  DOM, and the window is between the server's answer and the next render): the pure functions pin
+  the rule, and the handlers only pass them to `setStage`. Between the commits the test changed
+  how it calls the functions (from the rendered stage to the latest), since the bug was in which
+  stage the handlers started from. `onAnalyse`'s press-time check still reads `stage.rows` (the
+  item named only the setters; after the await it reads `latestStage`, as before). Nothing a
+  player sees changes.
+- **Bugs seen:** none new.
