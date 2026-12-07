@@ -14,7 +14,9 @@ import type {
   GameRecord,
   GameSummary,
   MeResponse,
+  OkResponse,
   PlayerName,
+  PlayerNamesResponse,
   PracticeResponse,
   PracticeResultBody,
   PracticeResultResponse,
@@ -66,11 +68,11 @@ export const api = {
   config: () => request<ConfigResponse>("/config"),
   me: () => request<MeResponse>("/me"),
   progress: () => request<ProgressResponse>("/me/progress"),
-  playerNames: () => request<PlayerName[]>("/me/player-names"),
+  playerNames: () => request<PlayerNamesResponse>("/me/player-names"),
   rememberPlayerName: (body: PlayerName) =>
     request<RememberPlayerNameResponse>("/me/player-names", { method: "POST", json: body }),
   forgetPlayerName: (body: PlayerName) =>
-    request<{ ok: true }>(`/me/player-names?${new URLSearchParams(body)}`, { method: "DELETE" }),
+    request<OkResponse>(`/me/player-names?${new URLSearchParams(body)}`, { method: "DELETE" }),
   principle: (source: PrincipleSource, id: string) =>
     request<PrincipleDetailResponse>(`/me/progress/${source}/${encodeURIComponent(id)}`),
   practice: () => request<PracticeResponse>("/me/practice/next"),
@@ -92,7 +94,7 @@ export const api = {
   explanation: (gameId: string, lessonId: number) =>
     request<ExplanationResponse>(`/games/${gameId}/lessons/${lessonId}/explanation`),
   feedback: (gameId: string, lessonId: number, body: FeedbackBody) =>
-    request<{ ok: true }>(`/games/${gameId}/lessons/${lessonId}/feedback`, { method: "PUT", json: body }),
+    request<OkResponse>(`/games/${gameId}/lessons/${lessonId}/feedback`, { method: "PUT", json: body }),
   requestExplanation: (gameId: string, lessonId: number, body: ExplanationBody) =>
     request<ExplanationResponse>(`/games/${gameId}/lessons/${lessonId}/explanation`, {
       method: "POST",

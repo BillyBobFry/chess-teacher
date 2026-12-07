@@ -1744,11 +1744,15 @@ packages`.
   non-TypeScript client needs it"), or a generator is added. Not reopened here. §9's `POST /moves`
   is not filed: §9 is "Doors left open" and says it is still needed.
 - **Tier:** T0
-- **Status:** proposed
+- **Status:** approved by William in session, 2026-12-07 (option 1: schemas, then a generated spec
+  checked in CI); step 1 shipped on branch `claude/gardener-arch-067-response-schemas`; steps 2
+  and 3 not done
 - **Needs:** none
 - **Evidence:** `git grep -n -i openapi -- . ':!docs/gardener'` on origin/main 665729f, 2026-12-07
   (survey): D9 and `vercel.json`'s `$schema` URL only. Noted by the docs run (ledger 2026-12-06,
-  ARCH-015 and ARCH-016, "Left deliberately").
+  ARCH-015 and ARCH-016, "Left deliberately"). Re-read on origin/main 774eb85, 2026-12-07 (step
+  1): the same two hits, and the contract's 18 response shapes were plain `interface`s, with
+  `GameOutcome`, `ExplanationStatus` and `PrincipleSource` plain unions.
 
 ## ARCH-068: The frozen list's section 6 lags `main`: `PLAYED_ALREADY`, and the `isGameFen` tests merged
 
