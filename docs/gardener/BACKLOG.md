@@ -1689,10 +1689,11 @@ packages`.
   sibling helper) and the three files import them. The `row` builders differ on purpose
   (`already`, `chosen`) and stay. No assertion changes.
 - **Tier:** T0 (they are the tests)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-065` (picked in session, 2026-12-07)
 - **Needs:** none
 - **Evidence:** drift check 11 and `grep -n 'function game\|const SCHOLARS'` over `apps/web/test`
-  on origin/main 665729f, 2026-12-07 (survey).
+  on origin/main 665729f, 2026-12-07 (survey). Re-read on ebac2e9 (survey PR #118), 2026-12-07:
+  still true, same lines.
 
 ## ARCH-066: `docs/architecture.md` §6 still says an imported game is "replayed"
 

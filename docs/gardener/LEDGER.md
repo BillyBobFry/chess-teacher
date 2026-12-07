@@ -2727,3 +2727,29 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
     are muted). Not a UX-47 problem (above); whether it should look disabled was not judged.
 - **Bugs seen:** ARCH-059 (measured by ARCH-030; not measured again) and ARCH-060 (by reading;
   not reproduced). None fixed.
+
+## 2026-12-07: tend ARCH-065 (the import tests' PGN reader)
+
+- **Base:** ebac2e9 (stacked on survey PR #118, where ARCH-065 was filed); branch
+  `claude/gardener-arch-065`.
+- **Frozen list:** not re-derived: tests only, no file under `src/`, `packages` or `tools`.
+- **Skipped (open PRs):** not checked (no `gh` here).
+- **Did:** picked in session, 2026-12-07 (William chose it). The evidence held on ebac2e9: the
+  same `game(pgn)` in `import-choose.test.ts:8`, `import-fetch.test.ts:18` and
+  `import-results.test.ts:11`; the scholar's mate PGN in all three, "Alice" only in the fetch
+  test; `ILLEGAL` and `OTHER` identical in the choose and results tests. New
+  `apps/web/test/pgn.ts`, beside `scholars.ts`: `game(pgn)` (the reader, text unchanged),
+  `scholarsPgn(white)` (the scholar's mate with White's name as the parameter, against bob),
+  `ILLEGAL` and `OTHER`. Each test imports what it used and keeps its own `SCHOLARS` constant:
+  `scholarsPgn("alice")` in the choose and results tests, `scholarsPgn("Alice")` in the fetch
+  test, with a comment on why it is capitalised (`sideOf` is case-blind).
+- **Proven:** before and after, Vitest on the three files: import-choose 3, import-fetch 13,
+  import-results 6 (22 of 22), the same test names. With the helper broken (Black renamed, the
+  result made `*`), 2 of the 22 fail (the fetch test's side and the results test's summary), so
+  the tests read the shared PGN. `npx tsc --noEmit` (apps/web), `npx eslint` on the four files,
+  `npx prettier --check .`. `git diff --stat` shows `apps/web/test` and `docs/gardener` only.
+- **Left deliberately:** the `row` builders (`already` in the choose test, `chosen` in the
+  results test) differ on purpose and stay. `import.test.ts` keeps its own `readable` (it demands
+  a game that reads) and `SCHOLARS_PGN(headers)` (any headers, not just White's name); `THIRD`
+  is used by the results test only and stays there.
+- **Bugs seen:** none.

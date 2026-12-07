@@ -1,25 +1,16 @@
-import { parsePgn, type PgnGame } from "@chess-teacher/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ChooseGames, importStatus } from "../src/components/ImportGames.tsx";
 import type { ImportRow } from "../src/lib/import.ts";
-
-function game(pgn: string): PgnGame {
-  const parsed = parsePgn(pgn);
-  const [first] = parsed.kind === "games" ? parsed.games : [];
-  if (!first) throw new Error("expected a game");
-  return first;
-}
+import { ILLEGAL, OTHER, game, scholarsPgn } from "./pgn.ts";
 
 const row = (number: number, pgn: string, already: string | null = null): ImportRow => {
   const g = game(pgn);
   return { number, game: g, chosen: g.ok && already === null, side: "b", already };
 };
 
-const SCHOLARS = '[White "alice"]\n[Black "bob"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0';
-const ILLEGAL = '[White "carol"]\n[Black "dave"]\n\n1. e4 e5 2. Ke3 *';
-const OTHER = '[White "erin"]\n[Black "bob"]\n\n1. d4 d5 *';
+const SCHOLARS = scholarsPgn("alice");
 
 const choose = (rows: ImportRow[]) =>
   renderToStaticMarkup(
