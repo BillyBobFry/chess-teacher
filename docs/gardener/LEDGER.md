@@ -3043,3 +3043,26 @@ body`. GREEN: the `errors` describe (2 tests) passes; the 413 test ("says which 
   `onError` today, and no `ApiErrorCode` names one generically. A missing `Content-Type` already
   answered 400 (the schema sees `{}`), so it has no test of its own.
 - **Bugs seen:** none.
+
+## 2026-12-07: tend ARCH-062 (the contract says `externalId` is the source's id)
+
+- **Base:** 270abc3 (origin/main); branch `claude/gardener-arch-062`. William chose it in
+  session, 2026-12-07. T0, comments only.
+- **Did:** reworded the comments that describe `externalId` to say what it is: the client's hash
+  of the game's start and moves (`importIdOf`, `apps/web/src/lib/import.ts`), the same from any
+  source and never a site's own game id, which is why a second import of the same game from
+  another site is refused, so a new source must send this hash. `ImportedGameBody`'s and
+  `GameRecordSchema`'s comments in `packages/contract/src/index.ts`, and the `games` table's in
+  `apps/api/src/db/schema.ts`. Null: a game played here, or an import a client sent without one
+  (the contract allows it; the web always sends one). The glossary's note that the contract was
+  wrong is gone. `docs/architecture.md` already said it right.
+- **Proven:** comments only: each changed `.ts` file, old (origin/main) and new, transpiled by
+  TypeScript with `removeComments` gives identical output (`EQUAL` for both; the same script
+  says `DIFFERENT` for two different files). The OpenAPI generator reads no comments; the spec
+  test passes and `docs/spec/openapi.json` is unchanged. `npx tsc --noEmit` in contract and
+  apps/api; `npx eslint` on the changed files; `npx prettier --check .`; vitest
+  `packages/contract` (3 files, 12 tests).
+- **Left deliberately:** renaming `externalId` to `importId` through every layer (DB column,
+  contract, API, web, tests) is William's call: T1 with a migration. The API tests' made-up ids
+  (`pgn:1`, `same-game`) stay: the server only needs them to be strings.
+- **Bugs seen:** none.

@@ -185,10 +185,13 @@ export const IMPORTED_PGN_MAX = 100_000;
 /**
  * An imported game is the core's `analyseGame` of it, finished: the server keeps it so, with no
  * reveal open. Its opponent's rating is the one its source gives (a PGN's Elo), null when it
- * gives none. `externalId` is how its source knows the game, so importing it again is refused;
- * null when nothing does. `playedAt` is when its source says it was played, null when it
- * doesn't; `playedTimeKnown` is false when the source gives only the day, which `playedAt`
- * then holds at midnight UTC. `pgn` is the game's text as the client sends it, kept as an
+ * gives none. `externalId` is the client's hash of the game's start and moves (`importIdOf` in
+ * the web), the same whichever source it came from, never a site's own id for the game: so the
+ * same game imported again, from this source or another, is refused. A new source sends this
+ * hash too. Null when a client sends none (the web always sends it): such a game is never a
+ * repeat. `playedAt` is when its source says it was played, null when it doesn't;
+ * `playedTimeKnown` is false when the source gives only the day, which `playedAt` then holds
+ * at midnight UTC. `pgn` is the game's text as the client sends it, kept as an
  * archive and never sent back. The server does not check it against `state`: it is untrusted
  * text, to be parsed again by whatever reads it. None when it is longer than
  * `IMPORTED_PGN_MAX`, or from a tab open since before imports sent it.
@@ -280,7 +283,7 @@ const instant = z.iso.datetime();
 export const GameRecordSchema = z.object({
   id: z.uuid(),
   source: z.enum(GAME_SOURCES),
-  /** How an imported game's source knows it; null for a played game, or one nothing knows. */
+  /** An imported game's hash of its start and moves, the same from any source; null for a played game, or an import sent without one. */
   externalId: z.string().nullable(),
   state: SessionStateSchema,
   stateVersion: count,

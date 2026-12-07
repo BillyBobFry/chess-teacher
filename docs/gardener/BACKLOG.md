@@ -1636,10 +1636,11 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   the start and moves, the same from any source). Renaming `externalId` to `importId` through
   every layer (DB column, contract, API, web, tests) is William's call: T1 with a migration.
 - **Tier:** T0 (a comment)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-062` (picked in session, 2026-12-07)
 - **Needs:** none
 - **Evidence:** read on origin/main 665729f, 2026-12-07 (survey); `git grep -n externalId -- apps
-packages`.
+packages`. Re-read on origin/main 270abc3, 2026-12-07 (tend): the contract's comment still said
+  it (`:188`, and `GameRecordSchema`'s `:283`, "How an imported game's source knows it").
 
 ## ARCH-063: `ImportGames.tsx` is 761 lines again
 
