@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build-vercel.mjs",
+    "build:node": "node scripts/build-node.mjs",
     "serve": "node scripts/serve-vercel-output.mjs",
     "smoke": "node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke",
     "i18n": "pnpm -r run i18n",
