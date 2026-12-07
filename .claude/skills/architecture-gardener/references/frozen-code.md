@@ -7,7 +7,8 @@ split across files, re-imported and have their call sites changed. Their logic, 
 thresholds and ordering may not change.
 
 The list below was derived from `origin/main` at `6d22bfa` (after the rules in the lesson flow,
-practice, and the shared board); section 4, the rule lessons, from `8a29877`. It names
+practice, and the shared board); section 4, the rule lessons, from `8a29877`; section 6, the
+imported-game replay, re-checked on `270abc3` (2026-12-07). It names
 symbols, not line numbers: lines go stale with every change. Files move: re-derive it at the
 start of every run (next section) and trust what you find.
 
@@ -18,7 +19,7 @@ start of every run (next section) and trust what you find.
 git grep -nE 'export (async )?function (detectMistake|diagnose|lessonFromDossier|consequenceLanded|describeConsequence|lostMaterial|awaitedHappened|describeAwaited|classicalVerdict|verifyLesson|chooseConcepts|judgeLine|moveFacts|winFacts|positionalFacts|chooseOpponentMove|startUserTurn|userMove|opponentMove|balanceOf|analyseGame)\b' -- packages/core/src
 git grep -nE '\b(detectMistake|diagnose|verifyLesson|classicalVerdict|consequenceLanded|awaitedHappened|balanceOf)\(' -- packages apps tools
 # Private helpers, constants and thresholds
-git grep -nE 'function (activeLesson|chanceStillOpen|hasLanded|checkConsequences|sendWaitingToReview|replyPlayed|awaitedFor|positionalEvents|towardsEvent|findMotifs|rankConcepts)\b|const (keepsMate|chanceStillThere|isMate|winChance|missedMate)\b' -- packages/core/src
+git grep -nE 'function (activeLesson|chanceStillOpen|hasLanded|checkConsequences|sendWaitingToReview|replyPlayed|awaitedFor|positionalEvents|towardsEvent|findMotifs|rankConcepts)\b|const (keepsMate|chanceStillThere|isMate|winChance|missedMate|playedAlready|PLAYED_ALREADY)\b' -- packages/core/src
 git grep -nE '\b(DEFAULT_CONFIG|DIAGNOSE_CONFIG|DEFAULT_VERDICT_OPTIONS|FEATURE_TERMS|IGNORED_TERMS|OPPORTUNITY_FEATURES|LOWER_BAR_FROM_MOVE|CONCEPT_FAMILIES|MOTIF_ORDER|MOTIF_CONCEPT|MATE_SCORE|MATE_BAND)\b' -- packages/core/src
 git grep -nE '(function|const) (VALUES|material|legalCaptures|settledBalance)\b' -- packages/board/src
 # The rule lessons: where userMove asks the packs, and what makes and reveals their lessons
@@ -35,9 +36,13 @@ create, reveal, expire or supersede a lesson is frozen. If a frozen symbol has g
 path creates or reveals lessons, stop and ask William which parts are frozen before tending
 anything near it. Record the re-derived list in the ledger entry when it differs from this one.
 
+**Decided** (William, in session, 2026-12-07): `playedAlready` and `PLAYED_ALREADY`, the
+imported game's stand-in opponent, are frozen with `analyseGame` (section 6): answering instead
+of rejecting, renaming or moving them needs his say-so.
+
 **Decided** (William, in session, 2026-12-06): the imported-game replay is frozen (section 6),
 except `isGameFen`, which is not: it is an input check, covered by unit tests
-(`packages/core/test/game-fen.test.ts`, on branch `claude/test-is-game-fen` until it merges), so tend it as any other code, by tier.
+(`packages/core/test/game-fen.test.ts`), so tend it as any other code, by tier.
 
 **Decided** (William, in session, 2026-12-04): the rule lessons are frozen (section 4: the
 path that decides when a pack's rule fires a lesson, `rules.ts` and the pack evaluator).
@@ -126,9 +131,9 @@ doubt, ask him.
 `analyseGame` analyses a game played elsewhere as if the player had played it here, so it is a
 third path that creates and reveals lessons (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
 
-| File                           | Frozen symbols                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core/src/session.ts` | `analyseGame`'s body: the order it drives `startUserTurn`, `userMove` and `replyPlayed`; `levelUp: false`; the unpaced calls (`paced` false); the closing `startUserTurn` and `finish`. `replyPlayed`'s body. The `paced` parameter and every check of it: in `startUserTurn` (`if (!shown && paced) sendWaitingToReview(...)`) and in `checkConsequences` (`if (shown && paced) sendWaitingToReview(...)`), frozen with the bodies they sit in |
+| File                           | Frozen symbols                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/session.ts` | `analyseGame`'s body: the order it drives `startUserTurn`, `userMove` and `replyPlayed`; `levelUp: false`; the unpaced calls (`paced` false); the closing `startUserTurn` and `finish`. `replyPlayed`'s body. The `paced` parameter and every check of it: in `startUserTurn` (`if (!shown && paced) sendWaitingToReview(...)`) and in `checkConsequences` (`if (shown && paced) sendWaitingToReview(...)`), frozen with the bodies they sit in. `playedAlready` and `PLAYED_ALREADY`, the stand-in opponent `analyseGame` supplies in place of `Engines.opponent`: their job is to throw if the analysis ever asks the opponent; if they answered instead, the analysis would invent an opponent move and nothing would flag it. They are declared outside the frozen body, which reads them on one line |
 
 Not frozen: `isGameFen` (`packages/core/src/game.ts`), which `analyseGame`, `pgn.ts` and the API
 use to refuse a start position (its function may change; the call stays first in `analyseGame`, so

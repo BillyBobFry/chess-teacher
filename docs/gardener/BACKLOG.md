@@ -1781,11 +1781,16 @@ packages`. Re-read on origin/main 270abc3, 2026-12-07 (tend): the contract's com
   the Decided note and section 6, and refreshes the stale "Found" lines from this survey's ledger
   entry.
 - **Tier:** FROZEN
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-068` (decided by William in session,
+  2026-12-07: frozen)
 - **Needs:** none
 - **Evidence:** the re-derive commands in `frozen-code.md` on origin/main 665729f, 2026-12-07
   (survey); `git log --oneline e5e66f2..origin/main -- packages/core/src` lists `9c99e40`
   (ARCH-045) and `a522aab` (ARCH-043); `git ls-files packages/core/test/game-fen.test.ts`.
+  Re-read on origin/main 270abc3, 2026-12-07: `playedAlready` and `PLAYED_ALREADY` still at
+  `session.ts:604` to `:606`, read at `:638`; `game-fen.test.ts` on `main` since `a3b7bba` (#105); the
+  frozen-code note still said "on branch `claude/test-is-game-fen` until it merges"; nothing
+  under the frozen paths changed since 665729f.
 
 ## ARCH-069: A body that is not JSON answers 500 `internal`, not 400 `invalid_request`
 

@@ -3065,4 +3065,50 @@ body`. GREEN: the `errors` describe (2 tests) passes; the 413 test ("says which 
 - **Left deliberately:** renaming `externalId` to `importId` through every layer (DB column,
   contract, API, web, tests) is William's call: T1 with a migration. The API tests' made-up ids
   (`pgn:1`, `same-game`) stay: the server only needs them to be strings.
+
+## 2026-12-07: ARCH-068 (`playedAlready` and `PLAYED_ALREADY` frozen; the `isGameFen` note and the drift checks brought up to date)
+
+- **Base:** 270abc3 (origin/main); branch `claude/gardener-arch-068`. Guidance only: no source
+  change.
+- **Did:** William decided in session (2026-12-07) that `playedAlready` and `PLAYED_ALREADY`
+  (`packages/core/src/session.ts:604` to `:606`), the imported game's stand-in opponent, are
+  frozen with `analyseGame`. `references/frozen-code.md`: section 6 names them, with why (they
+  throw if the analysis ever asks the opponent; answering instead would invent an opponent move
+  and nothing would flag it; declared outside the frozen body, which reads them at `:638`); a
+  Decided note of 2026-12-07; the 2026-12-06 note no longer places the `isGameFen` tests on a
+  branch (`packages/core/test/game-fen.test.ts` is on `main` since `a3b7bba`, #105); the
+  re-derive grep of private helpers and constants names the two, so a re-derive lists them;
+  the header says section 6 was re-checked on 270abc3. `references/drift-checks.md`: the
+  "Found" of checks 2, 4, 5, 6, 9, 10, 11, 12 and 14 re-run and dated 270abc3; the header says
+  which checks were refreshed when. ARCH-068 shipped.
+- **Proof:** the re-derive commands of `frozen-code.md`, run on 270abc3: every symbol the list
+  names is still declared, at the lines the 2026-12-07 survey gave (`diagnose` `diagnose.ts:90`,
+  `balanceOf` `engine.ts:17`, `detectMistake` `lessons.ts:270`, `lessonFromDossier`
+  `reveals.ts:34`, `startUserTurn` `session.ts:295`, `userMove` :342 with `engines.rules` :423,
+  `opponentMove` :550, `replyPlayed` :567, `analyseGame` :622, `hasLanded` :663,
+  `checkConsequences` :692, `sendWaitingToReview` :732, the board's and the pack's named
+  symbols). Outside `packages/core`, `tools` and tests, frozen functions are still called only
+  from `apps/web/src/lib/balance.ts:10`, `:26` and `lib/practice.ts:124` (`balanceOf`).
+  `git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/rules.ts apps/web/src/engine/rules.ts`
+  is empty; `git log --oneline 665729f..origin/main` on every frozen path (core, board,
+  `eval-trace.ts`, pack, `apps/web/src/engine/rules.ts`) is empty, so nothing lags but what
+  this item fixes: no frozen symbol gone, no new path that creates or reveals lessons. The
+  declaration proof (the file's script, run read-only from outside the repo, `--rev origin/main`
+  against the tree) names no symbols: it prints every top-level declaration of
+  `packages/core/src`, `board/src`, `engine/src` and `pack/src` (499), `playedAlready` and
+  `PLAYED_ALREADY` among them, so it already covers the two; the diff is empty. Drift checks on
+  270abc3: 2 clean (no engine, no `analyseGame` in `apps/api/src`). 4 the board's grid and
+  three `tabIndex={-1}` headings (focus targets). 5 comments, `console.error` text and one Maia
+  worker error that reaches the player only through the catalogue. 6 `Engines.weak` gone and
+  the API's `idea` gone; the recordings still key the opponent's calls `weak` (recorded data);
+  the rest unchanged. 9 clean (18 lines: parity notes, Maia's Python tooling, history). 10 43
+  names, all types or public names (4 new from ARCH-067's `openapi.ts`), no dead function. 11
+  `detectMistake` built by hand in 11 test places; `RecordedEngine` built only in
+  `tools/sim/test/games.ts`. 12 `session.ts` 894 (ARCH-064), `claims.ts` 766, `app.ts` 739,
+  `ImportGames.tsx` 639 (after ARCH-063). 14 the four `0c2a6da` drifts are fixed in the docs;
+  ARCH-046 stays open. No violation. `npx prettier --check .` passes. No test or smoke run
+  (docs only, as asked).
+- **Left deliberately:** the "Found" of checks 1, 3, 7, 8 and 13 (refreshed on 21e447d, not
+  asked). Whether `lessonGap` is frozen (section 4) stays for William. The recordings' `weak`
+  key is recorded data: not renamed.
 - **Bugs seen:** none.

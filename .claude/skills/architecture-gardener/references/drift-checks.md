@@ -1,8 +1,8 @@
 # Drift checks for a survey
 
 Each check is something the code can be tested for, with a command to start from and what it
-found on `origin/main` at `0c2a6da`; the "Found" of checks 1, 3, 7, 8 and 13 was refreshed on
-`21e447d` (ARCH-048, 2026-12-06) and the others still describe `0c2a6da`. The commands find
+found on `origin/main`: the "Found" of checks 1, 3, 7, 8 and 13 on `21e447d` (ARCH-048,
+2026-12-06), the others on `270abc3` (ARCH-068, 2026-12-07). The commands find
 candidates; confirm each one by reading the code before it becomes a backlog item. Known instances are starting points, not items:
 check they are still true, and check the backlog before adding them.
 
@@ -31,8 +31,13 @@ git grep -n '@chess-teacher/engine' -- apps/api/src          # devDependency for
 git grep -nwE 'diagnose|detectMistake|userMove|opponentMove|startUserTurn|verifyLesson|UciEngine|MaiaEngine' -- apps/api/src
 ```
 
-Found: nothing. `apps/api/src/app.ts` uses `Game` (legality, `checkGame` :114), `facts`,
-`diagnosisFacts`, `gameOutcome`, `playedLine`, `reviewLessons`, `upgradeSession`.
+Found on `270abc3` (2026-12-07): nothing; neither command matches, and `analyseGame` is not in
+`apps/api/src`. The API's core imports read saved state or give the coach facts: in
+`apps/api/src/app.ts`, `Game`, `isGameFen` and `variationSan` (`checkGame` :182), `facts`,
+`diagnosisFacts`, `playedLine`, `upgradeSession`, `PLAYED_AHEAD_MS`, `practiceBatch` and
+`schedulePractice`; `gameOutcome`, `reviewLessons`, `reviewTree` and `rewindsOf` in
+`progress.ts`; `isPractisable` and `practiceHistory` in `practice.ts`; `Position` and
+`squareName` in `explain.ts`.
 
 ## 3. The web app re-deriving teaching facts or formatting chess itself
 
@@ -64,8 +69,11 @@ git grep -nE 'role="(button|checkbox|dialog|menu|tab|radio)"|tabIndex=|onKeyDown
 git grep -nE '<(div|span|li|td)[^>]*onClick=' -- 'apps/web/src/**/*.tsx' ':!apps/web/src/ui/**'
 ```
 
-Found: only the board's keyboard grid (`apps/web/src/components/Board.tsx:262`, `:276`), which
-`docs/design/components.md` names as the exception. Read that file before filing anything here.
+Found on `270abc3` (2026-12-07): the board's keyboard grid
+(`apps/web/src/components/Board.tsx:269`, `:283`), which `docs/design/components.md` names as
+the exception, and `tabIndex={-1}` on the import's headings (`ImportGames.tsx:339`, `:532`,
+`ImportResults.tsx:78`): focus targets, not controls. No click handler on a `div`, `span`, `li`
+or `td`. Read `components.md` before filing anything here.
 
 ## 5. User-visible strings outside the catalogue
 
@@ -79,8 +87,12 @@ git grep -nE 'Intl\.[A-Za-z]+\(' -- apps/web/src packages/lesson-text/src
 git grep -nE 'c\.json\(\{ *error: *"[A-Z]' -- apps/api/src       # errors must be codes
 ```
 
-Found: only comments. The landing page (`apps/web/landing/`) is a known gap listed in
-`docs/design/ux-principles.md`; don't file it again.
+Found on `270abc3` (2026-12-07): comments, `console.error` text (`Practice.tsx:57`, `:234`,
+`engines.ts:57`) and one worker error (`maia.worker.ts:45`), which reaches the player only as
+the catalogue's `error_opponent_load` or `error_generic` (`apps/web/src/api/errors.ts`). Every
+`Intl` formatter takes `getLocale()` or a locale passed in; no API error is English text. The
+landing page (`apps/web/landing/`) is a known gap listed in `docs/design/ux-principles.md`;
+don't file it again.
 
 ## 6. One concept, two names across layers
 
@@ -92,13 +104,15 @@ git grep -nwiE 'principle|concept|idea|factor|feature' -- apps/api/src packages/
 git grep -nwE 'weak|weakened' -- packages/core/src apps/web/src/engine
 ```
 
-Found: progress counts principles and concepts in one list called `principles`
-(`ProgressResponse`, `PrincipleProgress` in `packages/contract/src/index.ts:169`), and
-`apps/api/src/app.ts:171` calls the same thing an `idea`. A measured feature (`FeatureName`,
-`packages/core/src/features.ts:257`) is a "factor" in lesson text (`factorText`,
-`packages/lesson-text/src/index.ts:148`) and the LLM facts. `Engines.weak` ("a weakened
-opponent", `packages/core/src/engine.ts:26`) is now Maia at the chosen rating
-(`apps/web/src/engine/engines.ts:85`). "Trigger" means both the `triggered` status (revealed) and
+Found on `270abc3` (2026-12-07): progress counts principles, concepts and pack rules in one
+list called `principles` (`ProgressResponse`, `PrincipleProgress` and `PrincipleSource` in
+`packages/contract/src/index.ts:485` to `:518`); the API no longer calls it an `idea` (that word
+is left only in the coach's prompt, `apps/api/src/explain.ts:215`, content). A measured feature
+(`FeatureName`, `packages/core/src/features.ts:207`) is a "factor" in lesson text (`factorText`,
+`packages/lesson-text/src/index.ts:152`) and the LLM facts. `Engines.weak` is gone: `Engines` is
+`analyst`, `opponent` and `rules` (`packages/core/src/engine.ts:55`), but the recordings still
+key the opponent's calls `weak` (`tools/sim/test/games.ts:36`, recorded data: never edit it).
+"Trigger" means both the `triggered` status (revealed) and
 the `Trigger` record of what happened (`packages/core/src/text.ts:51`); diagnosed lessons call
 the condition `awaits`. "Line" means both a line of play (`SessionState.line`, `Branch`) and an
 engine line (`userLine`, `bestLine`, `LineOutcome`). "Kind" is both `LessonKind` and
@@ -158,6 +172,14 @@ git grep -nE 'prototype/|\.py\b|python' -- ':!tools/maia' ':!tools/sim/bench' ':
 Look for paths, commands or docs that assume `prototype/` still exists, and for code whose only
 reason was parity with tests that no longer exist.
 
+Found on `270abc3` (2026-12-07): nothing. 18 lines outside `docs/gardener`: the parity notes
+that must stay (python-chess in `packages/core/src/board.ts:34`, `game.ts:4`, `:28`, `:118`,
+`packages/engine/src/uci.ts:40`, `:57` and two tests; the tie-break is now at `lessons.ts:369`),
+Maia's and the bench's Python tooling (`apps/web/scripts/fetch-maia.mjs:3`,
+`packages/engine/src/maia.ts:8`, its test, `tools/sim/src/bench/select-items.ts:104`), history
+in `docs/architecture.md:182` and `:458`, and this file and `frozen-code.md`. Nothing assumes
+`prototype/` exists.
+
 ## 10. Dead exports
 
 ```sh
@@ -169,8 +191,11 @@ for f in packages/*/src/*.ts apps/api/src/*.ts apps/web/src/lib/*.ts; do
 done
 ```
 
-This lists exports no other file uses (about 50 on `0c2a6da`). Most only need `export` dropped;
-a package's public types may stay. Used only by tests is not dead. Dropping `export` from a
+This lists exports no other file uses: 43 on `270abc3` (2026-12-07), all types in exported
+signatures or a package's public names (the contract's `GAME_SOURCES`, `FETCH_SERVICES`,
+`API_ERROR_CODES` and, new with ARCH-067, `openapi.ts`'s `BodyName`, `ResponseName`, `ApiRoute`
+and `OpenApiDocument`; the pack's `PRIMITIVES`, `DEF_TYPES`, `RULE_OUTCOMES`, `CAPABILITIES`).
+No dead function. Most only need `export` dropped; a package's public types may stay. Used only by tests is not dead. Dropping `export` from a
 frozen declaration is allowed. `Engines.classical`, `TeachingConfig.verifyStrategic` and
 `SessionState.unverified` went with ARCH-014 (D14); only `saved.ts` still names the last two, to
 drop them from old saves. The classical check itself stays frozen (see `frozen-code.md`).
@@ -182,10 +207,13 @@ git grep -nE 'detectMistake\(' -- '*.test.ts'
 git grep -nE 'new RecordedEngine\(' -- packages apps tools
 ```
 
-Found: hand-built feature lessons through `detectMistake` in `packages/core/test/core.test.ts:42`,
-`tools/sim/test/resume.test.ts:46`, `tools/sim/test/takeback.test.ts:93`,
-`apps/api/test/api.test.ts:88`; the replay set-up in two places (check 8). Never move or rewrite
-the recorded data itself.
+Found on `270abc3` (2026-12-07): hand-built feature lessons through `detectMistake` in 11
+places: `packages/core/test/core.test.ts:58`, `:396`, `:771`, `packages/core/test/practice.test.ts:34`,
+`tools/sim/test/resume.test.ts:46`, `tools/sim/test/takeback.test.ts:94`,
+`apps/api/test/api.test.ts:123`, and the web tests `explanation-lead.test.ts:10`,
+`full-strength.test.ts:11`, `redo-stack.test.ts:116`, `replay-lessons.test.ts:24`. The replay
+set-up is in one place now: `RecordedEngine` is built only in `tools/sim/test/games.ts:35`, `:36`,
+whose `enginesFor` the API tests import. Never move or rewrite the recorded data itself.
 
 ## 12. Large files with several responsibilities
 
@@ -193,11 +221,15 @@ the recorded data itself.
 git ls-files '*.ts' '*.tsx' ':!**/paraglide/**' | xargs wc -l | sort -n | tail -15
 ```
 
-On `0c2a6da` the largest source files are `packages/core/src/claims.ts` (754), the lesson-text
-renderer (625), `session.ts` (622), `apps/api/src/app.ts` (474), `apps/web/src/game/useGame.ts`
-(450), `App.tsx` (448), `lessons.ts` (448), `features.ts` (414) and `apps/api/src/explain.ts`
-(408). A split of a frozen file is a move (prove it); `session.ts` mixes frozen trigger flow with
-T0 rewind, take-back and save upgrades.
+On `270abc3` (2026-12-07) the largest source files (tests and scripts aside) are
+`packages/core/src/session.ts` (894, ARCH-064), `claims.ts` (766), `apps/api/src/app.ts` (739),
+the lesson-text renderer (684), `packages/contract/src/openapi.ts` (661),
+`apps/web/src/components/ImportGames.tsx` (639, down from 761 with ARCH-063),
+`packages/contract/src/index.ts` (597), `Practice.tsx` (558), `apps/web/src/lib/import.ts` (542)
+and `lessons.ts` (492). The largest of all are tests and the smoke: `apps/api/test/api.test.ts`
+(2168), `apps/web/scripts/smoke.ts` (1531), `packages/core/test/core.test.ts` (1105). A split of
+a frozen file is a move (prove it); `session.ts` mixes frozen trigger flow with T0 rewind,
+take-back and save upgrades.
 
 ## 13. Untrusted boundaries without Zod, and Zod over our own data
 
@@ -215,21 +247,15 @@ Found: nothing. Env vars (`readEnv`, `apps/api/src/env.ts:101`), the LLM's outpu
 
 ## 14. Docs that no longer match the code
 
-Docs are William's: file a `guidance` item, never edit them. On `0c2a6da`:
+Docs are William's: file a `guidance` item, never edit them.
 
-- `docs/concept.md` §5.1 and `docs/architecture.md` D14 and §14 say strategic lessons are gated
-  by the classical check; live play now creates diagnosed lessons and doesn't call it
-  (`packages/core/src/session.ts:290`, `tools/sim/test/verify.test.ts:1`).
-  `docs/lesson-core-design.md` still says "Not yet built" and lists this change for a guidance PR.
-- `docs/architecture.md` §11 and `README.md` (Tests) describe game parity with the prototype
-  and replays testing the classical check; the replays now pin engine calls and state, not
-  lessons.
-- `docs/architecture.md` §7 says the server checks each lesson's facts against the game;
-  `checkGame` (`apps/api/src/app.ts:114`) checks move legality and line ids only. Its data
-  model lists `users` and `lessons` tables; `apps/api/src/db/schema.ts` has `user` (Better Auth)
-  and keeps lessons inside `games.state`.
-- `docs/architecture.md` §5 shows a `GameEvent` union that differs from
-  `GameEventKind` in `packages/core/src/session.ts:81`.
+Found on `270abc3` (2026-12-07): the four drifts listed on `0c2a6da` are gone. D14 and §14 say
+the classical check is superseded by diagnosis, and `docs/concept.md` says so too;
+`docs/lesson-core-design.md` no longer says "Not yet built"; §11 and `README.md` (Tests) say the
+recordings hold engine calls and state, not lessons; §7 says the server does not check a
+lesson's facts, and its data model has Better Auth's `user` and lessons inside `games.state`;
+§5's `GameEvent` kinds match `GameEventKind` (`packages/core/src/session.ts:129`). Still open:
+ARCH-046 (`README.md`'s status says nothing of game import or practice).
 
 ## Content: never reworded
 
