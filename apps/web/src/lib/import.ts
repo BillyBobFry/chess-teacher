@@ -105,6 +105,16 @@ export type Stage =
       outcomes: Map<number, ImportOutcome>;
     };
 
+type Choose = Extract<Stage, { kind: "choose" }>;
+
+/** The choose stage with the player's rows; any other stage unchanged. */
+export const applyRows = (stage: Stage, rows: ImportRow[]): Stage =>
+  stage.kind === "choose" ? { ...stage, rows } : stage;
+
+/** The choose stage with its flags changed and its rows kept; any other stage unchanged. */
+export const withChoose = (stage: Stage, patch: Partial<Pick<Choose, "showErrors" | "waiting">>): Stage =>
+  stage.kind === "choose" ? { ...stage, ...patch } : stage;
+
 /** A game that reads, with the player's side chosen: ready to import. */
 export type Ready = ImportRow & { game: ReadableGame; side: Colour };
 export const isReady = (row: ImportRow): row is Ready => row.game.ok && row.side !== null;
