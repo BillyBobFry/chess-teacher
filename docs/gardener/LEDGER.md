@@ -2939,3 +2939,42 @@ explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): 
   of its id, as the type was: a loose one would need an index signature the core's lesson
   interfaces lack, so step 2 decides how the spec shows the other fields.
 - **Bugs seen:** none.
+
+## 2026-12-07: tend ARCH-067 step 2 (the OpenAPI generator and docs/spec/openapi.json)
+
+- **Base:** 499499d (origin/main, step 1 merged as PR 128); branch `claude/gardener-arch-067-openapi`.
+- **Did:** step 2 of William's option 1. `packages/contract/src/openapi.ts` (exported as
+  `@chess-teacher/contract/openapi`, so `index.ts` and the web bundle are untouched) holds
+  `API_ROUTES`, one row per route of `app.ts` but Better Auth's (19: method, path, summary,
+  sign-in, parameters, body, success, error codes by status), and `buildOpenApi()`, which turns
+  the contract's schemas into components with `z.toJSONSchema` on two local registries (bodies as
+  `input`, responses as `output`, draft 2020-12, `$ref`s to `#/components/schemas/...`; `$id` and
+  `$schema` stripped) and builds the paths from the table. Every signed-in operation names the
+  `session` cookie scheme (`__Secure-better-auth.session_token`, or `better-auth.session_token`
+  over plain HTTP, read from Better Auth's `createCookieGetter`). `scripts/generate-openapi.ts`
+  (npm script `openapi`, run by `tsx`) writes `docs/spec/openapi.json` through prettier. The
+  lesson a principle page or a practice item sends (step 1's open question) is an open `Lesson`
+  component: its `id`, and `additionalProperties` allowed, as the server sends the core's whole
+  lesson. Tests: `packages/contract/test/openapi.test.ts` (deterministic, versioned as the
+  package, the dropped checks described, `Lesson` open, and structurally well formed: every
+  `$ref` resolves, path parameters match the template, one success status, unique operation ids,
+  known security schemes); `apps/api/test/openapi-routes.test.ts` (the table's routes equal
+  `app.routes` but `/api/auth/*`; its 413s equal the routes with `bodyLimit`; its `body` and
+  `queryFrom` equal the `zValidator` schemas in `app.ts`, read from the source, as Hono keeps no
+  name for a validator).
+- **Proven:** no OpenAPI validator is installed (only ajv 6, draft-07): a throwaway script
+  compiled all 38 components with ajv 6 and validated samples (a record, extra fields on a loose
+  object and on a lesson, a rating off the slider's step refused). Each new test was seen to fail
+  on a mutated table (a body renamed, a 413 dropped, a path changed, a broken `$ref`, a path
+  parameter renamed). The generator run twice writes the same file. `npx tsc --noEmit` in
+  contract and api (and the script and test with a throwaway tsconfig: contract's covers `src`
+  only); `npx eslint` on the changed files; `npx prettier --check .`; vitest `packages/contract`
+  and `apps/api/test/openapi-routes.test.ts`.
+- **Left deliberately:** step 3 (the test that the committed file equals `buildOpenApi()`); D9's
+  wording. The `.refine` checks the conversion drops appear only as descriptions: a rule lesson's
+  `rule` and `text` (`SessionState`, `SessionStateInput`), the year-1000 floor on `playedAt`
+  (`CreateGameBody`), the trimmed username's pattern (`FetchGamesBody`), the trimmed name and
+  its "?" (`PlayerNameBody`, and the forget-name operation's query), non-blank explanation parts
+  (`ExplanationParts`). `checkGame`'s checks are in the create and save operations' descriptions.
+- **Bugs seen:** a malformed JSON body on a signed-in route answers 500 `internal`, not 400:
+  Hono's validator throws an `HTTPException(400)` and `app.onError` answers every error with 500. The spec says what the server does (the `default` response); not fixed here.
