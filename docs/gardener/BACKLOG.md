@@ -1209,6 +1209,11 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   `grep -niE 'import|pgn|lichess|practi' docs/concept.md` finds only Lichess's winning-chances
   formula (`:137`), its analysis board (`:270`) and its app-store precedent (`:329`);
   `ls packages` lists `board`, `contract`, `core`, `engine`, `lesson-text`, `pack`.
+  Re-read on origin/main 665729f, 2026-12-07 (survey): still true. Since e5e66f2 only
+  ARCH-015 and ARCH-016 touched `README.md` (Tests) and neither touched `docs/concept.md`; the
+  README's Status (`:9` to `:13`) and Layout (`:16` to `:25`, still no `packages/board`,
+  `packages/pack` or `packages/lesson-text`) are as filed, and the same grep of `docs/concept.md`
+  finds the same three lines.
 
 ## ARCH-047: The frozen list doesn't say whether `analyseGame` and `paced` are frozen
 
@@ -1513,3 +1518,238 @@ apps packages tools` on origin/main e5e66f2, 2026-12-05 (survey). Re-checked on 
   reading `scripts/`; a throwaway config extending `apps/web/tsconfig.json` with `include`
   `scripts/smoke.ts` reports only missing Node types (`TS2591` on `node:*`, `process`, `Buffer`;
   `TS7006` on the server's `req`, `res`), none on the smoke steps themselves.
+
+## ARCH-059: A move inside a sentence is still a `<button>`, so its full stop can drop to a line alone
+
+- **Concept:** move
+- **Kind:** bug
+- **Files:** `apps/web/src/components/MoveButton.tsx:19` (`MoveButton`), `:38` (`<Button variant="inline">`),
+  `:39` (the space and the screen-reader text, without `select-none`); its in-sentence callers
+  `moveMarkup` (`:128`, ten call sites in `Reveal.tsx`, `Explanation.tsx`, `AiExplanation.tsx`
+  and `Practice.tsx`), `MoveText.tsx:53`, `Practice.tsx:407`, `Futures.tsx:37`; its list caller
+  `MoveList.tsx:139` (`size`, the 44px coarse-pointer target passed as `className`) and `:148`;
+  `apps/web/src/ui/InlineButton.tsx:17`; `apps/web/src/ui/Button.tsx:57` (the `inline` variant)
+- **Why it matters:** ARCH-030 made a line of moves an `InlineButton` (a span), so it wraps with
+  its sentence; a single move stayed a `Button`, because the move list gives it a 44px target a
+  span can't take. A `<button>` is one box, so when a move ends within a few pixels of the edge
+  the full stop after it drops to a line of its own (measured at 148 to 152px in ARCH-030's
+  sweep, ledger 2026-12-06). One component serves two places with different needs: in a sentence
+  it should behave like text, in the move list like a control. The move list gets its target
+  through `className`, which `docs/design/components.md:46` keeps for placement only. And
+  `MoveButton`'s spoken text is selectable, so copying a sentence copies "(Black's move 1: pawn
+  to e5)" too, which `LineButton` fixed for lines (`:82`, `select-none`).
+- **Proposed move:** For William, as the wrapping changes what the player sees: two variants of
+  the same move, one in a sentence (an `InlineButton`, as `LineButton` is, with the space inside
+  the `select-none` spoken text) and one in the move list (a `Button` with the 44px target as a
+  variant of the primitive rather than a `className`). `moveMarkup`, `MoveText`, `Practice` and
+  `Futures` take the sentence one; `MoveList` the list one.
+- **Tier:** T1 (`apps/web/test/move-list.test.ts:228` pins the spoken name only; the wrap is seen
+  only in a browser)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main 665729f, 2026-12-07 (survey); `git grep -n 'MoveButton\b\|moveMarkup('
+-- apps/web/src`. The wrap was measured by ARCH-030 in headless Chromium (ledger 2026-12-06,
+  "Left deliberately"); not measured again here.
+
+## ARCH-060: The import's choose stage is set from the render's copy, which can undo a mark that just arrived
+
+- **Concept:** imported game
+- **Kind:** bug
+- **Files:** `apps/web/src/components/ImportGames.tsx:115` to `:118` (`latestStage` and `setStage`),
+  `:271` to `:291` (`markImportedBefore`, which marks games imported before through
+  `setStage((s) => ...)`), `:426` (`onChange={(rows) => setStage({ ...stage, rows })}`), `:435`
+  (`setStage({ ...stage, showErrors: true })`), `:443` (`setStage({ ...stage, waiting: true })`)
+- **Why it matters:** `latestStage` exists because "a render can come after the await resumes"
+  (its comment, `:111` to `:114`), and `onAnalyse` reads it after waiting. But three handlers
+  still build the next stage from `stage`, the copy the last render closed over. If the server's
+  answer about games imported before lands and the player ticks a box, presses Analyse, or
+  presses it with something missing before React renders that answer, the handler writes the
+  older rows back: the games imported before are offered again, and Analyse analyses one the
+  server will refuse after the analysis. The window is short (between the answer and the next
+  render), so it is rare. The `waiting` flag itself is set before the await and cleared on every
+  path (the run replaces the stage; otherwise `:450`), so it does not stick.
+- **Proposed move:** For William: the three handlers update from the latest stage
+  (`setStage((s) => (s.kind === "choose" ? { ...s, ... } : s))`), as `markImportedBefore` and the
+  analysing stage's handlers already do. Nothing else a player sees changes.
+- **Tier:** T1 (the web tests have no DOM, so `ImportGames` itself is not rendered; the smoke
+  drives the import, not this timing)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main 665729f, 2026-12-07 (survey). Not reproduced: the web tests
+  can't render `ImportGames` (no DOM in Vitest), and no browser was run.
+
+## ARCH-061: `explanations.facts_hash` is written and never read
+
+- **Concept:** explanation
+- **Kind:** refactor
+- **Files:** `apps/api/src/db/schema.ts:197` (`factsHash: text("facts_hash").notNull()`);
+  `apps/api/src/app.ts:633` (computed), `:642` and `:667` (written), `:735` to `:738` (`sha256`,
+  used only for it); `docs/architecture.md:364`, `:409` ("with a hash of what was sent")
+- **Why it matters:** the hash looks like a cache key (the doc says it is stored "with a hash of
+  what was sent"), but nothing compares it: the row is found by game and lesson (`existing`,
+  `app.ts:535` to `:541`) and returned as it is. The next person may trust it to tell when the
+  facts changed. It also keeps the API's own `sha256`, which drift check 8 lists beside the
+  web's (`apps/web/src/lib/sha256.ts:20`, the import id's fallback; a different input and use, not
+  the same id twice).
+- **Proposed move:** For William: keep it as a record of what the coach was sent (then the schema
+  says so in a comment), or drop the column with a Drizzle migration and the API's `sha256` with
+  it. Either way no player sees a difference.
+- **Tier:** T1 + guard (the schema; `db:check`)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -n 'factsHash\|facts_hash' -- apps packages docs ':!docs/gardener'` on
+  origin/main 665729f, 2026-12-07 (survey): the schema, the three lines in `app.ts` and the
+  architecture doc only. Noticed by the docs run (ledger 2026-12-06, ARCH-015 and ARCH-016).
+
+## ARCH-062: The contract says `externalId` is how the game's source knows it; it is the app's own hash of the moves
+
+- **Concept:** imported game
+- **Kind:** refactor
+- **Files:** `packages/contract/src/index.ts:188` ("`externalId` is how its source knows the
+  game ... null when nothing does"); against `apps/web/src/lib/import.ts:159` to `:170`
+  (`importIdOf`: SHA-256 of the start and moves, "whichever site exported it"), `:390` (every
+  import sends it), `apps/api/src/db/schema.ts:86` to `:88` ("from whichever source") and
+  `apps/api/test/api.test.ts:604` to `:614` (one id refused across sources)
+- **Why it matters:** the contract's comment describes a site's own game id, which the app does
+  not use: the id is the same for a game pasted and fetched, which is how a second import from
+  another site is refused. Someone adding a source could send the site's id, and the same game
+  would then import twice. The web calls it the import id, the contract and the table
+  `externalId`.
+- **Proposed move:** Reword the contract's comment to say what the id is (the client's hash of
+  the start and moves, the same from any source). Renaming `externalId` to `importId` through
+  every layer (DB column, contract, API, web, tests) is William's call: T1 with a migration.
+- **Tier:** T0 (a comment)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** read on origin/main 665729f, 2026-12-07 (survey); `git grep -n externalId -- apps
+packages`.
+
+## ARCH-063: `ImportGames.tsx` is 761 lines again
+
+- **Concept:** imported game
+- **Kind:** refactor
+- **Files:** `apps/web/src/components/ImportGames.tsx` (`FetchProblem` `:59`, `USERNAME_LABEL`
+  `:61`, `FETCH_WHAT` `:65`, `countOptions` `:78`, `countOf` `:80`, `FetchForm` `:611` to `:676`,
+  `FetchMore` `:679` to `:710`)
+- **Why it matters:** ARCH-056 left it at 723 lines; ARCH-052's pending Analyse brought it to 761,
+  over drift check 12's line again. The fetch form and Fetch more are views of their own with
+  their own message tables, read past by anyone changing how games are chosen.
+- **Proposed move:** Move `FetchForm` and `FetchMore`, with `FetchProblem`, `USERNAME_LABEL`,
+  `FETCH_WHAT`, `countOptions` and `countOf` (used only by them), unchanged, to
+  `components/ImportFetch.tsx`. `FETCHING` and `USERNAME_EMPTY` stay or are exported, as
+  `ImportGames` reads them too (`:358`, `:242`). A pure move, as ARCH-056 was.
+- **Tier:** T0 (a pure move; typecheck; `import-fetch.test.ts` renders `ChooseGames` with Fetch
+  more; the smoke fetches from a fake Lichess)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `wc -l` and the file's top-level declarations on origin/main 665729f, 2026-12-07
+  (survey).
+
+## ARCH-064: `session.ts` is 894 lines: rewind and take-back sit among the frozen trigger flow
+
+- **Concept:** line (of play)
+- **Kind:** refactor
+- **Files:** `packages/core/src/session.ts` (`backTo` `:203`, `firstMoves` `:226`, `currentLine`
+  `:236`, `rewind` `:783`, `lastUserMoveIndex` `:803`, `canTakeBack` `:809`, `takeBack` `:819`,
+  `lineOf` `:877`; `clone` `:168`, used by both)
+- **Why it matters:** the largest core file after drift check 12 (894 lines, up from 622 on
+  `0c2a6da`; ARCH-018 moved the upgrades out). Going back (rewind, take back, branches) is T0 and
+  pinned, but whoever changes it reads through frozen code (`startUserTurn`, `userMove`,
+  `analyseGame`, `checkConsequences`) to find it, and a tend near it must re-derive the list.
+- **Proposed move:** Move `backTo`, `firstMoves`, `rewind`, `lastUserMoveIndex`, `canTakeBack` and
+  `takeBack` unchanged to `packages/core/src/going-back.ts`. `clone` and `currentLine` (`clone` is
+  called in frozen bodies; `currentLine` by `lineOf`) move verbatim to a module `index.ts` does
+  not re-export, so nothing new becomes public. No frozen declaration changes; the declaration
+  proof shows only moves.
+- **Tier:** T0 (`tools/sim/test/rewind.test.ts`, `takeback.test.ts`, the rewind tests in
+  `packages/core/test/core.test.ts`)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `wc -l` and `grep -n '^export\|^function\|^const'` on origin/main 665729f, 2026-12-07
+  (survey); none of the six is on the frozen list (`references/frozen-code.md` sections 1, 3, 4, 6).
+
+## ARCH-065: Three import tests each write the same PGN reader and Scholar's mate
+
+- **Concept:** imported game
+- **Kind:** refactor
+- **Files:** `function game(pgn)` in `apps/web/test/import-choose.test.ts:8`,
+  `import-fetch.test.ts:18`, `import-results.test.ts:11` (identical); the Scholar's mate PGN in
+  `import-choose.test.ts:20`, `import-fetch.test.ts:25` ("Alice"), `import-results.test.ts:18`,
+  and `SCHOLARS_PGN` in `import.test.ts:43`; `ILLEGAL` and `OTHER` in `import-choose.test.ts:21`
+  and `import-results.test.ts:19`
+- **Why it matters:** a change to how a test reads a PGN (or a new field on `ImportRow`, which
+  each file's `row` builder fills in) is made three times. `apps/web/test/scholars.ts` already
+  shares the scholar's mate as moves.
+- **Proposed move:** `game` and the shared PGNs go into `apps/web/test/scholars.ts` (or a
+  sibling helper) and the three files import them. The `row` builders differ on purpose
+  (`already`, `chosen`) and stay. No assertion changes.
+- **Tier:** T0 (they are the tests)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** drift check 11 and `grep -n 'function game\|const SCHOLARS'` over `apps/web/test`
+  on origin/main 665729f, 2026-12-07 (survey).
+
+## ARCH-066: `docs/architecture.md` §6 still says an imported game is "replayed"
+
+- **Concept:** replay
+- **Kind:** guidance
+- **Files:** `docs/architecture.md:197` ("read by the core (`parsePgn`) and replayed through the
+  live game's code"), `:201` ("A replay isn't paced one lesson at a time")
+- **Why it matters:** ARCH-043 (William, 2026-12-06) pinned "replay" to the review's board and
+  "analyse an imported game" to `analyseGame`, and renamed the code; §6 was rewritten the same
+  day (ARCH-015) with the old word, so the architecture doc now says what the glossary says not
+  to.
+- **Proposed move:** For William: "analysed through the live game's code" and "The analysis isn't
+  paced". Left as ARCH-043 left them, not part of this: the ADR's file name, and the test name
+  "as a replay doesn't" (`packages/core/test/analyse.test.ts:348`, code, a T0 rename of its own).
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -niE 'replay' -- docs ':!docs/gardener'` on origin/main 665729f,
+  2026-12-07 (survey); the glossary's replay row.
+
+## ARCH-067: D9 says OpenAPI is generated from the schemas; nothing generates one
+
+- **Concept:** (structure)
+- **Kind:** decision
+- **Files:** `docs/architecture.md:34` (D9: "OpenAPI is generated from them for any future
+  Swift/Kotlin app"); `packages/contract/src/index.ts` (Zod schemas only); no OpenAPI
+  generator in any `package.json` or script
+- **Why it matters:** §2 decisions are settled, so a reader takes D9 as describing the code, and
+  would look for a spec that isn't there. Generating one is a plan for native apps that don't
+  exist yet.
+- **Proposed move:** For William: D9 says the generation is for later ("will be generated, when a
+  non-TypeScript client needs it"), or a generator is added. Not reopened here. §9's `POST /moves`
+  is not filed: §9 is "Doors left open" and says it is still needed.
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -n -i openapi -- . ':!docs/gardener'` on origin/main 665729f, 2026-12-07
+  (survey): D9 and `vercel.json`'s `$schema` URL only. Noted by the docs run (ledger 2026-12-06,
+  ARCH-015 and ARCH-016, "Left deliberately").
+
+## ARCH-068: The frozen list's section 6 lags `main`: `PLAYED_ALREADY`, and the `isGameFen` tests merged
+
+- **Concept:** imported game
+- **Kind:** guidance
+- **Files:** `.claude/skills/architecture-gardener/references/frozen-code.md:38` to `:40` (the
+  `isGameFen` tests "on branch `claude/test-is-game-fen` until it merges"), `:124` to `:137`
+  (section 6); `packages/core/src/session.ts:603` to `:606` (`playedAlready`, `PLAYED_ALREADY`),
+  `:638` (read in `analyseGame`'s body); `packages/core/test/game-fen.test.ts`;
+  `references/drift-checks.md:4` to `:5` (the "Found" of checks 2, 4 to 6, 9 to 12 and 14 still
+  describe `0c2a6da`)
+- **Why it matters:** ARCH-045 (after section 6 was written) gave `analyseGame` an opponent of its
+  own, `PLAYED_ALREADY`, declared outside the frozen body that reads it; the list doesn't say
+  whether it is frozen with the body (if it answered instead of rejecting, the analysis would
+  still never ask it, but nothing would say so). The `isGameFen` tests are on `main` now. A tend
+  run reads both notes as current.
+- **Proposed move:** For William: whether `playedAlready` and `PLAYED_ALREADY` are frozen with
+  `analyseGame` (they look it: the body's one changed line reads them); then a guidance PR updates
+  the Decided note and section 6, and refreshes the stale "Found" lines from this survey's ledger
+  entry.
+- **Tier:** FROZEN
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** the re-derive commands in `frozen-code.md` on origin/main 665729f, 2026-12-07
+  (survey); `git log --oneline e5e66f2..origin/main -- packages/core/src` lists `9c99e40`
+  (ARCH-045) and `a522aab` (ARCH-043); `git ls-files packages/core/test/game-fen.test.ts`.
