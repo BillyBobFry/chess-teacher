@@ -3157,3 +3157,97 @@ body`. GREEN: the `errors` describe (2 tests) passes; the 413 test ("says which 
   12's file sizes are left for the next survey. `docs/architecture.md` §5 names the functions,
   not the file, so stays true.
 - **Bugs seen:** none.
+
+## 2026-12-07: survey (2)
+
+- **Base:** origin/main 67ce887; branch `claude/gardener-survey-2026-12-07b`; PR not opened
+  (committed locally only, as asked: no push)
+- **Frozen list:** re-derived with the commands in `references/frozen-code.md`. Every symbol it
+  names is still declared, and nothing frozen changed logic. `git log --oneline 665729f..origin/main`
+  on every frozen path (core, board, `eval-trace.ts`, pack, `apps/web/src/engine/rules.ts`)
+  lists one commit, `68922d4` (ARCH-064: going back moved to `going-back.ts`, proven a pure move
+  in its own entry); `git log 8a29877..origin/main` on the rule-lesson paths is empty. The only
+  difference from the reference is line numbers in `session.ts` (783 lines, was 894):
+  `activeLesson` :188, `chanceStillOpen` :217, `startUserTurn` :239 (`paced = true` :242, its
+  check :269), `keepsMate` :276, `userMove` :286 (`engines.rules` :367), `awaitsMaterial` :403,
+  `ruleLessons` :418, `advisedMove` :427, `ruleLesson` :452, `opponentMove` :494, `replyPlayed`
+  :511, `playedAlready` :548, `PLAYED_ALREADY` :550, `analyseGame` :566, `hasLanded` :607,
+  `describeLanded` :619, `checkConsequences` :636 (its `paced` check :667),
+  `sendWaitingToReview` :676. Elsewhere as on 665729f: `diagnose` `diagnose.ts:90`, `balanceOf`
+  `engine.ts:17`, `detectMistake` `lessons.ts:270`, `lessonFromDossier` `reveals.ts:34`,
+  `chooseConcepts` `concepts.ts:191`, `classicalVerdict` and `verifyLesson` `validate.ts:69`,
+  `:150`, the board's and the pack's named symbols. Outside `packages`, `tools` and tests, frozen
+  functions are still called only by `apps/web/src/lib/balance.ts:10`, `:26` and
+  `lib/practice.ts:124` (`balanceOf`). No new path creates or reveals lessons: `userMove`,
+  `opponentMove` and `startUserTurn` are unchanged. No item here proposes a logic change to a
+  frozen symbol.
+- **Skipped (open PRs):** none: no PR is open, so no file was held back.
+- **Did:** read the 37 commits since the last survey (`git log --oneline 665729f..origin/main`,
+  `git diff --stat 665729f origin/main -- apps packages tools Dockerfile docs`: 70 files), and in
+  full: `apps/api/src/node-server.ts`, `node.ts`, `server.ts`, `dev.ts`, `vercel.ts`, `env.ts`,
+  `db/client.ts`, `db/migrate-cli.ts`, `Dockerfile`, `.dockerignore`,
+  `scripts/build-node.mjs`, `build-vercel.mjs`, `serve-vercel-output.mjs`, `check-env.mjs`,
+  `apps/api/.env.example`, `apps/api/test/node-server.test.ts`, `db-client.test.ts`,
+  `openapi-routes.test.ts`, the games-filter commit (`dc8f12c`: `GET /games`, `fillOutcomes`,
+  `outcomeOf`, `games.outcome`, `GamesQuery`, `lib/filters.ts`, `useSearch`, `replaceSearch`,
+  `Games.tsx`), `app.onError` (ARCH-069), `openapi.ts`'s route table and how the test holds it
+  to the app; `README.md`, `docs/architecture.md` §1 to §4, §7, §7.1, §13, §16, `AGENTS.md`,
+  `docs/spec/README.md`. Concept pass: hosting, settings, game result and the games list,
+  traced through contract, API, web, docs and the build scripts.
+  - Added: ARCH-070 (guidance: the README, architecture, `AGENTS.md:47` and `.env.example`
+    describe Vercel and Neon, not the Node server, Docker image, standard Postgres or
+    `PUBLIC_URL`), ARCH-071 (decision: D7 and D8 name Neon and Vercel Functions only), ARCH-072
+    (bug, T1: Vercel's routes answer a missing `/app/` file with the app's page, `immutable`
+    under `assets/`; the Node server answers 404; not reproduced), ARCH-073 (refactor, T0:
+    `MIGRATE`, `STATIC_DIR`, `FAKE_LLM`, the dev port and the migrate CLI's variables read
+    outside the env schemas; `DATABASE_DRIVER` checked twice), ARCH-074 (refactor, T0: `app.ts`
+    792 lines; move the explanation routes out), ARCH-075 (refactor, T0: `Env.authUrl` is the
+    public URL, named for Better Auth), ARCH-076 (guidance: drift check 7 doesn't allow
+    `buildOpenApi`; tiers.md has no row for the Node server, the build scripts or `openapi.ts`).
+  - Updated: ARCH-046's evidence (still true on 67ce887).
+  - Glossary: new rows for game origin, game filters, public URL, database driver and
+    self-hosted server; the imported game and game result rows' anchors moved to 67ce887
+    (ARCH-064 shifted `session.ts`), the game result row names `games.outcome`.
+  - Looked at and not filed: the games filters (`GamesQuery` validated, the OpenAPI table holds
+    it, `finishedGamesQuery({})`'s key is every filtered list's prefix, so an import
+    invalidates them all; the colour filter reads `state->>'userColour'`, as `summaryOf` reads
+    the state); `outcomeOf` sits in `progress.ts` beside `summaryOf`, its one other user, which
+    is where the list's summary is made; ARCH-069's `onError` is as filed; the Node server and
+    the Vercel function share `createServer` and so `createApp`'s `onError`, its 404s and its
+    headers (neither host adds headers of its own but caching). The Dockerfile's list of
+    workspace manifests (`Dockerfile:13` to `:22`) matches the 9 `package.json`s today; a new
+    package would need a line, and nothing checks it (noted, not filed). `node.ts` logs the
+    database as "DATABASE_URL" where `dev.ts` names Neon or Postgres (`DATABASE_LABELS`):
+    cosmetic, not filed. The two test helpers named `sentence` (`move-button.test.ts:10`,
+    `line-button.test.ts:10`) render different components: not duplication.
+- **Proven:** the re-derive commands of `frozen-code.md`, and drift checks 1 to 14 on 67ce887:
+  1 clean (`packages/core` depends on `@chess-teacher/board` and `chess.js`). 2 clean (no engine,
+  no `analyseGame` in `apps/api/src`; core imports at `app.ts:54`, `explain.ts:19`,
+  `practice.ts:15`, `progress.ts:30`, `sites.ts:9`). 3 `game.ts`'s own FEN helpers, two tests and
+  the smoke (`smoke.ts:189`); the known hand parsing in `packages/engine/src/maia.ts:41` and
+  `tools/sim/src/bench/build-items.ts:93` is still there, as a destructured or indexed
+  `split(" ")` the grep no longer matches; the web
+  compares kinds through the core's constants or its own unions. 4 the board's grid, the
+  `tabIndex={-1}` headings (now also `Games.tsx:66`, a focus target for Clear filters). 5
+  comments, `console.error` text, one Maia worker error; every `Intl` formatter takes
+  `getLocale()` or a locale passed in; no English API error. 6 unchanged (`Engines.weak` gone; a
+  "weakened" in a `claims.ts` comment). 7 the four predicates and `buildOpenApi`
+  (`openapi.ts:604`, ARCH-067): ARCH-076; the contract still depends on `zod` only. 8 duplicate
+  function names in tests and `tools/sim` `main`s only, beside the known `find`, `detailText`,
+  `triggerText`; duplicate types `GameOutcome`, `RevealState`, `FiredRule` and `Feature` as
+  before (the last two in frozen files). 9 clean (20 lines, all the parity notes, Maia's tooling
+  and history). 10 44 names: the 43 of 270abc3 and `NodeServerOptions`, a type in an exported
+  signature; no dead function. 11 `detectMistake` by hand in 11 test places, `RecordedEngine`
+  only in `tools/sim/test/games.ts:35`, `:36`. 12 `app.ts` 792 (ARCH-074), `session.ts` 783,
+  `claims.ts` 766, the lesson-text renderer 684, `openapi.ts` 661, `ImportGames.tsx` 639,
+  `contract/src/index.ts` 624; tests `api.test.ts` 2275, `smoke.ts` 1584, `core.test.ts` 1105.
+  13 Zod at the env (`env.ts`, `node-server.ts`'s `PORT`), the sites' answers and the LLM's
+  output; the reads outside it are ARCH-073. 14 ARCH-046 still open; ARCH-070 and ARCH-071 new.
+  `prettier --write docs/gardener` and `prettier --check .`. No test, build or smoke run (docs
+  only, as asked; the worktree has no `node_modules`).
+- **Left deliberately:** whether other `MIGRATE` values should be refused, and a bad dev port
+  (ARCH-073 proposes the pure move only). The Docker image was not built and the bundle not
+  run: the image's contents are taken from `build-node.mjs` and the Dockerfile as read, and
+  whether esbuild bundles `pg` cleanly is not checked. Whether `lessonGap` is frozen stays for
+  William. The recordings' `weak` key is recorded data.
+- **Bugs seen:** ARCH-072 (not reproduced: needs a production build).

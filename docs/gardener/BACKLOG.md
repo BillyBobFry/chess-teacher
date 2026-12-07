@@ -1213,7 +1213,11 @@ select, dialog")` check); `apps/web/src/ui/Dialog.tsx` (`ConfirmDialog` through 
   ARCH-015 and ARCH-016 touched `README.md` (Tests) and neither touched `docs/concept.md`; the
   README's Status (`:9` to `:13`) and Layout (`:16` to `:25`, still no `packages/board`,
   `packages/pack` or `packages/lesson-text`) are as filed, and the same grep of `docs/concept.md`
-  finds the same three lines.
+  finds the same three lines. Re-read on origin/main 67ce887, 2026-12-07 (survey 2): still true.
+  Since 665729f, `README.md` gained only the API spec lines (`:101` to `:103`, ARCH-067) and
+  `docs/concept.md` is untouched; Status (`:9` to `:13`) and Layout (`:16` to `:25`) unchanged,
+  the same grep finds the same three lines. The README's deploy drift (Node server, Docker,
+  standard Postgres) is filed apart, as ARCH-070.
 
 ## ARCH-047: The frozen list doesn't say whether `analyseGame` and `paced` are frozen
 
@@ -1823,3 +1827,211 @@ packages`. Re-read on origin/main 270abc3, 2026-12-07 (tend): the contract's com
 - **Evidence:** re-read on origin/main 169b592, 2026-12-07. Found by the ARCH-067 step 2 job
   (ledger, "Bugs seen"), reproduced here by the failing test, which answered
   `[ '/api/games', 500 ]` and logged `HTTPException [Error]: Malformed JSON in request body`.
+
+## ARCH-070: The README, architecture and env example describe Vercel and Neon, not the Node server, Docker image, standard Postgres or PUBLIC_URL
+
+- **Concept:** hosting
+- **Kind:** guidance
+- **Files:** `README.md:13` (status: "a production build for Vercel + Neon"), `:21` (Layout:
+  `apps/api` "Neon in production"), `:50` (`pnpm build` only; no `pnpm build:node`), `:59` to
+  `:84` ("Deploying (Vercel + Neon)"; the variables table `:71` to `:76` names neither
+  `PUBLIC_URL`, `DATABASE_DRIVER`, `PORT`, `STATIC_DIR`, `MIGRATE` nor `PGLITE_DIR`);
+  `docs/architecture.md:19` (§1 Hosting; `:18` and D12 at `:37` already describe self-hosting, so only the rest lags), `:56` to `:62` (§3 diagram), `:98` (§4: `api/` "a
+  Vercel Function in production, a Node server locally"), `:212` (§7: "on Vercel Functions,
+  Neon Postgres"), `:391` (§7.1: "One Vercel project"), `:580` to `:581` (§16 lists the Docker
+  image and self-hosting docs as next); `AGENTS.md:47` ("production migrates during the Vercel
+  build"); `apps/api/.env.example` (no `PUBLIC_URL`, `PORT`, `STATIC_DIR`, `MIGRATE` or
+  `PGLITE_DIR`); the code they should describe: `Dockerfile:1` to `:43`,
+  `scripts/build-node.mjs:1` to `:10`, `apps/api/src/node.ts:1` to `:5`,
+  `apps/api/src/node-server.ts:32` to `:44`, `:84` to `:87`, `apps/api/src/env.ts:85` to `:87`,
+  `:119` to `:128`, `apps/api/src/db/client.ts:36` to `:52`
+- **Why it matters:** #138 to #141 made the app self-hostable (one Node process, a Docker image,
+  any Postgres, a neutral `PUBLIC_URL`) and changed no doc: nothing outside the code says how to
+  build or run the image, which variables it reads, that it migrates on start (`MIGRATE=0` turns
+  it off), that `PUBLIC_URL` also makes the server require `BETTER_AUTH_SECRET` and stop
+  trusting localhost, or that a non-Neon host gets a standard connection pool. `AGENTS.md`
+  tells agents production migrates only in the Vercel build. There is no `docs/self-host`. The
+  Docker build also downloads the Maia model from GitHub (`.dockerignore` leaves out
+  `apps/web/models`, and the web build runs `fetch-maia.mjs`), which nothing says.
+- **Proposed move:** For William: a self-hosting section (README or a `docs/self-host.md`): the
+  image, its volume and variables, `node dist-node/server.mjs`, migrate on start; the README's
+  variables table gains `PUBLIC_URL` and `DATABASE_DRIVER`; §1, §3, §4, §7, §7.1 and §16 say
+  there are two hosts; `AGENTS.md:47` says a self-hosted server migrates on start. The
+  `.env.example` lines can ride in the same docs PR. D7 and D8 are ARCH-071.
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git log --oneline 665729f..origin/main -- README.md docs/architecture.md AGENTS.md`
+  on origin/main 67ce887, 2026-12-07 (survey 2): none of #138 to #141 among them (`git show
+--stat 57be716 590470c 67ce887`); `git grep -nlE 'PUBLIC_URL|DATABASE_DRIVER|STATIC_DIR|MIGRATE\b|PGLITE_DIR|build:node|dist-node' -- . ':!docs/gardener'`
+  lists code, tests, the Dockerfile and `.env.example` (`DATABASE_DRIVER` only), no doc;
+  `ls docs` has no self-host page.
+
+## ARCH-071: D7 and D8 name Neon and Vercel Functions; the API now also runs on any Postgres and as one Node process
+
+- **Concept:** hosting
+- **Kind:** decision
+- **Files:** `docs/architecture.md:32` (D7 "Neon Postgres + Drizzle ORM": "serverless driver
+  works from Vercel functions"), `:33` (D8 "a Hono API on Vercel Functions"), `:37` (D12, one
+  codebase, hosted and self-hosted); `apps/api/src/db/client.ts:36` to `:52` (`pickDriver`:
+  Neon's HTTP driver for a `*.neon.tech` host, node-postgres for any other),
+  `apps/api/src/node-server.ts:1` to `:4`, `:92` (`startNodeServer`)
+- **Why it matters:** §2 decisions are settled, so a reader takes D7 and D8 as the whole story
+  and would not expect a second driver or a second host, or would read them as forbidding one.
+  The code follows D12, which D7 and D8 predate.
+- **Proposed move:** For William: whether D7 and D8 say the hosted site's choices (Neon, Vercel)
+  and that self-hosting (D12) runs on any Postgres and as one Node process, or stay as they
+  are. Not reopened here.
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** D7, D8 and D12 read on origin/main 67ce887, 2026-12-07 (survey 2); `pickDriver`
+  and `startNodeServer` read in full; `docs/architecture.md` untouched by #138 to #141.
+
+## ARCH-072: Vercel answers a missing file under /app/ with the app's page, cached for a year under assets/; the Node server answers 404
+
+- **Concept:** hosting
+- **Kind:** bug
+- **Files:** `scripts/build-vercel.mjs:77` (`^/app/(assets|stockfish)/` adds `immutable` and
+  continues), `:79` (`filesystem`), `:83` (every other `/app/*` to `/app/index.html`);
+  `scripts/serve-vercel-output.mjs:61`, `:75` to `:76` (`pnpm serve` applies the same: the
+  headers gathered, then `index.html` sent with them); `apps/api/src/node-server.ts:18`, `:20`,
+  `:120` to `:132` (404 for a hashed path or a file name); `apps/api/test/node-server.test.ts:129`
+  to `:141` (the Node server's test)
+- **Why it matters:** The two hosts of one site answer differently. After a deploy, a tab still
+  running the old build asks for `/app/assets/<old hash>.js`: the Node server says 404, as its
+  comment wants ("an old asset answered with the page would fail as a script, not as missing");
+  Vercel's routes send `index.html` as that script, with `Cache-Control: public,
+max-age=31536000, immutable`, so the browser keeps the page under the asset's name for a year
+  (a rollback that brings the hash back still gets the page). Same for `/app/favicon.ico` or any
+  missing file name (without the long cache). Nothing tests the Vercel routes' answer for a
+  missing file.
+- **Proposed move:** In `build-vercel.mjs`'s `config.json`, after `filesystem` and before the
+  SPA fallback, a route answering 404 for `^/app/(assets|stockfish)/` and for a last segment
+  with a dot, matching `node-server.ts`; a check that `pnpm serve` answers 404 for one (the
+  smoke, or a test over `config.json`). The player sees the same failed load either way: no
+  question for William.
+- **Tier:** T1 (the Vercel routes are pinned only by the smoke, which never asks for a missing
+  file)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** both route tables read on origin/main 67ce887, 2026-12-07 (survey 2), with
+  `serve-vercel-output.mjs`, which follows `config.json` the way Vercel's Build Output API v3
+  does (headers of a `continue` route kept for the response). Not reproduced: it needs a
+  production build (`pnpm build`, then `pnpm serve` and a request for
+  `/app/assets/missing.js`), out of a docs-only survey.
+
+## ARCH-073: Settings read outside the env schemas: MIGRATE, STATIC_DIR, FAKE_LLM, the dev port and the migrate CLI's; DATABASE_DRIVER checked twice
+
+- **Concept:** settings
+- **Kind:** refactor
+- **Files:** `apps/api/src/node-server.ts:32` to `:44` (`NodeEnvSchema`: `PORT` only), `:84`
+  (`e.STATIC_DIR`), `:86` (`e.MIGRATE !== "0"`); `apps/api/src/server.ts:33`
+  (`process.env.FAKE_LLM`, beside `env.local`); `apps/api/src/dev.ts:18`
+  (`Number(process.env.API_PORT ?? process.env.PORT ?? 8787)`), `:27` (`FAKE_LLM` again, without
+  `env.local`); `apps/api/src/db/migrate-cli.ts:7` to `:9` (`DATABASE_URL`, `DATABASE_DRIVER`,
+  `PGLITE_DIR` raw); `apps/api/src/env.ts:79` (`DATABASE_DRIVER` through `z.enum`) and
+  `apps/api/src/db/client.ts:43` to `:47` (`pickDriver` checks it again, `:62` typed `string`
+  for the CLI's sake)
+- **Why it matters:** `AGENTS.md` puts env vars behind Zod. Here two settings of the new server
+  bypass its own schema (`MIGRATE=false` or `no` migrates: only `"0"` stops it), `FAKE_LLM` is
+  decided in two places with two different rules (the dev banner can say "fake" where the server
+  chose none), and one variable has two validators with two messages, kept because the migrate
+  CLI cannot call `readEnv` (it would ask for `BETTER_AUTH_SECRET` during the Vercel build).
+- **Proposed move:** Pure moves, same results: `STATIC_DIR` and `MIGRATE` into `NodeEnvSchema`
+  (any value but `"0"` still migrates); `FAKE_LLM` read once by `readEnv` into `Env` (say
+  `fakeLlm`), which `server.ts` and `dev.ts` use (the fake-LLM tests in
+  `apps/api/test/api.test.ts:1655` pass it in `vars` instead of `vi.stubEnv`); the migrate CLI
+  parses a database-only schema picked from `EnvSchema` (exported from `env.ts`), so `connect`
+  takes `DatabaseDriver | undefined` and `pickDriver` loses its own check (its refusal test moves
+  to `env.test.ts`). Refusing other `MIGRATE` values, or a bad dev port, would change behaviour:
+  for William, not in this move.
+- **Tier:** T0 (`apps/api/test/node-server.test.ts:178` to `:230`, `env.test.ts`,
+  `db-client.test.ts`, the fake-LLM tests)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -nE 'process\.env\.[A-Z_]+|\be\.[A-Z_]{3,}\b' -- apps/api/src scripts`
+  on origin/main 67ce887, 2026-12-07 (survey 2); `git blame`: `node-server.ts:84` to `:86` from
+  67ce887 (#141), `server.ts:33` from 590470c (#139), `dev.ts:18` from 982631d (2026-11-23).
+  Read, not run: `nodeServerOptions({ BETTER_AUTH_SECRET, MIGRATE: "false" }, dir)` returns
+  `migrate: true` by `:86`.
+
+## ARCH-074: `apps/api/src/app.ts` is 792 lines: the explanation routes could live apart
+
+- **Concept:** explanation
+- **Kind:** refactor
+- **Files:** `apps/api/src/app.ts:583` to `:771` (the explanations section: `lessonOf`,
+  `existing`, `respond`, `canRetry` and the GET, PUT feedback and POST explanation routes),
+  `:776` to `:781` (`feedbackLabels`); `apps/api/test/openapi-routes.test.ts:66` to `:68` (reads only
+  `app.ts`'s source and expects one route declaration per row of `API_ROUTES`)
+- **Why it matters:** `app.ts` grew from 739 to 792 lines with the games filters (`fillOutcomes`,
+  `:425`) and is the largest non-test source file; one `createApp` closure holds every route.
+  The explanation routes are about 200 lines with their own helpers and the LLM allowance, a
+  concept of their own.
+- **Proposed move:** Move the explanations section and `feedbackLabels`, unchanged, to
+  `apps/api/src/explanations.ts`, as a function that registers the routes on the app with the
+  deps it needs (`db`, `env`, `llm`, `now`, `usedThisMonth`, `coachedThisMonth`, `remaining`,
+  `ownGame`); `createApp` calls it where the section was, so route order is unchanged. The
+  OpenAPI route test reads both files' sources. No route, answer or prompt text changes.
+- **Tier:** T0 (`apps/api/test/api.test.ts`: explanations, allowance, feedback;
+  `openapi-routes.test.ts`)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** drift check 12 on origin/main 67ce887, 2026-12-07 (survey 2):
+  `git ls-files '*.ts' '*.tsx' ':!**/paraglide/**' | xargs wc -l | sort -n | tail` gives
+  `app.ts` 792 (739 on 270abc3); its sections read by their `// ----` headers (`:158` helpers,
+  `:237` me, `:281` player names, `:330` practice, `:389` games, `:516` import, `:583`
+  explanations).
+
+## ARCH-075: `Env.authUrl` is the site's public URL, named for Better Auth
+
+- **Concept:** settings
+- **Kind:** refactor
+- **Files:** `apps/api/src/env.ts:18` to `:22` (`authUrl`: "Public base URL of the site"),
+  `:120` (`BETTER_AUTH_URL ?? PUBLIC_URL ?? VERCEL_URL`), `:135`, `:139`;
+  `apps/api/src/auth.ts:12` (its one reader); `apps/api/test/env.test.ts:15`, `:83`, `:93`,
+  `:101`, `:110`, `:120`, `:128`; `apps/api/test/api.test.ts:232`
+- **Why it matters:** Since #139 the value comes from `BETTER_AUTH_URL`, else the neutral
+  `PUBLIC_URL`, else Vercel's, and it is what `trustedOrigins` starts from: the next reader
+  of `Env` takes `authUrl` for a Better Auth setting and goes looking for the site's URL
+  elsewhere. (`siteUrl` is taken: `env.ts:75` names the helper for the Lichess and Chess.com
+  URLs.)
+- **Proposed move:** Rename `Env.authUrl` to `publicUrl` in every place listed, no alias. The
+  environment variable names do not change.
+- **Tier:** T0 (mechanical; `env.test.ts` pins every value)
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** `git grep -nw authUrl -- apps packages tools scripts` on origin/main 67ce887,
+  2026-12-07 (survey 2): the places listed, nothing else.
+
+## ARCH-076: The gardener's own references lag `main`: check 7 doesn't know `buildOpenApi`, and tiers.md has no row for the Node server
+
+- **Concept:** (structure)
+- **Kind:** guidance
+- **Files:** `.claude/skills/architecture-gardener/references/drift-checks.md:133` to `:138`
+  (check 7: the contract holds "four small predicates ... Nothing else"), `:224` to `:232`
+  (check 12's sizes, on 270abc3), `:34` to `:40` (check 2's anchors, e.g. `checkGame :182`);
+  `references/tiers.md:54` (`env.ts`, `auth.ts`, `server.ts`, `db/client.ts`: "indirectly
+  through `api.test.ts`"); `packages/contract/src/openapi.ts:604` (`buildOpenApi`);
+  `apps/api/test/env.test.ts`, `db-client.test.ts`, `node-server.test.ts`,
+  `openapi-routes.test.ts`; `apps/api/src/node-server.ts`, `node.ts`, `vercel.ts`
+- **Why it matters:** Check 7 as written makes `buildOpenApi` (William's ARCH-067, a generator,
+  not a predicate) look like drift to the next survey. The tiers table puts the server's wiring
+  at T1 "indirectly" when test files pin it directly, and doesn't place
+  `node-server.ts`, `node.ts`, `vercel.ts` or `openapi.ts` (`scripts/` is T1 at `tiers.md:62`), so the
+  next item there gets its tier by guess.
+- **Proposed move:** For William, one guidance PR: check 7 names `packages/contract/src/openapi.ts`
+  (the OpenAPI document, ARCH-067) as allowed; checks 2, 10 and 12 take this survey's "Found"
+  (ledger, 2026-12-07 survey 2); tiers.md gains rows for `node-server.ts` (T0:
+  `node-server.test.ts`), `env.ts` and `db/client.ts` (T0: `env.test.ts`,
+  `db-client.test.ts`), `node.ts`, `vercel.ts` and `scripts/build-*.mjs` (T1: the smoke runs
+  the Vercel build only), and `packages/contract/src/openapi.ts` (T0: `openapi.test.ts`,
+  `openapi-file.test.ts`, `openapi-routes.test.ts`).
+- **Tier:** T0
+- **Status:** proposed
+- **Needs:** none
+- **Evidence:** drift checks 2, 7, 10 and 12 run on origin/main 67ce887, 2026-12-07 (survey 2):
+  check 7's grep lists `buildOpenApi` (`openapi.ts:604`) beside the four predicates; check 2's
+  `apps/api/src` core imports are those listed, at new lines; check 10 lists 44 names (43 and
+  `NodeServerOptions`, a type in `nodeServerOptions`' signature); `git ls-files apps/api/test`
+  lists the three new test files.
