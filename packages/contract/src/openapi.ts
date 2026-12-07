@@ -20,6 +20,7 @@ import {
   FetchGamesBody,
   FetchGamesResponseSchema,
   GameOutcomeSchema,
+  GamesQuery,
   GameRecordSchema,
   GameSummarySchema,
   MeResponseSchema,
@@ -56,8 +57,12 @@ const RULE_LESSON =
   "characters), and `text`, its title (1 to 80 characters) and text (1 to 600) by locale, with en-GB " +
   "among at most 16 locales.";
 
-/** Request bodies, by the name the contract exports them under: as a client sends them. */
+/**
+ * Request bodies, and the queries a route validates, by the name the contract exports them
+ * under: as a client sends them.
+ */
 const BODIES = {
+  GamesQuery,
   CreateGameBody,
   SaveGameBody,
   CheckImportedBody,
@@ -328,19 +333,14 @@ export const API_ROUTES: readonly ApiRoute[] = [
     method: "get",
     path: "/games",
     operationId: "listGames",
-    summary: "The user's latest 20 games, newest first by their date",
+    summary: "The user's latest 20 games that match every filter given, newest first by their date",
+    description:
+      "`status` active lists unfinished games, finished the finished ones. `source` imported matches a game " +
+      "from any imported source. `outcome` matches finished games only. `colour` is the colour the user had.",
     signedIn: true,
-    parameters: [
-      {
-        name: "status",
-        in: "query",
-        required: false,
-        description: "Only unfinished games (active) or finished ones. Any other value, or none, lists both.",
-        schema: { type: "string", enum: ["active", "finished"] },
-      },
-    ],
+    queryFrom: "GamesQuery",
     success: { status: 200, description: "The games' summaries.", schema: "GameSummaryList" },
-    errors: {},
+    errors: { 400: ["invalid_request"] },
   },
   {
     method: "post",

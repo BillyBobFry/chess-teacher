@@ -39,6 +39,9 @@ const RuleLessonFields = z.looseObject({
     .refine((t) => "en-GB" in t && Object.keys(t).length <= 16),
 });
 
+/** The player's colour in a game. */
+export const COLOURS = ["w", "b"] as const;
+
 /**
  * A saved game session (core's SessionState). The server checks its shape and that
  * every move is legal; lessons are kept as opaque objects with a size cap, because
@@ -48,7 +51,7 @@ export const SessionStateSchema = z.looseObject({
   version: z.number().int(),
   startFen: z.string().max(120),
   moves: z.array(uci).max(1200),
-  userColour: z.enum(["w", "b"]),
+  userColour: z.enum(COLOURS),
   config: z.looseObject({}),
   // `line`: optional, as saves from version 3 and earlier have none. A rule's lesson must say
   // which rule, with its pack's text: the server shows them.
@@ -307,7 +310,7 @@ export type GameOutcome = z.infer<typeof GameOutcomeSchema>;
 export const GameSummarySchema = z.object({
   id: z.uuid(),
   source: z.enum(GAME_SOURCES),
-  userColour: z.enum(["w", "b"]),
+  userColour: z.enum(COLOURS),
   moves: count,
   finished: z.boolean(),
   /** For a finished game; null while it's being played. */
@@ -327,6 +330,27 @@ export const GameSummarySchema = z.object({
   playedTimeKnown: z.boolean(),
 });
 export type GameSummary = z.infer<typeof GameSummarySchema>;
+
+/** Where a list of games may say a game came from: played here, or imported from any source. */
+export const GAME_ORIGINS = ["played", "imported"] as const;
+
+/** The outcomes a list of games can be narrowed to: "ended" says too little to look for. */
+export const LISTED_OUTCOMES = ["won", "lost", "drawn"] as const;
+
+/**
+ * Which games a list of games holds: its latest that match every filter given. A filter left
+ * out matches every game.
+ */
+export const GamesQuery = z.object({
+  /** Only unfinished games (active) or finished ones. */
+  status: z.enum(["active", "finished"]).optional(),
+  source: z.enum(GAME_ORIGINS).optional(),
+  /** Only finished games: an unfinished one has no outcome yet. */
+  outcome: z.enum(LISTED_OUTCOMES).optional(),
+  /** The colour the player had. */
+  colour: z.enum(COLOURS).optional(),
+});
+export type GamesQuery = z.infer<typeof GamesQuery>;
 
 /**
  * The sites a player's names are remembered for, so their side in an imported game can be

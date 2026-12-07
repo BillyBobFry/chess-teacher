@@ -41,7 +41,7 @@ describe("a game's line", () => {
     const text = pageText(
       createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
       (c) =>
-        c.setQueryData(finishedGamesQuery.queryKey, [
+        c.setQueryData(finishedGamesQuery({}).queryKey, [
           game({ id: "g1" }),
           game({ id: "g2", userColour: "b", outcome: "drawn", opponentRating: 1000, lessons: 1, rewinds: 3 }),
           game({ id: "g3", outcome: null, opponentRating: 600, lessons: 0, rewinds: 0 }),
@@ -78,7 +78,7 @@ describe("a game's line", () => {
     const text = pageText(
       createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
       (c) =>
-        c.setQueryData(finishedGamesQuery.queryKey, [
+        c.setQueryData(finishedGamesQuery({}).queryKey, [
           game({ id: "g1", ...imported, playedAt: "2024-03-09T12:30:00.000Z", playedTimeKnown: true }),
           game({ id: "g2", ...imported, playedAt: "2024-03-09T00:00:00.000Z", playedTimeKnown: false }),
         ]),
@@ -109,5 +109,23 @@ describe("a game's line", () => {
     expect(text).toMatch(
       new RegExp(`${WHEN} See the whole game As Black · Lost Your current game Go to your game As White$`),
     );
+  });
+});
+
+describe("the games page's Filter button", () => {
+  const gamesPage = (games: GameSummary[]) =>
+    pageText(createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }), (c) =>
+      c.setQueryData(finishedGamesQuery({}).queryKey, games),
+    );
+
+  it("isn't there when the player has no finished games, who is offered a game instead", () => {
+    const text = gamesPage([]);
+    expect(text).toContain("No finished games yet.");
+    expect(text).toContain("New game");
+    expect(text).not.toContain("Filter");
+  });
+
+  it("is there once the player has a finished game", () => {
+    expect(gamesPage([game({})])).toContain("Filter");
   });
 });

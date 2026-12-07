@@ -16,6 +16,8 @@ export const pressable = [
 export const secondaryLook = [
   "min-h-11 min-w-11 rounded-control border border-border bg-surface text-fg",
   "data-hovered:border-fg-muted data-pressed:border-fg-muted data-pressed:bg-surface-muted",
+  // UX-45: a popover's or menu's trigger holds its hover look while what it opened is open.
+  "aria-expanded:border-fg-muted",
 ];
 
 /**
@@ -107,6 +109,12 @@ type ButtonProps = Omit<AriaButtonProps, "className"> &
     "aria-keyshortcuts"?: string;
     /** Marks the item being shown, in a list of them (the `item` variant). */
     "aria-current"?: "true";
+    /**
+     * A count on the button's corner, such as how many filters a list has on. `text` is the
+     * count as shown, formatted for the locale; `label` is what screen readers hear after the
+     * button's name ("(2 on)").
+     */
+    badge?: { text: string; label: string };
   };
 
 const setAttribute = (el: HTMLElement | null, name: string, value: string | undefined) => {
@@ -122,6 +130,8 @@ export function Button({
   className,
   "aria-keyshortcuts": keyShortcuts,
   "aria-current": current,
+  badge,
+  children,
   ...props
 }: ButtonProps) {
   // React Aria doesn't pass these through to the element, so set them here.
@@ -139,7 +149,25 @@ export function Button({
       {...props}
       preventFocusOnPress={props.type === "submit" || props.preventFocusOnPress}
       ref={ref}
-      className={button({ variant, size, shape, className })}
-    />
+      className={button({ variant, size, shape, className: [badge && "relative", className] })}
+    >
+      {(values) => (
+        <>
+          {typeof children === "function" ? children(values) : children}
+          {badge && (
+            <>
+              {/* On the corner, so the button keeps its size as the count comes and goes. */}
+              <span
+                aria-hidden
+                className="absolute -end-2 -top-2 min-w-5 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-on-primary tabular-nums"
+              >
+                {badge.text}
+              </span>
+              <span className="sr-only"> {badge.label}</span>
+            </>
+          )}
+        </>
+      )}
+    </AriaButton>
   );
 }

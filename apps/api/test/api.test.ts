@@ -526,6 +526,84 @@ describe("games", () => {
     });
   });
 
+  it("lists only the games that match every filter: where they came from, outcome and colour", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("fil@example.com");
+    const post = async (json: object): Promise<string> =>
+      (await (await call("/api/games", { method: "POST", cookie, json })).json()).id;
+    const early = (userColour: "w" | "b") => ({ ...newSession({ userColour }), moves: ["e2e4", "e7e5"] });
+    // White is mated: Black, the player here, won.
+    const foolsMate = { ...newSession({ userColour: "b" }), moves: ["f2f3", "e7e5", "g2g4", "d8h4"] };
+    const resigned = await post({ ...newGameBody({ ...early("w"), resigned: true }), finished: true });
+    const mated = await post({ ...newGameBody(foolsMate), finished: true });
+    const drawn = await post(importBody({ state: { ...early("w"), result: "drawn" }, externalId: "pgn:d" }));
+    const won = await post(importBody({ state: { ...early("b"), result: "won" }, externalId: "pgn:w" }));
+    await post(newGameBody({ ...early("w"), resigned: true }));
+
+    const listed = async (query: string) =>
+      ((await (await call(`/api/games?${query}`, { cookie })).json()) as { id: string }[])
+        .map((g) => g.id)
+        .sort();
+    const expected = (...ids: string[]) => ids.sort();
+    expect(await listed("status=finished&source=played")).toEqual(expected(resigned, mated));
+    expect(await listed("status=finished&source=imported")).toEqual(expected(drawn, won));
+    expect(await listed("status=finished&outcome=won")).toEqual(expected(mated, won));
+    expect(await listed("status=finished&outcome=won&source=imported")).toEqual([won]);
+    expect(await listed("status=finished&colour=b")).toEqual(expected(mated, won));
+    // A game still being played has no outcome, however it stands.
+    expect(await listed("outcome=lost")).toEqual([resigned]);
+  });
+
+  it("keeps a game's outcome as its last save left it", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("sav@example.com");
+    const state = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"] };
+    const { id } = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(state) })
+    ).json();
+    const save = (json: object) => call(`/api/games/${id}`, { method: "PUT", cookie, json });
+    const lost = async () =>
+      ((await (await call("/api/games?outcome=lost", { cookie })).json()) as { id: string }[]).map(
+        (g) => g.id,
+      );
+
+    await save({ ...newGameBody({ ...state, resigned: true }), finished: true, expectedVersion: 1 });
+    expect(await lost()).toEqual([id]);
+    // Going back into a finished game leaves it unfinished again.
+    await save({ ...newGameBody(state), expectedVersion: 2 });
+    expect(await lost()).toEqual([]);
+  });
+
+  it("finds the outcome of games finished before outcomes were kept", async () => {
+    const { server, call, signUp } = await setup();
+    const cookie = await signUp("old@example.com");
+    const post = async (state: SessionState): Promise<string> =>
+      (
+        await (
+          await call("/api/games", {
+            method: "POST",
+            cookie,
+            json: { ...newGameBody(state), finished: true },
+          })
+        ).json()
+      ).id;
+    const lost = await post({ ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5"], resigned: true });
+    // White is mated: Black, the player here, won.
+    const won = await post({ ...newSession({ userColour: "b" }), moves: ["f2f3", "e7e5", "g2g4", "d8h4"] });
+    const { games } = await import("../src/db/schema.ts");
+    await server.db.update(games).set({ outcome: null });
+
+    expect(await (await call("/api/games?outcome=lost", { cookie })).json()).toMatchObject([{ id: lost }]);
+    expect(await (await call("/api/games?outcome=won", { cookie })).json()).toMatchObject([{ id: won }]);
+  });
+
+  it("refuses a filter it doesn't know", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("unk@example.com");
+    for (const query of ["status=all", "source=pgn", "outcome=ended", "colour=white"])
+      expect((await call(`/api/games?${query}`, { cookie })).status).toBe(400);
+  });
+
   it("counts each line a version 9 save left behind as a rewind, in the list", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("ivy@example.com");

@@ -19,8 +19,8 @@ export function PopoverTrigger(props: DialogTriggerProps) {
 }
 
 /**
- * Extra detail next to what opened it: Esc or a click outside closes it, and focus returns to
- * the trigger. Its content only exists while it is open.
+ * Extra detail, or a few settings, next to what opened it: Esc or a click outside closes it,
+ * and focus returns to the trigger. Its content only exists while it is open.
  */
 export function Popover({
   label,
@@ -28,7 +28,7 @@ export function Popover({
   children,
 }: {
   label: string;
-  /** `large` fits a board with a full stepper under it. */
+  /** `large` fits a board with a full stepper under it, or a row of four segmented options. */
   size?: "small" | "large";
   children: ReactNode;
 }) {

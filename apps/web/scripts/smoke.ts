@@ -994,6 +994,59 @@ try {
     await page.getByRole("button", { name: "Back", exact: true }).click();
   });
 
+  await step(
+    "filter your games: a count on the button, kept in the URL, and a way out of no matches",
+    async () => {
+      await page.getByRole("button", { name: "Account" }).click();
+      await page.getByRole("menuitem", { name: "Your games" }).click();
+      const rows = page.getByRole("grid", { name: "Finished games" }).getByRole("row");
+      await rows.first().waitFor();
+      const all = await rows.count();
+      // Every game so far was resigned here: none was won.
+      await page.getByRole("button", { name: "Filter", exact: true }).click();
+      const filters = page.getByRole("dialog", { name: "Filter games" });
+      // Each check waits for the server's list for these filters, not the last one still shown.
+      const listed = (query: string) =>
+        page.waitForResponse((r) => r.url().endsWith(`/api/games?status=finished&${query}`) && r.ok());
+      const won = listed("outcome=won");
+      await filters.getByRole("radio", { name: "Won" }).check({ force: true });
+      await won;
+      await page.getByText("No games match these filters.").waitFor();
+      await page.getByRole("button", { name: "Filter (1 on)" }).waitFor();
+      const wonHere = listed("source=played&outcome=won");
+      await filters.getByRole("radio", { name: "Played here" }).check({ force: true });
+      await wonHere;
+      await page.getByRole("button", { name: "Filter (2 on)" }).waitFor();
+      await page.getByText("No games match these filters.").waitFor();
+      await shot("6c2-games-filters");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("6c2-games-filters-dark");
+      await page.emulateMedia({ colorScheme: null });
+      const desktop = page.viewportSize();
+      await page.setViewportSize({ width: 375, height: 812 });
+      await shot("6c2-games-filters-phone");
+      if (desktop) await page.setViewportSize(desktop);
+      await page.keyboard.press("Escape");
+      await filters.waitFor({ state: "detached" });
+
+      // A reload keeps the filters: they're in the URL.
+      if (new URL(page.url()).search !== "?source=played&outcome=won")
+        throw new Error(`the URL doesn't name the filters: ${page.url()}`);
+      await page.reload();
+      await page.getByText("No games match these filters.").waitFor();
+      await page.getByRole("button", { name: "Filter (2 on)" }).waitFor();
+      await shot("6c3-games-no-match", true);
+      await page.getByRole("button", { name: "Clear filters" }).click();
+      await rows.nth(all - 1).waitFor();
+      if ((await rows.count()) !== all)
+        throw new Error(`expected ${all} games once cleared, got ${await rows.count()}`);
+      await page.getByRole("button", { name: "Filter", exact: true }).waitFor();
+      if (new URL(page.url()).search !== "") throw new Error(`clearing left ${page.url()}`);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+    },
+  );
+
   // The game page; the finished game it shows has a review too, so tell them apart by the board.
   const gamePage = () => page.locator("#main-square-e1").waitFor({ timeout: 30_000 });
   const pastGamePage = () => page.locator("#past-square-e1").waitFor({ timeout: 30_000 });

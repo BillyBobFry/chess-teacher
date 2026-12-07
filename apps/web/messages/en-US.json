@@ -378,6 +378,25 @@
     }
   ],
   "games_back": "Back to your games",
+  "games_filter": "Filter",
+  "games_filter_on": [
+    {
+      "declarations": ["input count", "local countValue = count: number"],
+      "selectors": [],
+      "match": {
+        "": "({countValue} on)"
+      }
+    }
+  ],
+  "games_filter_label": "Filter games",
+  "games_filter_source": "Where from",
+  "games_filter_any": "Any",
+  "games_filter_played_here": "Played here",
+  "games_filter_imported": "Imported",
+  "games_filter_outcome": "Result",
+  "games_filter_colour": "Color",
+  "games_filter_clear": "Clear filters",
+  "games_filtered_empty": "No games match these filters.",
   "game_load_error": "This game didn't load. Check your connection and try again.",
   "progress_error": "Couldn't load your progress. Please try again.",
   "progress_empty": "Nothing yet. Play a game: every lesson you meet is counted here by the principle it teaches.",

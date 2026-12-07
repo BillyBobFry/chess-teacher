@@ -128,6 +128,28 @@ export function usePathname(): string {
 }
 
 /**
+ * The current query string ("?outcome=lost", or ""); re-renders on every navigation. Rendered
+ * without a browser (a test's static render), there is none.
+ */
+export function useSearch(): string {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.location.search,
+    () => "",
+  );
+}
+
+/**
+ * Sets the current page's query string in place, keeping its path and history entry: for what
+ * a page shows (a list's filters), which a reload or a shared link keeps but Back doesn't step
+ * through.
+ */
+export function replaceSearch(params: URLSearchParams) {
+  const search = params.toString();
+  navigateTo(`${window.location.pathname}${search ? `?${search}` : ""}`, { replace: true });
+}
+
+/**
  * The route the current page was reached from in the app, or null after a deep link or a link
  * from outside. Re-renders on every navigation, like `usePathname`.
  */
