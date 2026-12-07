@@ -2730,10 +2730,9 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
 
 ## 2026-12-07: tend ARCH-063 (the import's fetch form and Fetch more)
 
-- **Base:** ebac2e9, the head of the unmerged survey PR #118 (`claude/gardener-survey-2026-12-07`):
-  ARCH-063 exists only there, so this branch is stacked on it, not on `origin/main`, and waits for
-  #118 to merge before its own PR; branch `claude/gardener-arch-063`; PR not opened (no push from
-  this run)
+- **Base:** ebac2e9, the head of the survey PR #118 (`claude/gardener-survey-2026-12-07`):
+  ARCH-063 exists only there, so this branch is stacked on it, not on `origin/main` (William:
+  stacked PRs are fine for tending); branch `claude/gardener-arch-063`.
 - **Did:** ARCH-063, picked in session, 2026-12-07 (William: "tend 3 of the ready ones"). The
   evidence held on ebac2e9: `ImportGames.tsx` was 761 lines, `FetchProblem` at `:59`,
   `USERNAME_LABEL` `:61`, `FETCH_WHAT` `:65`, `FETCHING` `:69`, `countOptions` `:78`, `countOf`
