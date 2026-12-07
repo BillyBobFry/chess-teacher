@@ -1785,3 +1785,32 @@ packages`.
 - **Evidence:** the re-derive commands in `frozen-code.md` on origin/main 665729f, 2026-12-07
   (survey); `git log --oneline e5e66f2..origin/main -- packages/core/src` lists `9c99e40`
   (ARCH-045) and `a522aab` (ARCH-043); `git ls-files packages/core/test/game-fen.test.ts`.
+
+## ARCH-069: A body that is not JSON answers 500 `internal`, not 400 `invalid_request`
+
+- **Concept:** (structure)
+- **Kind:** bug
+- **Files:** `apps/api/src/app.ts:121` to `:130` (`app.onError`), `:108` to `:111` (`zValidator`);
+  `node_modules/hono` 4.13.21 `dist/validator/validator.js:14` to `:19`;
+  `apps/api/test/api.test.ts:1994` (the test)
+- **Why it matters:** Hono's validator parses a `json` body before our hook runs, and throws
+  `HTTPException(400, "Malformed JSON in request body")` when it can't. `app.onError` answered
+  every error 500 `internal` and logged it as a server error. So a client's malformed body (`{`,
+  or an empty body sent as `application/json`) on any of the eight routes with a JSON body (POST
+  `/games`, `/games/imported/check`, `/import/fetch`, `/me/player-names`,
+  `/me/practice/:id/result`, `/games/:id/lessons/:lessonId/explanation`; PUT `/games/:id`,
+  `/games/:id/lessons/:lessonId/feedback`) looked like a server fault, in the answer and in the
+  logs. A missing or other `Content-Type` was never affected: the validator skips the parse, the
+  schema sees `{}` and the hook answers 400 `invalid_request`. The 413 path is unaffected: our
+  `bodyLimit` `onError` returns an answer and throws nothing.
+- **Proposed move:** `app.onError` answers an `HTTPException` with status 400 with 400
+  `invalid_request`, without Hono's English message, and doesn't log it. Every other error stays
+  500 `internal` and is logged: no other `HTTPException` reaches `onError` today (the router's 404
+  is `notFound`, not an error; `bodyLimit` has our `onError`; no code of ours throws one).
+- **Tier:** T1
+- **Status:** shipped on branch `claude/fix-malformed-json-500` (William, 2026-12-07: fix it as its
+  own bug PR)
+- **Needs:** none
+- **Evidence:** re-read on origin/main 169b592, 2026-12-07. Found by the ARCH-067 step 2 job
+  (ledger, "Bugs seen"), reproduced here by the failing test, which answered
+  `[ '/api/games', 500 ]` and logged `HTTPException [Error]: Malformed JSON in request body`.

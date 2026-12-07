@@ -3021,3 +3021,25 @@ explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): 
   2's structural tests stand in). The `.refine` checks the conversion drops still live only in
   descriptions.
 - **Bugs seen:** none new (step 2's malformed-JSON 500 stands).
+
+## 2026-12-07: fix ARCH-069 (a body that is not JSON answers 500)
+
+- **Base:** 169b592 (origin/main); branch `claude/fix-malformed-json-500`.
+- **Did:** a bug PR, William's call (2026-12-07): a failing test first, then the fix. The test
+  (`errors` describe in `apps/api/test/api.test.ts`): signed in, POST `/api/games` and POST
+  `/api/me/player-names` with the body `{` as `application/json` answer 400
+  `{ error: "invalid_request" }` and log nothing. The fix: `app.onError` answers an
+  `HTTPException` with status 400 (Hono's validator throws one for a body it can't parse, before
+  our hook runs) with 400 `invalid_request`, and doesn't log it; everything else stays 500
+  `internal` and logged. Filed as ARCH-069.
+- **Proven:** RED on the unchanged source: `AssertionError: expected [ '/api/games', 500 ] to
+deeply equal [ '/api/games', 400 ]`, and stderr `HTTPException [Error]: Malformed JSON in request
+body`. GREEN: the `errors` describe (2 tests) passes; the 413 test ("says which games the player
+  imported before...") passes; `apps/api/test/openapi-routes.test.ts` passes (4). The generator
+  rewrote `docs/spec/openapi.json` with no change: every route with a JSON body already lists 400
+  `invalid_request`. `npx tsc --noEmit` in apps/api; `npx eslint` on the changed files;
+  `npx prettier --check .`. Only `onError` changed, so the rest of `api.test.ts` was not run.
+- **Left deliberately:** other `HTTPException` statuses stay 500 `internal`: none reaches
+  `onError` today, and no `ApiErrorCode` names one generically. A missing `Content-Type` already
+  answered 400 (the schema sees `{}`), so it has no test of its own.
+- **Bugs seen:** none.
