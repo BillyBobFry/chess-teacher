@@ -3,17 +3,17 @@
 What this folder is for, why, where it is meant to end up and how far it has got. The detail
 is in the other pages:
 
-| Page                                                 | What it holds                                                                                                                 |
-| :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| [`primitives.md`](primitives.md)                     | The board primitives a pack may use, and exactly what each returns.                                                           |
-| [`primitives.vectors.yaml`](primitives.vectors.yaml) | Conformance vectors for the primitives, for any evaluator to run.                                                             |
-| [`packs.md`](packs.md)                               | The pack format, its expressions (CEL), defs and errors.                                                                      |
-| [`rules.md`](rules.md)                               | Rules: how a pack judges a move as it is played. The runtime hook.                                                            |
-| [`rules.vectors.yaml`](rules.vectors.yaml)           | Conformance vectors for what a rule is given about a move.                                                                    |
-| [`pack.schema.json`](pack.schema.json)               | The format as JSON Schema, for editors and tools that don't run our code.                                                     |
-| [`openapi.json`](openapi.json)                       | Not packs: the HTTP API as OpenAPI 3.1, generated from `packages/contract` (`pnpm --filter @chess-teacher/contract openapi`). |
-| [`findings.md`](findings.md)                         | What writing the spec found in the core, and the decisions it forced.                                                         |
-| [`benchmark.md`](benchmark.md)                       | How fast packs evaluate against the core's features, and rules per move.                                                      |
+| Page                                                 | What it holds                                                                                                      |
+| :--------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| [`primitives.md`](primitives.md)                     | The board primitives a pack may use, and exactly what each returns.                                                |
+| [`primitives.vectors.yaml`](primitives.vectors.yaml) | Conformance vectors for the primitives, for any evaluator to run.                                                  |
+| [`packs.md`](packs.md)                               | The pack format, its expressions (CEL), defs and errors.                                                           |
+| [`rules.md`](rules.md)                               | Rules: how a pack judges a move as it is played. The runtime hook.                                                 |
+| [`rules.vectors.yaml`](rules.vectors.yaml)           | Conformance vectors for what a rule is given about a move.                                                         |
+| [`pack.schema.json`](pack.schema.json)               | The format as JSON Schema, for editors and tools that don't run our code.                                          |
+| [`openapi.json`](openapi.json)                       | The HTTP API as OpenAPI 3.1, generated from `packages/contract` (`pnpm --filter @chess-teacher/contract openapi`). |
+| [`findings.md`](findings.md)                         | What writing the spec found in the core, and the decisions it forced.                                              |
+| [`benchmark.md`](benchmark.md)                       | How fast packs evaluate against the core's features, and rules per move.                                           |
 
 ## What we are doing
 

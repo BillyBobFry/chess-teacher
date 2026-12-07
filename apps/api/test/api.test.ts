@@ -202,8 +202,20 @@ async function expectContract(method: string, path: string, res: Response): Prom
   }
   const route = RESPONSES.find(([m, p]) => m === method && p.test(pathname));
   if (!route) throw new Error(`no response schema for ${method} ${pathname}`);
-  route[2].parse(body);
+  const parsed: unknown = route[2].parse(body);
+  // Parsing drops a field the schema doesn't name, so a field the API sends undocumented shows
+  // as a key lost (the spec says these objects have no other fields).
+  const sent = Array.isArray(body) ? body : [body];
+  const kept = Array.isArray(parsed) ? parsed : [parsed];
+  sent.forEach((item, i) => {
+    const after: unknown = kept[i];
+    if (isObject(item) && isObject(after))
+      expect(Object.keys(after).sort()).toEqual(Object.keys(item).sort());
+  });
 }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 async function setup(
   opts: {

@@ -37,6 +37,29 @@ describe("the OpenAPI document's table of routes", () => {
     );
   });
 
+  it("says sign-in for exactly the routes that refuse a request without a session", async () => {
+    const answers = await Promise.all(
+      API_ROUTES.map(async (r) => {
+        const path = r.path
+          .replace("{source}/{id}", "principle/x")
+          .replace("{id}", "00000000-0000-4000-8000-000000000000")
+          .replace("{lessonId}", "1");
+        const res = await server.app.request(`http://localhost/api${path}`, {
+          method: r.method.toUpperCase(),
+          ...(r.body ? { headers: { "content-type": "application/json" }, body: "{}" } : {}),
+        });
+        const body: unknown = await res.json();
+        return { route: r, status: res.status, body };
+      }),
+    );
+    for (const { route, status, body } of answers) {
+      const name = routeOf(route.method, route.path);
+      if (route.signedIn)
+        expect({ name, status, body }).toEqual({ name, status: 401, body: { error: "not_signed_in" } });
+      else expect({ name, status }).toEqual({ name, status: route.success.status });
+    }
+  });
+
   // The app keeps no name for a route's validator (Hono's `app.routes` holds anonymous
   // middleware), so which schema validates what is read from app.ts's source.
   it("names the schema each route validates its body and query with", () => {

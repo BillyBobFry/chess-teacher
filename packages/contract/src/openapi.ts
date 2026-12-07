@@ -113,7 +113,15 @@ const SHARED_OUTPUT: Record<string, Component> = {
   Reveal: { schema: RevealSchema },
   GameSummary: { schema: GameSummarySchema },
   GameOutcome: { schema: GameOutcomeSchema },
-  ExplanationStatus: { schema: ExplanationStatusSchema },
+  ExplanationStatus: {
+    schema: ExplanationStatusSchema,
+    description:
+      "`ready`: the explanation is in `parts` (or `text`, for one written before parts). `pending`: being " +
+      "written, or not asked for yet (GET); ask again shortly. `unavailable`: none, as the server has no AI " +
+      "or the lesson is a rule's, taught with its pack's own text. `quota`: the user's coached games for " +
+      "the month are used up (POST). `error` or `rejected` (the writing failed, or said something not in " +
+      "the facts): `canRetry` says whether asking again (POST) writes it again.",
+  },
   ExplanationParts: {
     schema: ExplanationPartsSchema,
     description: "`headline`, `what_it_allowed` and `why_better` are never blank (whitespace alone).",
@@ -245,7 +253,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
         required: true,
         description:
           "A principle id (features) or concept id (diagnosis) the core knows, or a rule's full id (rule). " +
-          "Any other is not found.",
+          "A rule's id contains `/`, so it must be percent-encoded (`%2F`). Any other is not found.",
         schema: { type: "string" },
       },
     ],
@@ -442,7 +450,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     summary: "Write a lesson's AI explanation, once, from the saved game",
     description:
       "The facts come from the saved game, not the request. A locale the app doesn't have is written in " +
-      "en-GB. A rule's lesson, or a server with no AI, answers `unavailable`.",
+      "en-GB. A rule's lesson, or a server with no AI, answers `unavailable`; a user whose coached games " +
+      "for the month are used up, `quota`. One that failed is written again only while `canRetry` was true.",
     signedIn: true,
     parameters: [gameId, lessonId],
     body: "ExplanationBody",
@@ -513,12 +522,18 @@ function components(named: Record<string, Component>, io: "input" | "output"): R
   return out;
 }
 
+/** The API's limit on a request body (`bodyLimit` in apps/api/src/app.ts), which a 413 answers. */
+const BODY_LIMIT_BYTES = 512 * 1024;
+
 const describeErrors = (codes: readonly ApiErrorCode[]) =>
   `Fails with ${codes.map((code) => `\`${code}\``).join(" or ")}.`;
 
 function errorResponse(status: number, codes: readonly ApiErrorCode[]): Response {
   const response: Response = {
-    description: describeErrors(codes),
+    description:
+      status === 413
+        ? `The request body is over 512 KB (${BODY_LIMIT_BYTES} bytes). ${describeErrors(codes)}`
+        : describeErrors(codes),
     content: json({
       $ref: "#/components/schemas/ApiError",
       properties: { error: { enum: [...codes] } },
@@ -527,7 +542,9 @@ function errorResponse(status: number, codes: readonly ApiErrorCode[]): Response
   if (status === 429)
     response.headers = {
       "Retry-After": {
-        description: "Seconds to wait before asking again, when the site said (as `retryAfterSeconds`).",
+        description:
+          "Seconds to wait before asking again (as `retryAfterSeconds`): what the site said, or 60 when " +
+          "Lichess said nothing.",
         schema: { type: "integer", minimum: 0 },
       },
     };
@@ -634,8 +651,9 @@ export function buildOpenApi(): OpenApiDocument {
           in: "cookie",
           name: "__Secure-better-auth.session_token",
           description:
-            "The session cookie Better Auth sets on signing in under /api/auth. Over plain HTTP (local " +
-            "development) it is named `better-auth.session_token`, without the `__Secure-` prefix.",
+            "The session cookie Better Auth sets on signing in under /api/auth. It has the `__Secure-` " +
+            "prefix when the auth base URL is https (or, with no base URL, in production); otherwise it is " +
+            "named `better-auth.session_token`.",
         },
       },
     },
