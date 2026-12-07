@@ -2727,3 +2727,29 @@ packages/board/src packages/engine/src packages/pack/src`, `--rev origin/main` a
     are muted). Not a UX-47 problem (above); whether it should look disabled was not judged.
 - **Bugs seen:** ARCH-059 (measured by ARCH-030; not measured again) and ARCH-060 (by reading;
   not reproduced). None fixed.
+
+## 2026-12-07: tend ARCH-066 (architecture §6 says the import analyses a game)
+
+- **Base:** ebac2e9, stacked on survey PR #118 (ARCH-066 exists only there); branch
+  `claude/gardener-arch-066`.
+- **Did:** William chose ARCH-066 in session, 2026-12-07; the words are ARCH-043's ("analyse an
+  imported game"). Both sentences read against `analyseGame` (`session.ts:622`: each move goes
+  through `userMove` or `replyPlayed`, with `paced` false) and `lib/import.ts:3`:
+  - `docs/architecture.md:197`: "is read by the core (`parsePgn`) and replayed through the live
+    game's code" is now "is read by the core (`parsePgn`) and analysed through the live game's
+    code".
+  - `docs/architecture.md:201`: "A replay isn't paced one lesson at a time as a live game is" is
+    now "The analysis isn't paced one lesson at a time as a live game is".
+- **Proven:** `git grep -niE 'replay' -- docs README.md AGENTS.md ':!docs/gardener'` after: no
+  hit in the import sense. Left are the review's board (`concept.md:69`,
+  `ux-principles.md:340`, `:345`), the recorded-game replays and the replay engine
+  (`AGENTS.md:7`, `:26`, `README.md:24`, `:49`, `:91`, `:92`, `:107`, `architecture.md:84`,
+  `:441`, `:452`, `:466`, `spec/README.md:243`, `spec/benchmark.md:157`) and a game rebuilt move by move with chess.js
+  (`spec/README.md:117`, `:118`, `spec/benchmark.md:101` to `:154`, `spec/findings.md:90`,
+  `spec/primitives.md:65`, `spec/rules.md:456`, `:457`). `npx prettier --check .` passes; the
+  diff is under `docs/` only. No tests run (docs only).
+- **Left deliberately:** ADR 0003, title, file name and body (`:10`, `:22`, `:39`, `:42`, `:52`,
+  `:55` call the analysis a replay): a decision record, as ARCH-043 and the 2026-12-07 survey
+  left it. `GLOSSARY.md` already says it. The test name at `analyse.test.ts:348` (code, out of
+  scope). Ledger and backlog history.
+- **Bugs seen:** none.

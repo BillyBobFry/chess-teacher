@@ -194,11 +194,11 @@ Porting notes from the Python prototype:
   benchmark). To be validated on real phones in MS2. Diagnosis searches a suspected mistake
   again at depth 16 (`DIAGNOSE_CONFIG.confirmDepth`, concept §5.1), on every device.
 - **Imported games:** a game pasted as PGN, or fetched as PGN from Lichess or Chess.com
-  through the server (§7), is read by the core (`parsePgn`) and replayed
+  through the server (§7), is read by the core (`parsePgn`) and analysed
   through the live game's code (`analyseGame`, ADR 0003) on the device, one game at a time,
   at the device's depth (12, or 10), with a visible progress and a Stop. Each game is saved as
   soon as it's analysed, so stopping keeps the ones already done. The opponent's moves are the
-  game's own, so Maia isn't needed. A replay isn't paced one lesson at a time as a live game
+  game's own, so Maia isn't needed. The analysis isn't paced one lesson at a time as a live game
   is: a lesson still waiting when another is revealed stays waiting for the real opponent's
   later moves (`startUserTurn` and the reveal take a `paced` flag, which only `analyseGame`
   turns off).
