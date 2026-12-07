@@ -3150,9 +3150,10 @@ body`. GREEN: the `errors` describe (2 tests) passes; the 413 test ("says which 
   passing before the move and the same after. `npx tsc --noEmit` in `packages/core`,
   `tools/sim`, `apps/web` and `apps/api`; `npx eslint` on the four changed source files;
   `npx prettier --check .`. No recorded data, expected value or test file changed.
-- **Left deliberately:** `.claude/skills/architecture-gardener/references/tiers.md` still says
-  rewind and take back are in `session.ts` (the T0 row): guidance, for its own change; this run
-  had no permission to edit it. `frozen-code.md` names none of the moved functions. Drift check
+- **Also done (after the run, in review):** `references/tiers.md`'s T0 row said rewind and take
+  back are in `session.ts`; it now names `session.ts` and `going-back.ts` (the cc run had no
+  permission to edit `.claude/`). Prettier realigned the whole table, hence the 48-line diff for
+  one cell. `frozen-code.md` names none of the moved functions. Drift check
   12's file sizes are left for the next survey. `docs/architecture.md` §5 names the functions,
   not the file, so stays true.
 - **Bugs seen:** none.
