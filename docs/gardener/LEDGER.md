@@ -2961,7 +2961,15 @@ explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): 
   known security schemes); `apps/api/test/openapi-routes.test.ts` (the table's routes equal
   `app.routes` but `/api/auth/*`; its 413s equal the routes with `bodyLimit`; its `body` and
   `queryFrom` equal the `zValidator` schemas in `app.ts`, read from the source, as Hono keeps no
-  name for a validator).
+  name for a validator). Review fixes: the table's `signedIn` is checked against the app (each
+  signed-in route answers a request without a cookie 401 `not_signed_in`; `/health` and `/config`
+  answer their row's success status), so the drift guard now also pins sign-in and the public
+  routes' status; the 413s say the 512 KB (524288-byte) body limit; `ExplanationStatus` says what
+  each value means, and the explain operation mentions `quota` and `canRetry`; `Retry-After` says
+  Lichess's 60-second fallback; the cookie scheme says the `__Secure-` prefix follows an https
+  auth base URL (or, with none, production); a rule's id in `/me/progress/{source}/{id}` is
+  percent-encoded; `api.test.ts`'s `expectContract` also checks that parsing an answer (an object,
+  or each object of an array) keeps every key the API sent, as the spec closes those objects.
 - **Proven:** no OpenAPI validator is installed (only ajv 6, draft-07): a throwaway script
   compiled all 38 components with ajv 6 and validated samples (a record, extra fields on a loose
   object and on a lesson, a rating off the slider's step refused). Each new test was seen to fail
@@ -2969,7 +2977,10 @@ explanation_drop_facts_hash` in `apps/api` (pnpm 10.28 isn't installable here): 
   parameter renamed). The generator run twice writes the same file. `npx tsc --noEmit` in
   contract and api (and the script and test with a throwaway tsconfig: contract's covers `src`
   only); `npx eslint` on the changed files; `npx prettier --check .`; vitest `packages/contract`
-  and `apps/api/test/openapi-routes.test.ts`.
+  and `apps/api/test/openapi-routes.test.ts`. Review fixes: the sign-in test was seen to fail with
+  `/config` marked signed in, and the key check with a field added to `/health`'s answer; all 96
+  tests of `apps/api/test/api.test.ts` pass with the key check (in three `-t` runs), so no answer
+  sends a field its schema doesn't name at the top level.
 - **Left deliberately:** step 3 (the test that the committed file equals `buildOpenApi()`); D9's
   wording. The `.refine` checks the conversion drops appear only as descriptions: a rule lesson's
   `rule` and `text` (`SessionState`, `SessionStateInput`), the year-1000 floor on `playedAt`

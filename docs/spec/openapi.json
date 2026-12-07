@@ -157,7 +157,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "A principle id (features) or concept id (diagnosis) the core knows, or a rule's full id (rule). Any other is not found.",
+            "description": "A principle id (features) or concept id (diagnosis) the core knows, or a rule's full id (rule). A rule's id contains `/`, so it must be percent-encoded (`%2F`). Any other is not found.",
             "schema": {
               "type": "string"
             }
@@ -653,7 +653,7 @@
             }
           },
           "413": {
-            "description": "Fails with `game_too_large`.",
+            "description": "The request body is over 512 KB (524288 bytes). Fails with `game_too_large`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -734,7 +734,7 @@
             }
           },
           "413": {
-            "description": "Fails with `game_too_large`.",
+            "description": "The request body is over 512 KB (524288 bytes). Fails with `game_too_large`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -831,7 +831,7 @@
             }
           },
           "413": {
-            "description": "Fails with `game_too_large`.",
+            "description": "The request body is over 512 KB (524288 bytes). Fails with `game_too_large`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -861,7 +861,7 @@
             },
             "headers": {
               "Retry-After": {
-                "description": "Seconds to wait before asking again, when the site said (as `retryAfterSeconds`).",
+                "description": "Seconds to wait before asking again (as `retryAfterSeconds`): what the site said, or 60 when Lichess said nothing.",
                 "schema": {
                   "type": "integer",
                   "minimum": 0
@@ -1073,7 +1073,7 @@
             }
           },
           "413": {
-            "description": "Fails with `game_too_large`.",
+            "description": "The request body is over 512 KB (524288 bytes). Fails with `game_too_large`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1171,7 +1171,7 @@
       "post": {
         "operationId": "explainLesson",
         "summary": "Write a lesson's AI explanation, once, from the saved game",
-        "description": "The facts come from the saved game, not the request. A locale the app doesn't have is written in en-GB. A rule's lesson, or a server with no AI, answers `unavailable`.",
+        "description": "The facts come from the saved game, not the request. A locale the app doesn't have is written in en-GB. A rule's lesson, or a server with no AI, answers `unavailable`; a user whose coached games for the month are used up, `quota`. One that failed is written again only while `canRetry` was true.",
         "security": [
           {
             "session": []
@@ -1618,6 +1618,7 @@
         "additionalProperties": false
       },
       "ExplanationStatus": {
+        "description": "`ready`: the explanation is in `parts` (or `text`, for one written before parts). `pending`: being written, or not asked for yet (GET); ask again shortly. `unavailable`: none, as the server has no AI or the lesson is a rule's, taught with its pack's own text. `quota`: the user's coached games for the month are used up (POST). `error` or `rejected` (the writing failed, or said something not in the facts): `canRetry` says whether asking again (POST) writes it again.",
         "type": "string",
         "enum": ["ready", "pending", "unavailable", "quota", "rejected", "error"]
       },
@@ -2783,7 +2784,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Secure-better-auth.session_token",
-        "description": "The session cookie Better Auth sets on signing in under /api/auth. Over plain HTTP (local development) it is named `better-auth.session_token`, without the `__Secure-` prefix."
+        "description": "The session cookie Better Auth sets on signing in under /api/auth. It has the `__Secure-` prefix when the auth base URL is https (or, with no base URL, in production); otherwise it is named `better-auth.session_token`."
       }
     }
   }
