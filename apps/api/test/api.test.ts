@@ -4,7 +4,7 @@
  */
 
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   ApiErrorSchema,
   CheckImportedResponseSchema,
@@ -1989,6 +1989,23 @@ describe("errors", () => {
     expect(await (await call("/api/games/00000000-0000-0000-0000-000000000000", { cookie })).json()).toEqual({
       error: "not_found",
     });
+  });
+
+  it("a body that is not JSON is an invalid request, not a server error", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("yan@example.com");
+    const logged = vi.spyOn(console, "error");
+    onTestFinished(() => logged.mockRestore());
+    const malformed = { cookie, headers: { "content-type": "application/json" }, body: "{" };
+    for (const [method, path] of [
+      ["POST", "/api/games"],
+      ["POST", "/api/me/player-names"],
+    ]) {
+      const res = await call(path, { method, ...malformed });
+      expect([path, res.status]).toEqual([path, 400]);
+      expect(await res.json()).toEqual({ error: "invalid_request" });
+    }
+    expect(logged).not.toHaveBeenCalled();
   });
 });
 
