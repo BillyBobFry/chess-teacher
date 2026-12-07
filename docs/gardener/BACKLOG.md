@@ -1711,10 +1711,11 @@ packages`.
   paced". Left as ARCH-043 left them, not part of this: the ADR's file name, and the test name
   "as a replay doesn't" (`packages/core/test/analyse.test.ts:348`, code, a T0 rename of its own).
 - **Tier:** T0
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-066` (picked in session, 2026-12-07)
 - **Needs:** none
 - **Evidence:** `git grep -niE 'replay' -- docs ':!docs/gardener'` on origin/main 665729f,
-  2026-12-07 (survey); the glossary's replay row.
+  2026-12-07 (survey); the glossary's replay row. Re-read on ebac2e9 (survey PR #118),
+  2026-12-07, with `analyseGame` (`packages/core/src/session.ts:622`) and `lib/import.ts:3`.
 
 ## ARCH-067: D9 says OpenAPI is generated from the schemas; nothing generates one
 
