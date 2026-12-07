@@ -1645,10 +1645,12 @@ packages`.
   (`:242`) and stays. A pure move, as ARCH-056 was.
 - **Tier:** T0 (a pure move; typecheck; `import-fetch.test.ts` renders `ChooseGames` with Fetch
   more; the smoke fetches from a fake Lichess)
-- **Status:** proposed
+- **Status:** shipped on branch `claude/gardener-arch-063` (picked in session, 2026-12-07)
 - **Needs:** none
 - **Evidence:** `wc -l` and the file's top-level declarations on origin/main 665729f, 2026-12-07
-  (survey).
+  (survey). Re-read on ebac2e9 (survey PR #118's head), 2026-12-07: the line numbers above all
+  held; `FETCHING` is read by `ImportGames` too (`:358`, the status region), so it is exported
+  with `FetchProblem`. After the move `ImportGames.tsx` is 637 lines and `ImportFetch.tsx` 132.
 
 ## ARCH-064: `session.ts` is 894 lines: rewind and take-back sit among the frozen trigger flow
 
