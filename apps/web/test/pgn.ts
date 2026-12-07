@@ -14,4 +14,5 @@ export const scholarsPgn = (white: string) =>
 
 /** A game that doesn't read: White's king can't reach e3 on move two. */
 export const ILLEGAL = '[White "carol"]\n[Black "dave"]\n\n1. e4 e5 2. Ke3 *';
+/** Another game that reads, for a second row. */
 export const OTHER = '[White "erin"]\n[Black "bob"]\n\n1. d4 d5 *';
