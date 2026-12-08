@@ -16,6 +16,18 @@ export const FullStrengthMark = () => (
 );
 
 /**
+ * Marks a move with a coach's note: a triangle, a shape no lesson's mark has (UX-36), in the
+ * coach's colour. Its meaning is said in words beside it.
+ */
+export const NoteMark = () => (
+  <span
+    aria-hidden
+    data-mark="note"
+    className="size-2.5 shrink-0 bg-primary [clip-path:polygon(50%_0,100%_100%,0_100%)]"
+  />
+);
+
+/**
  * Marks a lesson: a hollow circle on its move, filled in on the move that punished it (took a
  * missed chance away), once that happened. A shape for each, not just a colour (UX-36); the
  * colour says which kind of lesson.
@@ -40,13 +52,16 @@ export interface MarkKinds {
   /** A move that took a missed chance away. */
   chanceGone: boolean;
   fullStrength: boolean;
+  /** A move with a coach's note. */
+  note: boolean;
 }
 
 export function markKinds({
   lessons,
   punished,
   levelled,
-}: Pick<MoveListReplay, "lessons" | "punished" | "levelled">): MarkKinds {
+  notes,
+}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes">): MarkKinds {
   const kinds = new Set(lessons.values());
   const punishments = new Set(punished.values());
   return {
@@ -55,6 +70,7 @@ export function markKinds({
     chance: kinds.has(MISSED_CHANCE),
     chanceGone: punishments.has(MISSED_CHANCE),
     fullStrength: levelled.size > 0,
+    note: notes.size > 0,
   };
 }
 
@@ -62,7 +78,7 @@ export function markKinds({
  * What each mark in the review's move list means, with the same marks beside the words, so the
  * two can't drift apart. Only the kinds of mark the game has.
  */
-export function MoveMarksLegend({ mistake, punished, chance, chanceGone, fullStrength }: MarkKinds) {
+export function MoveMarksLegend({ mistake, punished, chance, chanceGone, fullStrength, note }: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
     <li className="flex gap-2">
@@ -77,6 +93,7 @@ export function MoveMarksLegend({ mistake, punished, chance, chanceGone, fullStr
       {chance && item(<LessonMark kind={MISSED_CHANCE} mark="mistake" />, m.moves_mark_chance())}
       {chanceGone && item(<LessonMark kind={MISSED_CHANCE} mark="punished" />, m.moves_mark_chance_gone())}
       {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
+      {note && item(<NoteMark />, m.moves_mark_note())}
     </ul>
   );
 }
@@ -92,6 +109,8 @@ export interface MoveListReplay {
   punished: ReadonlyMap<number, LessonKind>;
   /** Where the opponent played at full strength, to punish a lesson's mistake. */
   levelled: ReadonlySet<number>;
+  /** The moves with a coach's note (a game's explanation, D18). */
+  notes: ReadonlySet<number>;
 }
 
 /**
@@ -152,6 +171,7 @@ export function MoveList({
     const lesson = replay.lessons.get(i);
     const punished = replay.punished.get(i);
     const levelled = replay.levelled.has(i);
+    const noted = replay.notes.has(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
     return (
@@ -176,10 +196,12 @@ export function MoveList({
             </span>
           )}
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
+          {noted && <span className="sr-only"> {m.moves_note()}</span>}
         </Button>
         {lesson && <LessonMark kind={lesson} mark="mistake" />}
         {punished && <LessonMark kind={punished} mark="punished" />}
         {levelled && <FullStrengthMark />}
+        {noted && <NoteMark />}
       </span>
     );
   };

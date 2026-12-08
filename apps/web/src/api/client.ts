@@ -11,6 +11,8 @@ import type {
   FeedbackBody,
   FetchGamesBody,
   FetchGamesResponse,
+  GameExplanationBody,
+  GameExplanationResponse,
   GameRecord,
   GameSummary,
   MeResponse,
@@ -97,6 +99,9 @@ export const api = {
     request<ExplanationResponse>(`/games/${gameId}/lessons/${lessonId}/explanation`),
   feedback: (gameId: string, lessonId: number, body: FeedbackBody) =>
     request<OkResponse>(`/games/${gameId}/lessons/${lessonId}/feedback`, { method: "PUT", json: body }),
+  gameExplanation: (gameId: string) => request<GameExplanationResponse>(`/games/${gameId}/explanation`),
+  explainGame: (gameId: string, body: GameExplanationBody) =>
+    request<GameExplanationResponse>(`/games/${gameId}/explanation`, { method: "POST", json: body }),
   requestExplanation: (gameId: string, lessonId: number, body: ExplanationBody) =>
     request<ExplanationResponse>(`/games/${gameId}/lessons/${lessonId}/explanation`, {
       method: "POST",

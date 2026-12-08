@@ -10,11 +10,14 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
+import { gameExplanationQuery } from "../api/queries.ts";
 import type { Replay } from "../game/useReplay.ts";
 import { punishingMoves } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 import { orientationOf } from "./Board.tsx";
+import { GameExplanation, shownNotes } from "./GameExplanation.tsx";
 import { LessonRow } from "./LessonRow.tsx";
 import { MoveList } from "./MoveList.tsx";
 import { m } from "../paraglide/messages.js";
@@ -72,6 +75,14 @@ export function Review({
   );
   const punished = useMemo(() => punishingMoves(replay.lessons), [replay.lessons]);
   const levelled = useMemo(() => new Set(replay.levelled.keys()), [replay.levelled]);
+  // Read from the cache `GameExplanation` fills: never fetched for this alone.
+  const explanation = useQuery({ ...gameExplanationQuery(gameId), enabled: false }).data ?? null;
+  const notes = useMemo(
+    () =>
+      // Notes are on the game's own line.
+      new Set(replay.line === state.line ? shownNotes(explanation, state).map((n) => n.moveIndex) : []),
+    [explanation, state, replay.line],
+  );
   useEffect(() => {
     // Instant, so nothing moves under reduced motion (UX-26). Only on arrival: the player
     // scrolls from there.
@@ -82,6 +93,7 @@ export function Review({
     <section className="review">
       <h2>{m.review_title()}</h2>
       <p className="muted">{result}</p>
+      <GameExplanation gameId={gameId} state={state} onShowMove={replay.showMove} />
       {lessons.length === 0 ? (
         <p>{earned ? m.review_none() : m.review_none_neutral()}</p>
       ) : (
@@ -97,7 +109,7 @@ export function Review({
         startFen={state.startFen}
         moves={lineMoves}
         orientation={orientationOf(state.userColour)}
-        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, punished, levelled }}
+        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, punished, levelled, notes }}
       />
       <div className="actions">
         {/* With a game in progress, a new game would resign it; the way on is back to that game. */}

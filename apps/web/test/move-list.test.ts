@@ -45,6 +45,7 @@ const review: MoveListReplay = {
   lessons: new Map(),
   punished: new Map(),
   levelled: new Set(),
+  notes: new Set(),
 };
 
 /** Each mark a move's cell shows, by its shape and colour, by move. */
@@ -153,18 +154,37 @@ describe("MoveList in the review", () => {
     ]);
   });
 
+  it("says which move has a coach's note, and marks it with a shape of its own", () => {
+    const html = list(START, GAME.slice(0, 3), { ...review, notes: new Set([2]) });
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4)",
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+      "(a coach's note)",
+    ]);
+    expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([[], [], ["note"]]);
+  });
+
   it("offers to explain the marks only when the list has some", () => {
     const about = "What do the marks mean?";
     const mistake = new Map([[0, CONSEQUENCE]] as const);
     expect(text(list(START, GAME, { ...review, lessons: mistake }))).toContain(about);
     expect(text(list(START, GAME, { ...review, levelled: new Set([3]) }))).toContain(about);
+    expect(text(list(START, GAME, { ...review, notes: new Set([2]) }))).toContain(about);
     expect(text(list(START, GAME, review))).not.toContain(about);
     expect(text(list(START, GAME, null))).not.toContain(about);
   });
 });
 
 describe("markKinds", () => {
-  const none = { mistake: false, punished: false, chance: false, chanceGone: false, fullStrength: false };
+  const none = {
+    mistake: false,
+    punished: false,
+    chance: false,
+    chanceGone: false,
+    fullStrength: false,
+    note: false,
+  };
 
   it("finds the kinds of lesson among the game's lessons", () => {
     const mistakes = new Map([
@@ -187,6 +207,10 @@ describe("markKinds", () => {
     expect(markKinds({ ...review, levelled: new Set([3]) })).toEqual({ ...none, fullStrength: true });
   });
 
+  it("finds the moves with a coach's note", () => {
+    expect(markKinds({ ...review, notes: new Set([2]) })).toEqual({ ...none, note: true });
+  });
+
   it("finds no marks in a game without lessons", () => {
     expect(markKinds(review)).toEqual(none);
   });
@@ -198,7 +222,14 @@ describe("MoveMarksLegend", () => {
       ([, item = ""]) => text(item),
     );
 
-  const all = { mistake: true, punished: true, chance: true, chanceGone: true, fullStrength: true };
+  const all = {
+    mistake: true,
+    punished: true,
+    chance: true,
+    chanceGone: true,
+    fullStrength: true,
+    note: true,
+  };
 
   it("says what each mark in the list means, in words", () => {
     expect(legend(all)).toEqual([
@@ -207,6 +238,7 @@ describe("MoveMarksLegend", () => {
       "A lesson: a chance you missed",
       "Your opponent's move that took that chance away",
       "A move your opponent played at full strength, to punish a mistake",
+      "A move with a coach's note",
     ]);
   });
 
@@ -221,12 +253,20 @@ describe("MoveMarksLegend", () => {
       ["mistake", expect.stringContaining("border-chance")],
       ["punished", expect.stringContaining("bg-chance")],
       ["full-strength", expect.stringContaining("bg-warning")],
+      ["note", expect.stringContaining("bg-primary")],
     ]);
   });
 
   it("explains only the marks the game has", () => {
     expect(
-      legend({ ...all, mistake: false, punished: false, chanceGone: false, fullStrength: false }),
+      legend({
+        ...all,
+        mistake: false,
+        punished: false,
+        chanceGone: false,
+        fullStrength: false,
+        note: false,
+      }),
     ).toEqual(["A lesson: a chance you missed"]);
   });
 });

@@ -18,6 +18,11 @@ import { MoveText, knownMoves } from "./MoveText.tsx";
 interface Props {
   /** The coach's explanation to load; null when the server has no coach. */
   explanation: ExplanationQuery | null;
+  /**
+   * In the review, the explanation a game's explanation wrote for a lesson that has none of its
+   * own (D18), shown when `explanation` has none; null at the reveal, or when there is none.
+   */
+  fromGame: ExplanationResponse | null;
   lesson: Lesson;
   /** The real moves from the mistake on. */
   played: string[];
@@ -30,21 +35,28 @@ interface Props {
  * stand alone only as a last resort: no coach on the server, the allowance used up, or a
  * lesson the coach has failed on too often.
  */
-export function LessonExplanation({ explanation, lesson, played }: Props) {
+export function LessonExplanation({ explanation, fromGame, lesson, played }: Props) {
   // A rule's lesson is taught in its pack's own words, with no coach (ADR 0002).
   if (!explanation || lesson.source === "rule") return <Explanation lesson={lesson} coachConcept={null} />;
-  return <CoachedExplanation explanation={explanation} lesson={lesson} played={played} />;
+  return <CoachedExplanation explanation={explanation} fromGame={fromGame} lesson={lesson} played={played} />;
 }
 
-function CoachedExplanation({ explanation, lesson, played }: Props & { explanation: ExplanationQuery }) {
+function CoachedExplanation({
+  explanation,
+  fromGame,
+  lesson,
+  played,
+}: Props & { explanation: ExplanationQuery }) {
   const query = useQuery(explanation);
   const [withoutCoach, setWithoutCoach] = useState(false);
 
   if (query.data !== undefined) {
+    // A lesson never revealed has no explanation of its own (null), but may have the game's.
+    const result = query.data ?? fromGame;
     return (
       <>
-        <AiExplanation result={query.data} lesson={lesson} played={played} />
-        <Explanation lesson={lesson} coachConcept={coachConcept(query.data)} />
+        <AiExplanation result={result} lesson={lesson} played={played} />
+        <Explanation lesson={lesson} coachConcept={coachConcept(result)} />
       </>
     );
   }
@@ -119,7 +131,7 @@ function AiExplanation({
   result,
   lesson,
   played,
-}: { result: ExplanationResponse | null } & Omit<Props, "explanation">) {
+}: { result: ExplanationResponse | null } & Omit<Props, "explanation" | "fromGame">) {
   const orientation = orientationOf(lesson.userColour);
   const { better } = lessonMoves(lesson);
   // The coach writes about the two lines it was given; the real moves may come up too.
