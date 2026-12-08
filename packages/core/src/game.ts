@@ -25,6 +25,9 @@ export const uciParts = (uci: string): UciParts =>
 
 export const positionKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
 
+/** Whether a game starts where chess does, whatever its move counters say. */
+export const isStandardStart = (fen: string): boolean => positionKey(fen) === positionKey(STANDARD_START);
+
 /** python-chess's ply count for a FEN: 2 × (fullmove − 1), plus one if black is to move. */
 export const plyOf = (fen: string): number => {
   const [, turn, , , , fullmove] = fen.split(" ");

@@ -166,6 +166,7 @@
   "reveal_rewind": "Rewind to before {move}",
   "reveal_carry_on": "Carry on",
   "review_title": "Game review",
+  "review_opening": "{eco} · {name}",
   "review_none": "No clear mistakes found. Well played!",
   "review_none_neutral": "No clear mistakes found in the moves you played.",
   "review_branch": "Your earlier try from {move}",
