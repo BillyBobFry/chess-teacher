@@ -1422,6 +1422,28 @@ try {
       throw new Error("the review words an imported game as one played here");
     await shot("8c-import-review", true);
 
+    // Explain this game (D18): the fake coach explains the lesson the import never revealed, and
+    // its explanation shows in the lesson's row.
+    const explainGame = page
+      .locator(".review")
+      .getByRole("button", { name: "Explain this game", exact: true });
+    const explainBox = await explainGame.boundingBox();
+    if (!explainBox || explainBox.height < 44)
+      throw new Error(`Explain this game is ${explainBox?.height}px high, under 44px (UX-23)`);
+    await explainGame.click();
+    await page
+      .locator(".review")
+      .getByText(/^Your coach explained \d+ lessons? below/)
+      .waitFor({ timeout: 30_000 });
+    await page
+      .locator(".review")
+      .getByRole("button", { expanded: false })
+      .filter({ hasText: "Your opponent punished it in this game" })
+      .first()
+      .click();
+    await page.getByText(/^\(Sample\) .+ missed something$/).waitFor();
+    await shot("8c2-import-explained", true);
+
     // Opened again, the import page chooses the side bob played for the player, in a game not
     // imported yet.
     await page.goto(`${BASE}/app/import`);

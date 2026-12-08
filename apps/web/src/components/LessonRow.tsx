@@ -8,7 +8,7 @@ import {
 } from "@chess-teacher/core";
 import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { useQuery } from "@tanstack/react-query";
-import { configQuery, reviewExplanationQuery } from "../api/queries.ts";
+import { configQuery, gameExplanationQuery, reviewExplanationQuery } from "../api/queries.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Disclosure, type Key } from "../ui/Disclosure.tsx";
@@ -92,13 +92,22 @@ export function LessonRow({
   );
 }
 
-/** An open lesson: the coach's explanation saved at its reveal, the facts, the futures. */
+/**
+ * An open lesson: the coach's explanation saved at its reveal, or else the one the game's
+ * explanation wrote for it (D18), the facts, the futures.
+ */
 function LessonBody({ lesson, played, gameId }: { lesson: Lesson; played: string[]; gameId: string }) {
   const coach = useQuery(configQuery).data?.llmEnabled ?? false;
+  const game = useQuery({ ...gameExplanationQuery(gameId), enabled: coach }).data;
+  const parts =
+    game?.status === "ready" ? game.lessons.find((l) => l.lessonId === lesson.id)?.parts : undefined;
   return (
     <>
       <LessonExplanation
         explanation={coach ? reviewExplanationQuery(gameId, lesson.id) : null}
+        fromGame={
+          game && parts ? { status: "ready", parts, coachedGamesRemaining: game.coachedGamesRemaining } : null
+        }
         lesson={lesson}
         played={played}
       />

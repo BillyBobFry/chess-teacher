@@ -123,7 +123,12 @@ export function Reveal({
               <span aria-hidden>✓</span> {m.reveal_found()}
             </p>
           )}
-          <LessonExplanation explanation={explanation} lesson={lesson} played={playedLine(state, lesson)} />
+          <LessonExplanation
+            explanation={explanation}
+            fromGame={null}
+            lesson={lesson}
+            played={playedLine(state, lesson)}
+          />
           <Futures lesson={lesson} played={playedLine(state, lesson)} />
           <LessonFeedback gameId={gameId} lessonId={lesson.id} />
           <div className="actions">

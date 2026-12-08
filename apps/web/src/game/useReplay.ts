@@ -39,6 +39,8 @@ export interface Replay {
   openLesson: (id: Key | null) => void;
   /** Leaves an earlier try for the game's own line, where the two part. */
   backToGame: () => void;
+  /** Puts the board on the game's own line, just after its move at `index` (a coach's note's). */
+  showMove: (index: number) => void;
 }
 
 /** Where the board shows a lesson: just before its mistake, on the line it was played on. */
@@ -90,6 +92,11 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     });
   }, [state]);
 
+  const showMove = useCallback(
+    (index: number) => setView({ line: state.line, step: index + 1, stepped: false }),
+    [state.line],
+  );
+
   return {
     line: view.line,
     step: Math.min(view.step, moves.length),
@@ -103,5 +110,6 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     go,
     openLesson,
     backToGame,
+    showMove,
   };
 }

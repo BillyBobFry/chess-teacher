@@ -7,6 +7,7 @@ import type {
   CreateGameBody,
   ExplanationResponse,
   FeedbackBody,
+  GameExplanationResponse,
   PlayerName,
   PrincipleSource,
   SaveGameBody,
@@ -251,3 +252,37 @@ export function reviewExplanationQuery(gameId: string, lessonId: number) {
 }
 
 export type ExplanationQuery = ReturnType<typeof revealExplanationQuery>;
+
+const gameExplanationKey = (gameId: string) => ["games", gameId, "explanation"] as const;
+
+/** A finished game's explanation (D18), as stored: asked for only when the player presses for it. */
+export function gameExplanationQuery(gameId: string) {
+  return queryOptions({
+    queryKey: gameExplanationKey(gameId),
+    queryFn: () => api.gameExplanation(gameId),
+    // It changes only when this page asks for it, which puts the answer here.
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * Asks the coach to explain a game (`regenerate`: again), waiting for one another tab is
+ * writing. Spends the allowance when it succeeds, so the account's count is read again.
+ */
+export const gameExplanationMutation = (gameId: string) => ({
+  mutationFn: async (regenerate: boolean): Promise<GameExplanationResponse> => {
+    try {
+      // Written in the player's language (UX-41).
+      let r = await api.explainGame(gameId, { locale: getLocale(), regenerate });
+      for (let i = 0; r.status === "pending" && i < POLLS; i++) {
+        await sleep(POLL_MS);
+        r = await api.gameExplanation(gameId);
+      }
+      if (r.status === "pending") throw new Error("game explanation still pending");
+      return r;
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+    }
+  },
+  onSuccess: (r: GameExplanationResponse) => queryClient.setQueryData(gameExplanationKey(gameId), r),
+});

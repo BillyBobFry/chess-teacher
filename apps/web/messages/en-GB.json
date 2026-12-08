@@ -83,6 +83,7 @@
   "moves_lesson_mistake": "(a lesson: a mistake)",
   "moves_lesson_chance": "(a lesson: a missed chance)",
   "moves_full_strength": "(played at full strength)",
+  "moves_note": "(a coach's note)",
   "moves_punished": "(punished a mistake)",
   "moves_chance_gone": "(took away a chance you missed)",
   "moves_marks_about": "What do the marks mean?",
@@ -92,6 +93,7 @@
   "moves_mark_chance": "A lesson: a chance you missed",
   "moves_mark_chance_gone": "Your opponent's move that took that chance away",
   "moves_mark_full_strength": "A move your opponent played at full strength, to punish a mistake",
+  "moves_mark_note": "A move with a coach's note",
   "moves_board_before": "Board before {move}",
   "moves_board_after": "Board after {move}",
   "moves_line": "Moves {first} to {last}",
@@ -1090,6 +1092,32 @@
   "ai_error": "Your coach couldn't write an explanation for this lesson. Failed attempts don't count towards your allowance.",
   "ai_retry": "Ask your coach again",
   "ai_show_facts": "Show what the analysis found",
+  "game_explain_title": "Your coach on this game",
+  "game_explain_intro": "Your coach explains this game's lessons and adds a note on each other move that cost you a lot. It counts as one coached game.",
+  "game_explain": "Explain this game",
+  "game_explain_writing": "Your coach is going through the game…",
+  "game_explain_failed": "Your coach couldn't explain this game this time. It doesn't count towards your allowance.",
+  "game_explain_given_up": "Your coach couldn't explain this game. It doesn't count towards your allowance.",
+  "game_explain_quota": "You've used this month's coached games, so your coach can explain this game next month.",
+  "game_explain_nothing": "Your coach found nothing more to say: the lessons already have their explanations, and no other move cost you much.",
+  "game_explain_lessons": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your coach explained {countValue} lesson below: open it to read the explanation.",
+        "countPlural=other": "Your coach explained {countValue} lessons below: open one to read its explanation."
+      }
+    }
+  ],
+  "game_explain_again": "Explain this game again",
+  "coach_note_label": "Coach's note",
+  "coach_note_show": "Show on the board",
+  "coach_note_foot": "Written by AI from the engine's evaluations in this game, not a checked lesson.",
   "account_section_play": "Play",
   "account_practice": "Practice",
   "practice_title": "Practice",
