@@ -5,7 +5,7 @@
  */
 
 import { Chess } from "chess.js";
-import { STANDARD_START, positionKey, uciParts } from "./game.ts";
+import { isStandardStart, positionKey, uciParts } from "./game.ts";
 
 /** A named opening a game reached: the deepest one in its first moves. */
 export interface Opening {
@@ -55,9 +55,6 @@ export function loadOpeningBook(): Promise<OpeningBook> {
   return loading;
 }
 
-/** The table is of games from the standard start; any other start has no opening to name. */
-const fromStandardStart = (startFen: string) => positionKey(startFen) === positionKey(STANDARD_START);
-
 /**
  * The last named position the game reaches in its first moves (as many as the longest named line
  * has), or null: the deepest named line it followed, by any move order.
@@ -67,7 +64,7 @@ export function identifyOpening(
   startFen: string,
   moves: readonly string[],
 ): Opening | null {
-  if (!fromStandardStart(startFen)) return null;
+  if (!isStandardStart(startFen)) return null;
   const chess = new Chess(startFen);
   let found: Opening | null = null;
   for (const [i, uci] of moves.slice(0, book.maxPlies).entries()) {
@@ -85,7 +82,7 @@ export function identifyOpening(
  * (the book ran out; it wasn't left).
  */
 export function bookExit(book: OpeningBook, startFen: string, moves: readonly string[]): BookExit | null {
-  if (!fromStandardStart(startFen)) return null;
+  if (!isStandardStart(startFen)) return null;
   const chess = new Chess(startFen);
   if (!book.positions.has(positionKey(chess.fen()))) return null;
   for (const [ply, uci] of moves.slice(0, BOOK_EXIT_PLIES).entries()) {
