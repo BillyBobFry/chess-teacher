@@ -266,9 +266,12 @@ POST /api/games/:id/lessons/:lessonId/explanation { locale }: generate it (from 
                                                   first this month counts against the allowance
 GET  /api/games/:id/explanation                   the game's explanation (D18): ready, pending, not
                                                   asked for yet (none), failed, quota or unavailable
+                                                  (no coach, or the game isn't finished)
 POST /api/games/:id/explanation                   { locale, regenerate? }: explain a finished game,
                                                   once (the stored one comes back unless
-                                                  `regenerate`); one coached game, as above
+                                                  `regenerate`); one coached game, as above;
+                                                  a failed regeneration keeps the ready one
+                                                  and answers 502 coach_failed
 PUT  /api/games/:id/lessons/:lessonId/feedback    "Did this lesson make sense?": { rating: 1|-1,
                                                   comment? }; rating again replaces it
 ```

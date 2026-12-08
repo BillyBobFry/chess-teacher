@@ -109,6 +109,31 @@ describe("checking a coach's note", () => {
     expect(checkNote(note, facts)).toMatch(/a6/);
   });
 
+  it("checks castling written with zeros as castling", () => {
+    expect(checkNote({ headline: "Nxf7 was hasty", note: "0-0 kept the king safe." }, facts)).toBeNull();
+    expect(checkNote({ headline: "Nxf7 was hasty", note: "0-0-0 kept the king safe." }, facts)).toMatch(
+      /0-0-0/,
+    );
+  });
+
+  it("checks a move written with a lowercase piece letter as that piece's move", () => {
+    expect(checkNote({ headline: "Nxf7 missed a mate", note: "qxh7 would have mated." }, facts)).toMatch(
+      /qxh7/,
+    );
+    expect(
+      checkNote({ headline: "nxf7 was hasty", note: "After Qxg2 the rook is attacked." }, facts),
+    ).toBeNull();
+  });
+
+  it("drops a note that names an empty square only the position's FEN spells out", () => {
+    // Rank 7 of this position reads "b7": a bishop on a7, and b7 empty.
+    const start = "4k3/b7/8/8/8/8/8/R3K3 w - - 0 1";
+    const g: NotedGame = { ...game(), startFen: start, moves: ["a1a6"], scores: [0, -400] };
+    const f = noteFacts(g, { moveIndex: 0, move: "a1a6", before: 0, after: -400 });
+    expect(f.prompt.position_before_the_move).toContain("/b7/");
+    expect(checkNote({ headline: "Ra6 was loose", note: "The square b7 was weak." }, f)).toMatch(/b7/);
+  });
+
   it("reads the moves of the game from its start position", () => {
     expect(facts.fenBefore).toBe(new Game(STANDARD_START, MOVES.slice(0, 8)).fen);
   });

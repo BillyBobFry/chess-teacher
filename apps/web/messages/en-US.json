@@ -1093,7 +1093,7 @@
   "ai_retry": "Ask your coach again",
   "ai_show_facts": "Show what the analysis found",
   "game_explain_title": "Your coach on this game",
-  "game_explain_intro": "Your coach explains this game's lessons and adds a note on each other move that cost you a lot. It counts as one coached game.",
+  "game_explain_intro": "Your coach explains this game's lessons and adds a note on each other move that cost you a lot. If this game isn't already coached this month, it counts as one coached game.",
   "game_explain": "Explain this game",
   "game_explain_writing": "Your coach is going through the game…",
   "game_explain_failed": "Your coach couldn't explain this game this time. It doesn't count towards your allowance.",
@@ -1646,5 +1646,6 @@
   "games_source_chesscom": "Chess.com",
   "error_api_user_not_found": "That player couldn't be found on the site.",
   "error_api_upstream_rate_limited": "The site is busy. Try again in a few minutes.",
-  "error_api_upstream_unavailable": "The site didn't answer. Try again in a moment."
+  "error_api_upstream_unavailable": "The site didn't answer. Try again in a moment.",
+  "error_api_coach_failed": "Your coach couldn't explain this game again this time, so the explanation above is kept."
 }

@@ -158,11 +158,21 @@ export function noteFacts(game: NotedGame, c: NoteCandidate): NoteFacts {
   return { prompt: notePrompt(game, c, fenBefore, fenAfter), fenBefore, fenAfter };
 }
 
-/** A move in SAN, as a coach would write one in text. A pawn's move is a square, checked as one. */
+/**
+ * A move in SAN, as a coach would write one in text: castling with letters or zeros, and a
+ * piece's move with its letter in either case. A pawn's move is a square, checked as one.
+ */
 const SAN =
-  /\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?/g;
+  /\b(?:[O0]-[O0](?:-[O0])?|[KQRBNkqrbn][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?/g;
 /** A move as written, without what doesn't change which move it is. */
-const bare = (san: string) => san.replace(/[x+#]/g, "");
+const bare = (san: string) => san.replace(/[x+#]/g, "").replace(/0/g, "O");
+/** The moves a move as written can be: "bxc5" is a pawn's capture, or a bishop's. */
+const readings = (san: string) => {
+  const piece = san.charAt(0);
+  return /[kqrbn]/.test(piece) ? [san, piece.toUpperCase() + san.slice(1)] : [san];
+};
+/** The en passant square a FEN gives, if any. */
+const enPassant = (fen: string) => fen.split(" ")[3] ?? "-";
 
 /**
  * Whether a note says only what the position allows: every square it names is in the facts or
@@ -171,22 +181,30 @@ const bare = (san: string) => san.replace(/[x+#]/g, "");
  */
 export function checkNote(note: CoachNoteParts, f: NoteFacts): string | null {
   const said = `${note.headline} ${note.note}`;
-  const told = JSON.stringify(f.prompt);
+  // The position's FEN can spell a square ("/b7/") or look like a move ("/Bb5"): only the
+  // facts' other fields, and the board itself, count.
+  const told = JSON.stringify({ ...f.prompt, position_before_the_move: null });
   const squares = inventedSquares(
     said,
-    `${told} ${occupied(f.fenBefore).join(" ")} ${occupied(f.fenAfter).join(" ")}`,
+    [
+      told,
+      ...occupied(f.fenBefore),
+      ...occupied(f.fenAfter),
+      enPassant(f.fenBefore),
+      enPassant(f.fenAfter),
+    ].join(" "),
   );
   if (squares) return squares;
-  // The position's FEN can look like a move ("/Bb5"): only the facts' moves count.
-  const moves = JSON.stringify({ ...f.prompt, position_before_the_move: null });
   const known = new Set(
     [
-      ...(moves.match(SAN) ?? []),
+      ...(told.match(SAN) ?? []),
       ...new Game(f.fenBefore).chess.moves(),
       ...new Game(f.fenAfter).chess.moves(),
     ].map(bare),
   );
-  const invented = [...new Set(said.match(SAN) ?? [])].filter((m) => !known.has(bare(m)));
+  const invented = [...new Set(said.match(SAN) ?? [])].filter(
+    (m) => !readings(m).some((r) => known.has(bare(r))),
+  );
   return invented.length ? `moves not in the position: ${invented.join(", ")}` : null;
 }
 
@@ -305,7 +323,11 @@ export async function explainGame(
 ): Promise<GameExplanationRun> {
   const lessons = lessonsToExplain(state, explained);
   const notes = noteCandidates(state);
-  const settle = <T>(work: () => Promise<T>): Promise<T | null> => work().catch(() => null);
+  // A lesson's saved facts that don't read throw as the work starts: that lesson is left out.
+  const settle = <T>(work: () => Promise<T>): Promise<T | null> =>
+    Promise.resolve()
+      .then(work)
+      .catch(() => null);
   const [lessonResults, noteResults] = await Promise.all([
     Promise.all(lessons.map((l) => settle(() => explainSavedLesson(client, model, state, l, locale)))),
     Promise.all(notes.map((c) => settle(() => explainNote(client, model, noteFacts(state, c), locale)))),

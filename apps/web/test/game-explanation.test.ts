@@ -1,10 +1,13 @@
-import type { GameExplanationResponse } from "@chess-teacher/contract";
-import { newSession, type SessionState } from "@chess-teacher/core";
+import type { ExplanationResponse, GameExplanationResponse } from "@chess-teacher/contract";
+import { STANDARD_START, analyseGame, newSession, type SessionState } from "@chess-teacher/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gameExplanationMutation, queryClient } from "../src/api/queries.ts";
+import { gameExplanationMutation, queryClient, reviewExplanationQuery } from "../src/api/queries.ts";
+import { LessonExplanation } from "../src/components/AiExplanation.tsx";
 import { GameExplanationView } from "../src/components/GameExplanation.tsx";
+import { SCHOLARS, scholarsEngines } from "./scholars.ts";
 
 // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5, played as White.
 const STATE: SessionState = {
@@ -66,7 +69,7 @@ describe("explaining a game", () => {
   it("offers to explain a game not explained yet, saying what it costs", () => {
     const { text, buttons } = view({ result: result({ status: "none", canRegenerate: false }) });
     expect(buttons).toEqual([{ name: "Explain this game", pending: false }]);
-    expect(text).toContain("counts as one coached game");
+    expect(text).toContain("If this game isn't already coached this month, it counts as one coached game");
   });
 
   it("shows the coach at work while it writes, with the button held", () => {
@@ -161,5 +164,57 @@ describe("asking for a game's explanation", () => {
     expect(r).toEqual(ready);
     expect(bodies).toEqual([{ locale: "en-GB", regenerate: false }]);
     expect(queryClient.getQueryData(["games", "g", "explanation"])).toEqual(ready);
+  });
+});
+
+describe("a lesson's explanation in the review", () => {
+  const parts = {
+    headline: "The game's coach explains this",
+    what_it_allowed: "It let your opponent in.",
+    why_better: "The better move held.",
+  };
+  const fromGame: ExplanationResponse = { status: "ready", parts, coachedGamesRemaining: 29 };
+
+  /** The lesson's text when its own explanation is `own` and the game's has one for it. */
+  async function lessonText(own: ExplanationResponse | null): Promise<string> {
+    const s = await analyseGame(
+      { startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" },
+      scholarsEngines,
+    );
+    const [lesson] = s.lessons;
+    if (!lesson) throw new Error("expected a lesson");
+    const explanation = reviewExplanationQuery("g", lesson.id);
+    const client = new QueryClient();
+    client.setQueryData(explanation.queryKey, own);
+    return renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(LessonExplanation, { explanation, fromGame, lesson, played: [] }),
+      ),
+    )
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&#x27;/g, "'")
+      .replace(/\s+/g, " ");
+  }
+
+  it("shows the game's explanation of a lesson whose own explanation isn't ready", async () => {
+    for (const own of [
+      null,
+      { status: "quota", coachedGamesRemaining: 0 },
+      { status: "error", coachedGamesRemaining: 29, canRetry: false },
+    ] satisfies (ExplanationResponse | null)[])
+      expect(await lessonText(own), JSON.stringify(own)).toContain(parts.headline);
+  });
+
+  it("shows a lesson's own explanation when it has one", async () => {
+    const own = {
+      status: "ready",
+      parts: { ...parts, headline: "Its own" },
+      coachedGamesRemaining: 29,
+    } as const;
+    const text = await lessonText(own);
+    expect(text).toContain("Its own");
+    expect(text).not.toContain(parts.headline);
   });
 });

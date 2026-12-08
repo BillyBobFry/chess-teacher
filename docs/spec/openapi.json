@@ -1591,7 +1591,8 @@
               "malformed_lesson",
               "user_not_found",
               "upstream_rate_limited",
-              "upstream_unavailable"
+              "upstream_unavailable",
+              "coach_failed"
             ]
           },
           "stateVersion": {
