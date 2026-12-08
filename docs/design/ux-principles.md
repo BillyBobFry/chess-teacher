@@ -257,6 +257,11 @@ keep their visible label.
 **UX-52 Numbers hold still and line up.** A number that changes in place (a count, "Move 3 of 8")
 uses `font-variant-numeric: tabular-nums`. Numbers in a column are end-aligned and tabular.
 
+**UX-110 A serif to read, a sans to press.** What the player reads as prose (headings, a lesson's
+principle, the coach's explanation and notes, the focus on the progress page) is set in the serif.
+What they press, scan or glance at (controls, the move list, labels, status, numbers) is in the
+sans. A small label above a section is in the sans even when it is a heading. Never a third family.
+
 **UX-53 Centre only short text.** Centre a headline or a block of at most two lines. Anything
 longer is start-aligned (`text-align: start`). One text alignment per view.
 
@@ -331,11 +336,13 @@ a reason the analysis does not support. When unsure, say less.
 (an error, a toast, the allowance) waits or appears in context, and never covers the board while
 it is the player's move.
 
-**UX-106 Moves go through one formatter.** Moves are shown in standard algebraic notation with move
-numbers ("12. Nf3", "12… Nf6"), always through one formatter, never hand-built. Piece letters are
-language-specific (N is S in German), so a new locale either localises them or switches to
-figurines (♘f3) in that formatter. A move's accessible name reads it in words from the catalogue
-("knight to f3").
+**UX-106 Moves go through one formatter.** Moves are written in standard algebraic notation with move
+numbers ("12. Nf3", "12… Nf6"), always through one formatter, never hand-built, and shown in
+figurines ("12. ♘f3"), as a chess book prints them, the same in every language. Text becomes
+figurines only where it is shown: `<Notation>` and `<Figurines>` (`components/Notation.tsx`)
+render the figurines `aria-hidden` beside the letters for screen readers, so the text in the
+catalogue, the LLM's input and accessible names keep the letters. A move's accessible name reads
+it in words from the catalogue ("knight to f3").
 
 **UX-107 Marks are explained on press.** A mark that carries meaning, like the replay's hollow
 circle for a lesson's move, filled circle for the opponent's move that punished it or took the
@@ -367,8 +374,6 @@ the rest or leaves the page waiting.
 Parts of the current UI don't meet these rules yet. Fix them when you touch that code, not as
 drive-by changes in an unrelated PR:
 
-- UX-31: symbol glyphs as icons outside buttons (⚠ ⏳ in the reveal's headline, ✓ in the reveal
-  and the review's lesson rows). Replace them with Lucide icons (components.md).
 - UX-32: the landing page (`apps/web/landing/`) is static English HTML. The sample explanation
   that the fake LLM writes in development (`FAKE_LLM=1`) is English whatever the locale. When a
   piece is dragged with the pointer, react-chessboard's drag library (dnd-kit) announces it to
@@ -380,5 +385,4 @@ drive-by changes in an unrelated PR:
 - UX-60: some existing copy says "please" in errors; reword it when you touch it.
 - UX-106: the board reads moves in words (`spokenMove` in `apps/web/src/lib/moves.ts`), and
   lesson moves go through `moveText()` in `@chess-teacher/lesson-text`, but lesson moves have no
-  spoken form yet. The move list, the lines under the futures boards and the lines sent to the
-  LLM show SAN from `packages/core` directly, with no spoken form.
+  spoken form yet. Toasts (`ui/Toast` takes a string) show moves in letters, not figurines.

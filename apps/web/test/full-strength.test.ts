@@ -22,9 +22,10 @@ function mistake(): Lesson {
   return { ...lesson, status: "expired", resolvedPly: 10 };
 }
 
-/** The text of some markup, as the page shows it and a screen reader reads it. */
+/** The text of some markup as a screen reader reads it: moves in letters, not figurines. */
 const text = (html: string) =>
   html
+    .replace(/<span aria-hidden="true">[^<]*<\/span>/g, "")
     // Inline: part of the text around it.
     .replace(/<\/?span[^>]*>/g, "")
     .replace(/<[^>]+>/g, " ")

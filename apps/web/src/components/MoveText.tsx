@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import { lessonMoves, lineMoves, placeMoves } from "../lib/moves.ts";
 import type { Orientation } from "./Board.tsx";
 import { LineButton, MoveButton } from "./MoveButton.tsx";
+import { Figurines } from "./Notation.tsx";
 
 /** The moves a lesson's text can mention. */
 export interface KnownMoves {
@@ -43,7 +44,7 @@ export function MoveText({
         if (part.kind === "unplaced") {
           return (
             <span key={i} className="move">
-              {part.text}
+              <Figurines move={part.text} />
             </span>
           );
         }
@@ -60,7 +61,7 @@ export function MoveText({
             {part.segments.map((seg, j) =>
               seg.move ? (
                 <span key={j} className="move">
-                  {seg.text}
+                  <Figurines move={seg.text} />
                 </span>
               ) : (
                 seg.text

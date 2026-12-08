@@ -2,7 +2,7 @@ import { showsBetterLine, type Lesson } from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useMemo, useState } from "react";
 import { boardAtStep, lineMoves } from "../lib/moves.ts";
-import { ARROW, Board, orientationOf } from "./Board.tsx";
+import { Board, orientationOf, type ArrowKind } from "./Board.tsx";
 import { MoveButton } from "./MoveButton.tsx";
 import { m } from "../paraglide/messages.js";
 import { Stepper } from "./Stepper.tsx";
@@ -23,12 +23,12 @@ export function Futures({ lesson, played }: { lesson: Lesson; played?: string[] 
   const [step, setStep] = useState(0);
   const orientation = orientationOf(lesson.userColour);
 
-  const view = (line: Move[], colour: string) => {
+  const view = (line: Move[], kind: ArrowKind) => {
     const { fen, lastMove, arrow } = boardAtStep(lesson.fenBefore, line, step);
-    return { fen, lastMove, arrows: arrow ? [{ from: arrow.from, to: arrow.to, color: colour }] : [] };
+    return { fen, lastMove, arrows: arrow ? [{ from: arrow.from, to: arrow.to, kind }] : [] };
   };
-  const a = view(mine, ARROW.yours);
-  const b = view(better, ARROW.better);
+  const a = view(mine, "yours");
+  const b = view(better, "better");
 
   const sanLine = (moves: Move[]) => (
     <ol className="line">

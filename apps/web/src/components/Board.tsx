@@ -1,5 +1,14 @@
 import { Chess, type Color, type Move, type Square } from "chess.js";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { Chessboard } from "react-chessboard";
 import { pieceName, spokenMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
@@ -10,13 +19,51 @@ export type Orientation = "white" | "black";
 /** The board as the player sees it: their own pieces at the bottom. */
 export const orientationOf = (colour: Color): Orientation => (colour === "w" ? "white" : "black");
 
-/** Arrow colours, as literals: they're SVG attributes, so a CSS variable won't do. */
-export const ARROW = { yours: "#c2552b", better: "#2f8f5f" } as const;
+/**
+ * What an arrow shows: the player's move and where it led, the better move, or a move shown on
+ * its own. Its colour comes from the board's theme (`--arrow-*` in theme.css).
+ */
+export type ArrowKind = "yours" | "better" | "move";
 
 export interface BoardArrow {
   from: string;
   to: string;
-  color: string;
+  kind: ArrowKind;
+}
+
+const ARROW_VARIABLE: Record<ArrowKind, string> = {
+  yours: "--arrow-yours",
+  better: "--arrow-better",
+  move: "--arrow-move",
+};
+
+/**
+ * The theme's arrow colours, resolved from `el`. react-chessboard draws arrows with SVG colour
+ * attributes, where a CSS variable isn't resolved in every browser, so it gets the colour itself.
+ * Read before the first paint, and again when the colour scheme or the board's theme
+ * (`data-board` on the root) changes.
+ */
+function useArrowColours(el: RefObject<HTMLElement | null>): Record<ArrowKind, string> | null {
+  const [colours, setColours] = useState<Record<ArrowKind, string> | null>(null);
+  useLayoutEffect(() => {
+    const root = el.current;
+    if (!root) return;
+    const read = () => {
+      const style = getComputedStyle(root);
+      const colour = (kind: ArrowKind) => style.getPropertyValue(ARROW_VARIABLE[kind]).trim();
+      setColours({ yours: colour("yours"), better: colour("better"), move: colour("move") });
+    };
+    read();
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", read);
+    const theme = new MutationObserver(read);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-board"] });
+    return () => {
+      scheme.removeEventListener("change", read);
+      theme.disconnect();
+    };
+  }, [el]);
+  return colours;
 }
 
 interface Props {
@@ -94,6 +141,7 @@ export function Board({
   const say = (text: string) => setSaid({ fen, text });
 
   const visual = useRef<HTMLDivElement>(null);
+  const arrowColours = useArrowColours(visual);
   const cells = useRef(new Map<string, HTMLDivElement>());
   const describedBy = useId();
   const rows = useMemo(() => rowsFor(orientation), [orientation]);
@@ -239,10 +287,20 @@ export function Board({
             showNotation,
             animationDurationInMs: 180,
             showAnimations: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches, // UX-26
-            arrows: (arrows ?? []).map((a) => ({ startSquare: a.from, endSquare: a.to, color: a.color })),
+            arrows: arrowColours
+              ? (arrows ?? []).map((a) => ({
+                  startSquare: a.from,
+                  endSquare: a.to,
+                  color: arrowColours[a.kind],
+                }))
+              : [],
             darkSquareStyle: { backgroundColor: "var(--sq-dark)" },
             lightSquareStyle: { backgroundColor: "var(--sq-light)" },
-            boardStyle: { borderRadius: "6px", overflow: "hidden" },
+            // Each coordinate in the other square colour, as on a printed diagram.
+            darkSquareNotationStyle: { color: "var(--sq-light)" },
+            lightSquareNotationStyle: { color: "var(--sq-dark)" },
+            // A printed diagram's square corners.
+            boardStyle: { borderRadius: "2px", overflow: "hidden" },
             squareRenderer: ({ square, children }) => (
               <div className="sq">
                 {(marks.get(square) ?? []).map((kind) => (

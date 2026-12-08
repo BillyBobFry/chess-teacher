@@ -2,6 +2,7 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, type LucideIcon }
 import { useLayoutEffect, useRef } from "react";
 import { m } from "../paraglide/messages.js";
 import { IconButton } from "../ui/IconButton.tsx";
+import { Notation } from "./Notation.tsx";
 
 type Target = "start" | "back" | "forward" | "end";
 
@@ -22,7 +23,7 @@ export function Stepper({
   /** Moves played: 0 is before the first. */
   step: number;
   total: number;
-  /** Where it is, in words ("12… Nf6"). */
+  /** Where it is, in words ("12… Nf6"), its moves shown in figurines. */
   position: string;
   onStep: (step: number) => void;
   /** The arrow keys, Home and End also step (the caller listens for them). */
@@ -64,7 +65,9 @@ export function Stepper({
       {button("start", 0, ChevronFirst, m.stepper_start(), "Home")}
       {button("back", Math.max(0, step - 1), ChevronLeft, m.stepper_back(), "ArrowLeft")}
       {/* A fixed width, so the buttons hold still as the label changes (UX-52). */}
-      <span className="min-w-28 text-center text-sm text-fg-muted tabular-nums">{position}</span>
+      <span className="min-w-28 text-center text-sm text-fg-muted tabular-nums">
+        <Notation text={position} />
+      </span>
       {button("forward", Math.min(total, step + 1), ChevronRight, m.stepper_forward(), "ArrowRight")}
       {button("end", total, ChevronLast, m.stepper_end(), "End")}
     </div>

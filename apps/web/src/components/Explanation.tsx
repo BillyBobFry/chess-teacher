@@ -27,6 +27,7 @@ import {
   undefendedText,
 } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
+import type { ReactNode } from "react";
 import { lessonMoves, lineMoves, playableMoves, shortLineText } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -125,7 +126,7 @@ function DiagnosisExplanation({
       <Lead lesson={lesson} better={better} />
       {f.claims.length > 0 && (
         <>
-          <h3 className="mt-4 mb-1 text-sm font-semibold text-fg-muted">{m.explanation_facts()}</h3>
+          <h3 className="mt-4 mb-1 font-sans text-sm font-semibold text-fg-muted">{m.explanation_facts()}</h3>
           <ul className="m-0 grid gap-1.5 ps-5">
             {f.claims.map((c, i) => (
               <li key={i}>
@@ -142,10 +143,7 @@ function DiagnosisExplanation({
         </>
       )}
       {concept && (
-        <div className="principle">
-          <div className="principle-title">{conceptTitle(concept, locale)}</div>
-          <p>{conceptText(concept, locale)}</p>
-        </div>
+        <PrincipleBox title={conceptTitle(concept, locale)}>{conceptText(concept, locale)}</PrincipleBox>
       )}
     </div>
   );
@@ -160,9 +158,7 @@ function RuleExplanation({ lesson, better }: { lesson: RuleLesson; better: strin
   return (
     <div className="explanation">
       <Lead lesson={lesson} better={better} />
-      <div className="principle">
-        <p>{ruleText(lesson, getLocale())}</p>
-      </div>
+      <PrincipleBox title={null}>{ruleText(lesson, getLocale())}</PrincipleBox>
     </div>
   );
 }
@@ -234,10 +230,22 @@ function FeatureExplanation({
           })}
         </p>
       )}
-      <div className="principle">
-        <div className="principle-title">{principleTitle(f.principle, locale)}</div>
-        <p>{principleText(f.principle, locale)}</p>
-      </div>
+      <PrincipleBox title={principleTitle(f.principle, locale)}>
+        {principleText(f.principle, locale)}
+      </PrincipleBox>
+    </div>
+  );
+}
+
+/**
+ * What a lesson teaches, set apart as a rule is in a chess book: a rule down its side, in the
+ * serif (UX-110). `title` is null where the headline or the row above already says it.
+ */
+function PrincipleBox({ title, children }: { title: string | null; children: ReactNode }) {
+  return (
+    <div className="my-4 border-s-2 border-fg ps-3.5 font-serif">
+      {title && <div className="text-lg leading-snug font-semibold">{title}</div>}
+      <p className={`m-0 text-read ${title ? "mt-1" : ""}`}>{children}</p>
     </div>
   );
 }

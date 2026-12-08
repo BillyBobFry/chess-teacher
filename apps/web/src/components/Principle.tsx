@@ -39,7 +39,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
         {m.progress_back()}
       </Button>
       <h1>{copy?.title}</h1>
-      {copy?.text && <p className="max-w-[65ch]">{copy.text}</p>}
+      {copy?.text && <p className="max-w-[65ch] font-serif text-read">{copy.text}</p>}
       {data?.progress && (
         <p className="mb-4">
           <PrincipleStats progress={data.progress} games={data.games} />

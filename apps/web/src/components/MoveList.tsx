@@ -6,6 +6,7 @@ import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import type { Orientation } from "./Board.tsx";
 import { ListMoveButton } from "./MoveButton.tsx";
+import { Figurines } from "./Notation.tsx";
 
 /**
  * Marks a move the opponent played at full strength: a diamond, a different shape from a
@@ -17,13 +18,13 @@ export const FullStrengthMark = () => (
 
 /**
  * Marks a move with a coach's note: a triangle, a shape no lesson's mark has (UX-36), in the
- * coach's colour. Its meaning is said in words beside it.
+ * coach's colour (success). Its meaning is said in words beside it.
  */
 export const NoteMark = () => (
   <span
     aria-hidden
     data-mark="note"
-    className="size-2.5 shrink-0 bg-primary [clip-path:polygon(50%_0,100%_100%,0_100%)]"
+    className="size-2.5 shrink-0 bg-success [clip-path:polygon(50%_0,100%_100%,0_100%)]"
   />
 );
 
@@ -182,7 +183,10 @@ export function MoveList({
           aria-current={i === replay.step - 1 ? "true" : undefined}
           onPress={() => replay.onStep(i + 1)}
         >
-          <span className="move">{move.san}</span> <span className="sr-only">{spoken}</span>
+          <span className="move">
+            <Figurines move={move.san} />
+          </span>{" "}
+          <span className="sr-only">{spoken}</span>
           {lesson && (
             <span className="sr-only">
               {" "}

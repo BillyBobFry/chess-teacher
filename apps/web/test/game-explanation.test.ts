@@ -98,8 +98,8 @@ describe("explaining a game", () => {
   it("shows each coach's note, labelled as one, with its move and a way to see it on the board", () => {
     const { text, buttons } = view({ result: result({ notes: [NOTE] }) });
     expect(text).toContain("Coach's note");
-    expect(text).toContain("4. Nxe5");
-    expect(text).toContain("Nxe5 lost a knight");
+    expect(text).toContain("4. ♘xe5");
+    expect(text).toContain("♘xe5 lost a knight");
     expect(text).toContain("Written by AI from the engine's evaluations");
     expect(buttons.map((b) => b.name)).toContain("Show on the board");
     expect(buttons.map((b) => b.name)).toContain("Explain this game again");

@@ -6,9 +6,12 @@ import { Button } from "../ui/Button.tsx";
 // Names and SPDX identifiers: the same in every language.
 const COMPONENTS = [
   { component: "chess.js", licence: "BSD-2-Clause", note: null },
+  { component: "Noto Sans Symbols 2", licence: "OFL-1.1", note: null },
   { component: "ONNX Runtime Web", licence: "MIT", note: null },
   { component: "react-chessboard", licence: "MIT", note: m.licences_item_pieces },
   { component: "React", licence: "MIT", note: null },
+  { component: "Source Sans 3", licence: "OFL-1.1", note: null },
+  { component: "Source Serif 4", licence: "OFL-1.1", note: null },
 ];
 
 const external = (href: string) =>

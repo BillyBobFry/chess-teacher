@@ -21,13 +21,13 @@ function mistake(): Lesson {
   return { ...lesson, status: "expired", resolvedPly: 10 };
 }
 
-/** The explanation's opening sentence, as the page shows it. */
+/** The explanation's opening sentence, as a screen reader reads it: moves in letters. */
 const lead = (props: { better?: string | null }) => {
   const html = renderToStaticMarkup(
     createElement(Explanation, { lesson: mistake(), coachConcept: null, ...props }),
   );
   const first = /<p class="lead">(.*?)<\/p>/.exec(html)?.[1] ?? "";
-  return first.replace(/<[^>]+>/g, "");
+  return first.replace(/<span aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "");
 };
 
 describe("the explanation's opening sentence", () => {

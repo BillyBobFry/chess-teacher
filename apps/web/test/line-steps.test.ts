@@ -4,9 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type * as BoardModule from "../src/components/Board.tsx";
-import { ARROW, type Board } from "../src/components/Board.tsx";
+import type { Board } from "../src/components/Board.tsx";
 import { Futures } from "../src/components/Futures.tsx";
-import { LineButton, MOVE_ARROW } from "../src/components/MoveButton.tsx";
+import { LineButton } from "../src/components/MoveButton.tsx";
 import type * as PopoverModule from "../src/ui/Popover.tsx";
 
 type BoardProps = Parameters<typeof Board>[0];
@@ -92,10 +92,10 @@ describe("the futures, stepped", () => {
     });
   };
 
-  it("starts before the mistake, each line's first move an arrow in its own colour", () => {
+  it("starts before the mistake, each line's first move an arrow of its own kind", () => {
     expect(futures(0, ["d2d4"])).toEqual([
-      { fen: START, lastMove: null, arrows: [{ from: "e2", to: "e4", color: ARROW.yours }] },
-      { fen: START, lastMove: null, arrows: [{ from: "d2", to: "d4", color: ARROW.better }] },
+      { fen: START, lastMove: null, arrows: [{ from: "e2", to: "e4", kind: "yours" }] },
+      { fen: START, lastMove: null, arrows: [{ from: "d2", to: "d4", kind: "better" }] },
     ]);
   });
 
@@ -137,7 +137,7 @@ describe("a line's popover, stepped", () => {
         label: "Board before 1. e4",
         fen: START,
         lastMove: null,
-        arrows: [{ from: "e2", to: "e4", color: MOVE_ARROW }],
+        arrows: [{ from: "e2", to: "e4", kind: "move" }],
       },
     ]);
   });

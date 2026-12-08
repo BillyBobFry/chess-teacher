@@ -1,5 +1,5 @@
-/* The web app's stylesheet entry: Tailwind, the semantic tokens, and the legacy styles
-   (docs/design/components.md). */
+/* The web app's stylesheet entry: Tailwind, the semantic tokens, the fonts, the board's theme
+   and the legacy styles (docs/design/components.md). */
 
 /* Legacy styles sit below Tailwind's utilities, so a utility always wins over them. */
 @layer theme, base, legacy, components, utilities;
@@ -9,43 +9,89 @@
    headings, lists and spacing. It comes in with the change that deletes the last of them. */
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./styles.css" layer(legacy);
+/* Self-hosted, never from a font CDN: weight axis only, one file per script, and the browser
+   downloads only the scripts a page shows (unicode-range). */
+@import "@fontsource-variable/source-sans-3/wght.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+
+/* Figurines (♔♕♖♗♘) for chess notation, which neither text face has: Noto Sans Symbols 2 (SIL
+   Open Font Licence), cut down to those five glyphs (2 KB) with
+     pyftsubset noto-sans-symbols-2-symbols-400-normal.woff2 --unicodes=U+2654-2658
+       --flavor=woff2 --layout-features='' --no-hinting --desubroutinize
+       --name-IDs='*' --name-languages='*'
+   keeping its copyright and licence names (the source file is from
+   @fontsource/noto-sans-symbols-2@5.3.1). It is first in both stacks, and unicode-range keeps it
+   to those glyphs. Scaled to the text faces' x-height, with line
+   metrics that fit the glyphs, so a figurine neither looks small nor opens up the line. */
+@font-face {
+  font-family: Figurines;
+  font-display: swap;
+  src: url("./fonts/figurines.woff2") format("woff2");
+  unicode-range: U+2654-2658;
+  size-adjust: 89%;
+  ascent-override: 80%;
+  descent-override: 10%;
+  line-gap-override: 0%;
+}
+
+/* While a text face loads, a local font scaled to its x-height and line metrics stands in, so
+   text doesn't reflow when it swaps (UX-27). */
+@font-face {
+  font-family: "Source Sans fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 92%;
+  ascent-override: 111%;
+  descent-override: 43%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Serif fallback";
+  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
+  size-adjust: 99%;
+  ascent-override: 105%;
+  descent-override: 34%;
+  line-gap-override: 0%;
+}
 
 /* Static, so every token is a CSS variable even when no utility uses it: the legacy styles
    read them directly. */
 @theme static {
-  /* Only semantic colours exist: no palette to reach for. */
+  /* Only semantic colours exist: no palette to reach for. The chrome is ink on paper; colour is
+     kept for what the player's moves mean (docs/design/components.md). */
   --color-*: initial;
-  --color-canvas: #f6f4ef;
+  --color-canvas: #fbfaf6;
   --color-surface: #ffffff;
-  --color-surface-muted: #efece4;
-  --color-fg: #22201c;
-  --color-fg-muted: #6b665c;
-  --color-border: #dcd7cb;
-  --color-primary: #2f6f4f;
-  --color-on-primary: #ffffff;
+  --color-surface-muted: #f2efe7;
+  --color-fg: #1c1b19;
+  --color-fg-muted: #67625a;
+  --color-border: #ddd8cc;
+  --color-primary: #1f2b3d;
+  --color-on-primary: #fbfaf6;
   --color-critical: #b42318;
   --color-on-critical: #ffffff;
-  --color-warning: #b5541c;
-  --color-warning-subtle: #fbeadf;
-  --color-success: #2f6f4f;
-  --color-success-subtle: #e2f1e8;
-  --color-chance: #6a4fb3;
-  --color-chance-subtle: #ece7f8;
+  --color-warning: #b04a1c;
+  --color-warning-subtle: #f8e7dd;
+  --color-success: #2a6d49;
+  --color-success-subtle: #e2f0e6;
+  --color-chance: #6b4fb5;
+  --color-chance-subtle: #eee9f9;
 
   /* UX-46: hover and pressed step towards the viewer, darker in light (and lighter in dark). */
-  --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, black);
-  --color-primary-pressed: color-mix(in srgb, var(--color-primary) 78%, black);
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, black);
+  --color-primary-pressed: color-mix(in srgb, var(--color-primary) 70%, black);
   --color-critical-hover: color-mix(in srgb, var(--color-critical) 88%, black);
   --color-critical-pressed: color-mix(in srgb, var(--color-critical) 78%, black);
 
   --radius-*: initial;
   --radius-inline: 4px;
-  --radius-control: 8px;
-  --radius-panel: 10px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
 
   /* Behind a modal dialog, in light and dark. */
   --color-backdrop: rgb(0 0 0 / 0.45);
 
+  /* Only for what floats over the page (menus, popovers, dialogs, the drawer). Panels in the
+     page are set apart by rules and space, never a shadow. */
   --shadow-*: initial;
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 14px rgb(0 0 0 / 0.06);
   /* A bottom drawer's shadow, cast upwards over what it covers. */
@@ -54,7 +100,12 @@
   /* UX-25: utility chrome settles, it doesn't bounce. */
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* A sans for what the player presses and scans, a serif for what they read (UX-110). */
+  --font-sans: Figurines, "Source Sans 3 Variable", "Source Sans fallback", system-ui, sans-serif;
+  --font-serif: Figurines, "Source Serif 4 Variable", "Source Serif fallback", Georgia, serif;
+  /* Reading text in the serif: a step up from the body, as the serif's x-height is smaller. */
+  --text-read: 1.0625rem;
+  --text-read--line-height: 1.5;
 }
 
 @layer theme {
@@ -65,26 +116,56 @@
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --color-canvas: #171614;
-      --color-surface: #211f1c;
-      --color-surface-muted: #2b2925;
-      --color-fg: #ece8e1;
-      --color-fg-muted: #a39d92;
-      --color-border: #3a3732;
-      --color-primary: #5fb88a;
-      --color-on-primary: #10231a;
+      --color-canvas: #171512;
+      --color-surface: #201e1a;
+      --color-surface-muted: #2a2722;
+      --color-fg: #ede8df;
+      --color-fg-muted: #a8a194;
+      --color-border: #3a362f;
+      --color-primary: #e6e0d3;
+      --color-on-primary: #1a1814;
       --color-critical: #f97066;
       --color-on-critical: #2a0d0a;
-      --color-warning: #f0965f;
-      --color-warning-subtle: #3a2518;
-      --color-success: #5fb88a;
-      --color-success-subtle: #1c3227;
-      --color-chance: #b9a4f5;
+      --color-warning: #ee8b5c;
+      --color-warning-subtle: #3a2318;
+      --color-success: #6ec597;
+      --color-success-subtle: #1b3124;
+      --color-chance: #b9a5f5;
       --color-chance-subtle: #2a2440;
-      --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, white);
-      --color-primary-pressed: color-mix(in srgb, var(--color-primary) 78%, white);
+      --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, white);
+      --color-primary-pressed: color-mix(in srgb, var(--color-primary) 70%, white);
       --color-critical-hover: color-mix(in srgb, var(--color-critical) 88%, white);
       --color-critical-pressed: color-mix(in srgb, var(--color-critical) 78%, white);
+    }
+  }
+
+  /* The board's theme: square colours, its marks (UX-101) and its arrows. Only the board uses
+     them, so they are plain variables, not Tailwind colours. Slate and paper, like a printed
+     diagram, is the default. Another theme is the same variables under
+     `:root[data-board="name"]`, light and dark; the board reads its arrows from here too. */
+  :root {
+    --sq-light: #e8e4da;
+    --sq-dark: #8a98a6;
+    --sq-last: rgb(31 43 61 / 0.17);
+    --sq-last-edge: #1f2b3d;
+    --sq-selected: rgb(31 43 61 / 0.3);
+    --sq-selected-edge: #1f2b3d;
+    --sq-target: rgb(31 43 61 / 0.42);
+    /* The player's move and where it led, the better move, and a move shown on its own. */
+    --arrow-yours: #c2552b;
+    --arrow-better: #2f8f5f;
+    --arrow-move: #2b3f5c;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --sq-light: #c4beb1;
+      --sq-dark: #5d6a77;
+      --sq-last: rgb(10 12 20 / 0.28);
+      --sq-last-edge: #14161c;
+      --sq-selected: rgb(10 12 20 / 0.35);
+      --sq-selected-edge: #14161c;
+      --sq-target: rgb(10 12 20 / 0.45);
     }
   }
 }
@@ -95,6 +176,13 @@
      isn't a control, so it shows no focus ring (UX-58). */
   :is(main, main h1, main h2)[tabindex="-1"]:focus-visible {
     outline: none;
+  }
+
+  /* Headings are what the page says, so they are set in the serif (UX-110). */
+  :where(h1, h2, h3) {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 }
 

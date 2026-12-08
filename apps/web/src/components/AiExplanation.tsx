@@ -90,14 +90,16 @@ function CoachSkeleton() {
   return (
     <CoachBox>
       <Skeleton label={m.ai_writing()}>
-        <SkeletonLine className="mt-1 h-5 w-4/5" />
-        <SkeletonLine className="mt-2 h-3 w-1/4" />
-        <SkeletonLine className="h-4 w-full" />
-        <SkeletonLine className="h-4 w-2/3" />
-        <SkeletonLine className="mt-2 h-3 w-1/3" />
-        <SkeletonLine className="h-4 w-full" />
-        <SkeletonLine className="h-4 w-3/5" />
-        <SkeletonLine className="mt-2 h-3 w-1/2" />
+        {/* Bars on the explanation's line boxes: the serif headline, then two labels each
+            with two lines of reading text, then the foot. */}
+        <SkeletonLine className="mt-1 h-7 w-4/5" />
+        <SkeletonLine className="mt-2 h-4 w-1/4" />
+        <SkeletonLine className="h-5 w-full" />
+        <SkeletonLine className="h-5 w-2/3" />
+        <SkeletonLine className="mt-2 h-4 w-1/3" />
+        <SkeletonLine className="h-5 w-full" />
+        <SkeletonLine className="h-5 w-3/5" />
+        <SkeletonLine className="h-3 w-1/2" />
       </Skeleton>
     </CoachBox>
   );
@@ -105,8 +107,9 @@ function CoachSkeleton() {
 
 function CoachBox({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-3 rounded-control border border-primary bg-success-subtle px-3.5 py-3">
-      <div className="text-sm font-bold text-success">{m.ai_label()}</div>
+    // The coach's colour rules it off from the facts; what the coach says is set in the serif.
+    <div className="mb-4 border-t-2 border-success pt-2.5">
+      <div className="text-sm font-semibold text-success">{m.ai_label()}</div>
       {children}
     </div>
   );
@@ -156,7 +159,7 @@ function AiExplanation({
     // Explanations stored before they were structured: one paragraph.
     return (
       <CoachBox>
-        <p className="mt-1 mb-2">{text(result.text ?? "")}</p>
+        <p className="mt-1 mb-2 font-serif text-read">{text(result.text ?? "")}</p>
         {foot}
       </CoachBox>
     );
@@ -164,20 +167,20 @@ function AiExplanation({
   const { headline, what_it_allowed, why_better } = result.parts;
   return (
     <CoachBox>
-      <p className="mt-1 mb-2 text-[1.05rem] font-bold">{text(headline)}</p>
+      <p className="mt-1 mb-2 font-serif text-xl leading-snug font-semibold">{text(headline)}</p>
       <dl className="mt-0 mb-2">
-        <dt className="mt-2 text-xs font-bold text-fg-muted">
+        <dt className="mt-3 text-sm font-semibold text-fg-muted">
           {missedChance ? m.ai_what_missed() : m.ai_what_allowed()}
         </dt>
-        <dd className="m-0 mt-0.5">{text(what_it_allowed)}</dd>
-        <dt className="mt-2 text-xs font-bold text-fg-muted">
+        <dd className="m-0 mt-0.5 font-serif text-read">{text(what_it_allowed)}</dd>
+        <dt className="mt-3 text-sm font-semibold text-fg-muted">
           <ParaglideMessage
             message={m.ai_why_better}
             inputs={{ move: lessonBestSan(lesson) }}
             markup={{ move: moveMarkup(better, orientation) }}
           />
         </dt>
-        <dd className="m-0 mt-0.5">{text(why_better)}</dd>
+        <dd className="m-0 mt-0.5 font-serif text-read">{text(why_better)}</dd>
       </dl>
       {foot}
     </CoachBox>
