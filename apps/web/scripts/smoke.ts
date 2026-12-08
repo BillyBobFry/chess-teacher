@@ -12,7 +12,8 @@
  *   move list's marks mean →
  *   a principle's lessons from the progress page, and on into a game's review →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
- *   back and forward move between pages → sign out and back in → licences → a forced mate's
+ *   back and forward move between pages → sign out and back in → the theme, from the account
+ *   menu, on desktop, a phone and the landing page → licences → a forced mate's
  *   line in a review → a missed mate, and a chance to win material missed with the last move,
  *   revealed as they happen → a pack's rule taught in its own words → three wrong guesses at a
  *   cause → import games from PGN (one that can't be read, then the same game again, with
@@ -1133,6 +1134,135 @@ try {
     await page.locator(".review").getByRole("button", { name: "Back to the current game" }).click();
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
   });
+
+  await step(
+    "the theme, from the account menu: applies at once, overrides the device, is remembered",
+    async () => {
+      // The key src/lib/theme.ts keeps the choice under (not imported: this runs under plain node).
+      const THEME_KEY = "chess-teacher.theme";
+      const dataTheme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      const canvas = (p: Page) => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const choose = async (p: Page, name: string) => {
+        const radio = p.getByRole("menuitemradio", { name });
+        await radio.click();
+        if ((await radio.getAttribute("aria-checked")) !== "true") throw new Error(`${name} isn't checked`);
+        // UX-36: the check mark, not colour alone, says which is chosen: one check, beside it.
+        if (!(await radio.locator("svg:visible").count())) throw new Error(`${name} has no visible check`);
+        const checks = await p.getByRole("menuitemradio").locator("svg:visible").count();
+        if (checks !== 1) throw new Error(`${checks} themes show a check after choosing ${name}`);
+      };
+      // Controls fade between colours (UX-25): let them settle before a screenshot.
+      const settled = (p: Page) =>
+        p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+      const openMenu = async (p: Page) => {
+        await p.getByRole("button", { name: "Account" }).click();
+        await p.getByRole("menuitemradio", { name: "System" }).waitFor();
+      };
+
+      await page.emulateMedia({ colorScheme: "light" });
+      await openMenu(page);
+      if ((await page.getByRole("menuitemradio", { name: "System" }).getAttribute("aria-checked")) !== "true")
+        throw new Error("System isn't the default theme");
+      // Sign out stays the last item, below the theme.
+      const items = page.getByRole("menu").locator('[role="menuitem"], [role="menuitemradio"]');
+      const lastItem = (await items.last().textContent())?.trim();
+      if (lastItem !== "Sign out") throw new Error(`the account menu ends with ${lastItem}, not Sign out`);
+      await settled(page);
+      const lightCanvas = await canvas(page);
+      await choose(page, "Dark");
+      // Applied at once, with no Save, and the menu stays open on the choice.
+      if ((await dataTheme(page)) !== "dark")
+        throw new Error(`data-theme is ${await dataTheme(page)}, not dark`);
+      await settled(page);
+      const darkCanvas = await canvas(page);
+      if (darkCanvas === lightCanvas) throw new Error("choosing Dark didn't change the page's colours");
+      await shot("8-theme-dark");
+
+      // Light holds against a dark device.
+      await page.emulateMedia({ colorScheme: "dark" });
+      await choose(page, "Light");
+      if ((await dataTheme(page)) !== "light") throw new Error("data-theme isn't light");
+      await settled(page);
+      if ((await canvas(page)) !== lightCanvas) throw new Error("Light doesn't hold against a dark device");
+      await shot("8b-theme-light-on-dark-device");
+
+      // System follows the device again, and keeps nothing.
+      await choose(page, "System");
+      if ((await dataTheme(page)) !== null) throw new Error("System left a data-theme on the page");
+      await settled(page);
+      if ((await canvas(page)) !== darkCanvas) throw new Error("System doesn't follow a dark device");
+      if ((await page.evaluate((k) => localStorage.getItem(k), THEME_KEY)) !== null)
+        throw new Error("System left a stored theme");
+
+      // Remembered: a reload paints the chosen theme from the start.
+      await page.emulateMedia({ colorScheme: "light" });
+      await choose(page, "Dark");
+      await page.keyboard.press("Escape");
+      await page.reload();
+      await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+      if ((await dataTheme(page)) !== "dark") throw new Error("the dark theme didn't survive a reload");
+      await openMenu(page);
+      if ((await page.getByRole("menuitemradio", { name: "Dark" }).getAttribute("aria-checked")) !== "true")
+        throw new Error("Dark isn't checked after a reload");
+      await page.keyboard.press("Escape");
+      await settled(page);
+      await shot("8c-theme-dark-game");
+
+      // On a phone, in both themes; and the landing page, which has no control, honours the choice.
+      const themePhone = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        locale: "en-GB",
+        colorScheme: "light",
+        deviceScaleFactor: scale,
+        storageState: await context.storageState(),
+      });
+      try {
+        const p = await themePhone.newPage();
+        await p.goto(BASE);
+        if ((await dataTheme(p)) !== "dark") throw new Error("the landing page ignores the chosen theme");
+        await settled(p);
+        const darkLanding = await canvas(p);
+        await p.screenshot({ path: join(outDir, "8d-theme-dark-landing-phone.png"), fullPage: true });
+        // The colours follow the attribute: System on a light device paints light, and so does
+        // Light on a dark one.
+        await p.evaluate((k) => localStorage.removeItem(k), THEME_KEY);
+        await p.reload();
+        await settled(p);
+        const lightLanding = await canvas(p);
+        if (lightLanding === darkLanding)
+          throw new Error(
+            "the landing page looks the same with Dark chosen as with System on a light device",
+          );
+        await p.evaluate((k) => localStorage.setItem(k, "light"), THEME_KEY);
+        await p.emulateMedia({ colorScheme: "dark" });
+        await p.reload();
+        await settled(p);
+        if ((await canvas(p)) !== lightLanding)
+          throw new Error("the landing page doesn't hold Light against a dark device");
+        await p.evaluate((k) => localStorage.setItem(k, "dark"), THEME_KEY);
+        await p.emulateMedia({ colorScheme: "light" });
+        await p.goto(`${BASE}/app/`);
+        await p.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+        await openMenu(p);
+        await settled(p);
+        await p.screenshot({ path: join(outDir, "8e-theme-dark-phone.png") });
+        await choose(p, "Light");
+        await settled(p);
+        await p.screenshot({ path: join(outDir, "8f-theme-light-phone.png") });
+      } finally {
+        await themePhone.close();
+      }
+
+      // Back to the device's theme for the steps after this one.
+      await page.emulateMedia({ colorScheme: null });
+      await openMenu(page);
+      await choose(page, "System");
+      await page.keyboard.press("Escape");
+      await page.reload();
+      await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+      if ((await dataTheme(page)) !== null) throw new Error("System didn't survive a reload");
+    },
+  );
 
   await step("licences, from the account menu on a game screen", async () => {
     // A game screen fills the window: no footer, so the licences are in the menu only.

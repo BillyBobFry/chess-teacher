@@ -52,12 +52,3 @@ export function saveNewGameSettings(storage: SettingsStorage | null, settings: N
     // Private browsing or a full quota: the next game starts from the defaults instead.
   }
 }
-
-/** The browser's localStorage, or null where there is none or reading it is blocked. */
-export function browserStorage(): SettingsStorage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}

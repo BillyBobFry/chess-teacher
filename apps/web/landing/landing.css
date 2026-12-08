@@ -11,8 +11,21 @@
   --serif: Georgia, "Times New Roman", serif;
   color-scheme: light;
 }
+/* Dark: the theme chosen in the app (`data-theme`, set by the inline script in index.html),
+   otherwise the device's. A chosen light theme is the defaults above. The two blocks hold the
+   same values: keep them in step. */
+:root[data-theme="dark"] {
+  --bg: #171512;
+  --surface: #201e1a;
+  --text: #ede8df;
+  --muted: #a8a194;
+  --border: #3a362f;
+  --accent: #e6e0d3;
+  --accent-text: #1a1814;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #171512;
     --surface: #201e1a;
     --text: #ede8df;

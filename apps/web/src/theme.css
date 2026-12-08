@@ -108,13 +108,25 @@
   --text-read--line-height: 1.5;
 }
 
+/* The dark theme: the one the player chose in the app (src/lib/theme.ts, `data-theme` on the
+   root), otherwise the device's. A chosen light theme is the defaults, so it needs no block of
+   its own. Replaces Tailwind's own `dark` variant, so a `dark:` utility follows the choice too. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 @layer theme {
   :root {
     color-scheme: light;
-  }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
+    @variant dark {
       color-scheme: dark;
       --color-canvas: #171512;
       --color-surface: #201e1a;
@@ -155,10 +167,8 @@
     --arrow-yours: #c2552b;
     --arrow-better: #2f8f5f;
     --arrow-move: #2b3f5c;
-  }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
+    @variant dark {
       --sq-light: #c4beb1;
       --sq-dark: #5d6a77;
       --sq-last: rgb(10 12 20 / 0.28);
