@@ -1,0 +1,346 @@
+/**
+ * A game's explanation (D18): the coach's explanation of each lesson that has none (an
+ * imported game's lessons were never revealed, so never got one), and coach's notes on the
+ * player's worst moves that no lesson covers. Lessons go through the same prompts and guardrail
+ * as at the reveal (explain.ts). A note is riskier, as no lesson's facts stand behind it: the
+ * coach gets only what the game saved (the evaluations before and after the move, which the
+ * server can't check and never computes, having no engine (D4), and the moves really played),
+ * and a note that names a move or square the position doesn't have is dropped.
+ */
+
+import { CoachNotePartsSchema, type CoachNote, type CoachNoteParts } from "@chess-teacher/contract";
+import {
+  balanceOf,
+  cleanLine,
+  diagnosisFacts,
+  facts,
+  fullmoveOf,
+  Game,
+  playedLine,
+  plyOf,
+  reviewLessons,
+  sanOf,
+  variationSan,
+  winChance,
+  type Lesson,
+  type SessionState,
+} from "@chess-teacher/core";
+import type { Locale } from "@chess-teacher/lesson-text";
+import {
+  callModel,
+  explainDiagnosis,
+  explainLesson,
+  inLanguage,
+  inventedSquares,
+  occupied,
+  type ExplanationResult,
+  type LlmClient,
+  type ModelResult,
+} from "./explain.ts";
+
+/** 1: the first coach's notes. Lessons are written with explain.ts's prompts (`PROMPT_VERSION`). */
+export const NOTE_PROMPT_VERSION = 1;
+
+/**
+ * Bounds on one game's explanation, so one request has a bounded cost: at most this many
+ * lessons and notes, each one call to the model.
+ */
+export const GAME_EXPLANATION_LIMITS = { lessons: 8, notes: 5 } as const;
+
+/**
+ * A move gets a note when it cost at least this much: centipawns (a mate counted as
+ * `LOSS_CAP_CP`) and winning chances, in percentage points. Both, so a move that leaves a won
+ * game still won isn't noted for the pawns it gave back.
+ */
+const NOTE_MIN_LOSS_CP = 150;
+const NOTE_MIN_WIN_DROP = 10;
+const LOSS_CAP_CP = 1000;
+/** The real moves the coach sees from the noted move on (included). */
+const NOTE_PLIES = 6;
+/** The longest saved mating line the coach sees. */
+const MATE_LINE_PLIES = 8;
+
+/** What note selection reads of a game. */
+export type NotedGame = Pick<
+  SessionState,
+  "startFen" | "moves" | "userColour" | "line" | "scores" | "mateLines"
+> & { lessons: readonly Pick<Lesson, "ply" | "line">[] };
+
+/** A move that may get a note: its index in the game's moves, and the evaluations either side. */
+export interface NoteCandidate {
+  moveIndex: number;
+  move: string;
+  /** The player's evaluation before the move and after it (`SessionState.scores`). */
+  before: number;
+  after: number;
+}
+
+const capped = (score: number) => Math.max(-LOSS_CAP_CP, Math.min(LOSS_CAP_CP, score));
+const lossOf = (c: NoteCandidate) => capped(c.before) - capped(c.after);
+
+/**
+ * The player's moves on the line being played that lost the most, with no lesson on them: at
+ * most `max`, the biggest losses, in the order they were played. Only where the game saved an
+ * evaluation on both sides of the move.
+ */
+export function noteCandidates(
+  game: NotedGame,
+  max: number = GAME_EXPLANATION_LIMITS.notes,
+): NoteCandidate[] {
+  const start = plyOf(game.startFen);
+  const taught = new Set(game.lessons.filter((l) => l.line === game.line).map((l) => l.ply - start));
+  // White moves at even plies.
+  const players = game.userColour === "w" ? 0 : 1;
+  const found: NoteCandidate[] = [];
+  game.moves.forEach((move, i) => {
+    if ((start + i) % 2 !== players || taught.has(i)) return;
+    const before = game.scores[i - 1];
+    const after = game.scores[i];
+    if (before === undefined || before === null || after === undefined || after === null) return;
+    const candidate = { moveIndex: i, move, before, after };
+    if (lossOf(candidate) >= NOTE_MIN_LOSS_CP && winChance(before) - winChance(after) >= NOTE_MIN_WIN_DROP)
+      found.push(candidate);
+  });
+  return found
+    .sort((a, b) => lossOf(b) - lossOf(a) || a.moveIndex - b.moveIndex)
+    .slice(0, max)
+    .sort((a, b) => a.moveIndex - b.moveIndex);
+}
+
+/** An evaluation from the player's side, in words for the prompt. */
+function evaluation(score: number): string {
+  const b = balanceOf(score);
+  if (b.kind === "mate") {
+    if (b.moves === 0) return b.winning ? "the student has checkmated" : "the student is checkmated";
+    return `${b.winning ? "the student" : "the opponent"} can force mate in ${b.moves}`;
+  }
+  const pawns = Number(Math.abs(b.pawns).toFixed(1));
+  if (pawns === 0) return "level";
+  return `the student is ${pawns} ${pawns === 1 ? "pawn" : "pawns"} ${b.pawns > 0 ? "ahead" : "behind"}`;
+}
+
+/** A note's facts as the model sees them, worded in en-GB, and the positions either side of the move. */
+export interface NoteFacts {
+  prompt: ReturnType<typeof notePrompt>;
+  fenBefore: string;
+  fenAfter: string;
+}
+
+function notePrompt(game: NotedGame, c: NoteCandidate, fenBefore: string, fenAfter: string) {
+  // A saved mating line is the client's: only its legal start is used.
+  const mateLine = (index: number, fen: string) => {
+    const line = cleanLine(fen, game.mateLines[index] ?? [], MATE_LINE_PLIES);
+    return line.length ? variationSan(fen, line) : null;
+  };
+  const chances = (score: number) => Math.round(winChance(score));
+  return {
+    move_played: sanOf(fenBefore, c.move),
+    move_number: fullmoveOf(fenBefore),
+    player_colour: game.userColour === "w" ? "White" : "Black",
+    position_before_the_move: fenBefore,
+    evaluation_before_the_move: evaluation(c.before),
+    evaluation_after_the_move: evaluation(c.after),
+    winning_chances: `${chances(c.before)}% before the move, ${chances(c.after)}% after it`,
+    moves_played_in_the_game: variationSan(
+      fenBefore,
+      game.moves.slice(c.moveIndex, c.moveIndex + NOTE_PLIES),
+    ),
+    predicted_mate_before_the_move: mateLine(c.moveIndex - 1, fenBefore),
+    predicted_mate_after_the_move: mateLine(c.moveIndex, fenAfter),
+  };
+}
+
+export function noteFacts(game: NotedGame, c: NoteCandidate): NoteFacts {
+  const replay = new Game(game.startFen, game.moves.slice(0, c.moveIndex));
+  const fenBefore = replay.fen;
+  replay.push(c.move);
+  const fenAfter = replay.fen;
+  return { prompt: notePrompt(game, c, fenBefore, fenAfter), fenBefore, fenAfter };
+}
+
+/** A move in SAN, as a coach would write one in text. A pawn's move is a square, checked as one. */
+const SAN =
+  /\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?/g;
+/** A move as written, without what doesn't change which move it is. */
+const bare = (san: string) => san.replace(/[x+#]/g, "");
+
+/**
+ * Whether a note says only what the position allows: every square it names is in the facts or
+ * has a piece on it, before or after the move; every move it names is in the facts, or legal
+ * before or after the move. Says what's wrong, or null.
+ */
+export function checkNote(note: CoachNoteParts, f: NoteFacts): string | null {
+  const said = `${note.headline} ${note.note}`;
+  const told = JSON.stringify(f.prompt);
+  const squares = inventedSquares(
+    said,
+    `${told} ${occupied(f.fenBefore).join(" ")} ${occupied(f.fenAfter).join(" ")}`,
+  );
+  if (squares) return squares;
+  // The position's FEN can look like a move ("/Bb5"): only the facts' moves count.
+  const moves = JSON.stringify({ ...f.prompt, position_before_the_move: null });
+  const known = new Set(
+    [
+      ...(moves.match(SAN) ?? []),
+      ...new Game(f.fenBefore).chess.moves(),
+      ...new Game(f.fenAfter).chess.moves(),
+    ].map(bare),
+  );
+  const invented = [...new Set(said.match(SAN) ?? [])].filter((m) => !known.has(bare(m)));
+  return invented.length ? `moves not in the position: ${invented.join(", ")}` : null;
+}
+
+export const NOTE_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
+not the strategy (rated about 600 to 1400). You will receive one of their moves from a finished \
+game, the position before it, and what a chess engine measured during the game: how the \
+evaluation and the student's winning chances changed with the move. Every fact is correct. No \
+lesson covers this move, so you are writing a short note on it, not a lesson.
+
+- "moves_played_in_the_game" are the real moves, starting with "move_played": describe them as \
+events in the game.
+- "predicted_mate_before_the_move" and "predicted_mate_after_the_move", when present, are the \
+engine's predictions: any of their moves that isn't in the real game has NOT happened, so \
+describe it conditionally.
+- No better move is given. Don't name one, and don't claim a reason the facts don't show: say \
+what the move cost and, only if the moves played show it plainly, what it allowed.
+
+Fill in two short parts:
+- "headline": what the move did, in at most 10 words. No move sequences.
+- "note": 1–2 sentences, at most 45 words.
+Do not mention any move or square that isn't in the facts or on the board. Mention at most one \
+short sequence of up to three moves. Plain text in each part: no markdown.`;
+
+const NOTE_SCHEMA = {
+  type: "object",
+  properties: { headline: { type: "string" }, note: { type: "string" } },
+  required: ["headline", "note"],
+  additionalProperties: false,
+};
+
+function parseNote(raw: string): CoachNoteParts | null {
+  try {
+    const note = CoachNotePartsSchema.safeParse(JSON.parse(raw));
+    return note.success ? note.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function explainNote(
+  client: LlmClient,
+  model: string,
+  f: NoteFacts,
+  locale: Locale,
+): Promise<ModelResult<CoachNoteParts>> {
+  return callModel(
+    client,
+    model,
+    inLanguage(NOTE_PROMPT, locale),
+    `Facts about the move:\n${JSON.stringify(f.prompt, null, 2)}`,
+    NOTE_SCHEMA,
+    parseNote,
+    (note) => checkNote(note, f),
+  );
+}
+
+/** A lesson the coach can explain: a rule's lesson is taught in its pack's own words. */
+type CoachedLesson = Exclude<Lesson, { source: "rule" }>;
+
+/**
+ * The lessons a game's explanation explains: the ones the review shows, but a rule's, without
+ * an explanation of their own (`explained`), at most `max`, in the order they were made.
+ */
+export function lessonsToExplain(
+  state: SessionState,
+  explained: ReadonlySet<number>,
+  max: number = GAME_EXPLANATION_LIMITS.lessons,
+): CoachedLesson[] {
+  return reviewLessons(state)
+    .filter((l): l is CoachedLesson => l.source !== "rule" && !explained.has(l.id))
+    .slice(0, max);
+}
+
+/** A lesson's explanation, as at its reveal: from its saved facts and the moves played since. */
+function explainSavedLesson(
+  client: LlmClient,
+  model: string,
+  state: SessionState,
+  lesson: CoachedLesson,
+  locale: Locale,
+): Promise<ExplanationResult> {
+  const soFar = {
+    movesPlayed: variationSan(lesson.fenBefore, playedLine(state, lesson)),
+    trigger: lesson.trigger,
+  };
+  return lesson.source === "features"
+    ? explainLesson(client, model, facts(lesson), soFar, locale)
+    : explainDiagnosis(client, model, diagnosisFacts(lesson), soFar, locale);
+}
+
+/** What one game's explanation wrote, and what it cost. */
+export interface GameExplanationRun {
+  lessons: { lessonId: number; parts: NonNullable<ExplanationResult["parts"]> }[];
+  notes: CoachNote[];
+  /** Calls to the model, and how many answered with something kept. */
+  attempted: number;
+  succeeded: number;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  /** Why each call that failed did, for the record. */
+  errors: string[];
+}
+
+/**
+ * Writes a game's explanation: its lessons and notes at once, each a call to the model. One that
+ * fails, or fails a check, is left out; a lesson whose saved facts don't read is skipped.
+ */
+export async function explainGame(
+  client: LlmClient,
+  model: string,
+  state: SessionState,
+  explained: ReadonlySet<number>,
+  locale: Locale,
+): Promise<GameExplanationRun> {
+  const lessons = lessonsToExplain(state, explained);
+  const notes = noteCandidates(state);
+  const settle = <T>(work: () => Promise<T>): Promise<T | null> => work().catch(() => null);
+  const [lessonResults, noteResults] = await Promise.all([
+    Promise.all(lessons.map((l) => settle(() => explainSavedLesson(client, model, state, l, locale)))),
+    Promise.all(notes.map((c) => settle(() => explainNote(client, model, noteFacts(state, c), locale)))),
+  ]);
+  const run: GameExplanationRun = {
+    lessons: [],
+    notes: [],
+    attempted: 0,
+    succeeded: 0,
+    model,
+    inputTokens: 0,
+    outputTokens: 0,
+    costUsd: 0,
+    errors: [],
+  };
+  const tally = (r: Omit<ModelResult<unknown>, "value">) => {
+    run.attempted += 1;
+    run.model = r.model;
+    run.inputTokens += r.inputTokens ?? 0;
+    run.outputTokens += r.outputTokens ?? 0;
+    run.costUsd += r.costUsd ?? 0;
+    if (r.status === "ready") run.succeeded += 1;
+    else run.errors.push(r.error ?? r.status);
+  };
+  lessonResults.forEach((r, i) => {
+    const lesson = lessons[i];
+    if (!r || !lesson) return;
+    tally(r);
+    if (r.status === "ready" && r.parts) run.lessons.push({ lessonId: lesson.id, parts: r.parts });
+  });
+  noteResults.forEach((r, i) => {
+    const c = notes[i];
+    if (!r || !c) return;
+    tally(r);
+    if (r.status === "ready" && r.value) run.notes.push({ moveIndex: c.moveIndex, move: c.move, ...r.value });
+  });
+  return run;
+}

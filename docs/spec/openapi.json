@@ -1411,6 +1411,164 @@
           }
         }
       }
+    },
+    "/games/{id}/explanation": {
+      "get": {
+        "operationId": "getGameExplanation",
+        "summary": "A game's explanation, as far as it has got",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The game's id. One that isn't a UUID, or isn't one of the player's games, is not found.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The explanation, or why there is none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameExplanationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fails with `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_found"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "explainGame",
+        "summary": "Explain a finished game: its lessons with no explanation, and coach's notes",
+        "description": "Written once, from the saved game: asking again returns the stored one, unless `regenerate` asks for a ready one to be written again (while `canRegenerate` is true). A failed one is written again while `canRegenerate` is true. The game counts against the month's coached games once anything in it is written, unless it is coached this month already. A game still being played is `invalid_request`; a server with no AI answers `unavailable`, a user whose coached games are used up `quota`.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The game's id. One that isn't a UUID, or isn't one of the player's games, is not found.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameExplanationBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The explanation, or why there is none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameExplanationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fails with `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_found"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1494,6 +1652,29 @@
           }
         },
         "required": ["existing"],
+        "additionalProperties": false
+      },
+      "CoachNote": {
+        "description": "A coach's note: AI-written from the evaluations saved with the game, never a verified principle. `headline` and `note` are never blank. `moveIndex` is the move's index in the game's `state.moves`.",
+        "type": "object",
+        "properties": {
+          "headline": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "moveIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "move": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          }
+        },
+        "required": ["headline", "note", "moveIndex", "move"],
         "additionalProperties": false
       },
       "ConfigResponse": {
@@ -1719,6 +1900,66 @@
         },
         "required": ["games", "more"],
         "additionalProperties": false
+      },
+      "GameExplanationBody": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "maxLength": 35
+          },
+          "regenerate": {
+            "type": "boolean"
+          }
+        },
+        "required": ["locale"]
+      },
+      "GameExplanationResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/GameExplanationStatus"
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lessonId": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "parts": {
+                  "$ref": "#/components/schemas/ExplanationParts"
+                }
+              },
+              "required": ["lessonId", "parts"],
+              "additionalProperties": false
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachNote"
+            }
+          },
+          "coachedGamesRemaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "canRegenerate": {
+            "type": "boolean"
+          }
+        },
+        "required": ["status", "lessons", "notes", "coachedGamesRemaining", "canRegenerate"],
+        "additionalProperties": false
+      },
+      "GameExplanationStatus": {
+        "description": "`ready`: `lessons` and `notes` hold what the coach wrote (both empty when the game had nothing to explain). `pending`: being written; ask again shortly. `none`: not asked for yet (GET). `failed`: every part failed, and nothing was charged. `quota`: the user's coached games for the month are used up, and this game isn't coached this month. `unavailable`: the server has no AI. `canRegenerate` says whether asking again (POST, with `regenerate` once it's ready) writes it again.",
+        "type": "string",
+        "enum": ["ready", "pending", "none", "failed", "quota", "unavailable"]
       },
       "GameOutcome": {
         "type": "string",

@@ -10,6 +10,7 @@ import {
   ApiErrorSchema,
   CheckImportedBody,
   CheckImportedResponseSchema,
+  CoachNoteSchema,
   ConfigResponseSchema,
   CreateGameBody,
   ExplanationBody,
@@ -19,6 +20,9 @@ import {
   FeedbackBody,
   FetchGamesBody,
   FetchGamesResponseSchema,
+  GameExplanationBody,
+  GameExplanationResponseSchema,
+  GameExplanationStatusSchema,
   GameOutcomeSchema,
   GamesQuery,
   GameRecordSchema,
@@ -70,6 +74,7 @@ const BODIES = {
   PlayerNameBody,
   PracticeResultBody,
   ExplanationBody,
+  GameExplanationBody,
   FeedbackBody,
 } as const;
 export type BodyName = keyof typeof BODIES;
@@ -101,6 +106,7 @@ const RESPONSES = {
   FetchGamesResponse: FetchGamesResponseSchema,
   SaveGameResponse: SaveGameResponseSchema,
   ExplanationResponse: ExplanationResponseSchema,
+  GameExplanationResponse: GameExplanationResponseSchema,
 } as const;
 export type ResponseName = keyof typeof RESPONSES;
 
@@ -130,6 +136,21 @@ const SHARED_OUTPUT: Record<string, Component> = {
   ExplanationParts: {
     schema: ExplanationPartsSchema,
     description: "`headline`, `what_it_allowed` and `why_better` are never blank (whitespace alone).",
+  },
+  GameExplanationStatus: {
+    schema: GameExplanationStatusSchema,
+    description:
+      "`ready`: `lessons` and `notes` hold what the coach wrote (both empty when the game had nothing to " +
+      "explain). `pending`: being written; ask again shortly. `none`: not asked for yet (GET). `failed`: every " +
+      "part failed, and nothing was charged. `quota`: the user's coached games for the month are used up, and " +
+      "this game isn't coached this month. `unavailable`: the server has no AI. `canRegenerate` says whether " +
+      "asking again (POST, with `regenerate` once it's ready) writes it again.",
+  },
+  CoachNote: {
+    schema: CoachNoteSchema,
+    description:
+      "A coach's note: AI-written from the evaluations saved with the game, never a verified principle. " +
+      "`headline` and `note` are never blank. `moveIndex` is the move's index in the game's `state.moves`.",
   },
   PrincipleSource: { schema: PrincipleSourceSchema },
   PrincipleProgress: { schema: PrincipleProgressSchema },
@@ -461,6 +482,41 @@ export const API_ROUTES: readonly ApiRoute[] = [
       schema: "ExplanationResponse",
     },
     errors: { 400: ["invalid_request", "malformed_lesson"], 404: ["not_found"] },
+  },
+  {
+    method: "get",
+    path: "/games/{id}/explanation",
+    operationId: "getGameExplanation",
+    summary: "A game's explanation, as far as it has got",
+    signedIn: true,
+    parameters: [gameId],
+    success: {
+      status: 200,
+      description: "The explanation, or why there is none.",
+      schema: "GameExplanationResponse",
+    },
+    errors: { 404: ["not_found"] },
+  },
+  {
+    method: "post",
+    path: "/games/{id}/explanation",
+    operationId: "explainGame",
+    summary: "Explain a finished game: its lessons with no explanation, and coach's notes",
+    description:
+      "Written once, from the saved game: asking again returns the stored one, unless `regenerate` asks for " +
+      "a ready one to be written again (while `canRegenerate` is true). A failed one is written again while " +
+      "`canRegenerate` is true. The game counts against the month's coached games once anything in it is " +
+      "written, unless it is coached this month already. A game still being played is `invalid_request`; a " +
+      "server with no AI answers `unavailable`, a user whose coached games are used up `quota`.",
+    signedIn: true,
+    parameters: [gameId],
+    body: "GameExplanationBody",
+    success: {
+      status: 200,
+      description: "The explanation, or why there is none.",
+      schema: "GameExplanationResponse",
+    },
+    errors: { 400: ["invalid_request"], 404: ["not_found"] },
   },
 ];
 

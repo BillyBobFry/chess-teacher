@@ -8,6 +8,7 @@ import {
   CreateGameBody,
   ExplanationBody,
   FeedbackBody,
+  GameExplanationBody,
   FetchGamesBody,
   GamesQuery,
   IMPORTED_SOURCES,
@@ -24,6 +25,7 @@ import type {
   ConfigResponse,
   ExplanationResponse,
   FetchGamesResponse,
+  GameExplanationResponse,
   GameRecord,
   GameSource,
   GameSummary,
@@ -65,6 +67,7 @@ import {
   coachedGames,
   explanations,
   gameColumns,
+  gameExplanations,
   gameDate,
   games,
   type GameRow,
@@ -83,6 +86,7 @@ import {
 } from "./progress.ts";
 import type { Env } from "./env.ts";
 import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts, type LlmClient } from "./explain.ts";
+import { explainGame, NOTE_PROMPT_VERSION } from "./game-explanation.ts";
 import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
 
 export interface AppDeps {
@@ -108,6 +112,11 @@ const MAX_PLAYER_NAMES = 100;
  */
 const MAX_ATTEMPTS = 6;
 const FAILED = ["error", "rejected"];
+/**
+ * Times one game's explanation may be written: the first, then retries of a failed one and
+ * regenerations, as each can spend on a dozen calls to the model.
+ */
+const MAX_GAME_ATTEMPTS = 3;
 
 /** Errors are codes; the client words them in the player's language. */
 const failure = (error: ApiErrorCode, extra: Omit<ApiError, "error"> = {}): ApiError => ({ error, ...extra });
@@ -768,6 +777,151 @@ export function createApp(deps: AppDeps) {
       coachedGamesRemaining: remaining(used),
       canRetry: claim.attempts < MAX_ATTEMPTS,
     });
+  });
+
+  // ------------------------------------------------------------------ a game's explanation (D18)
+
+  type GameExplanationRow = typeof gameExplanations.$inferSelect;
+
+  async function gameExplanationOf(gameId: string): Promise<GameExplanationRow | null> {
+    const [row] = await db.select().from(gameExplanations).where(eq(gameExplanations.gameId, gameId));
+    return row ?? null;
+  }
+
+  const nothing = (status: GameExplanationResponse["status"], used: number): GameExplanationResponse => ({
+    status,
+    lessons: [],
+    notes: [],
+    coachedGamesRemaining: remaining(used),
+    canRegenerate: false,
+  });
+
+  const canWriteAgain = (row: GameExplanationRow) =>
+    !!llm && row.status !== "pending" && row.attempts < MAX_GAME_ATTEMPTS;
+
+  const respondGame = (row: GameExplanationRow, used: number): GameExplanationResponse => ({
+    status: row.status,
+    // Hidden while it's being written again, and kept only when it's ready.
+    lessons: row.status === "ready" ? row.lessons : [],
+    notes: row.status === "ready" ? row.notes : [],
+    coachedGamesRemaining: remaining(used),
+    canRegenerate: canWriteAgain(row),
+  });
+
+  /** Whether the user's allowance has room for this game: one already coached this month is paid for. */
+  const affordable = async (userId: string, gameId: string, used: number) =>
+    remaining(used) > 0 || (await coachedThisMonth(userId, gameId));
+
+  /** The stored explanation of a game, or why there is none: not asked for yet, or can't be. */
+  app.get("/games/:id/explanation", async (c) => {
+    const userId = c.get("userId");
+    const game = await ownGame(userId, c.req.param("id"));
+    if (!game) return c.json(failure("not_found"), 404);
+    const used = await usedThisMonth(userId);
+    const row = await gameExplanationOf(game.id);
+    if (row) return c.json(respondGame(row, used));
+    if (!llm) return c.json(nothing("unavailable", used));
+    return c.json(nothing((await affordable(userId, game.id, used)) ? "none" : "quota", used));
+  });
+
+  /**
+   * Explain a finished game: the lessons with no explanation of their own, and coach's notes on
+   * the worst moves no lesson covers. Written once; asking again returns the stored one unless
+   * `regenerate` asks for it to be written again. It makes the game coached (D13) when anything
+   * in it is written, so a game coached this month already, by a lesson's explanation, costs
+   * nothing more. Facts come from the saved game, as for a lesson.
+   */
+  app.post("/games/:id/explanation", zValidator("json", GameExplanationBody), async (c) => {
+    const userId = c.get("userId");
+    const { locale: requested, regenerate = false } = c.req.valid("json");
+    const locale = isLocale(requested) ? requested : baseLocale;
+    const game = await ownGame(userId, c.req.param("id"));
+    if (!game) return c.json(failure("not_found"), 404);
+    let used = await usedThisMonth(userId);
+    if (!llm) return c.json(nothing("unavailable", used));
+    // A game still being played has lessons yet to be revealed: explaining them would spoil them.
+    if (!game.finished) return c.json(failure("invalid_request"), 400);
+
+    const current = await gameExplanationOf(game.id);
+    const staleBefore = new Date(now().getTime() - PENDING_TIMEOUT_MS);
+    const stale = current?.status === "pending" && current.updatedAt < staleBefore;
+    const writeAgain =
+      !!current && (stale || (canWriteAgain(current) && (current.status === "failed" || regenerate)));
+    if (current && !writeAgain) return c.json(respondGame(current, used));
+    if (!(await affordable(userId, game.id, used))) return c.json(nothing("quota", used));
+
+    // Claim the work: insert a pending row, or take over a stale, failed or regenerated one.
+    const claimed = current
+      ? await db
+          .update(gameExplanations)
+          .set({
+            status: "pending",
+            locale,
+            attempts: sql`${gameExplanations.attempts} + 1`,
+            updatedAt: now(),
+          })
+          .where(
+            and(
+              eq(gameExplanations.id, current.id),
+              // Unchanged since it was read: another request hasn't claimed it first.
+              eq(gameExplanations.status, current.status),
+              eq(gameExplanations.attempts, current.attempts),
+            ),
+          )
+          .returning({ id: gameExplanations.id })
+      : await db
+          .insert(gameExplanations)
+          .values({
+            userId,
+            gameId: game.id,
+            status: "pending",
+            promptVersion: PROMPT_VERSION,
+            notePromptVersion: NOTE_PROMPT_VERSION,
+            locale,
+          })
+          .onConflictDoNothing()
+          .returning({ id: gameExplanations.id });
+    const [claim] = claimed;
+    if (!claim) {
+      const latest = await gameExplanationOf(game.id);
+      return c.json(latest ? respondGame(latest, used) : nothing("pending", used));
+    }
+
+    // Lessons explained on their own (at the reveal) keep their explanation.
+    const own = await db
+      .select({ lessonId: explanations.lessonId })
+      .from(explanations)
+      .where(and(eq(explanations.gameId, game.id), eq(explanations.status, "ready")));
+    const state = upgradeSession(game.state as SavedSessionState);
+    const run = await explainGame(llm, env.llmModel, state, new Set(own.map((r) => r.lessonId)), locale);
+    // Nothing to explain is ready, and free; every call failing is a failure, and free.
+    const status = run.attempted > 0 && run.succeeded === 0 ? "failed" : "ready";
+    const [row] = await db
+      .update(gameExplanations)
+      .set({
+        status,
+        promptVersion: PROMPT_VERSION,
+        notePromptVersion: NOTE_PROMPT_VERSION,
+        lessons: run.lessons,
+        notes: run.notes,
+        model: run.attempted ? run.model : null,
+        inputTokens: run.inputTokens,
+        outputTokens: run.outputTokens,
+        costUsd: run.costUsd,
+        error: run.errors.length ? run.errors.join("\n") : null,
+        updatedAt: now(),
+      })
+      .where(eq(gameExplanations.id, claim.id))
+      .returning();
+    if (run.succeeded > 0) {
+      const counted = await db
+        .insert(coachedGames)
+        .values({ userId, period: period(), gameId: game.id })
+        .onConflictDoNothing()
+        .returning({ gameId: coachedGames.gameId });
+      used += counted.length;
+    }
+    return c.json(row ? respondGame(row, used) : nothing("pending", used));
   });
 
   return app;
