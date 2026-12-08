@@ -190,7 +190,7 @@ table of named openings (`packages/core/data/openings`, CC0, about 3,900 lines w
 code). Nothing is stored: both are worked out from the saved moves when the review shows, so
 every save has them, and the contract doesn't change.
 
-- **The table.** `packages/core/test/record-openings.ts` replays every line once and records
+- **The table.** `packages/core/scripts/record-openings.ts` replays every line once and records
   each position a line passes through into `src/openings-data.ts`: its key (the first four FEN
   fields, as repetition counts them), how many named lines pass through it, and the ECO code and
   name of a line that ends there. A test fails if the recording falls out of step with the TSVs.
