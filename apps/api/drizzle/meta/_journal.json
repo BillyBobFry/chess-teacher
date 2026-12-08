@@ -106,6 +106,13 @@
       "when": 1796725349142,
       "tag": "0014_game_explanations",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796728648571,
+      "tag": "0015_game_explanation_reserved_at",
+      "breakpoints": true
     }
   ]
 }

@@ -278,27 +278,55 @@ export function lessonsToExplain(
     .slice(0, max);
 }
 
-/** A lesson's explanation, as at its reveal: from its saved facts and the moves played since. */
-function explainSavedLesson(
+/**
+ * A lesson's explanation, as at its reveal, from its saved facts and the moves played since: the
+ * call to make, or null when the saved facts don't read.
+ */
+function savedLessonCall(
   client: LlmClient,
   model: string,
   state: SessionState,
   lesson: CoachedLesson,
   locale: Locale,
-): Promise<ExplanationResult> {
-  const soFar = {
-    movesPlayed: variationSan(lesson.fenBefore, playedLine(state, lesson)),
-    trigger: lesson.trigger,
-  };
-  return lesson.source === "features"
-    ? explainLesson(client, model, facts(lesson), soFar, locale)
-    : explainDiagnosis(client, model, diagnosisFacts(lesson), soFar, locale);
+): (() => Promise<ExplanationResult>) | null {
+  try {
+    const soFar = {
+      movesPlayed: variationSan(lesson.fenBefore, playedLine(state, lesson)),
+      trigger: lesson.trigger,
+    };
+    if (lesson.source === "features") {
+      const f = facts(lesson);
+      return () => explainLesson(client, model, f, soFar, locale);
+    }
+    const f = diagnosisFacts(lesson);
+    return () => explainDiagnosis(client, model, f, soFar, locale);
+  } catch {
+    return null;
+  }
+}
+
+/** A note's call to make, or null when the saved moves don't replay to it. */
+function noteCall(
+  client: LlmClient,
+  model: string,
+  state: SessionState,
+  c: NoteCandidate,
+  locale: Locale,
+): (() => Promise<ModelResult<CoachNoteParts>>) | null {
+  try {
+    const f = noteFacts(state, c);
+    return () => explainNote(client, model, f, locale);
+  } catch {
+    return null;
+  }
 }
 
 /** What one game's explanation wrote, and what it cost. */
 export interface GameExplanationRun {
   lessons: { lessonId: number; parts: NonNullable<ExplanationResult["parts"]> }[];
   notes: CoachNote[];
+  /** What it asked the model to write, whether or not it was written. */
+  tried: { lessonIds: number[]; notes: Pick<CoachNote, "moveIndex" | "move">[] };
   /** Calls to the model, and how many answered with something kept. */
   attempted: number;
   succeeded: number;
@@ -321,20 +349,37 @@ export async function explainGame(
   explained: ReadonlySet<number>,
   locale: Locale,
 ): Promise<GameExplanationRun> {
-  const lessons = lessonsToExplain(state, explained);
-  const notes = noteCandidates(state);
-  // A lesson's saved facts that don't read throw as the work starts: that lesson is left out.
-  const settle = <T>(work: () => Promise<T>): Promise<T | null> =>
-    Promise.resolve()
-      .then(work)
-      .catch(() => null);
+  // Saved facts that don't read are skipped before any call, as the lesson's own route refuses them.
+  const lessons = lessonsToExplain(state, explained).flatMap((lesson) => {
+    const call = savedLessonCall(client, model, state, lesson, locale);
+    return call ? [{ lesson, call }] : [];
+  });
+  const notes = noteCandidates(state).flatMap((candidate) => {
+    const call = noteCall(client, model, state, candidate, locale);
+    return call ? [{ candidate, call }] : [];
+  });
+  // Anything else that throws is a call that failed, not one that wasn't made.
+  const settle = async <T>(
+    call: () => Promise<T>,
+  ): Promise<T | { status: "error"; model: string; error: string }> => {
+    try {
+      return await call();
+    } catch (err) {
+      console.error(err);
+      return { status: "error", model, error: err instanceof Error ? err.message : String(err) };
+    }
+  };
   const [lessonResults, noteResults] = await Promise.all([
-    Promise.all(lessons.map((l) => settle(() => explainSavedLesson(client, model, state, l, locale)))),
-    Promise.all(notes.map((c) => settle(() => explainNote(client, model, noteFacts(state, c), locale)))),
+    Promise.all(lessons.map((l) => settle(l.call))),
+    Promise.all(notes.map((n) => settle(n.call))),
   ]);
   const run: GameExplanationRun = {
     lessons: [],
     notes: [],
+    tried: {
+      lessonIds: lessons.map((l) => l.lesson.id),
+      notes: notes.map(({ candidate: c }) => ({ moveIndex: c.moveIndex, move: c.move })),
+    },
     attempted: 0,
     succeeded: 0,
     model,
@@ -353,16 +398,41 @@ export async function explainGame(
     else run.errors.push(r.error ?? r.status);
   };
   lessonResults.forEach((r, i) => {
-    const lesson = lessons[i];
-    if (!r || !lesson) return;
+    const lesson = lessons[i]?.lesson;
+    if (!lesson) return;
     tally(r);
-    if (r.status === "ready" && r.parts) run.lessons.push({ lessonId: lesson.id, parts: r.parts });
+    if (r.status === "ready" && "parts" in r && r.parts)
+      run.lessons.push({ lessonId: lesson.id, parts: r.parts });
   });
   noteResults.forEach((r, i) => {
-    const c = notes[i];
-    if (!r || !c) return;
+    const c = notes[i]?.candidate;
+    if (!c) return;
     tally(r);
-    if (r.status === "ready" && r.value) run.notes.push({ moveIndex: c.moveIndex, move: c.move, ...r.value });
+    if (r.status === "ready" && "value" in r && r.value)
+      run.notes.push({ moveIndex: c.moveIndex, move: c.move, ...r.value });
   });
   return run;
+}
+
+/**
+ * A game's explanation written again: what this run wrote, and for each part it tried but
+ * couldn't write, the one written before, so a regeneration that partly fails loses nothing.
+ */
+export function mergeExplanation(
+  previous: Pick<GameExplanationRun, "lessons" | "notes">,
+  run: GameExplanationRun,
+): Pick<GameExplanationRun, "lessons" | "notes"> {
+  const sameNote = (a: Pick<CoachNote, "moveIndex" | "move">) => (b: Pick<CoachNote, "moveIndex" | "move">) =>
+    a.moveIndex === b.moveIndex && a.move === b.move;
+  return {
+    lessons: run.tried.lessonIds.flatMap((id) => {
+      const lesson =
+        run.lessons.find((l) => l.lessonId === id) ?? previous.lessons.find((l) => l.lessonId === id);
+      return lesson ? [lesson] : [];
+    }),
+    notes: run.tried.notes.flatMap((tried) => {
+      const note = run.notes.find(sameNote(tried)) ?? previous.notes.find(sameNote(tried));
+      return note ? [note] : [];
+    }),
+  };
 }

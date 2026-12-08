@@ -507,7 +507,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
       "a ready one to be written again (while `canRegenerate` is true). A failed one is written again while " +
       "`canRegenerate` is true. The game counts against the month's coached games once anything in it is " +
       "written, unless it is coached this month already. A game still being played is `invalid_request`; a " +
-      "server with no AI answers `unavailable`, a user whose coached games are used up `quota`.",
+      "server with no AI answers `unavailable`, a user whose coached games are used up `quota`. A ready one written again where every call to the " +
+      "model fails is kept, and the request answers `coach_failed`.",
     signedIn: true,
     parameters: [gameId],
     body: "GameExplanationBody",
@@ -516,7 +517,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
       description: "The explanation, or why there is none.",
       schema: "GameExplanationResponse",
     },
-    errors: { 400: ["invalid_request"], 404: ["not_found"] },
+    errors: { 400: ["invalid_request"], 404: ["not_found"], 502: ["coach_failed"] },
   },
 ];
 

@@ -86,7 +86,7 @@ import {
 } from "./progress.ts";
 import type { Env } from "./env.ts";
 import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts, type LlmClient } from "./explain.ts";
-import { explainGame, NOTE_PROMPT_VERSION } from "./game-explanation.ts";
+import { explainGame, mergeExplanation, NOTE_PROMPT_VERSION } from "./game-explanation.ts";
 import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
 
 export interface AppDeps {
@@ -131,7 +131,9 @@ export function createApp(deps: AppDeps) {
   const { db, auth, env, llm } = deps;
   const now = deps.now ?? (() => new Date());
   const fetchLimits = deps.fetchLimits ?? FETCH_LIMITS;
-  const period = () => now().toISOString().slice(0, 7);
+  /** The month a time counts in, for the coached games allowance: "2026-11". */
+  const periodOf = (at: Date) => at.toISOString().slice(0, 7);
+  const period = () => periodOf(now());
 
   const app = new Hono<Vars>().basePath("/api");
 
@@ -813,41 +815,53 @@ export function createApp(deps: AppDeps) {
     remaining(used) > 0 || (await coachedThisMonth(userId, gameId));
 
   /**
-   * Takes the game's place in the user's allowance before the model is asked, in one statement,
-   * so two games asked for at once can't both take the last one. "coached" when the game has its
-   * place this month already, "reserved" when this request took it, null when none is left.
+   * Takes the game's place in the user's allowance before the model is asked, so two games asked
+   * for at once can't both take the last one. "coached" when the game has its place this month
+   * already, "reserved" when this request took it, null when none is left.
+   *
+   * The place is taken first and the allowance checked after: a place stays only if it is among
+   * the month's first places, in the order they were taken. A check before the insert, even in
+   * the same statement, reads a snapshot that misses a place taken at the same moment under
+   * Postgres's READ COMMITTED; a place taken first is seen by every check that follows it.
    */
-  async function reserve(
-    userId: string,
-    gameId: string,
-    month: string,
-  ): Promise<"coached" | "reserved" | null> {
+  async function reserve(userId: string, gameId: string, at: Date): Promise<"coached" | "reserved" | null> {
     if (await coachedThisMonth(userId, gameId)) return "coached";
+    const month = periodOf(at);
     const taken = await db
       .insert(coachedGames)
-      .select(
-        sql`select ${userId}::text, ${month}::text, ${gameId}::uuid, now() from ${coachedGames}
-          where ${coachedGames.userId} = ${userId} and ${coachedGames.period} = ${month}
-          having count(*) < ${env.coachedGamesPerMonth}::int`,
-      )
+      .values({ userId, period: month, gameId })
       .onConflictDoNothing()
       .returning({ gameId: coachedGames.gameId });
-    if (taken.length) return "reserved";
     // Taken at the same moment by a lesson's explanation of this game: it has its place.
-    return (await coachedThisMonth(userId, gameId)) ? "coached" : null;
+    if (!taken.length) return "coached";
+    const [ahead] = await db
+      .select({ places: count() })
+      .from(coachedGames)
+      .where(
+        and(
+          eq(coachedGames.userId, userId),
+          eq(coachedGames.period, month),
+          sql`(${coachedGames.createdAt}, ${coachedGames.gameId}) <= (
+            select mine.created_at, mine.game_id from ${coachedGames} mine
+            where mine.user_id = ${userId} and mine.period = ${month} and mine.game_id = ${gameId}::uuid)`,
+        ),
+      );
+    if ((ahead?.places ?? 0) <= env.coachedGamesPerMonth) return "reserved";
+    // Over the allowance: the last place went to another game meanwhile.
+    return (await unreserve(userId, gameId, at)) ? null : "coached";
   }
 
   /**
-   * Gives back a place `reserve` took when nothing was written, unless a lesson's explanation of
-   * the game, written meanwhile, counted on it. Says how many places it gave back.
+   * Gives back the place `reserve` took at `at` when nothing was written, unless a lesson's
+   * explanation of the game, written since, counted on it. Says how many places it gave back.
    */
-  async function unreserve(userId: string, gameId: string, month: string, since: Date): Promise<number> {
+  async function unreserve(userId: string, gameId: string, at: Date): Promise<number> {
     const freed = await db
       .delete(coachedGames)
       .where(
         and(
           eq(coachedGames.userId, userId),
-          eq(coachedGames.period, month),
+          eq(coachedGames.period, periodOf(at)),
           eq(coachedGames.gameId, gameId),
           notExists(
             db
@@ -857,7 +871,7 @@ export function createApp(deps: AppDeps) {
                 and(
                   eq(explanations.gameId, gameId),
                   eq(explanations.status, "ready"),
-                  gte(explanations.updatedAt, since),
+                  gte(explanations.updatedAt, at),
                 ),
               ),
           ),
@@ -908,21 +922,26 @@ export function createApp(deps: AppDeps) {
     const stale = current?.status === "pending" && current.updatedAt < staleBefore;
     if (current && stale && current.attempts >= MAX_GAME_ATTEMPTS) {
       // Stalled once too often: given up on as failed, or kept if it was a ready one written again.
-      const kept = holdsReady(current);
       const given = await db
         .update(gameExplanations)
-        .set({ status: kept ? "ready" : "failed", updatedAt: now() })
+        .set({ status: holdsReady(current) ? "ready" : "failed", reservedAt: null, updatedAt: now() })
         .where(
           and(
             eq(gameExplanations.id, current.id),
             eq(gameExplanations.status, "pending"),
             eq(gameExplanations.attempts, current.attempts),
+            current.reservedAt
+              ? eq(gameExplanations.reservedAt, current.reservedAt)
+              : isNull(gameExplanations.reservedAt),
           ),
         )
         .returning({ id: gameExplanations.id });
-      // Nothing was written, so the place a stalled request took is given back, unless a
-      // lesson's explanation of the game counts on it.
-      if (given.length && !kept) used -= await unreserve(userId, game.id, period(), new Date(0));
+      // Nothing new was written, so the place the stalled writing took is given back (a ready
+      // one written again keeps the place it had), unless a lesson's explanation counts on it.
+      if (given.length && current.reservedAt) {
+        await unreserve(userId, game.id, current.reservedAt);
+        used = await usedThisMonth(userId);
+      }
       const latest = await gameExplanationOf(game.id);
       return c.json(respondGame(latest ?? current, used));
     }
@@ -949,7 +968,11 @@ export function createApp(deps: AppDeps) {
               eq(gameExplanations.attempts, current.attempts),
             ),
           )
-          .returning({ id: gameExplanations.id, attempts: gameExplanations.attempts })
+          .returning({
+            id: gameExplanations.id,
+            attempts: gameExplanations.attempts,
+            reservedAt: gameExplanations.reservedAt,
+          })
       : await db
           .insert(gameExplanations)
           .values({
@@ -962,7 +985,11 @@ export function createApp(deps: AppDeps) {
             updatedAt: now(),
           })
           .onConflictDoNothing()
-          .returning({ id: gameExplanations.id, attempts: gameExplanations.attempts });
+          .returning({
+            id: gameExplanations.id,
+            attempts: gameExplanations.attempts,
+            reservedAt: gameExplanations.reservedAt,
+          });
     const [claim] = claimed;
     if (!claim) {
       const latest = await gameExplanationOf(game.id);
@@ -975,11 +1002,12 @@ export function createApp(deps: AppDeps) {
       eq(gameExplanations.status, "pending"),
     );
 
-    const month = period();
     const reservedAt = now();
-    const reservation = await reserve(userId, game.id, month);
+    const month = periodOf(reservedAt);
+    const reservation = await reserve(userId, game.id, reservedAt);
     if (!reservation) {
-      // The last place went to another game meanwhile: put the row back as it was.
+      // The last place went to another game meanwhile: put the row back as it was. Its old
+      // updatedAt too, deliberately: a stalled one stays stalled, to be taken over or given up on.
       if (current)
         await db
           .update(gameExplanations)
@@ -994,6 +1022,25 @@ export function createApp(deps: AppDeps) {
       return c.json(nothing("quota", await usedThisMonth(userId)));
     }
     if (reservation === "reserved") used += 1;
+    // The place this writing gives back if nothing gets written: the one it took, or the one a
+    // stalled writing it took over took this month, which it now holds.
+    const inherited = claim.reservedAt;
+    const held =
+      reservation === "reserved" ? reservedAt : inherited && periodOf(inherited) === month ? inherited : null;
+    const holding = await db
+      .update(gameExplanations)
+      .set({ reservedAt: held })
+      .where(ours)
+      .returning({ id: gameExplanations.id });
+    if (!holding.length) {
+      // Taken over or given up on already: whoever did so holds the row's place, not this one's.
+      if (reservation === "reserved") await unreserve(userId, game.id, reservedAt);
+      const latest = await gameExplanationOf(game.id);
+      used = await usedThisMonth(userId);
+      return c.json(latest ? respondGame(latest, used) : nothing("pending", used));
+    }
+    // A stalled writing's place in an earlier month: nothing was written on it.
+    if (inherited && periodOf(inherited) !== month) await unreserve(userId, game.id, inherited);
 
     // Lessons explained on their own (at the reveal) keep their explanation.
     const own = await db
@@ -1004,14 +1051,18 @@ export function createApp(deps: AppDeps) {
     const run = await explainGame(llm, env.llmModel, state, new Set(own.map((r) => r.lessonId)), locale);
     // Nothing to explain is ready, and free; every call failing is a failure, and free.
     const failed = run.attempted > 0 && run.succeeded === 0;
-    // A ready one written again that fails keeps what it had.
+    // A ready one written again that fails keeps what it had; one that partly fails keeps the
+    // parts it couldn't write again.
     const keep = failed && !!current && holdsReady(current);
+    const written = current ? mergeExplanation(current, run) : run;
     const spent = {
       // What every attempt has cost, all told.
       inputTokens: sql`coalesce(${gameExplanations.inputTokens}, 0) + ${run.inputTokens}`,
       outputTokens: sql`coalesce(${gameExplanations.outputTokens}, 0) + ${run.outputTokens}`,
       costUsd: sql`coalesce(${gameExplanations.costUsd}, 0) + ${run.costUsd}`,
       error: run.errors.length ? run.errors.join("\n") : null,
+      // Earned when anything is written, given back below when nothing is.
+      reservedAt: null,
       updatedAt: now(),
     };
     const [row] = await db
@@ -1023,8 +1074,8 @@ export function createApp(deps: AppDeps) {
               status: failed ? "failed" : "ready",
               promptVersion: PROMPT_VERSION,
               notePromptVersion: NOTE_PROMPT_VERSION,
-              lessons: run.lessons,
-              notes: run.notes,
+              lessons: written.lessons,
+              notes: written.notes,
               model: run.attempted ? run.model : null,
               ...spent,
             },
@@ -1032,13 +1083,16 @@ export function createApp(deps: AppDeps) {
       .where(ours)
       .returning();
     if (!row) {
-      // Taken over as stalled: the request that took over writes it, and pays for it.
+      // Taken over as stalled, or given up on: the row's place went with it, and the request that
+      // took over, or gave up, settles it.
       const latest = await gameExplanationOf(game.id);
       used = await usedThisMonth(userId);
       return c.json(latest ? respondGame(latest, used) : nothing("pending", used));
     }
-    if (run.succeeded === 0 && reservation === "reserved")
-      used -= await unreserve(userId, game.id, month, reservedAt);
+    if (run.succeeded === 0 && held) {
+      await unreserve(userId, game.id, held);
+      used = await usedThisMonth(userId);
+    }
     if (keep) return c.json(failure("coach_failed"), 502);
     return c.json(respondGame(row, used));
   });
