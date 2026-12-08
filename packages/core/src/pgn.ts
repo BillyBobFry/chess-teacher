@@ -13,9 +13,9 @@ import type { RecordedResult } from "./session.ts";
 export const PGN_LIMITS = { games: 50, characters: 1_000_000 } as const;
 
 /**
- * The headers kept from a game: who played, how it ended, and where and when. Lichess writes
- * the time in UTC (`UTCDate`, `UTCTime`), Chess.com its own clock's (`StartTime`, `EndTime`)
- * and the game's address (`Link`).
+ * The headers kept from a game: who played, how it ended, where and when, and the opening the
+ * site named. Lichess writes the time in UTC (`UTCDate`, `UTCTime`), Chess.com its own clock's
+ * (`StartTime`, `EndTime`) and the game's address (`Link`).
  */
 const PGN_HEADERS = [
   "Event",
@@ -32,6 +32,8 @@ const PGN_HEADERS = [
   "WhiteElo",
   "BlackElo",
   "Termination",
+  "ECO",
+  "Opening",
 ] as const;
 export type PgnHeaderName = (typeof PGN_HEADERS)[number];
 export type PgnHeaders = Partial<Record<PgnHeaderName, string>>;
