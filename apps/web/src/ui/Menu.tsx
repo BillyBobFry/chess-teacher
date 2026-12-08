@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   Header,
@@ -16,7 +17,7 @@ export function MenuTrigger(props: MenuTriggerProps) {
   return <AriaMenuTrigger {...props} />;
 }
 
-/** A list of actions. Arrow keys move between items; choosing one closes the menu. */
+/** A list of actions. Arrow keys move between items; choosing an action closes the menu. */
 export function Menu({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Popover placement="bottom end" offset={6} className={`${floatingPanel} w-60 p-1.5`}>
@@ -27,25 +28,72 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
   );
 }
 
+const sectionHeader = "mb-1 border-b border-border px-2.5 pt-1.5 pb-2.5";
+
+const item = [
+  "flex min-h-11 cursor-pointer items-center rounded-control px-2.5 text-fg outline-none",
+  // UX-8 and UX-46: a neutral step on hover or arrow-key focus, one more when pressed.
+  "data-focused:bg-surface-muted data-hovered:bg-surface-muted data-pressed:bg-border",
+].join(" ");
+
 /** A group of items under a heading that screen readers read as the group's name. */
 export function MenuSection({ header, children }: { header: ReactNode; children: ReactNode }) {
   return (
     <AriaMenuSection>
-      <Header className="mb-1 border-b border-border px-2.5 pt-1.5 pb-2.5">{header}</Header>
+      <Header className={sectionHeader}>{header}</Header>
       {children}
     </AriaMenuSection>
   );
 }
 
 export function MenuItem(props: Omit<MenuItemProps, "className">) {
+  return <AriaMenuItem {...props} className={item} />;
+}
+
+/**
+ * A group of options of which exactly one is chosen, read as radio items. The chosen one has a
+ * check beside its label (UX-36). Choosing applies at once and leaves the menu open, so the
+ * player sees the change and can choose again (UX-9).
+ */
+export function MenuRadioSection<T extends string>({
+  header,
+  value,
+  onChange,
+  options,
+}: {
+  header: ReactNode;
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly { value: T; label: string }[];
+}) {
   return (
-    <AriaMenuItem
-      {...props}
-      className={[
-        "flex min-h-11 cursor-pointer items-center rounded-control px-2.5 text-fg outline-none",
-        // UX-8 and UX-46: a neutral step on hover or arrow-key focus, one more when pressed.
-        "data-focused:bg-surface-muted data-hovered:bg-surface-muted data-pressed:bg-border",
-      ].join(" ")}
-    />
+    <AriaMenuSection
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[value]}
+      onSelectionChange={(keys) => {
+        if (keys === "all") return;
+        const picked = options.find((o) => keys.has(o.value));
+        if (picked) onChange(picked.value);
+      }}
+    >
+      <Header className={sectionHeader}>{header}</Header>
+      {options.map((o) => (
+        <AriaMenuItem
+          key={o.value}
+          id={o.value}
+          textValue={o.label}
+          shouldCloseOnSelect={false}
+          className={item}
+        >
+          {({ isSelected }) => (
+            <>
+              <Check aria-hidden className={`me-2 size-5 shrink-0 ${isSelected ? "" : "invisible"}`} />
+              {o.label}
+            </>
+          )}
+        </AriaMenuItem>
+      ))}
+    </AriaMenuSection>
   );
 }

@@ -1,12 +1,23 @@
 import type { MeResponse } from "@chess-teacher/contract";
 import { authClient } from "../api/client.ts";
 import { hrefOf } from "../lib/router.ts";
+import type { Theme } from "../lib/theme.ts";
+import { useTheme } from "../lib/useTheme.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
-import { Menu, MenuItem, MenuSection, MenuTrigger } from "../ui/Menu.tsx";
+import { Menu, MenuItem, MenuRadioSection, MenuSection, MenuTrigger } from "../ui/Menu.tsx";
 
-/** The header's account button: practice, past games, progress, licences and signing out. */
+/**
+ * The header's account button: practice, past games, progress, licences, signing out and the
+ * theme.
+ */
 export function AccountMenu({ userName, me }: { userName: string; me: MeResponse | null }) {
+  const [theme, setTheme] = useTheme();
+  const themes: { value: Theme; label: string }[] = [
+    { value: "system", label: m.account_theme_system() },
+    { value: "light", label: m.account_theme_light() },
+    { value: "dark", label: m.account_theme_dark() },
+  ];
   return (
     <MenuTrigger>
       <Button variant="primary" shape="circle" aria-label={m.account_menu()}>
@@ -50,6 +61,15 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
             {m.account_sign_out()}
           </MenuItem>
         </MenuSection>
+        {/* Applies at once, with no Save (UX-9), and is remembered on this device (UX-18). */}
+        <MenuRadioSection
+          header={
+            <span className="block text-sm font-semibold text-fg-muted">{m.account_section_theme()}</span>
+          }
+          value={theme}
+          onChange={setTheme}
+          options={themes}
+        />
       </Menu>
     </MenuTrigger>
   );

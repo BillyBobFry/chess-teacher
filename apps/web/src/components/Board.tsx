@@ -40,8 +40,9 @@ const ARROW_VARIABLE: Record<ArrowKind, string> = {
 /**
  * The theme's arrow colours, resolved from `el`. react-chessboard draws arrows with SVG colour
  * attributes, where a CSS variable isn't resolved in every browser, so it gets the colour itself.
- * Read before the first paint, and again when the colour scheme or the board's theme
- * (`data-board` on the root) changes.
+ * Read before the first paint, and again when the device's colour scheme, the player's theme
+ * (`data-theme` on the root) or the board's theme (`data-board`) changes. The variables already
+ * resolve the theme in effect, so the computed style is the answer whichever decided it.
  */
 function useArrowColours(el: RefObject<HTMLElement | null>): Record<ArrowKind, string> | null {
   const [colours, setColours] = useState<Record<ArrowKind, string> | null>(null);
@@ -57,7 +58,10 @@ function useArrowColours(el: RefObject<HTMLElement | null>): Record<ArrowKind, s
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     scheme.addEventListener("change", read);
     const theme = new MutationObserver(read);
-    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-board"] });
+    theme.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "data-board"],
+    });
     return () => {
       scheme.removeEventListener("change", read);
       theme.disconnect();
