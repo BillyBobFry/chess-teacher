@@ -33,6 +33,8 @@ describe("parsePgn", () => {
 [BlackElo "1488"]
 [Termination "Normal"]
 [ECO "C20"]
+[Opening "King's Pawn Game: Wayward Queen Attack"]
+[TimeControl "600+0"]
 
 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6?? 4. Qxf7# 1-0
 `;
@@ -52,6 +54,8 @@ describe("parsePgn", () => {
         WhiteElo: "1520",
         BlackElo: "1488",
         Termination: "Normal",
+        ECO: "C20",
+        Opening: "King's Pawn Game: Wayward Queen Attack",
       },
     });
   });
