@@ -283,6 +283,8 @@ export function MoveList({
 /**
  * The mark on the move that left the opening book, pressed to say so and which moves the book
  * has there instead: they're only on this move, so the legend can't say them (UX-107).
+ * Not an `IconButton`: it's a mark explained on press, never by a hover tooltip (UX-107), the
+ * same mark as in the legend, not an action's icon that must read alone (UX-24).
  */
 function BookExitButton({ exit }: { exit: BookExit }) {
   return (
