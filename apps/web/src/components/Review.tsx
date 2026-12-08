@@ -142,15 +142,18 @@ export function Review({
 /**
  * The opening the game played, by its ECO code and name ("B90 · Sicilian Defense: Najdorf
  * Variation"), worked out from its moves so every save has it. Nothing for a game the table
- * can't name. The names are the table's, in English.
+ * can't name. The names are the table's, in English. The name is the game's main line
+ * (`state.moves`), whichever line is being replayed; the book's mark in the moves follows the
+ * replayed line.
  */
 export function OpeningName({ startFen, moves }: { startFen: string; moves: readonly string[] }) {
-  const { data: book, isPending } = useQuery(openingBookQuery);
+  const { data: book, isPending, errorUpdateCount } = useQuery(openingBookQuery);
   const opening = useMemo(() => book && identifyOpening(book, startFen, moves), [book, startFen, moves]);
   // Every first move from the start is named, so such a game always has a name: hold its line
   // while the book loads (UX-27), and nothing under it moves when the name comes. Quietly: it's
-  // a detail, not what the page is waiting for. If the book can't load, the line goes.
-  if (isPending && isStandardStart(startFen) && moves.length > 0)
+  // a detail, not what the page is waiting for. If the book can't load, the line goes, and
+  // stays gone while it's tried again (on mounting again), so the page doesn't jump.
+  if (isPending && errorUpdateCount === 0 && isStandardStart(startFen) && moves.length > 0)
     return (
       <div aria-hidden>
         <SkeletonText className="w-64 max-w-full" />

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { queryClient } from "../src/api/queries.ts";
 import { OpeningName } from "../src/components/Review.tsx";
 import { openingBookQuery } from "../src/lib/openings.ts";
 
@@ -15,8 +16,8 @@ type Book = "loaded" | "loading" | "failed";
 
 /** The review's opening line, with the book loaded, on its way or failed to load. */
 async function render(startFen: string, moves: string[], state: Book = "loaded"): Promise<string> {
-  // A failed query mounting again would try again, and show as loading: this is after that.
-  const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: state !== "failed" } } });
+  // The app's options: a failed load mounting again tries again, which shows as loading.
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   if (state === "loaded") client.setQueryData(openingBookQuery.queryKey, book);
   if (state === "failed")
     await client.prefetchQuery({
@@ -44,12 +45,15 @@ describe("OpeningName", () => {
     expect(await opening(AFTER_E4, ["c7c5", "g1f3"], "loading")).toBe("");
   });
 
-  it("holds the name's line, wordless, while the book loads", async () => {
-    expect(await render(STANDARD_START, NAJDORF, "loading")).not.toBe("");
-    expect(await opening(STANDARD_START, NAJDORF, "loading")).toBe("");
+  it("holds the name's line, one line of skeleton, while the book loads", async () => {
+    const held = await render(STANDARD_START, NAJDORF, "loading");
+    expect(held).toContain("h-lh");
+    expect(held.replace(/<[^>]+>/g, "")).toBe("");
   });
 
-  it("shows nothing, not a line still loading, when the book can't be loaded", async () => {
+  // Shown again after the load failed, the book is fetched again: the line stays gone, so the
+  // page doesn't move each time.
+  it("shows nothing, not a line still loading, once the book has failed to load", async () => {
     expect(await render(STANDARD_START, NAJDORF, "failed")).toBe("");
   });
 });
