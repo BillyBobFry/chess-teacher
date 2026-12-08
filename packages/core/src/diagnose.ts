@@ -52,7 +52,7 @@ export const DIAGNOSE_CONFIG: DiagnoseConfig = {
 };
 
 /** Winning chances (%) from centipawns, Lichess's formula. */
-const winChance = (cp: number): number => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+export const winChance = (cp: number): number => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
 
 const isMate = (score: number): boolean => balanceOf(score).kind === "mate";
 

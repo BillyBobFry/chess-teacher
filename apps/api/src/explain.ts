@@ -17,7 +17,7 @@ import {
   type LessonFacts,
   type Trigger,
 } from "@chess-teacher/core";
-import { ExplanationPartsSchema, type ExplanationParts } from "@chess-teacher/contract";
+import { ExplanationPartsSchema, type CoachNoteParts, type ExplanationParts } from "@chess-teacher/contract";
 import {
   baseLocale,
   claimText,
@@ -74,9 +74,12 @@ happened, don't guess. Plain text in each part: no markdown.`;
 const languageName = (locale: Locale): string =>
   new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? locale;
 
-const systemPrompt = (locale: Locale): string =>
-  `${SYSTEM_PROMPT}\n\nWrite every part in ${languageName(locale)} (${locale}), with its spelling and ` +
+/** A system prompt, asking for the answer in the player's locale. */
+export const inLanguage = (prompt: string, locale: Locale): string =>
+  `${prompt}\n\nWrite every part in ${languageName(locale)} (${locale}), with its spelling and ` +
   `conventions. Keep moves and squares in standard algebraic notation, as in the facts.`;
+
+const systemPrompt = (locale: Locale): string => inLanguage(SYSTEM_PROMPT, locale);
 
 /** The explanation's structure (`ExplanationParts`), enforced by the API's structured outputs. */
 const PARTS_SCHEMA = {
@@ -101,17 +104,20 @@ const FALLBACK_MODELS = new Set(["claude-sonnet-5-5", "claude-opus-5-5"]);
 
 const SQUARE = /\b[a-h][1-8]\b/g;
 
-export interface ExplanationResult {
+/** What the model answered, checked: `value` only when it's "ready". */
+export interface ModelResult<T> {
   status: "ready" | "rejected" | "error";
-  /** The parts as JSON (what's stored). */
+  /** The answer as JSON (what's stored). */
   text?: string;
-  parts?: ExplanationParts;
+  value?: T;
   error?: string;
   model: string;
   inputTokens?: number;
   outputTokens?: number;
   costUsd?: number;
 }
+
+export type ExplanationResult = Omit<ModelResult<ExplanationParts>, "value"> & { parts?: ExplanationParts };
 
 /** The part of the Anthropic client we use, so tests can supply a fake. */
 export interface LlmClient {
@@ -191,15 +197,24 @@ export async function explainLesson(
   locale: Locale,
 ): Promise<ExplanationResult> {
   const factJson = JSON.stringify(promptFacts(facts, game), null, 2);
-  return callModel(
-    client,
-    model,
-    systemPrompt(locale),
-    `Facts about the mistake:\n${factJson}`,
-    PARTS_SCHEMA,
-    factJson,
+  return asExplanation(
+    await callModel(
+      client,
+      model,
+      systemPrompt(locale),
+      `Facts about the mistake:\n${factJson}`,
+      PARTS_SCHEMA,
+      parseParts,
+      (parts) => inventedSquares(partsText(parts), factJson),
+    ),
   );
 }
+
+const asExplanation = ({ value, ...rest }: ModelResult<ExplanationParts>): ExplanationResult =>
+  value ? { ...rest, parts: value } : rest;
+
+const partsText = (parts: ExplanationParts): string =>
+  [parts.headline, parts.what_it_allowed, parts.why_better].join(" ");
 
 export const DIAGNOSIS_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
 not the strategy (rated about 600 to 1400). You will receive one of their moves, the position \
@@ -228,9 +243,7 @@ any move or square that isn't in the facts, and don't claim anything they don't 
 at most one short sequence of up to three moves; don't recite the lines. Don't restate the \
 idea's title. Plain text in each part: no markdown.`;
 
-const diagnosisSystemPrompt = (locale: Locale): string =>
-  `${DIAGNOSIS_PROMPT}\n\nWrite every part in ${languageName(locale)} (${locale}), with its spelling and ` +
-  `conventions. Keep moves and squares in standard algebraic notation, as in the facts.`;
+const diagnosisSystemPrompt = (locale: Locale): string => inLanguage(DIAGNOSIS_PROMPT, locale);
 
 const DIAGNOSIS_SCHEMA = {
   type: "object",
@@ -277,7 +290,7 @@ export function diagnosisPromptFacts(f: DiagnosisFacts, game: GameSoFar) {
 }
 
 /** The squares with a piece on them in a position. */
-function occupied(fen: string): string[] {
+export function occupied(fen: string): string[] {
   const pos = new Position(fen);
   const out: string[] = [];
   for (let s = 0; s < 64; s++) if (pos.pieceAt(s)) out.push(squareName(s));
@@ -293,27 +306,45 @@ export async function explainDiagnosis(
 ): Promise<ExplanationResult> {
   const prompt = diagnosisPromptFacts(facts, game);
   const factJson = JSON.stringify(prompt, null, 2);
-  return callModel(
-    client,
-    model,
-    diagnosisSystemPrompt(locale),
-    `Facts about the mistake:\n${factJson}`,
-    DIAGNOSIS_SCHEMA,
-    // The coach reads the position, so a square with a piece on it may be named too. The
-    // concept list names a few squares as examples; only the facts about this move count.
-    `${JSON.stringify({ ...prompt, concepts: undefined })} ${occupied(facts.position).join(" ")}`,
+  // The coach reads the position, so a square with a piece on it may be named too. The
+  // concept list names a few squares as examples; only the facts about this move count.
+  const allowed = `${JSON.stringify({ ...prompt, concepts: undefined })} ${occupied(facts.position).join(" ")}`;
+  return asExplanation(
+    await callModel(
+      client,
+      model,
+      diagnosisSystemPrompt(locale),
+      `Facts about the mistake:\n${factJson}`,
+      DIAGNOSIS_SCHEMA,
+      parseParts,
+      (parts) => inventedSquares(partsText(parts), allowed),
+    ),
   );
 }
 
-/** Ask the model, and check its answer: the parts are present and every square is in `allowedFrom`. */
-async function callModel(
+/**
+ * Guardrail: every square `said` mentions must appear in `allowedFrom`. Says which don't, or
+ * null when none.
+ */
+export function inventedSquares(said: string, allowedFrom: string): string | null {
+  const allowed = new Set(allowedFrom.match(SQUARE) ?? []);
+  const invented = [...new Set(said.match(SQUARE) ?? [])].filter((s) => !allowed.has(s));
+  return invented.length ? `invented squares: ${invented.join(", ")}` : null;
+}
+
+/**
+ * Ask the model, and check its answer: `parse` reads it (null if it isn't the expected JSON),
+ * and `check` says what's wrong with it, or null. One that fails the check is "rejected".
+ */
+export async function callModel<T>(
   client: LlmClient,
   model: string,
   system: string,
   content: string,
   schema: object,
-  allowedFrom: string,
-): Promise<ExplanationResult> {
+  parse: (raw: string) => T | null,
+  check: (value: T) => string | null,
+): Promise<ModelResult<T>> {
   const body = {
     model,
     max_tokens: 2000,
@@ -350,17 +381,12 @@ async function callModel(
     .map((b) => b.text ?? "")
     .join("")
     .trim();
-  const parts = parseParts(raw);
-  if (!parts) return { status: "error", error: "malformed response", ...usage };
-  const text = JSON.stringify(parts);
-
-  // Guardrail: every square mentioned must appear in the facts.
-  const allowed = new Set(allowedFrom.match(SQUARE) ?? []);
-  const said = [parts.headline, parts.what_it_allowed, parts.why_better].join(" ");
-  const invented = [...new Set(said.match(SQUARE) ?? [])].filter((s) => !allowed.has(s));
-  if (invented.length)
-    return { status: "rejected", text, error: `invented squares: ${invented.join(", ")}`, ...usage };
-  return { status: "ready", text, parts, ...usage };
+  const value = parse(raw);
+  if (!value) return { status: "error", error: "malformed response", ...usage };
+  const text = JSON.stringify(value);
+  const problem = check(value);
+  if (problem) return { status: "rejected", text, error: problem, ...usage };
+  return { status: "ready", text, value, ...usage };
 }
 
 /**
@@ -371,8 +397,12 @@ export function createFakeLlmClient(): LlmClient {
   return {
     beta: {
       messages: {
-        create: (async (body: { messages: { content: string }[] }) => {
+        create: (async (body: {
+          messages: { content: string }[];
+          output_config: { format: { schema: { properties: object } } };
+        }) => {
           const json = body.messages[0]!.content.replace(/^[^{]*/, "");
+          if ("note" in body.output_config.format.schema.properties) return fakeNote(JSON.parse(json));
           const f = JSON.parse(json) as Partial<ReturnType<typeof promptFacts>> &
             Partial<ReturnType<typeof diagnosisPromptFacts>>;
           const better = f.better_was ?? f.better_move ?? "";
@@ -399,5 +429,23 @@ export function createFakeLlmClient(): LlmClient {
         }) as never,
       },
     },
+  };
+}
+
+/** The fake's coach's note: the move and the winning chances, both from the facts. */
+function fakeNote(f: { move_played?: string; winning_chances?: string }) {
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({
+          headline: `(Sample) ${f.move_played ?? ""} gave ground`,
+          note: `This sample note was written without an AI model. Winning chances: ${f.winning_chances ?? ""}.`,
+        } satisfies CoachNoteParts),
+      },
+    ],
+    stop_reason: "end_turn",
+    model: "fake",
+    usage: { input_tokens: 0, output_tokens: 0 },
   };
 }

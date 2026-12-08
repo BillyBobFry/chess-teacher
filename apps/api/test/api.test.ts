@@ -11,6 +11,7 @@ import {
   ConfigResponseSchema,
   ExplanationResponseSchema,
   FetchGamesResponseSchema,
+  GameExplanationResponseSchema,
   GameRecordSchema,
   GameSummarySchema,
   IMPORTED_PGN_MAX,
@@ -134,7 +135,11 @@ function featureLesson(): FeatureLesson {
   return l;
 }
 
-/** A fake LLM that answers with whatever text the test sets. */
+/** Whether a request to the model asks for a coach's note, by the structure it asks for. */
+const asksForNote = (body: unknown): boolean =>
+  JSON.stringify((body as { output_config?: unknown } | undefined)?.output_config ?? {}).includes('"note"');
+
+/** A fake LLM that answers with whatever text the test sets: `note` for a coach's note, `parts` otherwise. */
 function fakeLlm() {
   const fake = {
     calls: 0,
@@ -143,12 +148,13 @@ function fakeLlm() {
       what_it_allowed: "It let your opponent improve.",
       why_better: "The better move kept things solid.",
     },
+    note: { headline: "This move gave a lot away", note: "Your winning chances dropped after it." },
     beta: {
       messages: {
-        create: async () => {
+        create: async (body?: unknown) => {
           fake.calls += 1;
           return {
-            content: [{ type: "text", text: JSON.stringify(fake.parts) }],
+            content: [{ type: "text", text: JSON.stringify(asksForNote(body) ? fake.note : fake.parts) }],
             stop_reason: "end_turn",
             model: "claude-opus-5-5",
             usage: { input_tokens: 400, output_tokens: 150 },
@@ -181,6 +187,8 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
   ["GET", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/explanation$/, ExplanationResponseSchema],
   ["POST", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/explanation$/, ExplanationResponseSchema],
   ["PUT", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/feedback$/, OkResponseSchema],
+  ["GET", /^\/api\/games\/[^/]+\/explanation$/, GameExplanationResponseSchema],
+  ["POST", /^\/api\/games\/[^/]+\/explanation$/, GameExplanationResponseSchema],
 ];
 
 /**
@@ -1610,6 +1618,191 @@ describe("explanations", () => {
       (await call(`/api/games/${game.id}/lessons/999/explanation`, { method: "POST", cookie, json: EN_GB }))
         .status,
     ).toBe(404);
+  });
+});
+
+describe("a game's explanation", () => {
+  /**
+   * The recorded game, finished, with one of the player's moves that no lesson covers made a big
+   * loss: 6. ... (move index 10) from -0.12 to -4.
+   */
+  const NOTED = 10;
+  const playedFinished = (): SessionState => {
+    const scores = [...recorded.scores];
+    scores[NOTED] = -400;
+    return { ...recorded, scores };
+  };
+  const finishedBody = (state = playedFinished()) => ({ ...newGameBody(state), finished: true });
+  /** The imported game, with 2... Nc6 (move index 3) scored as giving 3.5 pawns away. */
+  const importedWithLoss = (): SessionState => {
+    const scores = [...imported.scores];
+    scores[2] = 0;
+    scores[3] = -350;
+    return { ...imported, scores };
+  };
+
+  async function start(opts: Parameters<typeof setup>[0] = {}) {
+    const ctx = await setup(opts);
+    const cookie = await ctx.signUp(`g${Math.random().toString(36).slice(2, 8)}@example.com`);
+    const create = async (body: object) =>
+      (await (await ctx.call("/api/games", { method: "POST", cookie, json: body })).json()).id as string;
+    const url = (gameId: string) => `/api/games/${gameId}/explanation`;
+    const get = async (gameId: string) => (await ctx.call(url(gameId), { cookie })).json();
+    const post = async (gameId: string, body: object = {}) =>
+      (await ctx.call(url(gameId), { method: "POST", cookie, json: { ...EN_GB, ...body } })).json();
+    return { ...ctx, cookie, create, url, get, post };
+  }
+
+  it("explains a played game's lessons and notes the bad move no lesson covers, once", async () => {
+    const llm = fakeLlm();
+    const { create, get, post, call, cookie } = await start({ llm });
+    const gameId = await create(finishedBody());
+    expect(await get(gameId)).toEqual({
+      status: "none",
+      lessons: [],
+      notes: [],
+      coachedGamesRemaining: 30,
+      canRegenerate: false,
+    });
+
+    const first = await post(gameId);
+    expect(first).toEqual({
+      status: "ready",
+      lessons: recorded.lessons.map((l) => ({ lessonId: l.id, parts: llm.parts })),
+      notes: [{ moveIndex: NOTED, move: recorded.moves[NOTED], ...llm.note }],
+      coachedGamesRemaining: 29,
+      canRegenerate: true,
+    });
+    expect(llm.calls).toBe(recorded.lessons.length + 1);
+    // Reopening it is free: the stored one comes back, from either route.
+    expect(await post(gameId)).toEqual(first);
+    expect(await get(gameId)).toEqual(first);
+    expect(llm.calls).toBe(recorded.lessons.length + 1);
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 1, remaining: 29 });
+  });
+
+  it("explains an imported game's lessons, which were never revealed, on the same path", async () => {
+    const llm = fakeLlm();
+    const { create, post } = await start({ llm });
+    const gameId = await create(importBody({ state: importedWithLoss() }));
+    const res = await post(gameId);
+    expect(res).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+    expect(res.lessons.map((l: { lessonId: number }) => l.lessonId)).toEqual(
+      imported.lessons.map((l) => l.id),
+    );
+    expect(res.notes).toEqual([{ moveIndex: 3, move: "b8c6", ...llm.note }]);
+  });
+
+  it("doesn't explain a lesson that has its own explanation, nor charge the game twice", async () => {
+    const llm = fakeLlm();
+    const { create, post, call, cookie } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const [first, ...rest] = recorded.lessons;
+    await call(`/api/games/${gameId}/lessons/${first!.id}/explanation`, {
+      method: "POST",
+      cookie,
+      json: EN_GB,
+    });
+    const res = await post(gameId);
+    expect(res.lessons.map((l: { lessonId: number }) => l.lessonId)).toEqual(rest.map((l) => l.id));
+    expect(res.coachedGamesRemaining).toBe(29);
+  });
+
+  it("writes it again only when asked to regenerate, up to a limit", async () => {
+    const llm = fakeLlm();
+    const { create, post } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const perRun = recorded.lessons.length + 1;
+    await post(gameId);
+    llm.note = { headline: "A second look", note: "Your chances fell after this move." };
+    const again = await post(gameId, { regenerate: true });
+    expect(again.notes).toEqual([{ moveIndex: NOTED, move: recorded.moves[NOTED], ...llm.note }]);
+    expect(again.coachedGamesRemaining).toBe(29);
+    expect(llm.calls).toBe(2 * perRun);
+    const last = await post(gameId, { regenerate: true });
+    expect(last).toMatchObject({ status: "ready", canRegenerate: false });
+    expect(await post(gameId, { regenerate: true })).toEqual(last);
+    expect(llm.calls).toBe(3 * perRun);
+  });
+
+  it("drops a note that cites a move that isn't legal there, and keeps the rest", async () => {
+    const llm = fakeLlm();
+    llm.note = { headline: "A missed mate", note: "Qxh7 would have mated at once." };
+    const { create, post } = await start({ llm });
+    const res = await post(await create(finishedBody()));
+    expect(res).toMatchObject({ status: "ready", notes: [], coachedGamesRemaining: 29 });
+    expect(res.lessons).toHaveLength(recorded.lessons.length);
+  });
+
+  it("charges nothing when the coach fails, and writes it when asked again", async () => {
+    const llm = fakeLlm();
+    const create0 = llm.beta.messages.create;
+    let failing = true;
+    llm.beta.messages.create = async (body?: unknown) => {
+      if (!failing) return create0(body);
+      llm.calls += 1;
+      throw new Error("overloaded");
+    };
+    const { create, post, get } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const failed = {
+      status: "failed",
+      lessons: [],
+      notes: [],
+      coachedGamesRemaining: 30,
+      canRegenerate: true,
+    };
+    expect(await post(gameId)).toEqual(failed);
+    expect(await get(gameId)).toEqual(failed);
+    failing = false;
+    expect(await post(gameId)).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+  });
+
+  it("stops at the monthly allowance before asking the model", async () => {
+    const llm = fakeLlm();
+    const { create, post, get } = await start({ llm, perMonth: 1 });
+    await post(await create(finishedBody()));
+    const calls = llm.calls;
+    const other = await create(finishedBody());
+    const quota = { status: "quota", lessons: [], notes: [], coachedGamesRemaining: 0, canRegenerate: false };
+    expect(await get(other)).toEqual(quota);
+    expect(await post(other)).toEqual(quota);
+    expect(llm.calls).toBe(calls);
+  });
+
+  it("is unavailable without an API key", async () => {
+    const { create, post, get } = await start({ llm: null });
+    const gameId = await create(finishedBody());
+    const unavailable = {
+      status: "unavailable",
+      lessons: [],
+      notes: [],
+      coachedGamesRemaining: 30,
+      canRegenerate: false,
+    };
+    expect(await get(gameId)).toEqual(unavailable);
+    expect(await post(gameId)).toEqual(unavailable);
+  });
+
+  it("404s for another player's game", async () => {
+    const llm = fakeLlm();
+    const { create, url, call, signUp } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const other = await signUp("not-the-owner@example.com");
+    expect((await call(url(gameId), { cookie: other })).status).toBe(404);
+    expect((await call(url(gameId), { method: "POST", cookie: other, json: EN_GB })).status).toBe(404);
+    expect(llm.calls).toBe(0);
+  });
+
+  it("refuses to explain a game still being played", async () => {
+    const llm = fakeLlm();
+    const { create, url, call, cookie } = await start({ llm });
+    const unfinished = await create(newGameBody(playedFinished()));
+    const res = await call(url(unfinished), { method: "POST", cookie, json: EN_GB });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_request" });
+    expect(llm.calls).toBe(0);
   });
 });
 

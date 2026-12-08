@@ -446,6 +446,51 @@ export const ExplanationResponseSchema = z.object({
 });
 export type ExplanationResponse = z.infer<typeof ExplanationResponseSchema>;
 
+/**
+ * What the coach writes about one of the player's moves that no lesson covers (a coach's note):
+ * a headline and a short paragraph. The API parses the LLM's output with it.
+ */
+export const CoachNotePartsSchema = z.object({ headline: explanationPart, note: explanationPart });
+export type CoachNoteParts = z.infer<typeof CoachNotePartsSchema>;
+
+/**
+ * A coach's note on a move: AI-written, from the evaluations saved with the game, never a
+ * verified principle. `moveIndex` is the move's index in the game's `state.moves` (its line being
+ * played), and `move` the move there, so a client can tell a note from a game since changed.
+ */
+export const CoachNoteSchema = CoachNotePartsSchema.extend({ moveIndex: count, move: uci });
+export type CoachNote = z.infer<typeof CoachNoteSchema>;
+
+export const GameExplanationStatusSchema = z.enum([
+  /** Ready: `lessons` and `notes` hold what the coach wrote (both empty when there was nothing to explain). */
+  "ready",
+  /** Being written; ask again shortly. */
+  "pending",
+  /** Not asked for yet. */
+  "none",
+  /** Every part failed; nothing was charged. `canRegenerate` says whether asking again writes it again. */
+  "failed",
+  /** The user's monthly allowance is used up, and this game isn't coached this month. */
+  "quota",
+  /** No AI on this server (no API key configured). */
+  "unavailable",
+]);
+export type GameExplanationStatus = z.infer<typeof GameExplanationStatusSchema>;
+
+/** A game's explanation (D18): AI explanations for its lessons that had none, and coach's notes. */
+export const GameExplanationResponseSchema = z.object({
+  status: GameExplanationStatusSchema,
+  /** The lessons it explained, by id: lessons with an explanation of their own aren't here. */
+  lessons: z.array(z.object({ lessonId: z.number().int(), parts: ExplanationPartsSchema })),
+  /** In the order of the moves. */
+  notes: z.array(CoachNoteSchema),
+  /** Coached games left this month (D13). */
+  coachedGamesRemaining: count,
+  /** Whether asking again (POST with `regenerate` once it's ready) writes it again. */
+  canRegenerate: z.boolean(),
+});
+export type GameExplanationResponse = z.infer<typeof GameExplanationResponseSchema>;
+
 export const MeResponseSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   /** The monthly allowance of coached games: games with an AI explanation (D13). */
@@ -498,6 +543,16 @@ export type ApiError = z.infer<typeof ApiErrorSchema>;
 /** Asking for an AI explanation: the player's locale, which it's written in (BCP 47, e.g. en-GB). */
 export const ExplanationBody = z.object({ locale: z.string().max(35) });
 export type ExplanationBody = z.infer<typeof ExplanationBody>;
+
+/**
+ * Asking for a game's explanation: the locale it's written in, as `ExplanationBody`, and whether
+ * to write a ready one again (otherwise the stored one is returned).
+ */
+export const GameExplanationBody = z.object({
+  locale: z.string().max(35),
+  regenerate: z.boolean().optional(),
+});
+export type GameExplanationBody = z.infer<typeof GameExplanationBody>;
 
 export const FeedbackBody = z.object({
   rating: z.union([z.literal(1), z.literal(-1)]),

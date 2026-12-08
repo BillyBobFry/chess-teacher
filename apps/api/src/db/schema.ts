@@ -3,7 +3,13 @@
  * expects); the rest are the app's.
  */
 
-import type { GameOutcome, GameSource, PlayerService } from "@chess-teacher/contract";
+import type {
+  CoachNote,
+  GameExplanationResponse,
+  GameOutcome,
+  GameSource,
+  PlayerService,
+} from "@chess-teacher/contract";
 import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
@@ -216,6 +222,42 @@ export const explanations = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("explanations_game_lesson_idx").on(t.gameId, t.lessonId)],
+);
+
+/**
+ * A game's explanation (D18), one per game: the AI explanations it wrote for the game's lessons
+ * that had none, and its coach's notes, with what they cost all told. Written in the locale first
+ * asked for; regenerating writes it again, up to a limit (`attempts`).
+ */
+export const gameExplanations = pgTable(
+  "game_explanations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    status: text("status").$type<"pending" | "ready" | "failed">().notNull(),
+    /** The lesson prompts' version (explain.ts), and the notes' (game-explanation.ts). */
+    promptVersion: integer("prompt_version").notNull(),
+    notePromptVersion: integer("note_prompt_version").notNull(),
+    locale: text("locale").notNull(),
+    lessons: jsonb("lessons").$type<GameExplanationResponse["lessons"]>().notNull().default([]),
+    notes: jsonb("notes").$type<CoachNote[]>().notNull().default([]),
+    model: text("model"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    costUsd: doublePrecision("cost_usd"),
+    /** Why the calls that failed did, one per line. */
+    error: text("error"),
+    /** How many times it has been written: the first, retries of a failed one, and regenerations. */
+    attempts: integer("attempts").notNull().default(1),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("game_explanations_game_idx").on(t.gameId)],
 );
 
 /**
