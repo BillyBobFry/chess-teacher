@@ -44,13 +44,18 @@ let loading: Promise<OpeningBook> | null = null;
 
 /** The opening book, loaded on first use: the table is large, so it's only fetched when needed. */
 export function loadOpeningBook(): Promise<OpeningBook> {
-  loading ??= import("./openings-data.ts").then(({ OPENING_MAX_PLIES, OPENING_POSITIONS }) => {
+  if (loading) return loading;
+  loading = import("./openings-data.ts").then(({ OPENING_MAX_PLIES, OPENING_POSITIONS }) => {
     const positions = new Map<string, BookPosition>();
     for (const entry of OPENING_POSITIONS) {
       const [key = "", lines = "0", eco, name] = entry.split("\t");
       positions.set(key, { lines: Number(lines), named: eco && name ? { eco, name } : null });
     }
     return { positions, maxPlies: OPENING_MAX_PLIES };
+  });
+  // A failed load (the chunk didn't arrive) isn't kept, so the next call tries again.
+  loading.catch(() => {
+    loading = null;
   });
   return loading;
 }
