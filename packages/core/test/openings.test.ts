@@ -26,11 +26,14 @@ describe("loadOpeningBook", () => {
       if (offline) throw new Error("offline");
       return load();
     });
-    const { loadOpeningBook: load } = await import("../src/openings.ts");
-    await expect(load()).rejects.toThrow();
-    offline = false;
-    expect((await load()).maxPlies).toBe(book.maxPlies);
-    vi.doUnmock("../src/openings-data.ts");
+    try {
+      const { loadOpeningBook: load } = await import("../src/openings.ts");
+      await expect(load()).rejects.toThrow();
+      offline = false;
+      expect((await load()).maxPlies).toBe(book.maxPlies);
+    } finally {
+      vi.doUnmock("../src/openings-data.ts");
+    }
   });
 });
 
