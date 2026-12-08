@@ -360,7 +360,10 @@ mark components as the place it explains, `aria-hidden`, beside words that carry
 (UX-36), and lists only the kinds of mark on screen. The replay graph uses the move list's lesson
 marks, and no two meanings share a shape: a lesson's move and the move that punished it (or took the
 chance away) are one shape, hollow then filled in, with colour telling a mistake from a missed
-chance; a full-strength move is another shape.
+chance; a full-strength move is another shape. The move that left the opening book has a book: the
+one mark that is itself pressed, because what it explains (the book's moves there) belongs to that
+move alone. Its popover says it in one line ("Left the opening book here. Book moves: Nc6, e6."),
+and the legend lists it like the others.
 
 **UX-108 Imported games are material for practice.** A game imported from elsewhere was played
 against a real person, not our opponent. Its review says what happened in that game, and never
@@ -386,7 +389,8 @@ drive-by changes in an unrelated PR:
   that the fake LLM writes in development (`FAKE_LLM=1`) is English whatever the locale. When a
   piece is dragged with the pointer, react-chessboard's drag library (dnd-kit) announces it to
   screen readers in its own English; react-chessboard doesn't let us replace that text.
-  Keyboard moves don't use it.
+  Keyboard moves don't use it. Opening names in the review ("Sicilian Defense: Najdorf Variation")
+  are the opening table's, in English (US spelling), whatever the locale.
 - UX-41: an AI explanation is written once, in the locale it was first asked for; changing
   locale later doesn't rewrite it. Lessons in games saved before lesson text moved to the
   catalogue keep their trigger sentence in English when the game was rewound past it.
