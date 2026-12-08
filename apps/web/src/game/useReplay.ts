@@ -1,14 +1,17 @@
 import {
+  bookExit,
   lessonIndex,
   levelledMoves,
   lineOf,
   whereLinesPart,
+  type BookExit,
   type Lesson,
   type SessionState,
 } from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useCallback, useMemo, useState } from "react";
 import { lineMoves } from "../lib/moves.ts";
+import { useOpeningBook } from "../lib/openings.ts";
 import { replayLessons, type ReplayLesson } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 
@@ -30,6 +33,8 @@ export interface Replay {
    * pursuing: null where the save can't tell which.
    */
   levelled: ReadonlyMap<number, Lesson | null>;
+  /** Where the line first left the opening book; null if it didn't, or while the book loads. */
+  bookExit: BookExit | null;
   /** False after a jump of more than one move, which the board shows without sliding pieces. */
   stepped: boolean;
   /** The lesson open in the review. */
@@ -66,6 +71,11 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
   const moves = useMemo(() => lineMoves(state.startFen, shown.moves), [state.startFen, shown]);
   const lessons = useMemo(() => replayLessons(state, view.line), [state, view.line]);
   const levelled = useMemo(() => levelledMoves(state, view.line), [state, view.line]);
+  const book = useOpeningBook();
+  const exit = useMemo(
+    () => book && bookExit(book, state.startFen, shown.moves),
+    [book, state.startFen, shown],
+  );
 
   const go = useCallback(
     (step: number) =>
@@ -105,6 +115,7 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     mateLines: shown.mateLines,
     lessons,
     levelled,
+    bookExit: exit,
     stepped: view.stepped,
     open,
     go,

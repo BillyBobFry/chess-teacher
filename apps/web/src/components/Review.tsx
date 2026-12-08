@@ -118,7 +118,15 @@ export function Review({
         startFen={state.startFen}
         moves={lineMoves}
         orientation={orientationOf(state.userColour)}
-        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, punished, levelled, notes }}
+        replay={{
+          step: replay.step,
+          onStep: replay.go,
+          lessons: lessonAt,
+          punished,
+          levelled,
+          notes,
+          bookExit: replay.bookExit,
+        }}
       />
       <div className="actions">
         {/* With a game in progress, a new game would resign it; the way on is back to that game. */}

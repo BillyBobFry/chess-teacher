@@ -51,6 +51,7 @@ const review: MoveListReplay = {
   punished: new Map(),
   levelled: new Set(),
   notes: new Set(),
+  bookExit: null,
 };
 
 /** Each mark a move's cell shows, by its shape and colour, by move. */
@@ -170,12 +171,28 @@ describe("MoveList in the review", () => {
     expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([[], [], ["note"]]);
   });
 
+  it("marks the move that left the opening book with a button that says so, and only that move", () => {
+    // 3. Bb5 left the book, which has 3. Bc4 and 3. d4 there.
+    const html = list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4", "d4"] } });
+    const label = 'aria-label="Left the opening book"';
+    const rowsWithMark = [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, row = ""]) => row.includes(label));
+    expect(rowsWithMark).toEqual([false, false, true, false, false]);
+    const row = html.match(/<li>(.*?)<\/li>/g)?.[2] ?? "";
+    // After White's move, before Black's.
+    expect(row.indexOf(label)).toBeGreaterThan(row.indexOf("Bb5"));
+    expect(row.indexOf(label)).toBeLessThan(row.indexOf("a6"));
+    expect(spoken(html)).not.toContain("Left the opening book");
+  });
+
   it("offers to explain the marks only when the list has some", () => {
     const about = "What do the marks mean?";
     const mistake = new Map([[0, CONSEQUENCE]] as const);
     expect(text(list(START, GAME, { ...review, lessons: mistake }))).toContain(about);
     expect(text(list(START, GAME, { ...review, levelled: new Set([3]) }))).toContain(about);
     expect(text(list(START, GAME, { ...review, notes: new Set([2]) }))).toContain(about);
+    expect(text(list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4"] } }))).toContain(
+      about,
+    );
     expect(text(list(START, GAME, review))).not.toContain(about);
     expect(text(list(START, GAME, null))).not.toContain(about);
   });
@@ -189,6 +206,7 @@ describe("markKinds", () => {
     chanceGone: false,
     fullStrength: false,
     note: false,
+    bookExit: false,
   };
 
   it("finds the kinds of lesson among the game's lessons", () => {
@@ -216,6 +234,13 @@ describe("markKinds", () => {
     expect(markKinds({ ...review, notes: new Set([2]) })).toEqual({ ...none, note: true });
   });
 
+  it("finds the move that left the opening book", () => {
+    expect(markKinds({ ...review, bookExit: { ply: 4, continuations: ["Bb5"] } })).toEqual({
+      ...none,
+      bookExit: true,
+    });
+  });
+
   it("finds no marks in a game without lessons", () => {
     expect(markKinds(review)).toEqual(none);
   });
@@ -234,6 +259,7 @@ describe("MoveMarksLegend", () => {
     chanceGone: true,
     fullStrength: true,
     note: true,
+    bookExit: true,
   };
 
   it("says what each mark in the list means, in words", () => {
@@ -244,13 +270,16 @@ describe("MoveMarksLegend", () => {
       "Your opponent's move that took that chance away",
       "A move your opponent played at full strength, to punish a mistake",
       "A move with a coach's note",
+      "The move that left the opening book",
     ]);
   });
 
   it("shows each meaning beside the list's own mark for it", () => {
     const html = renderToStaticMarkup(createElement(MoveMarksLegend, all));
     const marks = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, item = ""]) =>
-      /<span aria-hidden="true" data-mark="([^"]*)" class="([^"]*)"/.exec(item)?.slice(1),
+      /<(?:span|svg)\b(?=[^>]*aria-hidden="true")(?=[^>]*data-mark="([^"]*)")(?=[^>]*class="([^"]*)")/
+        .exec(item)
+        ?.slice(1),
     );
     expect(marks).toEqual([
       ["mistake", expect.stringContaining("border-warning")],
@@ -259,6 +288,7 @@ describe("MoveMarksLegend", () => {
       ["punished", expect.stringContaining("bg-chance")],
       ["full-strength", expect.stringContaining("bg-warning")],
       ["note", expect.stringContaining("bg-success")],
+      ["book-exit", expect.stringContaining("text-fg-muted")],
     ]);
   });
 
@@ -271,6 +301,7 @@ describe("MoveMarksLegend", () => {
         chanceGone: false,
         fullStrength: false,
         note: false,
+        bookExit: false,
       }),
     ).toEqual(["A lesson: a chance you missed"]);
   });
