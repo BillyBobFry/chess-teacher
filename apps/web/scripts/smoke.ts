@@ -51,6 +51,7 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
+import { figurines, splitMoves } from "../src/lib/notation.ts";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
 import type { BrowserType, Page, devices as Devices } from "playwright";
@@ -145,6 +146,16 @@ const uciText = (fen: string, uci: string) => {
   const mv = new Game(fen).push(uci);
   return moveText({ moveNumber: fullmoveOf(mv.before), colour: mv.color, san: mv.san }, "en-GB");
 };
+
+/**
+ * Text with moves ("2. Ba6") as the page holds it where it shows them: each move in figurines, as
+ * the player sees it, then in letters for screen readers ("2. ♗a62. Ba6", components/Notation.tsx).
+ * Accessible names have only the letters, so `getByRole` takes the text as it is.
+ */
+const onPage = (text: string) =>
+  splitMoves(text)
+    .map((seg) => (seg.move && figurines(seg.text) !== seg.text ? figurines(seg.text) + seg.text : seg.text))
+    .join("");
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -571,22 +582,22 @@ try {
     await page
       .locator(".review")
       .getByRole("button")
-      .filter({ hasText: moveText(lessonMove(lesson), "en-GB") })
+      .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-GB")) })
       .click();
     // The lines part at the mistake: the rewind cut the game back to just before it.
     await boardSide
-      .getByText(`Your earlier try from ${moveText(lessonMove(lesson), "en-GB")}`, { exact: true })
+      .getByText(onPage(`Your earlier try from ${moveText(lessonMove(lesson), "en-GB")}`), { exact: true })
       .waitFor();
     // From the end of the earlier try, back to the game lands where the two lines part.
     const replay = page.getByRole("group", { name: "Step through the game" });
     await replay.getByRole("button", { name: "End" }).click();
     await replay
-      .getByText(lastMoveText(atTrigger.state.startFen, atTrigger.state.moves), { exact: true })
+      .getByText(onPage(lastMoveText(atTrigger.state.startFen, atTrigger.state.moves)), { exact: true })
       .waitFor();
     await boardSide.getByRole("button", { name: "Back to the game" }).click();
     await boardSide.getByText(/^Your earlier try from /).waitFor({ state: "detached" });
     const parted = atTrigger.state.moves.slice(0, lesson.ply - plyOf(atTrigger.state.startFen));
-    await replay.getByText(lastMoveText(atTrigger.state.startFen, parted), { exact: true }).waitFor();
+    await replay.getByText(onPage(lastMoveText(atTrigger.state.startFen, parted)), { exact: true }).waitFor();
   });
 
   await step("resign a game with no lessons: no praise (UX-30)", async () => {
@@ -615,14 +626,14 @@ try {
       const replay = page.getByRole("group", { name: "Step through the game" });
       // The board's side of the game layout: the first of <main>'s two parts, the panel second.
       const boardSide = page.locator("main > div").first();
-      const mistake = moveText(lessonMove(lesson), "en-GB");
+      const mistake = onPage(moveText(lessonMove(lesson), "en-GB"));
       const played = new Game(end.startFen, end.moves).chess.history({ verbose: true });
-      const finalMove = lastMoveText(end.startFen, end.moves);
+      const finalMove = onPage(lastMoveText(end.startFen, end.moves));
       await replay.getByRole("button", { name: "Start" }).click();
       await replay.getByText("Start", { exact: true }).waitFor();
       // Focus is on the stepper, not the board or a field, so the keys step the replay.
       await page.keyboard.press("ArrowRight");
-      await replay.getByText(`1. ${played[0]!.san}`, { exact: true }).waitFor();
+      await replay.getByText(onPage(`1. ${played[0]!.san}`), { exact: true }).waitFor();
       await page.keyboard.press("End");
       await replay.getByText(finalMove, { exact: true }).waitFor();
       // The balance of power moves the replay too, and reads where it is in words.
@@ -778,6 +789,7 @@ try {
         if (await page.getByText(/^In the game/).count())
           throw new Error("the move played is rated before the answer");
         const text = await page.locator("body").innerText();
+        // The letters are on the page wherever the move is (for screen readers), so they show it.
         if (text.includes(playedText))
           throw new Error(`the move played, ${playedText}, is named before the answer`);
         beforeAnswer.push(text);
@@ -984,7 +996,7 @@ try {
     await page
       .locator(".review")
       .getByRole("button")
-      .filter({ hasText: moveText(lessonMove(lesson), "en-GB") })
+      .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-GB")) })
       .click();
     await page.getByText("Your coach", { exact: true }).waitFor();
     await page.getByText(/^\(Sample\)/).waitFor();

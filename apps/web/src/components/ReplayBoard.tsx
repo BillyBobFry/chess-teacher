@@ -17,10 +17,11 @@ import { Button } from "../ui/Button.tsx";
 import type { Key } from "../ui/Disclosure.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
 import { BalanceGraph } from "./BalanceGraph.tsx";
-import { ARROW, Board, orientationOf } from "./Board.tsx";
+import { Board, orientationOf } from "./Board.tsx";
 import { FullStrengthMark } from "./MoveList.tsx";
 import { lessonRowId } from "./Review.tsx";
 import { Stepper } from "./Stepper.tsx";
+import { Notation, notated } from "./Notation.tsx";
 
 /**
  * Where focus is, the arrow keys, Home and End already mean something (the board's squares,
@@ -132,7 +133,7 @@ export function ReplayBoard({
         // A replay to look at, not a board to play on: not a tab stop (keys step it instead).
         focusable={false}
         lastMove={last}
-        arrows={coming && next ? [{ from: next.from, to: next.to, color: ARROW.yours }] : []}
+        arrows={coming && next ? [{ from: next.from, to: next.to, kind: "yours" }] : []}
         animate={replay.stepped}
       />
       {balance && <BalanceGraph state={state} replay={replay} />}
@@ -150,7 +151,7 @@ export function ReplayBoard({
         {earlierTry && (
           <p className="m-0 flex flex-wrap items-baseline gap-x-3">
             <span className="text-sm font-semibold text-fg-muted">
-              {m.review_branch({ move: earlierTry })}
+              <Notation text={m.review_branch({ move: earlierTry })} />
             </span>
             <Button variant="link" onPress={replay.backToGame}>
               {m.replay_back_to_game()}
@@ -162,8 +163,12 @@ export function ReplayBoard({
           {pursued !== undefined && <FullStrengthNote lesson={pursued} />}
           {lessons.map(({ lesson }) => (
             <p key={lesson.id} className="m-0 flex flex-wrap items-baseline gap-x-3">
-              <span className="font-semibold">{moveText(lessonMove(lesson), locale)}</span>
-              <span>{lessonTitle(lesson, locale)}</span>
+              <span className="font-semibold">
+                <Notation text={moveText(lessonMove(lesson), locale)} />
+              </span>
+              <span>
+                <Notation text={lessonTitle(lesson, locale)} />
+              </span>
               {replay.open !== lesson.id && (
                 <Button variant="link" onPress={() => showLesson(lesson.id)}>
                   {m.replay_show_lesson()}
@@ -200,7 +205,9 @@ export function FullStrengthNote({ lesson }: { lesson: Lesson | null }) {
             message={m.replay_full_strength}
             inputs={{ move: moveText(lessonMove(lesson), getLocale()) }}
             // "7… Bd7" is one thing to read: it doesn't break across lines.
-            markup={{ move: ({ children }) => <span className="whitespace-nowrap">{children}</span> }}
+            markup={{
+              move: ({ children }) => <span className="whitespace-nowrap">{notated(children)}</span>,
+            }}
           />
         ) : (
           m.replay_full_strength_unknown()

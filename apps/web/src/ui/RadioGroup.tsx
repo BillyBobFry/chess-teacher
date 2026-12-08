@@ -1,5 +1,6 @@
 import { FieldError, Label, Radio, RadioGroup as AriaRadioGroup } from "react-aria-components";
 import { tv } from "tailwind-variants";
+import type { ReactNode } from "react";
 
 const focusRing =
   "outline-none data-focus-visible:relative data-focus-visible:z-10 data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-solid data-focus-visible:outline-primary";
@@ -60,7 +61,7 @@ export function RadioGroup<T extends string>({
   value: T | null;
   onChange: (value: T) => void;
   /** `isDisabled` rules an option out, e.g. a wrong guess. */
-  options: readonly { value: T; label: string; description?: string; isDisabled?: boolean }[];
+  options: readonly { value: T; label: ReactNode; description?: string; isDisabled?: boolean }[];
   variant: "segmented" | "cards";
   /** Shown, and the group marked invalid, after a submit found nothing chosen (UX-20). */
   errorMessage?: string;

@@ -5,16 +5,15 @@ import { m } from "../paraglide/messages.js";
 import { Board, type Orientation } from "./Board.tsx";
 import { Button } from "../ui/Button.tsx";
 import { InlineButton } from "../ui/InlineButton.tsx";
+import { Figurines, Notation, notated } from "./Notation.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Stepper } from "./Stepper.tsx";
-
-// SVG attributes, so a literal colour rather than a CSS variable.
-export const MOVE_ARROW = "#3f6fb0";
 
 /**
  * A move inside a sentence that opens a popover with the board before it and the move as an
  * arrow, like a lesson's futures. The title's notation covers what an arrow can't show
- * (castling's rook, a promotion). `children` is the move as the text around it writes it.
+ * (castling's rook, a promotion). `children` is the move as the text around it writes it, shown
+ * in figurines.
  */
 export function MoveButton({
   move,
@@ -31,7 +30,7 @@ export function MoveButton({
     <PopoverTrigger>
       {/* Not a `Button`, so the text after it stays on its line, as with `LineButton`. */}
       <InlineButton>
-        <span className="move">{children}</span>
+        <span className="move">{notated(children)}</span>
         <span className="sr-only select-none"> {spoken}</span>
       </InlineButton>
       <MovePopover move={move} orientation={orientation} />
@@ -49,7 +48,10 @@ export function ListMoveButton({ move, orientation }: { move: Move; orientation:
   return (
     <PopoverTrigger>
       <Button variant="inline">
-        <span className="move">{move.san}</span> <span className="sr-only">{spoken}</span>
+        <span className="move">
+          <Figurines move={move.san} />
+        </span>{" "}
+        <span className="sr-only">{spoken}</span>
       </Button>
       <MovePopover move={move} orientation={orientation} />
     </PopoverTrigger>
@@ -62,14 +64,16 @@ function MovePopover({ move, orientation }: { move: Move; orientation: Orientati
   const title = moveTitle(move);
   return (
     <Popover label={title}>
-      <p className="m-0 mb-2 font-semibold">{title}</p>
+      <p className="m-0 mb-2 font-semibold">
+        <Notation text={title} />
+      </p>
       <Board
         id={boardId}
         label={m.moves_board_before({ move: title })}
         fen={move.before}
         orientation={orientation}
         focusable={false}
-        arrows={[{ from: move.from, to: move.to, color: MOVE_ARROW }]}
+        arrows={[{ from: move.from, to: move.to, kind: "move" }]}
         showNotation={false}
       />
     </Popover>
@@ -100,7 +104,7 @@ export function LineButton({
           spoken line is inside it: outside, it would be a place to break before the full stop.
           Copying the sentence copies what is on screen. */}
       <InlineButton>
-        {children}
+        {notated(children)}
         <span className="sr-only select-none"> {spoken}</span>
       </InlineButton>
       <Popover label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })} size="large">
@@ -121,7 +125,9 @@ function LineSteps({ moves, orientation }: { moves: [Move, ...Move[]]; orientati
   const title = moveTitle(lastMove ?? first);
   return (
     <>
-      <p className="m-0 mb-2 font-semibold">{title}</p>
+      <p className="m-0 mb-2 font-semibold">
+        <Notation text={title} />
+      </p>
       <Board
         id={boardId}
         label={step === 0 ? m.moves_board_before({ move: title }) : m.moves_board_after({ move: title })}
@@ -129,7 +135,7 @@ function LineSteps({ moves, orientation }: { moves: [Move, ...Move[]]; orientati
         orientation={orientation}
         focusable={false}
         lastMove={lastMove}
-        arrows={arrow ? [{ from: arrow.from, to: arrow.to, color: MOVE_ARROW }] : []}
+        arrows={arrow ? [{ from: arrow.from, to: arrow.to, kind: "move" }] : []}
         showNotation={false}
       />
       <div className="mt-2">
@@ -146,7 +152,10 @@ function LineSteps({ moves, orientation }: { moves: [Move, ...Move[]]; orientati
   );
 }
 
-/** Markup for a Paraglide message (`{#move}…{/move}`): its text becomes a MoveButton. */
+/**
+ * Markup for a Paraglide message (`{#move}…{/move}`): its text becomes a MoveButton, in
+ * figurines.
+ */
 export const moveMarkup = (move: Move | null | undefined, orientation: Orientation) =>
   function MoveMarkup({ children }: { children?: ReactNode }) {
     return move ? (
@@ -154,6 +163,6 @@ export const moveMarkup = (move: Move | null | undefined, orientation: Orientati
         {children}
       </MoveButton>
     ) : (
-      <>{children}</>
+      <>{notated(children)}</>
     );
   };

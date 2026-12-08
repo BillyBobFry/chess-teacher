@@ -23,7 +23,12 @@ function sentence() {
   return { html, moves };
 }
 
-const textOf = (html: string) => html.replace(/<[^>]*>/g, "").replaceAll("&#x27;", "'");
+/** Text as a screen reader reads it: moves in letters, not the figurines shown. */
+const textOf = (html: string) =>
+  html
+    .replace(/<span aria-hidden="true">[^<]*<\/span>/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replaceAll("&#x27;", "'");
 
 describe("a line of moves inside a sentence", () => {
   const { html, moves } = sentence();

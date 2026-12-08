@@ -24,6 +24,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
 import { DisclosureGroup } from "../ui/Disclosure.tsx";
+import { Notation } from "./Notation.tsx";
 
 /** A lesson's row in the review, so it can be scrolled to (from a link, or the replay). */
 export const lessonRowId = (lessonId: Key) => `review-lesson-${lessonId}`;
@@ -160,7 +161,7 @@ function Line({
           <li key={`line-${item.line.id}`} className="mt-3 mb-1 border-s-2 border-border ps-3">
             {item.line.firstMove && (
               <p className="m-0 text-sm font-semibold text-fg-muted">
-                {m.review_branch({ move: moveText(item.line.firstMove, locale) })}
+                <Notation text={m.review_branch({ move: moveText(item.line.firstMove, locale) })} />
               </p>
             )}
             <Line line={item.line} source={source} state={state} gameId={gameId} open={open} />

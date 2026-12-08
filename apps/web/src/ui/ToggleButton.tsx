@@ -13,7 +13,8 @@ export function ToggleButton({
         "inline-flex items-center justify-center px-2.5",
         ...pressable,
         ...secondaryLook,
-        "data-selected:border-primary data-selected:bg-success-subtle",
+        "data-selected:border-primary data-selected:bg-primary data-selected:text-on-primary",
+        "data-selected:data-hovered:bg-primary-hover data-selected:data-pressed:bg-primary-pressed",
         className,
       ]
         .filter(Boolean)

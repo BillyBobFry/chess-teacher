@@ -151,7 +151,7 @@ function Explained({
         <p className="mt-0 mb-2 text-sm">{m.game_explain_lessons({ count: result.lessons.length })}</p>
       )}
       {notes.length > 0 && (
-        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+        <ol className="m-0 flex list-none flex-col gap-5 p-0">
           {notes.map((note) => (
             <NoteBox
               key={note.moveIndex}
@@ -188,8 +188,8 @@ function NoteBox({
     getLocale(),
   );
   return (
-    <li className="rounded-control border border-primary bg-success-subtle px-3.5 py-3">
-      <p className="m-0 flex items-center gap-2 text-sm font-bold text-success">
+    <li className="border-t-2 border-success pt-2.5">
+      <p className="m-0 flex items-center gap-2 text-sm font-semibold text-success">
         <NoteMark />
         <span>
           {m.coach_note_label()}
@@ -199,8 +199,8 @@ function NoteBox({
           </MoveButton>
         </span>
       </p>
-      <p className="mt-1 mb-1 font-bold">{text(note.headline)}</p>
-      <p className="m-0">{text(note.note)}</p>
+      <p className="mt-1 mb-1 font-serif text-lg leading-snug font-semibold">{text(note.headline)}</p>
+      <p className="m-0 font-serif text-read">{text(note.note)}</p>
       <p className="mt-2 mb-0 text-xs text-fg-muted">{m.coach_note_foot()}</p>
       <Button variant="link" className="min-h-11" onPress={() => onShowMove(note.moveIndex)}>
         {m.coach_note_show()}

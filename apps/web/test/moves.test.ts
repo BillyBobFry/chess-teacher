@@ -7,13 +7,26 @@ import {
   placeMoves,
   playableMoves,
   shortLineText,
-  splitMoves,
 } from "../src/lib/moves.ts";
+import { figurines, splitMoves } from "../src/lib/notation.ts";
 
 const moves = (text: string) =>
   splitMoves(text)
     .filter((s) => s.move)
     .map((s) => s.text);
+
+describe("figurines", () => {
+  it("shows a piece and a promotion as figurines, the rest as written", () => {
+    expect(["12. Nf3", "12...Kxe7+", "Qh5#", "exd8=Q+", "e4", "O-O-O"].map(figurines)).toEqual([
+      "12. ♘f3",
+      "12...♔xe7+",
+      "♕h5#",
+      "exd8=♕+",
+      "e4",
+      "O-O-O",
+    ]);
+  });
+});
 
 describe("splitMoves", () => {
   it("picks out moves in a coach's explanation", () => {

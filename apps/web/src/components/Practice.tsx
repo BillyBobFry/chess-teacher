@@ -36,10 +36,11 @@ import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { hrefOf } from "../lib/router.ts";
-import { ARROW, Board, orientationOf, type BoardArrow, type Orientation } from "./Board.tsx";
+import { Board, orientationOf, type BoardArrow, type Orientation } from "./Board.tsx";
 import { Explanation } from "./Explanation.tsx";
 import { GameLayout } from "./GameLayout.tsx";
 import { MoveButton, moveMarkup } from "./MoveButton.tsx";
+import { Notation } from "./Notation.tsx";
 
 type Analysis =
   | { status: "starting" }
@@ -269,12 +270,12 @@ function Exercise({
     step.kind === "reveal" ? revealedBetter(lesson.fenBefore, step.attempts, betterMoveOf(lesson)) : null;
   const arrows: BoardArrow[] = [];
   if (step.kind === "reveal") {
-    arrows.push({ from: lesson.userMove.slice(0, 2), to: lesson.userMove.slice(2, 4), color: ARROW.yours });
-    if (better !== null)
-      arrows.push({ from: better.slice(0, 2), to: better.slice(2, 4), color: ARROW.better });
+    arrows.push({ from: lesson.userMove.slice(0, 2), to: lesson.userMove.slice(2, 4), kind: "yours" });
+    if (better !== null) arrows.push({ from: better.slice(0, 2), to: better.slice(2, 4), kind: "better" });
   }
 
-  // Plain text only: a live region announces its content, and a control in it would be read out.
+  // Text only, its moves in figurines: a live region announces its content, and a control in it
+  // would be read out.
   const status =
     analysis.status === "starting"
       ? m.practice_engine()
@@ -303,7 +304,7 @@ function Exercise({
             role="status"
             aria-live="polite"
           >
-            {status}
+            <Notation text={status} />
           </div>
           <div ref={boardBox} className="contents">
             <Board
@@ -539,7 +540,9 @@ function Answer({
       )}
       <section className="max-w-[65ch]">
         <p className="m-0 text-sm font-semibold text-fg-muted">{m.practice_principle()}</p>
-        <h2 className="mt-0 mb-2 text-lg">{lessonTitle(lesson, locale)}</h2>
+        <h2 className="mt-0 mb-2 text-xl">
+          <Notation text={lessonTitle(lesson, locale)} />
+        </h2>
         <Explanation lesson={lesson} coachConcept={null} better={better} />
       </section>
       {saveFailed && (

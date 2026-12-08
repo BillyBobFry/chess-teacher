@@ -8,6 +8,7 @@ import {
 } from "@chess-teacher/core";
 import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import { configQuery, gameExplanationQuery, reviewExplanationQuery } from "../api/queries.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -15,6 +16,7 @@ import { Disclosure, type Key } from "../ui/Disclosure.tsx";
 import { LessonExplanation } from "./AiExplanation.tsx";
 import { Futures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
+import { Notation } from "./Notation.tsx";
 
 /**
  * What became of a lesson; `tick` marks the outcomes the player can be pleased with. An
@@ -73,12 +75,14 @@ export function LessonRow({
       summary={
         <span className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5">
           <span className={`font-semibold ${fullStrength ? "row-span-3" : "row-span-2"}`}>
-            {moveText(lessonMove(lesson), locale)}
+            <Notation text={moveText(lessonMove(lesson), locale)} />
           </span>
-          <span>{lessonTitle(lesson, locale)}</span>
+          <span>
+            <Notation text={lessonTitle(lesson, locale)} />
+          </span>
           <span className="text-sm text-fg-muted">
             {o.text}
-            {o.tick && <span aria-hidden> ✓</span>}
+            {o.tick && <Check aria-hidden className="ms-1 inline size-4 align-[-0.15em] text-success" />}
             {note && ` · ${note}`}
           </span>
           {fullStrength && (

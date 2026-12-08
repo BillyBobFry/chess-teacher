@@ -45,10 +45,10 @@ export function Progress({ onBack }: { onBack: () => void }) {
         <>
           <p className="muted">{m.progress_summary({ lessons: data.lessons, games: data.games })}</p>
           {focus && (
-            <div className="focus">
-              <div className="focus-label">{m.progress_focus()}</div>
-              <div className="focus-title">{focus.title}</div>
-              {focus.text && <p>{focus.text}</p>}
+            <div className="mt-4 mb-6 border-s-2 border-primary ps-4">
+              <div className="text-sm font-semibold text-fg-muted">{m.progress_focus()}</div>
+              <div className="font-serif text-xl leading-snug font-semibold">{focus.title}</div>
+              {focus.text && <p className="mt-1 mb-0 font-serif text-read">{focus.text}</p>}
               {canPractise && (
                 <>
                   {/* The general session, mixed across principles: one on this alone would give the answer away. */}

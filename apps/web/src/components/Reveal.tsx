@@ -14,6 +14,7 @@ import {
 } from "@chess-teacher/core";
 import { lessonTitle, moveText, triggerText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
+import { Check, Hourglass, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { ExplanationQuery } from "../api/queries.ts";
 import { lessonMoves, lineMoves, moveTitle } from "../lib/moves.ts";
@@ -21,11 +22,12 @@ import { LessonExplanation } from "./AiExplanation.tsx";
 import { Futures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
 import { Board, orientationOf } from "./Board.tsx";
-import { MOVE_ARROW, moveMarkup } from "./MoveButton.tsx";
+import { moveMarkup } from "./MoveButton.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
+import { Notation } from "./Notation.tsx";
 
 interface Props {
   gameId: string;
@@ -77,6 +79,8 @@ export function Reveal({
             : missedMaterial
               ? m.reveal_material_chance_gone()
               : m.reveal_chance_gone();
+  const consequence = lesson.kind === CONSEQUENCE;
+  const Icon = consequence ? TriangleAlert : Hourglass;
   const markup = { move: moveMarkup(lessonMoves(lesson).yours, orientationOf(lesson.userColour)) };
   const sub =
     lesson.kind === CONSEQUENCE ? (
@@ -97,13 +101,18 @@ export function Reveal({
 
   return (
     <section className="reveal" aria-live="polite">
-      <div className={`reveal-headline ${lesson.kind}`}>
-        <span className="reveal-icon" aria-hidden>
-          {lesson.kind === CONSEQUENCE ? "⚠" : "⏳"}
-        </span>
+      <div
+        className={`mb-4 flex items-start gap-3 rounded-panel p-3.5 ${consequence ? "bg-warning-subtle" : "bg-chance-subtle"}`}
+      >
+        <Icon
+          aria-hidden
+          className={`mt-1 size-5 shrink-0 ${consequence ? "text-warning" : "text-chance"}`}
+        />
         <div>
-          <h2>{headline}</h2>
-          <p>{sub}</p>
+          <h2 className={`m-0 text-xl leading-snug ${consequence ? "text-warning" : "text-chance"}`}>
+            <Notation text={headline} />
+          </h2>
+          <p className="mt-1 mb-0">{sub}</p>
         </div>
       </div>
 
@@ -119,8 +128,8 @@ export function Reveal({
       ) : (
         <div className="explain">
           {lesson.foundCause && (
-            <p className="found">
-              <span aria-hidden>✓</span> {m.reveal_found()}
+            <p className="found flex items-center gap-1.5">
+              <Check aria-hidden className="size-5 shrink-0" /> {m.reveal_found()}
             </p>
           )}
           <LessonExplanation
@@ -133,7 +142,7 @@ export function Reveal({
           <LessonFeedback gameId={gameId} lessonId={lesson.id} />
           <div className="actions">
             <Button variant="primary" onPress={onRewind}>
-              {m.reveal_rewind({ move })}
+              <Notation text={m.reveal_rewind({ move })} />
             </Button>
             <Button onPress={onContinue}>{m.reveal_carry_on()}</Button>
           </div>
@@ -182,7 +191,7 @@ function FindCause({
             fen={current.move.before}
             orientation={orientation}
             focusable={false}
-            arrows={[{ from: current.move.from, to: current.move.to, color: MOVE_ARROW }]}
+            arrows={[{ from: current.move.from, to: current.move.to, kind: "move" }]}
             showNotation={false}
           />
         </div>
@@ -194,7 +203,7 @@ function FindCause({
         onChange={(v) => setPicked(Number(v))}
         options={choices.map((c) => ({
           value: String(c.ply),
-          label: c.label,
+          label: <Notation text={c.label} />,
           isDisabled: reveal.wrong.includes(c.ply),
         }))}
       />

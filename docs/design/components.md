@@ -72,32 +72,54 @@ The theme lives in `apps/web/src/theme.css`, in Tailwind's `@theme` block. Each 
 defined once and given its dark value under `prefers-color-scheme: dark`, so components never
 need `dark:` for colour. If a colour is missing, add a token rather than reaching for `dark:`.
 
+The look is an annotated chess book: ink on paper for the chrome, a serif for what the player
+reads and a sans for what they press (UX-110), the board as a printed diagram, and rules and
+space, not shadows, to set things apart. Colour is kept for what moves mean (the player's
+mistake, a missed chance, the better move, the coach), so a colour on screen always says
+something.
+
 Tailwind's default colour palette is removed (`--color-*: initial`): `bg-red-500` does not
 exist, and lint rejects arbitrary colours (`bg-[#b42318]`). Use these:
 
-| Token                             | Use                                                                      |
-| :-------------------------------- | :----------------------------------------------------------------------- |
-| `canvas`                          | Page background                                                          |
-| `surface`                         | Panels, cards, controls at rest                                          |
-| `surface-muted`                   | One neutral step from `surface`: hover on rows (UX-8), hints, zebra rows |
-| `fg`                              | Body text                                                                |
-| `fg-muted`                        | Secondary text, on neutral surfaces only (UX-47)                         |
-| `border`                          | Dividers and control outlines                                            |
-| `primary`, `on-primary`           | The view's one main action (UX-12), the player's turn, links             |
-| `critical`, `on-critical`         | Destructive actions (UX-15)                                              |
-| `warning`, `warning-subtle`       | Errors and consequences of a mistake                                     |
-| `success`, `success-subtle`       | Good outcomes, the AI coach                                              |
-| `chance`, `chance-subtle`         | Missed chances: a teaching concept, not a status, so it keeps its name   |
-| `*-hover`, `*-pressed` (on fills) | Hover and pressed fills: darker in light, lighter in dark (UX-46)        |
+| Token                             | Use                                                                         |
+| :-------------------------------- | :-------------------------------------------------------------------------- |
+| `canvas`                          | Page background                                                             |
+| `surface`                         | Panels, cards, controls at rest                                             |
+| `surface-muted`                   | One neutral step from `surface`: hover on rows (UX-8), hints, zebra rows    |
+| `fg`                              | Body text                                                                   |
+| `fg-muted`                        | Secondary text, on neutral surfaces only (UX-47)                            |
+| `border`                          | Dividers and control outlines                                               |
+| `primary`, `on-primary`           | Ink: the view's one main action (UX-12), selected states, the player's turn |
+| `critical`, `on-critical`         | Destructive actions (UX-15)                                                 |
+| `warning`, `warning-subtle`       | Errors and consequences of a mistake                                        |
+| `success`, `success-subtle`       | The better move, good outcomes, the AI coach and its notes                  |
+| `chance`, `chance-subtle`         | Missed chances: a teaching concept, not a status, so it keeps its name      |
+| `*-hover`, `*-pressed` (on fills) | Hover and pressed fills: darker in light, lighter in dark (UX-46)           |
 
 "Secondary" is a button variant (a `surface` fill with a `border`), not a colour.
 
 - **Text on a fill** uses `fg` or the fill's own colour, never `fg-muted` (UX-47). On
   `primary` and `critical` fills use `on-primary` and `on-critical`.
-- **Board colours** (`--sq-*`, `--arrow-*`) stay plain CSS variables next to the board's
-  styles. Only the board uses them, so they are not Tailwind colours.
-- **Radius and shadow** are semantic too: `rounded-control` (buttons, inputs),
-  `rounded-panel` (panels, dialogs, menus), `shadow-panel`. `rounded-full` is for circles.
+- **Primary is not a meaning.** It is ink, the colour of the chrome. Never use it for good or
+  bad: a better move or the coach is `success`, a mistake `warning`, a missed chance `chance`.
+- **The board's theme** is plain CSS variables in `theme.css` (`--sq-*` for squares and marks,
+  `--arrow-*` for arrows), light and dark. Only the board uses them, so they are not Tailwind
+  colours. Callers give an arrow a kind (`ArrowKind`: `yours`, `better`, `move`), never a
+  colour; `Board` reads the colour from the variables. A second board theme is the same
+  variables under `:root[data-board="name"]`: nothing in the components changes.
+- **Radius and shadow** are semantic too: `rounded-inline` (a mark or a chip in text),
+  `rounded-control` (buttons, inputs), `rounded-panel` (panels, dialogs, menus).
+  `rounded-full` is for circles. `shadow-panel` and `shadow-drawer` are only for what floats
+  over the page (menus, popovers, dialogs, toasts, the drawer, a slider's thumb); a panel in the
+  page gets a rule or a tinted fill instead.
+- **Fonts** are two families, self-hosted from `@fontsource-variable` (weight axis only):
+  Source Sans 3 (`font-sans`, the default) and Source Serif 4 (`font-serif`). Headings are
+  serif from `theme.css`; reading text (a lesson's principle, the coach's explanation, the
+  focus on the progress page) opts in with `font-serif text-read`, the reading size a step up
+  from the body. A small label above a section stays in the sans. Both stacks start with
+  `Figurines`, a 2 KB cut of Noto Sans Symbols 2 holding only ♔♕♖♗♘ (`src/fonts/`), so notation
+  looks the same in either face. Each family has a metric-matched local fallback, so text
+  doesn't move when the font arrives (UX-27). A new font goes on the Licences page.
 - **Spacing and type** use Tailwind's default scales. Prefer the scale to arbitrary values.
 
 ## Library strings and locale

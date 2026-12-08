@@ -28,13 +28,18 @@ const text = (html: string) =>
     .trim();
 
 const SPOKEN = /<span class="sr-only[^"]*">([^<]*)<\/span>/g;
+/** A move's letters, which a screen reader reads in place of the figurines before them (Notation.tsx). */
+const LETTERS = /(<span aria-hidden="true">[^<]*<\/span>)<span class="sr-only[^"]*">[^<]*<\/span>/g;
 
 /** What a screen reader hears after each move's visible text. */
-const spoken = (html: string) => [...html.matchAll(SPOKEN)].map(([, words = ""]) => text(words));
+const spoken = (html: string) =>
+  [...html.replace(LETTERS, "$1").matchAll(SPOKEN)].map(([, words = ""]) => text(words));
 
-/** Each row of the list as it reads on screen: "1. e4 e5". */
+/** Each row of the list as it reads on screen: "1. e4 e5", "2. ♘f3". */
 const rows = (html: string) =>
-  [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, row = ""]) => text(row.replace(SPOKEN, "")));
+  [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, row = ""]) =>
+    text(row.replace(LETTERS, "$1").replace(SPOKEN, "")),
+  );
 
 const list = (startFen: string, moves: string[], replay: MoveListReplay | null) =>
   renderToStaticMarkup(createElement(MoveList, { startFen, moves, orientation: "white", replay }));
@@ -84,8 +89,8 @@ describe("MoveList", () => {
   });
 
   it("pairs the moves by number, with a gap for White when Black moved first", () => {
-    expect(rows(list(START, GAME.slice(0, 3), null))).toEqual(["1. e4 e5", "2. Nf3"]);
-    expect(rows(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual(["1. … e5", "2. Nf3"]);
+    expect(rows(list(START, GAME.slice(0, 3), null))).toEqual(["1. e4 e5", "2. ♘f3"]);
+    expect(rows(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual(["1. … e5", "2. ♘f3"]);
     expect(spoken(list(AFTER_E4, ["e7e5", "g1f3"], review))).toEqual([
       "(Black's move 1: pawn to e5)",
       "(White's move 2: knight to f3)",
@@ -253,7 +258,7 @@ describe("MoveMarksLegend", () => {
       ["mistake", expect.stringContaining("border-chance")],
       ["punished", expect.stringContaining("bg-chance")],
       ["full-strength", expect.stringContaining("bg-warning")],
-      ["note", expect.stringContaining("bg-primary")],
+      ["note", expect.stringContaining("bg-success")],
     ]);
   });
 
