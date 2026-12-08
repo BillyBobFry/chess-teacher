@@ -5,10 +5,17 @@ import { principleCopy } from "../lib/principles.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { ActionList, ActionListItem } from "../ui/ActionList.tsx";
+import { ActionList, ActionListItem, ActionListSkeleton } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
+import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+
+/** The focus card's box, shared with its skeleton; the real one adds its rule's colour. */
+const FOCUS_BOX = "mt-4 mb-6 border-s-2 ps-4";
+
+/** A principle row's bar of how often it came up. */
+const COUNT_BAR = "my-1.5 block h-1.5";
 
 /** Which principles keep coming up, and how you're doing with them. Each opens its lessons. */
 export function Progress({ onBack }: { onBack: () => void }) {
@@ -39,13 +46,13 @@ export function Progress({ onBack }: { onBack: () => void }) {
           </Button>
         </Alert>
       )}
-      {!data && !error && <p className="muted">{m.loading()}</p>}
+      {!data && !error && <ProgressSkeleton canPractise={canPractise} />}
       {data && data.lessons === 0 && <p className="muted">{m.progress_empty()}</p>}
       {data && data.lessons > 0 && (
         <>
           <p className="muted">{m.progress_summary({ lessons: data.lessons, games: data.games })}</p>
           {focus && (
-            <div className="mt-4 mb-6 border-s-2 border-primary ps-4">
+            <div className={`${FOCUS_BOX} border-primary`}>
               <div className="text-sm font-semibold text-fg-muted">{m.progress_focus()}</div>
               <div className="font-serif text-xl leading-snug font-semibold">{focus.title}</div>
               {focus.text && <p className="mt-1 mb-0 font-serif text-read">{focus.text}</p>}
@@ -75,7 +82,7 @@ export function Progress({ onBack }: { onBack: () => void }) {
                     <span className="whitespace-nowrap text-fg-muted">{count}</span>
                   </span>
                   <span
-                    className="my-1.5 block h-1.5 rounded-full bg-primary opacity-70"
+                    className={`${COUNT_BAR} rounded-full bg-primary opacity-70`}
                     style={{
                       width: `${(100 * p.progress.lessons) / (focus?.progress.lessons ?? p.progress.lessons)}%`,
                     }}
@@ -90,6 +97,46 @@ export function Progress({ onBack }: { onBack: () => void }) {
       )}
       <Button onPress={onBack}>{m.back()}</Button>
     </section>
+  );
+}
+
+/**
+ * The progress on its way (UX-27): the summary, the focus card (with the way to practice when
+ * there is one) and the principles' rows, each a title and count, its bar and a line of stats.
+ */
+function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
+  return (
+    <Skeleton label={m.loading()}>
+      <SkeletonText className="my-4 w-3/5" />
+      <div className={`${FOCUS_BOX} border-fg/10`}>
+        <SkeletonText className="w-24 text-sm" />
+        <SkeletonText className="w-3/4 font-serif text-xl leading-snug" />
+        <SkeletonText className="mt-1 w-full font-serif text-read" />
+        <SkeletonText className="w-1/2 font-serif text-read" />
+        {canPractise && (
+          <>
+            {/* The paragraph keeps the browser's 1em bottom margin, and the link is inline, so
+                its top margin adds to it rather than collapsing into it. */}
+            <SkeletonText className="mt-3 mb-[1em] w-4/5" />
+            <SkeletonBlock className="mt-2 inline-block h-11 w-40 rounded-control align-top" />
+          </>
+        )}
+      </div>
+      <ActionListSkeleton
+        rows={4}
+        className="mb-6"
+        row={
+          <>
+            <div className="flex justify-between gap-4">
+              <SkeletonText className="w-1/2" />
+              <SkeletonText className="w-20" />
+            </div>
+            <SkeletonBlock className={`${COUNT_BAR} w-3/4 rounded-full`} />
+            <SkeletonText className="w-2/3 text-sm" />
+          </>
+        }
+      />
+    </Skeleton>
   );
 }
 

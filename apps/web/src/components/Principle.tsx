@@ -12,7 +12,8 @@ import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { DisclosureGroup, type Key } from "../ui/Disclosure.tsx";
 import { Link } from "../ui/Link.tsx";
-import { LessonRow } from "./LessonRow.tsx";
+import { Skeleton, SkeletonText } from "../ui/Skeleton.tsx";
+import { LessonRow, LessonRowSkeleton } from "./LessonRow.tsx";
 import { PrincipleStats } from "./Progress.tsx";
 
 /** A lesson's key in the page's one disclosure group: lesson ids are only unique within a game. */
@@ -38,7 +39,17 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
       <Button variant="link" className="mb-3" onPress={() => goBackTo({ page: "progress" })}>
         {m.progress_back()}
       </Button>
-      <h1>{copy?.title}</h1>
+      {/* A rule's title comes with its data: until then a bar holds the heading's line (UX-27). */}
+      {copy ? (
+        <h1>{copy.title}</h1>
+      ) : (
+        !data &&
+        !error && (
+          <div aria-hidden>
+            <SkeletonText className="my-[0.67em] w-1/2 text-[2em]" />
+          </div>
+        )
+      )}
       {copy?.text && <p className="max-w-[65ch] font-serif text-read">{copy.text}</p>}
       {data?.progress && (
         <p className="mb-4">
@@ -53,7 +64,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           </Button>
         </Alert>
       )}
-      {!data && !error && <p className="muted">{m.loading()}</p>}
+      {!data && !error && <PrincipleSkeleton />}
       {data?.occurrences.length === 0 && <p className="max-w-[65ch] text-fg-muted">{m.principle_empty()}</p>}
       {data && data.occurrences.length > 0 && (
         <DisclosureGroup expanded={open} onExpandedChange={setOpen}>
@@ -63,6 +74,40 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
         </DisclosureGroup>
       )}
     </section>
+  );
+}
+
+/** The section's top margin and heading row, shared with the skeleton. */
+const GAME_SECTION = "mt-6";
+const GAME_HEADING = "flex flex-wrap items-baseline justify-between gap-x-4";
+/** The line of a game's facts under its heading, and its list's top rule. */
+const GAME_FACTS = "mt-0 mb-2 text-sm";
+const GAME_LIST = "m-0 list-none border-t border-border p-0";
+
+/**
+ * The principle's stats and lessons on their way (UX-27): the line of stats, then two games, each
+ * its date and link, its facts and a lesson's row or two.
+ */
+function PrincipleSkeleton() {
+  return (
+    <Skeleton label={m.loading()}>
+      {/* The stats' paragraph: its margins, and a line of small text. */}
+      <SkeletonText className="mt-4 mb-4 w-1/2 text-sm" />
+      {[2, 1].map((lessons) => (
+        <div key={lessons} className={GAME_SECTION}>
+          <div className={GAME_HEADING}>
+            <SkeletonText className="w-40" />
+            <SkeletonText className="w-24" />
+          </div>
+          <SkeletonText className={`${GAME_FACTS} w-3/5`} />
+          <div className={GAME_LIST}>
+            {Array.from({ length: lessons }, (_, i) => (
+              <LessonRowSkeleton key={i} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </Skeleton>
   );
 }
 
@@ -79,8 +124,8 @@ function GameLessons({
   // The game's review opens on the lesson open here, or else on its first lesson on this.
   const target = lessons.find((l) => open === keyOf(game.id, l.lesson.id)) ?? lessons[0];
   return (
-    <section className="mt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+    <section className={GAME_SECTION}>
+      <div className={GAME_HEADING}>
         <h2 id={headingId} className="m-0 text-base font-semibold">
           {game.finished ? gameDate(game, locale) : m.principle_current_game()}
         </h2>
@@ -97,8 +142,8 @@ function GameLessons({
           {game.finished ? m.principle_whole_game() : m.principle_go_to_game()}
         </Link>
       </div>
-      <p className="mt-0 mb-2 text-sm text-fg-muted">{gameFacts(game).join(" · ")}</p>
-      <ol className="m-0 list-none border-t border-border p-0">
+      <p className={`${GAME_FACTS} text-fg-muted`}>{gameFacts(game).join(" · ")}</p>
+      <ol className={GAME_LIST}>
         {lessons.map(({ lesson, played, onGameLine }) => {
           const key = keyOf(game.id, lesson.id);
           return (

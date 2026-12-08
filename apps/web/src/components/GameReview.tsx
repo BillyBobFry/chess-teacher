@@ -12,7 +12,7 @@ import { Review } from "./Review.tsx";
  * hint (a line) and the gaps between them. With the balance of power, also its value (a line)
  * and its graph (2.75rem).
  */
-const REPLAY_CONTROLS = { plain: "10.5rem", balance: "15.25rem" };
+export const REPLAY_CONTROLS = { plain: "10.5rem", balance: "15.25rem" };
 
 /**
  * A finished game: its replay on the board, and its review in the panel, linked both ways.

@@ -48,9 +48,10 @@ in the background (optimistic). If the sync fails, restore the previous value, k
 typed, and say so (UX-14). Use a pending state instead when the user must wait for the result.
 
 **UX-11 Show work within 100ms.** Any action that is not instant shows a loading indicator within
-100ms: skeletons for content (matching its final dimensions), a spinner or status text for
-actions. Drive the pending UI from the request's own state, not a second flag set before and
-reset after the `await`; that copy drifts (for example when a component unmounts mid-flight).
+100ms: a skeleton for content (UX-27), a spinner or status text for actions (buttons, UX-12), and
+status text for the engine thinking. Drive the pending UI from the request's own state, not a
+second flag set before and reset after the `await`; that copy drifts (for example when a component
+unmounts mid-flight).
 
 **UX-12 Button states.** Loading: disabled against double submission, spinner over the label with
 the width unchanged, label kept as the accessible name. Disabled: visibly disabled, not just
@@ -160,8 +161,15 @@ state: CSS animations and transitions are off, and JavaScript-driven motion (pie
 smooth scroll) checks `matchMedia('(prefers-reduced-motion: reduce)')` and jumps to the end. A
 loading indicator may stay, in a calmer form.
 
-**UX-27 No layout shift.** Reserve space for the board, images and dynamic content; skeletons match
-content dimensions; nothing pushes content around as it loads; loading buttons keep their width.
+**UX-27 No layout shift.** Reserve space for the board, images and dynamic content; nothing pushes
+content around as it loads; loading buttons keep their width. Every content-loading state is a
+skeleton shaped like the content it stands in for: the same rows, the same line heights, the same
+layout (a board screen's skeleton is that screen, with the board's square), never bare "Loading…"
+text. A skeleton is a plain conditional render beside the component it mirrors, sharing its row
+and layout classes so the two can't drift apart, not a Suspense boundary. Its only words are
+its label, read out once (`ui/Skeleton`). Where what arrives can be of a different kind (an empty
+state or the content), the skeleton has the shape of the usual one, and only the other changes the
+layout when it arrives.
 
 ## Copy
 

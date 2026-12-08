@@ -3,8 +3,13 @@ import { Redo2, Undo2 } from "lucide-react";
 import { m } from "../paraglide/messages.js";
 import { IconButton } from "../ui/IconButton.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
+import { SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 import type { Orientation } from "./Board.tsx";
 import { MoveList } from "./MoveList.tsx";
+
+/** The panel's column, and its heading row, shared with the skeleton. */
+const PANEL = "flex min-h-0 flex-1 flex-col gap-2";
+const HEADING_ROW = "flex flex-wrap items-center gap-2";
 
 // Apple platforms use Cmd for shortcuts; everywhere else, Ctrl.
 const APPLE = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -29,8 +34,8 @@ export function MovesPanel({
 }) {
   return (
     // The list scrolls and the rest stays put, so Undo and Redo are always in reach.
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={PANEL}>
+      <div className={HEADING_ROW}>
         <h2 className="m-0 me-auto text-base">{m.panel_moves()}</h2>
         <IconButton
           icon={Undo2}
@@ -60,6 +65,25 @@ export function MovesPanel({
           />
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The moves panel on its way (UX-27): its heading with Undo and Redo, and a few moves. Bars only,
+ * hidden from screen readers: the board's skeleton says what is loading.
+ */
+export function MovesPanelSkeleton() {
+  return (
+    <div aria-hidden className={PANEL}>
+      <div className={HEADING_ROW}>
+        <SkeletonText className="me-auto w-16" />
+        <SkeletonBlock className="size-11 rounded-control" />
+        <SkeletonBlock className="size-11 rounded-control" />
+      </div>
+      <SkeletonText className="w-1/2" />
+      <SkeletonText className="w-1/2" />
+      <SkeletonText className="w-1/3" />
     </div>
   );
 }

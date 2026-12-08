@@ -66,6 +66,25 @@ no hand-drawn SVG, and no emoji or symbol glyphs standing in for icons (UX-31).
   own.
 - **Size:** `size-5` (20px) inside a control, with `shrink-0` so a long label never squeezes it.
 
+## Skeletons
+
+Content on its way is a skeleton shaped like it (UX-11, UX-27), from `ui/Skeleton`:
+
+- **`Skeleton`** is the live region (`role="status"`) with its label read out once
+  (`m.loading()`, or what is loading when that says more), and the bars hidden from screen
+  readers. It adds no space of its own, so the bars' margins meet the page's as the content's would.
+- **`SkeletonText`** is one line of text to come, exactly one line box tall: give it the real
+  text's size and leading classes (`text-sm`, `font-serif text-read`) and margins, and a width.
+- **`SkeletonBlock`** is anything else: a board's square, a button. **`SkeletonLine`** is a bare
+  bar for a stack spaced by a gap (the coach's box).
+- **Lists:** `ActionListSkeleton` and `DisclosureSkeleton` (in `ui/`) draw rows in the same boxes
+  as the real ones. **Game screens:** `GameLayoutSkeleton` is `GameLayout` with the board (and
+  its status line) as bars; each screen gives it its own `under` and panel.
+
+Write a page's skeleton next to the component it mirrors, rendered where the data is missing
+(`!data && !error`), and share the real component's layout classes with it as constants rather
+than copying them. No Suspense, and no generic loading wrapper.
+
 ## Tokens
 
 The theme lives in `apps/web/src/theme.css`, in Tailwind's `@theme` block. Each token is
