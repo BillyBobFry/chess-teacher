@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { BOOK_EXIT_PLIES, STANDARD_START, bookExit, identifyOpening, loadOpeningBook } from "../src/index.ts";
-import { OPENINGS_DATA, openingsSource } from "./openings-source.ts";
+import { OPENINGS_DATA, openingsSource } from "../scripts/openings-source.ts";
 
 const book = await loadOpeningBook();
 
@@ -115,7 +115,7 @@ describe("bookExit", () => {
 
 describe("openings-data.ts", () => {
   it("is recorded from the opening table as it is now", () => {
-    // If this fails, run `pnpm exec tsx packages/core/test/record-openings.ts`.
+    // If this fails, run `pnpm exec tsx packages/core/scripts/record-openings.ts`.
     expect(readFileSync(OPENINGS_DATA, "utf8")).toBe(openingsSource());
   });
 });
