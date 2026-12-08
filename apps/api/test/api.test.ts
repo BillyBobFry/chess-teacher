@@ -1993,7 +1993,52 @@ describe("a game's explanation", () => {
     expect(await get(gameId)).toEqual(again);
   });
 
-  it("explains only one of two games asked for at the same moment when one coached game is left", async () => {
+  it("keeps no part written in another language when a regeneration in a new one partly fails", async () => {
+    const llm = fakeLlm();
+    const create0 = llm.beta.messages.create;
+    let failLessons = false;
+    llm.beta.messages.create = async (body?: unknown) => {
+      if (!failLessons || asksForNote(body)) return create0(body);
+      llm.calls += 1;
+      throw new Error("overloaded");
+    };
+    const { create, post, get } = await start({ llm });
+    const gameId = await create(finishedBody());
+    expect((await post(gameId)).lessons).toHaveLength(recorded.lessons.length);
+    failLessons = true;
+    llm.note = { headline: "A second look", note: "Your chances fell after this move." };
+    const again = await post(gameId, { locale: "en-US", regenerate: true });
+    expect(again).toMatchObject({
+      status: "ready",
+      lessons: [],
+      notes: [{ moveIndex: NOTED, move: recorded.moves[NOTED], ...llm.note }],
+    });
+    expect(await get(gameId)).toEqual(again);
+  });
+
+  it("keeps a ready explanation with nothing in it when writing it again stalls until given up", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const { now, stall } = movable();
+    const { create, post, server } = await start({ llm, now });
+    const gameId = await create(finishedBody());
+    expect(await post(gameId)).toMatchObject({ status: "ready" });
+    // As a game with nothing to explain gets.
+    const { gameExplanations } = await import("../src/db/schema.ts");
+    await server.db.update(gameExplanations).set({ lessons: [], notes: [] });
+    hold.holding = true;
+    const stalled = [post(gameId, { regenerate: true })];
+    await vi.waitFor(() => expect(hold.held()).toBe(perRun));
+    stall();
+    stalled.push(post(gameId));
+    await vi.waitFor(() => expect(hold.held()).toBe(2 * perRun));
+    stall();
+    expect(await post(gameId)).toMatchObject({ status: "ready", lessons: [], notes: [] });
+    hold.release();
+    await Promise.all(stalled);
+  });
+
+  it("never explains both of two games asked for at the same moment when one coached game is left", async () => {
     const llm = fakeLlm();
     const { create, post, call, cookie, server } = await start({ llm, perMonth: 1 });
     const [first, second] = [await create(finishedBody()), await create(finishedBody())];
@@ -2020,9 +2065,103 @@ describe("a game's explanation", () => {
       return query;
     }) as typeof insert;
     const answers = await Promise.all([post(first), post(second)]);
+    // Each may see the other's place and give its own back: both refusing is safe, both writing isn't.
+    expect([
+      ["quota", "ready"],
+      ["quota", "quota"],
+    ]).toContainEqual(answers.map((a) => a.status).sort());
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames.used).toBeLessThanOrEqual(1);
+  });
+
+  it("explains only one of two games when the later place was stamped as taken earlier", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const { create, post, call, cookie, server } = await start({ llm, perMonth: 1 });
+    const [first, second] = [await create(finishedBody()), await create(finishedBody())];
+    // Both find a place left; one takes it and starts writing, then the other takes one stamped
+    // before it, as a clock or a commit order can make happen.
+    const { coachedGames } = await import("../src/db/schema.ts");
+    const insert = server.db.insert.bind(server.db);
+    let arrived = 0;
+    let bothArrived = () => {};
+    const both = new Promise<void>((go) => (bothArrived = go));
+    server.db.insert = ((table: Parameters<typeof insert>[0]) => {
+      const query = insert(table);
+      if (table !== coachedGames) return query;
+      const values = query.values.bind(query);
+      query.values = ((row: typeof coachedGames.$inferInsert) => {
+        const n = (arrived += 1);
+        if (n === 2) bothArrived();
+        const statement = values(n === 2 ? { ...row, createdAt: new Date(Date.UTC(2026, 0, 1)) } : row);
+        const returning = statement.returning.bind(statement);
+        statement.returning = ((...fields: Parameters<typeof returning>) =>
+          both
+            .then(async () => {
+              if (n !== 2) return;
+              await vi.waitFor(() => expect(hold.held()).toBe(perRun));
+              hold.holding = false;
+            })
+            .then(() => returning(...fields))) as typeof returning;
+        return statement;
+      }) as typeof values;
+      return query;
+    }) as typeof insert;
+    hold.holding = true;
+    const writing = [post(first), post(second)];
+    const later = await Promise.race(writing);
+    expect(later).toMatchObject({ status: "quota" });
+    hold.release();
+    const answers = await Promise.all(writing);
     expect(answers.map((a) => a.status).sort()).toEqual(["quota", "ready"]);
     const me = await (await call("/api/me", { cookie })).json();
     expect(me.coachedGames).toMatchObject({ used: 1, remaining: 0 });
+  });
+
+  it("keeps the game's place when a lesson's explanation counted on it and writing the game's failed", async () => {
+    const llm = fakeLlm();
+    const { clock, now } = movable();
+    const { create, post, call, cookie, server } = await start({ llm, now });
+    const gameId = await create(finishedBody());
+    // The lesson's explanation is written, then waits to take the game's place until the game's
+    // explanation, asked for after, has taken it and is failing.
+    const { coachedGames } = await import("../src/db/schema.ts");
+    const insert = server.db.insert.bind(server.db);
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    let arrived = 0;
+    server.db.insert = ((table: Parameters<typeof insert>[0]) => {
+      const query = insert(table);
+      if (table !== coachedGames || (arrived += 1) > 1) return query;
+      const values = query.values.bind(query);
+      query.values = ((...args: Parameters<typeof values>) => {
+        const statement = values(...args);
+        const returning = statement.returning.bind(statement);
+        statement.returning = ((...fields: Parameters<typeof returning>) =>
+          gate.then(() => returning(...fields))) as typeof returning;
+        return statement;
+      }) as typeof values;
+      return query;
+    }) as typeof insert;
+    const [first] = recorded.lessons;
+    if (!first) throw new Error("expected a lesson");
+    const lesson = call(`/api/games/${gameId}/lessons/${first.id}/explanation`, {
+      method: "POST",
+      cookie,
+      json: EN_GB,
+    });
+    await vi.waitFor(() => expect(arrived).toBe(1));
+    clock.at += 1000;
+    llm.beta.messages.create = async () => {
+      go();
+      await lesson;
+      llm.calls += 1;
+      throw new Error("overloaded");
+    };
+    expect(await post(gameId)).toMatchObject({ status: "failed" });
+    expect(await (await lesson).json()).toMatchObject({ status: "ready" });
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 1, remaining: 29 });
   });
 
   it("explains only one of two games asked for at once when one coached game is left", async () => {

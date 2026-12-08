@@ -260,6 +260,11 @@ export const gameExplanations = pgTable(
      * Kept on the row, not by the request, as a request that takes over a stalled one inherits it.
      */
     reservedAt: timestamp("reserved_at"),
+    /**
+     * While it's being written: whether it was ready before, so it is kept as ready if the writing
+     * is given up on. Its content can't say: a ready one can have nothing in it.
+     */
+    wasReady: boolean("was_ready").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
