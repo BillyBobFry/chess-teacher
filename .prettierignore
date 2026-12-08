@@ -17,3 +17,5 @@ packages/lesson-text/src/paraglide/
 packages/pack/test/golden.json
 # Values recorded by packages/pack/test/record-settled.ts
 packages/pack/test/settled.json
+# Recorded by packages/core/scripts/record-openings.ts
+packages/core/src/openings-data.ts
