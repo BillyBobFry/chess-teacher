@@ -134,6 +134,8 @@ export function createApp(deps: AppDeps) {
   /** The month a time counts in, for the coached games allowance: "2026-11". */
   const periodOf = (at: Date) => at.toISOString().slice(0, 7);
   const period = () => periodOf(now());
+  /** When the month `at` counts in began. */
+  const startOfMonth = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
 
   const app = new Hono<Vars>().basePath("/api");
 
@@ -819,10 +821,12 @@ export function createApp(deps: AppDeps) {
    * for at once can't both take the last one. "coached" when the game has its place this month
    * already, "reserved" when this request took it, null when none is left.
    *
-   * The place is taken first and the allowance checked after: a place stays only if it is among
-   * the month's first places, in the order they were taken. A check before the insert, even in
+   * The place is taken first and the allowance checked after, counting every place this month,
+   * this one among them: over the allowance, it is given back. A check before the insert, even in
    * the same statement, reads a snapshot that misses a place taken at the same moment under
-   * Postgres's READ COMMITTED; a place taken first is seen by every check that follows it.
+   * Postgres's READ COMMITTED; a place taken first is seen by every check that follows it. Two
+   * games taking the last place at the same moment can each see the other's and both give theirs
+   * back: neither is written, which is safe, where both being written would go over.
    */
   async function reserve(userId: string, gameId: string, at: Date): Promise<"coached" | "reserved" | null> {
     if (await coachedThisMonth(userId, gameId)) return "coached";
@@ -834,26 +838,19 @@ export function createApp(deps: AppDeps) {
       .returning({ gameId: coachedGames.gameId });
     // Taken at the same moment by a lesson's explanation of this game: it has its place.
     if (!taken.length) return "coached";
-    const [ahead] = await db
+    const [taking] = await db
       .select({ places: count() })
       .from(coachedGames)
-      .where(
-        and(
-          eq(coachedGames.userId, userId),
-          eq(coachedGames.period, month),
-          sql`(${coachedGames.createdAt}, ${coachedGames.gameId}) <= (
-            select mine.created_at, mine.game_id from ${coachedGames} mine
-            where mine.user_id = ${userId} and mine.period = ${month} and mine.game_id = ${gameId}::uuid)`,
-        ),
-      );
-    if ((ahead?.places ?? 0) <= env.coachedGamesPerMonth) return "reserved";
-    // Over the allowance: the last place went to another game meanwhile.
+      .where(and(eq(coachedGames.userId, userId), eq(coachedGames.period, month)));
+    if ((taking?.places ?? 0) <= env.coachedGamesPerMonth) return "reserved";
+    // Over the allowance: another game took a place meanwhile.
     return (await unreserve(userId, gameId, at)) ? null : "coached";
   }
 
   /**
    * Gives back the place `reserve` took at `at` when nothing was written, unless a lesson's
-   * explanation of the game, written since, counted on it. Says how many places it gave back.
+   * explanation of the game counts on it: any ready this month, as a lesson's explanation is
+   * stamped before it takes its place. Says how many places it gave back.
    */
   async function unreserve(userId: string, gameId: string, at: Date): Promise<number> {
     const freed = await db
@@ -871,7 +868,7 @@ export function createApp(deps: AppDeps) {
                 and(
                   eq(explanations.gameId, gameId),
                   eq(explanations.status, "ready"),
-                  gte(explanations.updatedAt, at),
+                  gte(explanations.updatedAt, startOfMonth(at)),
                 ),
               ),
           ),
@@ -883,7 +880,7 @@ export function createApp(deps: AppDeps) {
 
   /** Whether a row holds a ready explanation, perhaps being written again: one to keep if that fails. */
   const holdsReady = (row: GameExplanationRow) =>
-    row.status === "ready" || row.lessons.length > 0 || row.notes.length > 0;
+    row.status === "ready" || (row.status === "pending" && row.wasReady);
 
   /** The stored explanation of a game, or why there is none: not asked for yet, or can't be. */
   app.get("/games/:id/explanation", async (c) => {
@@ -924,7 +921,12 @@ export function createApp(deps: AppDeps) {
       // Stalled once too often: given up on as failed, or kept if it was a ready one written again.
       const given = await db
         .update(gameExplanations)
-        .set({ status: holdsReady(current) ? "ready" : "failed", reservedAt: null, updatedAt: now() })
+        .set({
+          status: holdsReady(current) ? "ready" : "failed",
+          reservedAt: null,
+          wasReady: false,
+          updatedAt: now(),
+        })
         .where(
           and(
             eq(gameExplanations.id, current.id),
@@ -950,14 +952,16 @@ export function createApp(deps: AppDeps) {
     if (current && !writeAgain) return c.json(respondGame(current, used));
     if (!(await affordable(userId, game.id, used))) return c.json(nothing("quota", used));
 
-    // Claim the work: insert a pending row, or take over a stale, failed or regenerated one.
+    // Claim the work: insert a pending row, or take over a stale, failed or regenerated one. The
+    // row's locale stays the one its parts were written in until new ones are.
+    const wasReady = !!current && holdsReady(current);
     const claimed = current
       ? await db
           .update(gameExplanations)
           .set({
             status: "pending",
-            locale,
             attempts: sql`${gameExplanations.attempts} + 1`,
+            wasReady,
             updatedAt: now(),
           })
           .where(
@@ -1013,8 +1017,8 @@ export function createApp(deps: AppDeps) {
           .update(gameExplanations)
           .set({
             status: current.status,
-            locale: current.locale,
             attempts: current.attempts,
+            wasReady: current.wasReady,
             updatedAt: current.updatedAt,
           })
           .where(ours);
@@ -1053,8 +1057,9 @@ export function createApp(deps: AppDeps) {
     const failed = run.attempted > 0 && run.succeeded === 0;
     // A ready one written again that fails keeps what it had; one that partly fails keeps the
     // parts it couldn't write again.
-    const keep = failed && !!current && holdsReady(current);
-    const written = current ? mergeExplanation(current, run) : run;
+    const keep = failed && wasReady;
+    // Parts in another language aren't kept: the explanation would mix two.
+    const written = current && current.locale === locale ? mergeExplanation(current, run) : run;
     const spent = {
       // What every attempt has cost, all told.
       inputTokens: sql`coalesce(${gameExplanations.inputTokens}, 0) + ${run.inputTokens}`,
@@ -1063,6 +1068,7 @@ export function createApp(deps: AppDeps) {
       error: run.errors.length ? run.errors.join("\n") : null,
       // Earned when anything is written, given back below when nothing is.
       reservedAt: null,
+      wasReady: false,
       updatedAt: now(),
     };
     const [row] = await db
@@ -1072,6 +1078,7 @@ export function createApp(deps: AppDeps) {
           ? { status: "ready", ...spent }
           : {
               status: failed ? "failed" : "ready",
+              locale,
               promptVersion: PROMPT_VERSION,
               notePromptVersion: NOTE_PROMPT_VERSION,
               lessons: written.lessons,

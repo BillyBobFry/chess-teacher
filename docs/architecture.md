@@ -436,16 +436,17 @@ Vercel rewrites, or move the app to `app.example.com`; neither changes the app o
   of faking them. A note whose text names a square not in its facts or occupied before or after
   the move, or a move that is neither in its facts nor legal there, is dropped.
 - A game's explanation takes the game's place in the allowance before the model is asked, and
-  gives it back if nothing gets written. The place is inserted first and the allowance counted
-  after: it stays only if it is among the month's first places, ordered by when they were taken.
-  Under Postgres's READ COMMITTED a count before the insert, even in the same statement, can miss
-  a place taken at the same moment, so two games could both take the last one; a place inserted
-  first is seen by every count that starts after it commits. What remains is a window of
-  microseconds: two inserts whose `created_at` order differs from their commit order can both
-  stay, one game over the allowance. A per-user counter row updated with a condition would close
-  it, at the cost of a second record of the allowance to keep in step with `coached_games`.
+  gives it back if nothing gets written. The place is inserted first and then every place this
+  month counted, this one among them: over the allowance, it is given back. Under Postgres's READ
+  COMMITTED a count before the insert, even in the same statement, can miss a place taken at the
+  same moment, so two games could both take the last one; a place inserted first is seen by every
+  count that starts after it commits. Two games taking the last place at the same moment can each
+  count the other's and both give theirs back, so neither is written: that fails safe, and the
+  player can ask again. The allowance is never gone over. A place isn't given back while a ready
+  explanation of one of the game's lessons this month counts on it.
   When it took the place is kept on the row (`reserved_at`), not by the request, so a request
   that takes over a stalled one gives back the place the stalled one took if it writes nothing.
+  So is whether it was ready before (`was_ready`), so one given up on stays ready.
 - Model choice and pricing come from an LLM benchmark, which still needs writing against
   `apps/api/src/explain.ts` and running with an API key (see `benchmarks.md`).
 
