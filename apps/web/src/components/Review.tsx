@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { gameExplanationQuery } from "../api/queries.ts";
 import type { Replay } from "../game/useReplay.ts";
-import { useOpeningBook } from "../lib/openings.ts";
+import { openingBookQuery } from "../lib/openings.ts";
 import { punishingMoves } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 import { orientationOf } from "./Board.tsx";
@@ -145,11 +145,12 @@ export function Review({
  * can't name. The names are the table's, in English.
  */
 export function OpeningName({ startFen, moves }: { startFen: string; moves: readonly string[] }) {
-  const book = useOpeningBook();
+  const { data: book, isPending } = useQuery(openingBookQuery);
   const opening = useMemo(() => book && identifyOpening(book, startFen, moves), [book, startFen, moves]);
-  // Nearly every game from the start has a name, so hold its line while the book loads (UX-27).
-  // Quietly: it's a detail, not what the page is waiting for.
-  if (!book && isStandardStart(startFen) && moves.length > 0)
+  // Every first move from the start is named, so such a game always has a name: hold its line
+  // while the book loads (UX-27), and nothing under it moves when the name comes. Quietly: it's
+  // a detail, not what the page is waiting for. If the book can't load, the line goes.
+  if (isPending && isStandardStart(startFen) && moves.length > 0)
     return (
       <div aria-hidden>
         <SkeletonText className="w-64 max-w-full" />
