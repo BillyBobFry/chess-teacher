@@ -36,9 +36,10 @@ import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { hrefOf } from "../lib/router.ts";
+import { SkeletonText } from "../ui/Skeleton.tsx";
 import { Board, orientationOf, type BoardArrow, type Orientation } from "./Board.tsx";
 import { Explanation } from "./Explanation.tsx";
-import { GameLayout } from "./GameLayout.tsx";
+import { GameLayout, GameLayoutSkeleton } from "./GameLayout.tsx";
 import { MoveButton, moveMarkup } from "./MoveButton.tsx";
 import { Notation } from "./Notation.tsx";
 
@@ -89,6 +90,7 @@ export function Practice({
   const analysis = useAnalysis();
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<PracticeResult[]>([]);
+  const [expanded, setExpanded] = useState(PRACTICE_EXPANDED);
 
   const page = (content: ReactNode) =>
     frame(
@@ -100,17 +102,15 @@ export function Practice({
     );
 
   if (!data) {
+    // The skeleton's drawer state is this screen's own, kept for the position when it arrives.
+    if (!error) return frame("game", <PracticeSkeleton expanded={expanded} onExpandedChange={setExpanded} />);
     return page(
-      error ? (
-        <Alert>
-          {m.practice_error()}{" "}
-          <Button variant="link" onPress={() => void refetch()}>
-            {m.games_retry()}
-          </Button>
-        </Alert>
-      ) : (
-        <p className="muted">{m.loading()}</p>
-      ),
+      <Alert>
+        {m.practice_error()}{" "}
+        <Button variant="link" onPress={() => void refetch()}>
+          {m.games_retry()}
+        </Button>
+      </Alert>,
     );
   }
 
@@ -175,6 +175,61 @@ export function Practice({
   );
 }
 
+/** A position's panel, shared with the skeleton. */
+const PANEL = "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain";
+
+/** The panel's heading, over `position`: which position this is. */
+function PracticeHeading({ position }: { position: ReactNode }) {
+  return (
+    <div>
+      <h1 className="m-0 text-xl">{m.practice_title()}</h1>
+      {position}
+    </div>
+  );
+}
+
+/**
+ * A practice session on its way (UX-27), as its first position will be: the board under its
+ * prompt, and the panel with its heading, which position it is and a line on the side to play.
+ * Also while the app loads the game in progress.
+ */
+export function PracticeSkeleton({
+  expanded,
+  onExpandedChange,
+}: {
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+}) {
+  return (
+    <GameLayoutSkeleton
+      label={m.loading()}
+      statusLine
+      under="0rem"
+      panelLabel={m.practice_title()}
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      panel={
+        <div className={PANEL}>
+          <PracticeHeading
+            position={
+              <div aria-hidden>
+                <SkeletonText className="small w-24" />
+              </div>
+            }
+          />
+          <div aria-hidden className="max-w-[65ch]">
+            <SkeletonText className="w-full" />
+            <SkeletonText className="w-1/2" />
+          </div>
+        </div>
+      }
+    />
+  );
+}
+
+/** A position is to be played on the board, so on a phone its drawer starts put away. */
+export const PRACTICE_EXPANDED = false;
+
 /** When the next position is due, as the player's locale writes a date and time. */
 const dueText = (iso: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
@@ -200,7 +255,7 @@ function Exercise({
   const orientation = orientationOf(lesson.userColour);
   const [step, setStep] = useState<PracticeStep>({ kind: "answer", misses: [] });
   const [checkFailed, setCheckFailed] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(PRACTICE_EXPANDED);
   const report = useMutation({
     mutationFn: (result: PracticeResult) => api.practiceResult(item.id, { result }),
   });
@@ -340,11 +395,14 @@ function Exercise({
         </>
       }
       panel={
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
-          <div>
-            <h1 className="m-0 text-xl">{m.practice_title()}</h1>
-            <p className="muted small m-0 tabular-nums">{m.practice_position({ index: index + 1, total })}</p>
-          </div>
+        <div className={PANEL}>
+          <PracticeHeading
+            position={
+              <p className="muted small m-0 tabular-nums">
+                {m.practice_position({ index: index + 1, total })}
+              </p>
+            }
+          />
           {analysis.status === "failed" && <Alert>{m.practice_engine_error()}</Alert>}
           {checkFailed && <Alert>{m.practice_engine_error()}</Alert>}
           {step.kind !== "reveal" && !lastMiss && (

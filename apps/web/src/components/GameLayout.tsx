@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Drawer } from "../ui/Drawer.tsx";
+import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 
 /**
  * A game screen: the board as large as fits, and the panel beside it (a sidebar) or under it
@@ -54,5 +55,50 @@ export function GameLayout({
         {panel}
       </Drawer>
     </main>
+  );
+}
+
+/**
+ * A game screen on its way (UX-27): the same layout, with the board, and the status line above it
+ * when the screen has one, as bars. `panel` is the shape of what the panel will hold.
+ */
+export function GameLayoutSkeleton({
+  label,
+  statusLine,
+  under,
+  panel,
+  panelLabel,
+  expanded,
+  onExpandedChange,
+}: {
+  /** What is loading, read out in its place. */
+  label: string;
+  /** Whether the screen shows a status line above the board. */
+  statusLine: boolean;
+  /** As `GameLayout`'s: room kept under the board, so the board comes at its final size. */
+  under: string;
+  panel: ReactNode;
+  panelLabel: string;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+}) {
+  return (
+    <GameLayout
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      panelLabel={panelLabel}
+      under={under}
+      board={
+        <Skeleton label={label}>
+          {/* As the board column lays out the real ones: the status line, the column's gap, and
+              the board's square (`.board`, no margin of its own). */}
+          <div className="flex flex-col gap-2">
+            {statusLine && <SkeletonText className="w-2/5" />}
+            <SkeletonBlock className="aspect-square w-full" />
+          </div>
+        </Skeleton>
+      }
+      panel={panel}
+    />
   );
 }

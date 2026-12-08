@@ -10,6 +10,10 @@ import { pressable } from "./Button.tsx";
 
 export type { Key };
 
+/** A row's rule, and its summary's box: shared with the skeleton, so it comes at the same size. */
+const ROW = "border-b border-border";
+const SUMMARY = "px-1 py-2.5";
+
 /** A list of `Disclosure`s where opening one closes the others. */
 export function DisclosureGroup({
   expanded,
@@ -38,11 +42,12 @@ export function DisclosureGroup({
 /** A row that shows more below it when pressed. `summary` is the row's content. */
 export function Disclosure({ id, summary, children }: { id: Key; summary: ReactNode; children: ReactNode }) {
   return (
-    <AriaDisclosure id={id} className="border-b border-border">
+    <AriaDisclosure id={id} className={ROW}>
       <Button
         slot="trigger"
         className={[
-          "block w-full border-0 bg-transparent px-1 py-2.5 text-start text-fg",
+          SUMMARY,
+          "block w-full border-0 bg-transparent text-start text-fg",
           ...pressable,
           // UX-8: a neutral step on hover; UX-46: one more when pressed.
           "data-hovered:bg-surface-muted data-pressed:bg-border data-focus-visible:-outline-offset-2",
@@ -52,5 +57,14 @@ export function Disclosure({ id, summary, children }: { id: Key; summary: ReactN
       </Button>
       <DisclosurePanel className="px-1 pb-4">{children}</DisclosurePanel>
     </AriaDisclosure>
+  );
+}
+
+/** A `Disclosure` row on its way, inside a `Skeleton`: `summary` is the bars in its summary's shape. */
+export function DisclosureSkeleton({ summary }: { summary: ReactNode }) {
+  return (
+    <div className={ROW}>
+      <div className={SUMMARY}>{summary}</div>
+    </div>
   );
 }

@@ -6,15 +6,15 @@ import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
-import { GameLayout } from "./components/GameLayout.tsx";
+import { GameLayout, GameLayoutSkeleton } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
 import { Games } from "./components/Games.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
-import { MovesPanel } from "./components/MovesPanel.tsx";
+import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
 import { NewGame } from "./components/NewGame.tsx";
-import { PastGame } from "./components/PastGame.tsx";
-import { Practice } from "./components/Practice.tsx";
+import { PAST_GAME_EXPANDED, PastGame, PastGameSkeleton } from "./components/PastGame.tsx";
+import { PRACTICE_EXPANDED, Practice, PracticeSkeleton } from "./components/Practice.tsx";
 import { Principle } from "./components/Principle.tsx";
 import { Progress } from "./components/Progress.tsx";
 import { Reveal } from "./components/Reveal.tsx";
@@ -22,6 +22,7 @@ import { Shell } from "./components/Shell.tsx";
 import { Alert } from "./ui/Alert.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ConfirmDialog } from "./ui/Dialog.tsx";
+import { Skeleton, SkeletonText } from "./ui/Skeleton.tsx";
 import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
@@ -200,10 +201,47 @@ function GameApp({
     </>
   );
 
+  // Every page waits for the game in progress, since what it offers depends on it. Meanwhile a
+  // game screen shows its own skeleton (UX-27), and any other page its heading's.
   if (!g.loaded) {
+    if (route.page === "play") {
+      return (
+        <Shell nav={nav} layout="game">
+          <GameLayoutSkeleton
+            label={BUSY_TEXT.loading()}
+            statusLine
+            under="0rem"
+            panelLabel={m.panel_moves()}
+            panel={<MovesPanelSkeleton />}
+            expanded={drawer.expanded}
+            onExpandedChange={drawer.setExpanded}
+          />
+        </Shell>
+      );
+    }
+    // Each drawer as its screen will start it, not as the play screen's is, so it doesn't move
+    // when the screen arrives. Only for the moment the app loads, so its toggle does nothing:
+    // the drawer stays as the screen will start it, which is intended.
+    if (route.page === "pastGame" || route.page === "practice") {
+      return (
+        <Shell nav={nav} layout="game">
+          {route.page === "pastGame" ? (
+            <PastGameSkeleton expanded={PAST_GAME_EXPANDED} onExpandedChange={() => {}} />
+          ) : (
+            <PracticeSkeleton expanded={PRACTICE_EXPANDED} onExpandedChange={() => {}} />
+          )}
+        </Shell>
+      );
+    }
     return (
       <Shell nav={nav} layout="page">
-        <main className="page muted">{BUSY_TEXT.loading()}</main>
+        <main className="page">
+          <Skeleton label={BUSY_TEXT.loading()}>
+            {/* An h1's line and margins, as the browser sets them: an approximation shared by the
+                pages, as Progress's heading has no top margin and Principle's has a back link above. */}
+            <SkeletonText className="my-[0.67em] w-1/2 text-[2em]" />
+          </Skeleton>
+        </main>
       </Shell>
     );
   }

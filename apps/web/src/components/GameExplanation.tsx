@@ -3,7 +3,7 @@ import { fullmoveOf, type SessionState } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Move } from "chess.js";
-import { useId, useMemo } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { errorText } from "../api/errors.ts";
 import { HttpError } from "../api/client.ts";
 import { configQuery, gameExplanationMutation, gameExplanationQuery } from "../api/queries.ts";
@@ -12,6 +12,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 import { orientationOf, type Orientation } from "./Board.tsx";
 import { MoveButton } from "./MoveButton.tsx";
 import { NoteMark } from "./MoveList.tsx";
@@ -48,6 +49,9 @@ export function GameExplanation({
   const stored = useQuery({ ...gameExplanationQuery(gameId), enabled: coach });
   const explain = useMutation(gameExplanationMutation(gameId));
   if (!coach) return null;
+  // Most games have no explanation yet, so what holds its place is the offer to write one (UX-27).
+  // "unavailable" needs no placeholder: without a coach (`llmEnabled`) this isn't shown at all.
+  if (stored.isPending) return <GameExplanationSkeleton announce />;
   return (
     <GameExplanationView
       result={stored.data ?? null}
@@ -60,6 +64,28 @@ export function GameExplanation({
   );
 }
 
+/**
+ * The explanation under its heading on its way: the intro's lines of small text, then the
+ * button. Read out as loading if `announce`; a screen's skeleton that holds it already is.
+ */
+export function GameExplanationSkeleton({ announce }: { announce: boolean }) {
+  const bars = (
+    <>
+      <div className="mb-2 text-sm">
+        <SkeletonText className="w-full" />
+        <SkeletonText className="w-full" />
+        <SkeletonText className="w-2/5" />
+      </div>
+      <SkeletonBlock className="h-11 w-40 rounded-control" />
+    </>
+  );
+  return (
+    <ExplanationSection>
+      {announce ? <Skeleton label={m.loading()}>{bars}</Skeleton> : <div aria-hidden>{bars}</div>}
+    </ExplanationSection>
+  );
+}
+
 /** What the player sees of a game's explanation, from where it has got. */
 export function GameExplanationView({
   result,
@@ -69,7 +95,7 @@ export function GameExplanationView({
   onExplain,
   onShowMove,
 }: {
-  /** The stored explanation; null while it loads, or when it couldn't be read. */
+  /** The stored explanation; null when it couldn't be read. */
   result: GameExplanationResponse | null;
   /** A request for it is in flight. */
   writing: boolean;
@@ -79,7 +105,6 @@ export function GameExplanationView({
   onExplain: (regenerate: boolean) => void;
   onShowMove: (moveIndex: number) => void;
 }) {
-  const titleId = useId();
   const status = result?.status ?? "none";
   if (status === "unavailable") return null;
   const failed = status === "failed" || (error !== null && status !== "ready");
@@ -120,12 +145,18 @@ export function GameExplanationView({
       </>
     );
   }
+  return <ExplanationSection>{body}</ExplanationSection>;
+}
+
+/** The game's explanation under its heading, from loading to ready. */
+function ExplanationSection({ children }: { children: ReactNode }) {
+  const titleId = useId();
   return (
     <section className="mb-4" aria-labelledby={titleId}>
       <h3 id={titleId} className="mt-0 mb-2 text-base">
         {m.game_explain_title()}
       </h3>
-      {body}
+      {children}
     </section>
   );
 }

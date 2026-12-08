@@ -1,19 +1,20 @@
 import { isImportedGame } from "@chess-teacher/contract";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ListFilter } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { finishedGamesQuery } from "../api/queries.ts";
 import { filterCount, filtersOf, searchOf, type GameFilters } from "../lib/filters.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { hrefOf, replaceSearch, useSearch } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { ActionList, ActionListItem } from "../ui/ActionList.tsx";
+import { ActionList, ActionListItem, ActionListSkeleton } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
+import { Skeleton, SkeletonText } from "../ui/Skeleton.tsx";
 
 /**
  * The player's finished games, newest first; each opens its review. Filters narrow the list,
@@ -51,6 +52,7 @@ export function Games({
   // (the Filter button, an empty state) waits for the list it is about.
   const settled = games && !isPlaceholderData ? games : null;
   const heading = useRef<HTMLHeadingElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const retry = () => void refetch();
   const setFilters = (next: GameFilters) => replaceSearch(searchOf(next));
@@ -72,7 +74,13 @@ export function Games({
           {/* With no games at all there's nothing to narrow (UX-17). Shown from the first paint,
               before the list has loaded, so a player with games never sees the row move (UX-27). */}
           {(filtered || settled?.length !== 0) && (
-            <Filters filters={filters} onChange={setFilters} isLoading={isPlaceholderData} />
+            <Filters
+              filters={filters}
+              onChange={setFilters}
+              isLoading={isPlaceholderData}
+              isOpen={filtersOpen}
+              onOpenChange={setFiltersOpen}
+            />
           )}
           {/* Secondary: playing here is what this list is mostly for (UX-12). */}
           <Link variant="secondary" href={hrefOf({ page: "import" })}>
@@ -89,7 +97,9 @@ export function Games({
         </Alert>
       )}
       {(!games || (isPlaceholderData && games.length === 0)) && !error && (
-        <p className="muted">{m.loading()}</p>
+        // A filtered list on its way is read out by the open popover's own status; with the
+        // popover closed (Clear filters in the empty state) the skeleton says it, so one does.
+        <GamesSkeleton announce={!isPlaceholderData || !filtersOpen} />
       )}
       {/* Each empty state's action has a line of its own, apart from Back below it (UX-49). */}
       {settled?.length === 0 &&
@@ -141,6 +151,26 @@ export function Games({
   );
 }
 
+/**
+ * The list on its way: rows in the shape of a game's, its date over a line of facts (UX-27).
+ * Read out as loading if `announce`.
+ */
+function GamesSkeleton({ announce }: { announce: boolean }) {
+  const rows = (
+    <ActionListSkeleton
+      rows={5}
+      className="mb-4"
+      row={
+        <>
+          <SkeletonText className="w-40" />
+          <SkeletonText className="w-4/5 text-sm" />
+        </>
+      }
+    />
+  );
+  return announce ? <Skeleton label={m.loading()}>{rows}</Skeleton> : <div aria-hidden>{rows}</div>;
+}
+
 /** A filter's "every game" option, which leaves the filter off. */
 const ANY = "any";
 
@@ -152,16 +182,21 @@ function Filters({
   filters,
   onChange,
   isLoading,
+  isOpen,
+  onOpenChange,
 }: {
   filters: GameFilters;
   onChange: (next: GameFilters) => void;
   isLoading: boolean;
+  /** Whether the popover is open: its status, not the list's skeleton, then says it is loading. */
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 }) {
   const count = filterCount(filters);
   const any = { value: ANY, label: m.games_filter_any() } as const;
   const on = <T extends string>(value: T | typeof ANY): T | undefined => (value === ANY ? undefined : value);
   return (
-    <PopoverTrigger>
+    <PopoverTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
       <Button
         {...(count > 0 && {
           badge: {

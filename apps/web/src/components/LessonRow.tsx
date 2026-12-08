@@ -12,11 +12,15 @@ import { Check } from "lucide-react";
 import { configQuery, gameExplanationQuery, reviewExplanationQuery } from "../api/queries.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { Disclosure, type Key } from "../ui/Disclosure.tsx";
+import { Disclosure, DisclosureSkeleton, type Key } from "../ui/Disclosure.tsx";
+import { SkeletonText } from "../ui/Skeleton.tsx";
 import { LessonExplanation } from "./AiExplanation.tsx";
 import { Futures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
 import { Notation } from "./Notation.tsx";
+
+/** A lesson row's summary: its move beside its title over a line of what happened. */
+const SUMMARY_GRID = "grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5";
 
 /**
  * What became of a lesson; `tick` marks the outcomes the player can be pleased with. An
@@ -73,7 +77,7 @@ export function LessonRow({
     <Disclosure
       id={id}
       summary={
-        <span className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5">
+        <span className={SUMMARY_GRID}>
           <span className={`font-semibold ${fullStrength ? "row-span-3" : "row-span-2"}`}>
             <Notation text={moveText(lessonMove(lesson), locale)} />
           </span>
@@ -118,5 +122,20 @@ function LessonBody({ lesson, played, gameId }: { lesson: Lesson; played: string
       <Futures lesson={lesson} played={played} />
       <LessonFeedback gameId={gameId} lessonId={lesson.id} />
     </>
+  );
+}
+
+/** A lesson's row on its way, inside a `Skeleton`: its move, title and line of what happened. */
+export function LessonRowSkeleton() {
+  return (
+    <DisclosureSkeleton
+      summary={
+        <div className={SUMMARY_GRID}>
+          <SkeletonText className="row-span-2 w-12" />
+          <SkeletonText className="w-4/5" />
+          <SkeletonText className="w-1/2 text-sm" />
+        </div>
+      }
+    />
   );
 }

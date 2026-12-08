@@ -92,14 +92,16 @@ function CoachSkeleton() {
       <Skeleton label={m.ai_writing()}>
         {/* Bars on the explanation's line boxes: the serif headline, then two labels each
             with two lines of reading text, then the foot. */}
-        <SkeletonLine className="mt-1 h-7 w-4/5" />
-        <SkeletonLine className="mt-2 h-4 w-1/4" />
-        <SkeletonLine className="h-5 w-full" />
-        <SkeletonLine className="h-5 w-2/3" />
-        <SkeletonLine className="mt-2 h-4 w-1/3" />
-        <SkeletonLine className="h-5 w-full" />
-        <SkeletonLine className="h-5 w-3/5" />
-        <SkeletonLine className="h-3 w-1/2" />
+        <div className="grid gap-2">
+          <SkeletonLine className="mt-1 h-7 w-4/5" />
+          <SkeletonLine className="mt-2 h-4 w-1/4" />
+          <SkeletonLine className="h-5 w-full" />
+          <SkeletonLine className="h-5 w-2/3" />
+          <SkeletonLine className="mt-2 h-4 w-1/3" />
+          <SkeletonLine className="h-5 w-full" />
+          <SkeletonLine className="h-5 w-3/5" />
+          <SkeletonLine className="h-3 w-1/2" />
+        </div>
       </Skeleton>
     </CoachBox>
   );
