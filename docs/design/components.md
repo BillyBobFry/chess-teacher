@@ -69,8 +69,13 @@ no hand-drawn SVG, and no emoji or symbol glyphs standing in for icons (UX-31).
 ## Tokens
 
 The theme lives in `apps/web/src/theme.css`, in Tailwind's `@theme` block. Each token is
-defined once and given its dark value under `prefers-color-scheme: dark`, so components never
-need `dark:` for colour. If a colour is missing, add a token rather than reaching for `dark:`.
+defined once and given its dark value once, under `@variant dark`, so components never need
+`dark:` for colour. If a colour is missing, add a token rather than reaching for `dark:`. The
+`dark` variant is the player's theme (UX-111): `data-theme="dark"` on the root when they chose
+Dark, the device's `prefers-color-scheme` when they chose System (no `data-theme`). Never write
+`@media (prefers-color-scheme: dark)` for a colour: it ignores the player's choice. A chosen
+light theme is the defaults. The landing page (`apps/web/landing/landing.css`) is plain CSS
+with no variant, so it repeats its dark values for the two cases.
 
 The look is an annotated chess book: ink on paper for the chrome, a serif for what the player
 reads and a sans for what they press (UX-110), the board as a printed diagram, and rules and
@@ -103,7 +108,7 @@ exist, and lint rejects arbitrary colours (`bg-[#b42318]`). Use these:
 - **Primary is not a meaning.** It is ink, the colour of the chrome. Never use it for good or
   bad: a better move or the coach is `success`, a mistake `warning`, a missed chance `chance`.
 - **The board's theme** is plain CSS variables in `theme.css` (`--sq-*` for squares and marks,
-  `--arrow-*` for arrows), light and dark. Only the board uses them, so they are not Tailwind
+  `--arrow-*` for arrows), light and dark (`@variant dark`). Only the board uses them, so they are not Tailwind
   colours. Callers give an arrow a kind (`ArrowKind`: `yours`, `better`, `move`), never a
   colour; `Board` reads the colour from the variables. A second board theme is the same
   variables under `:root[data-board="name"]`: nothing in the components changes.

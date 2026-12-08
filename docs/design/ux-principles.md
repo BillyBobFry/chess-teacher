@@ -282,6 +282,13 @@ styles; verify layout and appearance in a real browser, in light and dark, at 37
 desktop. Then squint: the view's one primary action and its most important content should still
 stand out.
 
+**UX-111 The theme is a setting.** Light or dark follows the device until the player chooses
+one in the account menu: System (the default), Light or Dark, as radio items with a check beside
+the chosen one (UX-36). The choice applies at once, with no Save (UX-9), and is remembered on this
+device (UX-18). Every page honours it from the first paint, so the other theme never flashes:
+signed-out screens and the landing page too, though only the account menu offers the choice.
+Style for "the dark theme", never for the device's setting alone (components.md, Tokens).
+
 ## Localisation
 
 **UX-39 Locale is a setting.** The locale is the player's saved choice, otherwise the browser's
