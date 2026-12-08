@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BOOK_EXIT_PLIES, STANDARD_START, bookExit, identifyOpening, loadOpeningBook } from "../src/index.ts";
 import { OPENINGS_DATA, openingsSource } from "./openings-source.ts";
 
@@ -17,6 +17,22 @@ const BREYER = [
   ...["e8g8", "h2h3", "c6b8", "d2d4", "b8d7", "b1d2", "c8b7"],
 ];
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+
+describe("loadOpeningBook", () => {
+  it("loads the book on a later call when an earlier load failed", async () => {
+    vi.resetModules();
+    let offline = true;
+    vi.doMock("../src/openings-data.ts", async (load) => {
+      if (offline) throw new Error("offline");
+      return load();
+    });
+    const { loadOpeningBook: load } = await import("../src/openings.ts");
+    await expect(load()).rejects.toThrow();
+    offline = false;
+    expect((await load()).maxPlies).toBe(book.maxPlies);
+    vi.doUnmock("../src/openings-data.ts");
+  });
+});
 
 describe("identifyOpening", () => {
   it("names the opening by its ECO code and name", () => {
@@ -45,6 +61,13 @@ describe("identifyOpening", () => {
     expect(identifyOpening(book, STANDARD_START, ["c2c4", "e7e6", "d2d4", "g8f6", "b1c3", "f8b4"])).toEqual(
       nimzo,
     );
+  });
+
+  it("names every first move from the start", () => {
+    // So a review can hold the name's line while the book loads: a game from the start has one.
+    for (const uci of ["a2a3", "e2e4", "g2g4", "b1a3", "g1h3"]) {
+      expect(identifyOpening(book, STANDARD_START, [uci])).not.toBeNull();
+    }
   });
 
   it("names nothing for a game from another start, or before a named position", () => {
