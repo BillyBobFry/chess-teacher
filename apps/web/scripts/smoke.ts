@@ -683,7 +683,10 @@ try {
       // The lesson was revealed, so its move and the one that punished it are both marked.
       for (const expected of [...meanings[lesson.kind], fullStrength])
         if (!entries.includes(expected)) throw new Error(`the legend lacks "${expected}": ${entries}`);
-      const known = [...Object.values(meanings).flat(), fullStrength];
+      // The game's moves leave the opening book early, so that mark is on the move list too.
+      const leftBook = "The move that left the opening book";
+      if (!entries.includes(leftBook)) throw new Error(`the legend lacks "${leftBook}": ${entries}`);
+      const known = [...Object.values(meanings).flat(), fullStrength, leftBook];
       if (entries.some((e) => !known.includes(e)) || new Set(entries).size !== entries.length)
         throw new Error(`the legend reads ${entries}`);
       await shot("5c-move-marks-legend");
