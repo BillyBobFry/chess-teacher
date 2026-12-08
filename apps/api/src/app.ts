@@ -56,7 +56,7 @@ import {
 } from "@chess-teacher/core";
 import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { zValidator as validator } from "@hono/zod-validator";
-import { and, count, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, notExists, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
@@ -812,6 +812,65 @@ export function createApp(deps: AppDeps) {
   const affordable = async (userId: string, gameId: string, used: number) =>
     remaining(used) > 0 || (await coachedThisMonth(userId, gameId));
 
+  /**
+   * Takes the game's place in the user's allowance before the model is asked, in one statement,
+   * so two games asked for at once can't both take the last one. "coached" when the game has its
+   * place this month already, "reserved" when this request took it, null when none is left.
+   */
+  async function reserve(
+    userId: string,
+    gameId: string,
+    month: string,
+  ): Promise<"coached" | "reserved" | null> {
+    if (await coachedThisMonth(userId, gameId)) return "coached";
+    const taken = await db
+      .insert(coachedGames)
+      .select(
+        sql`select ${userId}::text, ${month}::text, ${gameId}::uuid, now() from ${coachedGames}
+          where ${coachedGames.userId} = ${userId} and ${coachedGames.period} = ${month}
+          having count(*) < ${env.coachedGamesPerMonth}::int`,
+      )
+      .onConflictDoNothing()
+      .returning({ gameId: coachedGames.gameId });
+    if (taken.length) return "reserved";
+    // Taken at the same moment by a lesson's explanation of this game: it has its place.
+    return (await coachedThisMonth(userId, gameId)) ? "coached" : null;
+  }
+
+  /**
+   * Gives back a place `reserve` took when nothing was written, unless a lesson's explanation of
+   * the game, written meanwhile, counted on it. Says how many places it gave back.
+   */
+  async function unreserve(userId: string, gameId: string, month: string, since: Date): Promise<number> {
+    const freed = await db
+      .delete(coachedGames)
+      .where(
+        and(
+          eq(coachedGames.userId, userId),
+          eq(coachedGames.period, month),
+          eq(coachedGames.gameId, gameId),
+          notExists(
+            db
+              .select({ id: explanations.id })
+              .from(explanations)
+              .where(
+                and(
+                  eq(explanations.gameId, gameId),
+                  eq(explanations.status, "ready"),
+                  gte(explanations.updatedAt, since),
+                ),
+              ),
+          ),
+        ),
+      )
+      .returning({ gameId: coachedGames.gameId });
+    return freed.length;
+  }
+
+  /** Whether a row holds a ready explanation, perhaps being written again: one to keep if that fails. */
+  const holdsReady = (row: GameExplanationRow) =>
+    row.status === "ready" || row.lessons.length > 0 || row.notes.length > 0;
+
   /** The stored explanation of a game, or why there is none: not asked for yet, or can't be. */
   app.get("/games/:id/explanation", async (c) => {
     const userId = c.get("userId");
@@ -820,7 +879,8 @@ export function createApp(deps: AppDeps) {
     const used = await usedThisMonth(userId);
     const row = await gameExplanationOf(game.id);
     if (row) return c.json(respondGame(row, used));
-    if (!llm) return c.json(nothing("unavailable", used));
+    // A game still being played can't be explained yet (see the POST).
+    if (!llm || !game.finished) return c.json(nothing("unavailable", used));
     return c.json(nothing((await affordable(userId, game.id, used)) ? "none" : "quota", used));
   });
 
@@ -829,7 +889,8 @@ export function createApp(deps: AppDeps) {
    * the worst moves no lesson covers. Written once; asking again returns the stored one unless
    * `regenerate` asks for it to be written again. It makes the game coached (D13) when anything
    * in it is written, so a game coached this month already, by a lesson's explanation, costs
-   * nothing more. Facts come from the saved game, as for a lesson.
+   * nothing more. Facts come from the saved game, as for a lesson. A ready one written again
+   * that fails is kept, and the request answers `coach_failed`.
    */
   app.post("/games/:id/explanation", zValidator("json", GameExplanationBody), async (c) => {
     const userId = c.get("userId");
@@ -845,6 +906,26 @@ export function createApp(deps: AppDeps) {
     const current = await gameExplanationOf(game.id);
     const staleBefore = new Date(now().getTime() - PENDING_TIMEOUT_MS);
     const stale = current?.status === "pending" && current.updatedAt < staleBefore;
+    if (current && stale && current.attempts >= MAX_GAME_ATTEMPTS) {
+      // Stalled once too often: given up on as failed, or kept if it was a ready one written again.
+      const kept = holdsReady(current);
+      const given = await db
+        .update(gameExplanations)
+        .set({ status: kept ? "ready" : "failed", updatedAt: now() })
+        .where(
+          and(
+            eq(gameExplanations.id, current.id),
+            eq(gameExplanations.status, "pending"),
+            eq(gameExplanations.attempts, current.attempts),
+          ),
+        )
+        .returning({ id: gameExplanations.id });
+      // Nothing was written, so the place a stalled request took is given back, unless a
+      // lesson's explanation of the game counts on it.
+      if (given.length && !kept) used -= await unreserve(userId, game.id, period(), new Date(0));
+      const latest = await gameExplanationOf(game.id);
+      return c.json(respondGame(latest ?? current, used));
+    }
     const writeAgain =
       !!current && (stale || (canWriteAgain(current) && (current.status === "failed" || regenerate)));
     if (current && !writeAgain) return c.json(respondGame(current, used));
@@ -868,7 +949,7 @@ export function createApp(deps: AppDeps) {
               eq(gameExplanations.attempts, current.attempts),
             ),
           )
-          .returning({ id: gameExplanations.id })
+          .returning({ id: gameExplanations.id, attempts: gameExplanations.attempts })
       : await db
           .insert(gameExplanations)
           .values({
@@ -878,14 +959,41 @@ export function createApp(deps: AppDeps) {
             promptVersion: PROMPT_VERSION,
             notePromptVersion: NOTE_PROMPT_VERSION,
             locale,
+            updatedAt: now(),
           })
           .onConflictDoNothing()
-          .returning({ id: gameExplanations.id });
+          .returning({ id: gameExplanations.id, attempts: gameExplanations.attempts });
     const [claim] = claimed;
     if (!claim) {
       const latest = await gameExplanationOf(game.id);
       return c.json(latest ? respondGame(latest, used) : nothing("pending", used));
     }
+    // Written by this claim only: once taken over as stalled, or given up on, the row isn't ours.
+    const ours = and(
+      eq(gameExplanations.id, claim.id),
+      eq(gameExplanations.attempts, claim.attempts),
+      eq(gameExplanations.status, "pending"),
+    );
+
+    const month = period();
+    const reservedAt = now();
+    const reservation = await reserve(userId, game.id, month);
+    if (!reservation) {
+      // The last place went to another game meanwhile: put the row back as it was.
+      if (current)
+        await db
+          .update(gameExplanations)
+          .set({
+            status: current.status,
+            locale: current.locale,
+            attempts: current.attempts,
+            updatedAt: current.updatedAt,
+          })
+          .where(ours);
+      else await db.delete(gameExplanations).where(ours);
+      return c.json(nothing("quota", await usedThisMonth(userId)));
+    }
+    if (reservation === "reserved") used += 1;
 
     // Lessons explained on their own (at the reveal) keep their explanation.
     const own = await db
@@ -895,33 +1003,44 @@ export function createApp(deps: AppDeps) {
     const state = upgradeSession(game.state as SavedSessionState);
     const run = await explainGame(llm, env.llmModel, state, new Set(own.map((r) => r.lessonId)), locale);
     // Nothing to explain is ready, and free; every call failing is a failure, and free.
-    const status = run.attempted > 0 && run.succeeded === 0 ? "failed" : "ready";
+    const failed = run.attempted > 0 && run.succeeded === 0;
+    // A ready one written again that fails keeps what it had.
+    const keep = failed && !!current && holdsReady(current);
+    const spent = {
+      // What every attempt has cost, all told.
+      inputTokens: sql`coalesce(${gameExplanations.inputTokens}, 0) + ${run.inputTokens}`,
+      outputTokens: sql`coalesce(${gameExplanations.outputTokens}, 0) + ${run.outputTokens}`,
+      costUsd: sql`coalesce(${gameExplanations.costUsd}, 0) + ${run.costUsd}`,
+      error: run.errors.length ? run.errors.join("\n") : null,
+      updatedAt: now(),
+    };
     const [row] = await db
       .update(gameExplanations)
-      .set({
-        status,
-        promptVersion: PROMPT_VERSION,
-        notePromptVersion: NOTE_PROMPT_VERSION,
-        lessons: run.lessons,
-        notes: run.notes,
-        model: run.attempted ? run.model : null,
-        inputTokens: run.inputTokens,
-        outputTokens: run.outputTokens,
-        costUsd: run.costUsd,
-        error: run.errors.length ? run.errors.join("\n") : null,
-        updatedAt: now(),
-      })
-      .where(eq(gameExplanations.id, claim.id))
+      .set(
+        keep
+          ? { status: "ready", ...spent }
+          : {
+              status: failed ? "failed" : "ready",
+              promptVersion: PROMPT_VERSION,
+              notePromptVersion: NOTE_PROMPT_VERSION,
+              lessons: run.lessons,
+              notes: run.notes,
+              model: run.attempted ? run.model : null,
+              ...spent,
+            },
+      )
+      .where(ours)
       .returning();
-    if (run.succeeded > 0) {
-      const counted = await db
-        .insert(coachedGames)
-        .values({ userId, period: period(), gameId: game.id })
-        .onConflictDoNothing()
-        .returning({ gameId: coachedGames.gameId });
-      used += counted.length;
+    if (!row) {
+      // Taken over as stalled: the request that took over writes it, and pays for it.
+      const latest = await gameExplanationOf(game.id);
+      used = await usedThisMonth(userId);
+      return c.json(latest ? respondGame(latest, used) : nothing("pending", used));
     }
-    return c.json(row ? respondGame(row, used) : nothing("pending", used));
+    if (run.succeeded === 0 && reservation === "reserved")
+      used -= await unreserve(userId, game.id, month, reservedAt);
+    if (keep) return c.json(failure("coach_failed"), 502);
+    return c.json(respondGame(row, used));
   });
 
   return app;

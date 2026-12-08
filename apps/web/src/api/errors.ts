@@ -33,6 +33,8 @@ export function errorText(err: unknown): string {
         return m.error_api_upstream_rate_limited();
       case "upstream_unavailable":
         return m.error_api_upstream_unavailable();
+      case "coach_failed":
+        return m.error_api_coach_failed();
     }
     return m.error_generic();
   }

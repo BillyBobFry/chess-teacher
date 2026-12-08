@@ -472,7 +472,7 @@ export const GameExplanationStatusSchema = z.enum([
   "failed",
   /** The user's monthly allowance is used up, and this game isn't coached this month. */
   "quota",
-  /** No AI on this server (no API key configured). */
+  /** No AI on this server (no API key configured), or the game isn't finished yet. */
   "unavailable",
 ]);
 export type GameExplanationStatus = z.infer<typeof GameExplanationStatusSchema>;
@@ -526,6 +526,8 @@ export const API_ERROR_CODES = [
   "upstream_rate_limited",
   /** The site didn't answer in time, or answered with an error. */
   "upstream_unavailable",
+  /** The coach failed to write a game's explanation again: the one it had is kept. */
+  "coach_failed",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

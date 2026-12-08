@@ -1653,6 +1653,34 @@ describe("a game's explanation", () => {
     return { ...ctx, cookie, create, url, get, post };
   }
 
+  /** Makes the model's answers wait, while `holding`, until `release()`. */
+  function holdable(llm: ReturnType<typeof fakeLlm>) {
+    const create = llm.beta.messages.create;
+    const waiting: (() => void)[] = [];
+    let held = 0;
+    const hold = {
+      holding: false,
+      /** Calls that have waited, all told. */
+      held: () => held,
+      release: () => waiting.splice(0).forEach((go) => go()),
+    };
+    llm.beta.messages.create = async (body?: unknown) => {
+      if (hold.holding) {
+        held += 1;
+        await new Promise<void>((go) => waiting.push(go));
+      }
+      return create(body);
+    };
+    return hold;
+  }
+
+  /** A clock the test moves on, past the time a pending explanation is taken over. */
+  const movable = () => {
+    const clock = { at: Date.UTC(2026, 11, 2, 9) };
+    return { clock, now: () => new Date(clock.at), stall: () => (clock.at += 3 * 60 * 1000) };
+  };
+  const perRun = recorded.lessons.length + 1;
+
   it("explains a played game's lessons and notes the bad move no lesson covers, once", async () => {
     const llm = fakeLlm();
     const { create, get, post, call, cookie } = await start({ llm });
@@ -1759,6 +1787,107 @@ describe("a game's explanation", () => {
     expect(await post(gameId)).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
   });
 
+  it("keeps a ready explanation when writing it again fails, and says so", async () => {
+    const llm = fakeLlm();
+    const create0 = llm.beta.messages.create;
+    let failing = false;
+    llm.beta.messages.create = async (body?: unknown) => {
+      if (!failing) return create0(body);
+      llm.calls += 1;
+      throw new Error("overloaded");
+    };
+    const { create, post, get, url, call, cookie } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const first = await post(gameId);
+    expect(first).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+    failing = true;
+    const again = await call(url(gameId), { method: "POST", cookie, json: { ...EN_GB, regenerate: true } });
+    expect(again.status).toBe(502);
+    expect(await again.json()).toEqual({ error: "coach_failed" });
+    expect(await get(gameId)).toEqual(first);
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 1, remaining: 29 });
+  });
+
+  it("explains the rest of a game when one lesson's saved facts don't read", async () => {
+    const llm = fakeLlm();
+    const { create, post, server } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const { games } = await import("../src/db/schema.ts");
+    const [first, ...rest] = recorded.lessons;
+    if (!first) throw new Error("expected a lesson");
+    const state = playedFinished();
+    await server.db
+      .update(games)
+      .set({ state: { ...state, lessons: [{ ...first, fenBefore: "not a position" }, ...rest] } });
+    const res = await post(gameId);
+    expect(res).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+    expect(res.lessons.map((l: { lessonId: number }) => l.lessonId)).toEqual(rest.map((l) => l.id));
+  });
+
+  it("keeps the explanation of a request that took over a stalled one, whenever the stalled one ends", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const { now, stall } = movable();
+    const { create, post, get, call, cookie } = await start({ llm, now });
+    const gameId = await create(finishedBody());
+    hold.holding = true;
+    const stalled = post(gameId);
+    await vi.waitFor(() => expect(hold.held()).toBe(perRun));
+    expect(await get(gameId)).toMatchObject({ status: "pending" });
+    stall();
+    hold.holding = false;
+    llm.note = { headline: "Written second", note: "Your chances fell after this move." };
+    const taken = await post(gameId);
+    expect(taken).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+    llm.note = { headline: "Written first", note: "Your chances dropped after this move." };
+    hold.release();
+    expect(await stalled).toEqual(taken);
+    expect(await get(gameId)).toEqual(taken);
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 1, remaining: 29 });
+  });
+
+  it("gives up on an explanation that keeps stalling, after the limit", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const { now, stall } = movable();
+    const { create, post, get } = await start({ llm, now });
+    const gameId = await create(finishedBody());
+    hold.holding = true;
+    const stalled = [];
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      stalled.push(post(gameId));
+      await vi.waitFor(() => expect(hold.held()).toBe(attempt * perRun));
+      stall();
+    }
+    const given = await post(gameId);
+    expect(given).toMatchObject({ status: "failed", canRegenerate: false, coachedGamesRemaining: 30 });
+    expect(await get(gameId)).toEqual(given);
+    expect(hold.held()).toBe(3 * perRun);
+    hold.release();
+    await Promise.all(stalled);
+    expect(await get(gameId)).toMatchObject({ status: "failed", canRegenerate: false });
+  });
+
+  it("explains only one of two games asked for at once when one coached game is left", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const { create, post, get, call, cookie } = await start({ llm, perMonth: 1 });
+    const [first, second] = [await create(finishedBody()), await create(finishedBody())];
+    hold.holding = true;
+    const writing = post(first);
+    await vi.waitFor(() => expect(hold.held()).toBe(perRun));
+    hold.holding = false;
+    expect(await post(second)).toMatchObject({ status: "quota" });
+    hold.release();
+    expect(await writing).toMatchObject({ status: "ready", coachedGamesRemaining: 0 });
+    expect(llm.calls).toBe(perRun);
+    expect(await get(second)).toMatchObject({ status: "quota" });
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 1, remaining: 0 });
+  });
+
   it("stops at the monthly allowance before asking the model", async () => {
     const llm = fakeLlm();
     const { create, post, get } = await start({ llm, perMonth: 1 });
@@ -1799,6 +1928,7 @@ describe("a game's explanation", () => {
     const llm = fakeLlm();
     const { create, url, call, cookie } = await start({ llm });
     const unfinished = await create(newGameBody(playedFinished()));
+    expect(await (await call(url(unfinished), { cookie })).json()).toMatchObject({ status: "unavailable" });
     const res = await call(url(unfinished), { method: "POST", cookie, json: EN_GB });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid_request" });

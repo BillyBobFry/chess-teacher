@@ -19,8 +19,8 @@ interface Props {
   /** The coach's explanation to load; null when the server has no coach. */
   explanation: ExplanationQuery | null;
   /**
-   * In the review, the explanation a game's explanation wrote for a lesson that has none of its
-   * own (D18), shown when `explanation` has none; null at the reveal, or when there is none.
+   * In the review, the explanation a game's explanation wrote for a lesson that has no ready one
+   * of its own (D18), shown when `explanation` isn't ready; null at the reveal, or when there is none.
    */
   fromGame: ExplanationResponse | null;
   lesson: Lesson;
@@ -51,8 +51,9 @@ function CoachedExplanation({
   const [withoutCoach, setWithoutCoach] = useState(false);
 
   if (query.data !== undefined) {
-    // A lesson never revealed has no explanation of its own (null), but may have the game's.
-    const result = query.data ?? fromGame;
+    // A lesson with no ready explanation of its own (never revealed, or one that failed or met
+    // the allowance) may have the game's, written for it since.
+    const result = query.data?.status === "ready" ? query.data : (fromGame ?? query.data);
     return (
       <>
         <AiExplanation result={result} lesson={lesson} played={played} />
