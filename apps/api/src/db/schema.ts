@@ -254,6 +254,12 @@ export const gameExplanations = pgTable(
     error: text("error"),
     /** How many times it has been written: the first, retries of a failed one, and regenerations. */
     attempts: integer("attempts").notNull().default(1),
+    /**
+     * While it's being written: when the writing took the game's place in the user's allowance,
+     * which is given back if nothing gets written. Null when the place was the game's already.
+     * Kept on the row, not by the request, as a request that takes over a stalled one inherits it.
+     */
+    reservedAt: timestamp("reserved_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

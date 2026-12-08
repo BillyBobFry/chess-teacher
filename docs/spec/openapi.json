@@ -1481,7 +1481,7 @@
       "post": {
         "operationId": "explainGame",
         "summary": "Explain a finished game: its lessons with no explanation, and coach's notes",
-        "description": "Written once, from the saved game: asking again returns the stored one, unless `regenerate` asks for a ready one to be written again (while `canRegenerate` is true). A failed one is written again while `canRegenerate` is true. The game counts against the month's coached games once anything in it is written, unless it is coached this month already. A game still being played is `invalid_request`; a server with no AI answers `unavailable`, a user whose coached games are used up `quota`.",
+        "description": "Written once, from the saved game: asking again returns the stored one, unless `regenerate` asks for a ready one to be written again (while `canRegenerate` is true). A failed one is written again while `canRegenerate` is true. The game counts against the month's coached games once anything in it is written, unless it is coached this month already. A game still being played is `invalid_request`; a server with no AI answers `unavailable`, a user whose coached games are used up `quota`. A ready one written again where every call to the model fails is kept, and the request answers `coach_failed`.",
         "security": [
           {
             "session": []
@@ -1558,6 +1558,21 @@
                   "properties": {
                     "error": {
                       "enum": ["not_found"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Fails with `coach_failed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["coach_failed"]
                     }
                   }
                 }

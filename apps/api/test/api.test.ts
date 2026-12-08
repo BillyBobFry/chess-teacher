@@ -26,6 +26,7 @@ import {
   RememberPlayerNameResponseSchema,
   SaveGameResponseSchema,
 } from "@chess-teacher/contract";
+import { API_ROUTES } from "@chess-teacher/contract/openapi";
 import { z } from "zod";
 import {
   DEFAULT_CONFIG,
@@ -205,7 +206,15 @@ async function expectContract(method: string, path: string, res: Response): Prom
       throw new Error(`${method} ${pathname} answered ${res.status} with a body that isn't JSON`);
     });
   if (!res.ok) {
-    ApiErrorSchema.parse(body);
+    const { error } = ApiErrorSchema.parse(body);
+    // An error the spec doesn't list for the route is one a client isn't told to expect.
+    const documented = documentedRoute(method, pathname);
+    if (documented && res.status !== 401 && res.status !== 500)
+      expect({ route: documented.operationId, status: res.status, error }).toEqual({
+        route: documented.operationId,
+        status: res.status,
+        error: documented.errors[res.status as keyof typeof documented.errors]?.find((e) => e === error),
+      });
     return;
   }
   const route = RESPONSES.find(([m, p]) => m === method && p.test(pathname));
@@ -220,6 +229,16 @@ async function expectContract(method: string, path: string, res: Response): Prom
     if (isObject(item) && isObject(after))
       expect(Object.keys(after).sort()).toEqual(Object.keys(item).sort());
   });
+}
+
+/** The spec's row for a request, the one with the fewest path parameters when more than one matches. */
+function documentedRoute(method: string, pathname: string) {
+  const path = pathname.replace(/^\/api/, "");
+  const params = (p: string) => (p.match(/\{/g) ?? []).length;
+  return API_ROUTES.filter(
+    (r) =>
+      r.method.toUpperCase() === method && new RegExp(`^${r.path.replace(/\{\w+\}/g, "[^/]+")}$`).test(path),
+  ).sort((a, b) => params(a.path) - params(b.path))[0];
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -1852,7 +1871,7 @@ describe("a game's explanation", () => {
     const llm = fakeLlm();
     const hold = holdable(llm);
     const { now, stall } = movable();
-    const { create, post, get } = await start({ llm, now });
+    const { create, post, get, call, cookie } = await start({ llm, now });
     const gameId = await create(finishedBody());
     hold.holding = true;
     const stalled = [];
@@ -1868,6 +1887,142 @@ describe("a game's explanation", () => {
     hold.release();
     await Promise.all(stalled);
     expect(await get(gameId)).toMatchObject({ status: "failed", canRegenerate: false });
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 0, remaining: 30 });
+  });
+
+  it("charges nothing when a request that took over a stalled one fails", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const held = llm.beta.messages.create;
+    let failing = false;
+    llm.beta.messages.create = async (body?: unknown) => {
+      if (!failing) return held(body);
+      llm.calls += 1;
+      throw new Error("overloaded");
+    };
+    const { now, stall } = movable();
+    const { create, post, get, call, cookie } = await start({ llm, now });
+    const gameId = await create(finishedBody());
+    hold.holding = true;
+    const stalled = post(gameId);
+    await vi.waitFor(() => expect(hold.held()).toBe(perRun));
+    stall();
+    hold.holding = false;
+    failing = true;
+    expect(await post(gameId)).toMatchObject({ status: "failed", coachedGamesRemaining: 30 });
+    failing = false;
+    hold.release();
+    await stalled;
+    expect(await get(gameId)).toMatchObject({ status: "failed", coachedGamesRemaining: 30 });
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 0, remaining: 30 });
+  });
+
+  it("gives back the place a regeneration took in a new month when it stalls until given up", async () => {
+    const llm = fakeLlm();
+    const hold = holdable(llm);
+    const { clock, now, stall } = movable();
+    const { create, post, get, call, cookie } = await start({ llm, now });
+    const gameId = await create(finishedBody());
+    const first = await post(gameId);
+    expect(first).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+    clock.at = Date.UTC(2027, 0, 5, 9);
+    hold.holding = true;
+    const stalled = [post(gameId, { regenerate: true })];
+    await vi.waitFor(() => expect(hold.held()).toBe(perRun));
+    stall();
+    stalled.push(post(gameId));
+    await vi.waitFor(() => expect(hold.held()).toBe(2 * perRun));
+    stall();
+    expect(await post(gameId)).toMatchObject({ status: "ready", lessons: first.lessons, notes: first.notes });
+    hold.release();
+    await Promise.all(stalled);
+    expect(await get(gameId)).toMatchObject({ status: "ready", coachedGamesRemaining: 30 });
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 0, remaining: 30 });
+  });
+
+  it("keeps what it wrote before when every call on writing it again breaks", async () => {
+    const llm = fakeLlm();
+    const create0 = llm.beta.messages.create;
+    let broken = false;
+    llm.beta.messages.create = async (body?: unknown) => {
+      const answer = await create0(body);
+      if (!broken) return answer;
+      // Reading this answer throws, past where a call's errors are caught.
+      return {
+        ...answer,
+        get usage(): typeof answer.usage {
+          throw new Error("unreadable answer");
+        },
+      };
+    };
+    const { create, post, get, url, call, cookie } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const first = await post(gameId);
+    expect(first).toMatchObject({ status: "ready", coachedGamesRemaining: 29 });
+    broken = true;
+    const again = await call(url(gameId), { method: "POST", cookie, json: { ...EN_GB, regenerate: true } });
+    expect(again.status).toBe(502);
+    expect(await again.json()).toEqual({ error: "coach_failed" });
+    expect(await get(gameId)).toMatchObject({ lessons: first.lessons, notes: first.notes });
+  });
+
+  it("keeps each part a regeneration failed to write again, and the parts it wrote", async () => {
+    const llm = fakeLlm();
+    const create0 = llm.beta.messages.create;
+    let failLessons = false;
+    llm.beta.messages.create = async (body?: unknown) => {
+      if (!failLessons || asksForNote(body)) return create0(body);
+      llm.calls += 1;
+      throw new Error("overloaded");
+    };
+    const { create, post, get } = await start({ llm });
+    const gameId = await create(finishedBody());
+    const first = await post(gameId);
+    expect(first.lessons).toHaveLength(recorded.lessons.length);
+    failLessons = true;
+    llm.note = { headline: "A second look", note: "Your chances fell after this move." };
+    const again = await post(gameId, { regenerate: true });
+    expect(again).toMatchObject({
+      status: "ready",
+      lessons: first.lessons,
+      notes: [{ moveIndex: NOTED, move: recorded.moves[NOTED], ...llm.note }],
+    });
+    expect(await get(gameId)).toEqual(again);
+  });
+
+  it("explains only one of two games asked for at the same moment when one coached game is left", async () => {
+    const llm = fakeLlm();
+    const { create, post, call, cookie, server } = await start({ llm, perMonth: 1 });
+    const [first, second] = [await create(finishedBody()), await create(finishedBody())];
+    // Both requests find a place left before either takes one: each waits to take it for the other.
+    const { coachedGames } = await import("../src/db/schema.ts");
+    const insert = server.db.insert.bind(server.db);
+    let arrived = 0;
+    let bothArrived = () => {};
+    const both = new Promise<void>((go) => (bothArrived = go));
+    server.db.insert = ((table: Parameters<typeof insert>[0]) => {
+      const query = insert(table);
+      if (table !== coachedGames) return query;
+      const values = query.values.bind(query);
+      query.values = ((...args: Parameters<typeof values>) => {
+        const statement = values(...args);
+        const returning = statement.returning.bind(statement);
+        statement.returning = ((...fields: Parameters<typeof returning>) => {
+          arrived += 1;
+          if (arrived === 2) bothArrived();
+          return both.then(() => returning(...fields));
+        }) as typeof returning;
+        return statement;
+      }) as typeof values;
+      return query;
+    }) as typeof insert;
+    const answers = await Promise.all([post(first), post(second)]);
+    expect(answers.map((a) => a.status).sort()).toEqual(["quota", "ready"]);
+    const me = await (await call("/api/me", { cookie })).json();
+    expect(me.coachedGames).toMatchObject({ used: 1, remaining: 0 });
   });
 
   it("explains only one of two games asked for at once when one coached game is left", async () => {

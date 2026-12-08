@@ -375,7 +375,7 @@ engine's evaluations; quotas bound the cost of anyone faking them.
 | `games`                                      | id, user_id, source (played/pgn/lichess/chesscom), external_id, state (json, the latest `SessionState`, lessons included), state_version, opponent_rating, reveal (json), finished, outcome (won/lost/drawn/ended; null while unfinished, and for a game finished before it was kept until a list narrowed by outcome is read), created_at, updated_at, played_at, played_time_known, pgn |
 | `player_names`                               | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                                                                                                                                                                                         |
 | `explanations`                               | id, user_id, game_id, lesson_id (one per game and lesson), status (pending/ready/rejected/error), model, prompt_version, locale, text, input_tokens, output_tokens, cost_usd, error, attempts                                                                                                                                                                                             |
-| `game_explanations`                          | id, user_id, game_id (one per game), status (pending/ready/failed), prompt_version, note_prompt_version, locale, lessons (json: lesson id and parts), notes (json: coach's notes), model, input_tokens, output_tokens, cost_usd, error, attempts                                                                                                                                          |
+| `game_explanations`                          | id, user_id, game_id (one per game), status (pending/ready/failed), prompt_version, note_prompt_version, locale, lessons (json: lesson id and parts), notes (json: coach's notes), model, input_tokens, output_tokens, cost_usd, error, attempts, reserved_at (while being written: when it took the game's place in the allowance)                                                       |
 | `coached_games`                              | user_id, period, game_id                                                                                                                                                                                                                                                                                                                                                                  |
 | `lesson_feedback`                            | id, user_id, game_id, lesson_id (one per game and lesson), rating (1/-1), comment, feature, principle, kind                                                                                                                                                                                                                                                                               |
 | `practice_items`                             | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                                                                                                                                                                                      |
@@ -435,6 +435,17 @@ Vercel rewrites, or move the app to `app.example.com`; neither changes the app o
   line. They are the client's, unverified like a lesson's facts; the allowance bounds the cost
   of faking them. A note whose text names a square not in its facts or occupied before or after
   the move, or a move that is neither in its facts nor legal there, is dropped.
+- A game's explanation takes the game's place in the allowance before the model is asked, and
+  gives it back if nothing gets written. The place is inserted first and the allowance counted
+  after: it stays only if it is among the month's first places, ordered by when they were taken.
+  Under Postgres's READ COMMITTED a count before the insert, even in the same statement, can miss
+  a place taken at the same moment, so two games could both take the last one; a place inserted
+  first is seen by every count that starts after it commits. What remains is a window of
+  microseconds: two inserts whose `created_at` order differs from their commit order can both
+  stay, one game over the allowance. A per-user counter row updated with a condition would close
+  it, at the cost of a second record of the allowance to keep in step with `coached_games`.
+  When it took the place is kept on the row (`reserved_at`), not by the request, so a request
+  that takes over a stalled one gives back the place the stalled one took if it writes nothing.
 - Model choice and pricing come from an LLM benchmark, which still needs writing against
   `apps/api/src/explain.ts` and running with an API key (see `benchmarks.md`).
 
