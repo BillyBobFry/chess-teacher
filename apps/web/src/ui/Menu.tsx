@@ -46,6 +46,11 @@ export function MenuSection({ header, children }: { header: ReactNode; children:
   );
 }
 
+/** A section's name on its own, as a section header: smaller and quieter than the items. */
+export function MenuSectionTitle({ children }: { children: ReactNode }) {
+  return <span className="block text-sm font-semibold text-fg-muted">{children}</span>;
+}
+
 export function MenuItem(props: Omit<MenuItemProps, "className">) {
   return <AriaMenuItem {...props} className={item} />;
 }

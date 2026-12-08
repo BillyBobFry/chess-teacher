@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { browserStorage } from "../game/new-game-settings.ts";
+import { browserStorage } from "./browser-storage.ts";
 import { applyTheme, loadTheme, saveTheme, THEME_KEY, type Theme } from "./theme.ts";
 
 /**
@@ -8,6 +8,8 @@ import { applyTheme, loadTheme, saveTheme, THEME_KEY, type Theme } from "./theme
  */
 export function useTheme(): [Theme, (theme: Theme) => void] {
   const [theme, setTheme] = useState(() => loadTheme(browserStorage()));
+  // Only while a consumer is mounted (the account menu, so signed in): a signed-out screen
+  // doesn't follow another tab's choice until it reloads, when the inline script applies it.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       // `key` is null when the whole of storage was cleared.

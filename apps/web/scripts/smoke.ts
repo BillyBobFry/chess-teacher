@@ -1146,8 +1146,10 @@ try {
         const radio = p.getByRole("menuitemradio", { name });
         await radio.click();
         if ((await radio.getAttribute("aria-checked")) !== "true") throw new Error(`${name} isn't checked`);
-        // UX-36: the check mark, not colour alone, says which is chosen.
+        // UX-36: the check mark, not colour alone, says which is chosen: one check, beside it.
         if (!(await radio.locator("svg:visible").count())) throw new Error(`${name} has no visible check`);
+        const checks = await p.getByRole("menuitemradio").locator("svg:visible").count();
+        if (checks !== 1) throw new Error(`${checks} themes show a check after choosing ${name}`);
       };
       // Controls fade between colours (UX-25): let them settle before a screenshot.
       const settled = (p: Page) =>
@@ -1161,27 +1163,33 @@ try {
       await openMenu(page);
       if ((await page.getByRole("menuitemradio", { name: "System" }).getAttribute("aria-checked")) !== "true")
         throw new Error("System isn't the default theme");
+      // Sign out stays the last item, below the theme.
+      const items = page.getByRole("menu").locator('[role="menuitem"], [role="menuitemradio"]');
+      const lastItem = (await items.last().textContent())?.trim();
+      if (lastItem !== "Sign out") throw new Error(`the account menu ends with ${lastItem}, not Sign out`);
+      await settled(page);
       const lightCanvas = await canvas(page);
       await choose(page, "Dark");
       // Applied at once, with no Save, and the menu stays open on the choice.
       if ((await dataTheme(page)) !== "dark")
         throw new Error(`data-theme is ${await dataTheme(page)}, not dark`);
+      await settled(page);
       const darkCanvas = await canvas(page);
       if (darkCanvas === lightCanvas) throw new Error("choosing Dark didn't change the page's colours");
-      await settled(page);
       await shot("8-theme-dark");
 
       // Light holds against a dark device.
       await page.emulateMedia({ colorScheme: "dark" });
       await choose(page, "Light");
       if ((await dataTheme(page)) !== "light") throw new Error("data-theme isn't light");
-      if ((await canvas(page)) !== lightCanvas) throw new Error("Light doesn't hold against a dark device");
       await settled(page);
+      if ((await canvas(page)) !== lightCanvas) throw new Error("Light doesn't hold against a dark device");
       await shot("8b-theme-light-on-dark-device");
 
       // System follows the device again, and keeps nothing.
       await choose(page, "System");
       if ((await dataTheme(page)) !== null) throw new Error("System left a data-theme on the page");
+      await settled(page);
       if ((await canvas(page)) !== darkCanvas) throw new Error("System doesn't follow a dark device");
       if ((await page.evaluate((k) => localStorage.getItem(k), THEME_KEY)) !== null)
         throw new Error("System left a stored theme");
@@ -1212,7 +1220,27 @@ try {
         const p = await themePhone.newPage();
         await p.goto(BASE);
         if ((await dataTheme(p)) !== "dark") throw new Error("the landing page ignores the chosen theme");
+        await settled(p);
+        const darkLanding = await canvas(p);
         await p.screenshot({ path: join(outDir, "8d-theme-dark-landing-phone.png"), fullPage: true });
+        // The colours follow the attribute: System on a light device paints light, and so does
+        // Light on a dark one.
+        await p.evaluate((k) => localStorage.removeItem(k), THEME_KEY);
+        await p.reload();
+        await settled(p);
+        const lightLanding = await canvas(p);
+        if (lightLanding === darkLanding)
+          throw new Error(
+            "the landing page looks the same with Dark chosen as with System on a light device",
+          );
+        await p.evaluate((k) => localStorage.setItem(k, "light"), THEME_KEY);
+        await p.emulateMedia({ colorScheme: "dark" });
+        await p.reload();
+        await settled(p);
+        if ((await canvas(p)) !== lightLanding)
+          throw new Error("the landing page doesn't hold Light against a dark device");
+        await p.evaluate((k) => localStorage.setItem(k, "dark"), THEME_KEY);
+        await p.emulateMedia({ colorScheme: "light" });
         await p.goto(`${BASE}/app/`);
         await p.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
         await openMenu(p);

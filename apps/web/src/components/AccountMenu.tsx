@@ -5,11 +5,11 @@ import type { Theme } from "../lib/theme.ts";
 import { useTheme } from "../lib/useTheme.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
-import { Menu, MenuItem, MenuRadioSection, MenuSection, MenuTrigger } from "../ui/Menu.tsx";
+import { Menu, MenuItem, MenuRadioSection, MenuSection, MenuSectionTitle, MenuTrigger } from "../ui/Menu.tsx";
 
 /**
- * The header's account button: practice, past games, progress, licences, signing out and the
- * theme.
+ * The header's account button: practice, the theme, past games, progress, licences and signing
+ * out, last.
  */
 export function AccountMenu({ userName, me }: { userName: string; me: MeResponse | null }) {
   const [theme, setTheme] = useTheme();
@@ -26,14 +26,17 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
       <Menu label={m.account_menu()}>
         {/* Hidden, not disabled, until there is something to practise (UX-54). */}
         {me?.hasLessons && (
-          <MenuSection
-            header={
-              <span className="block text-sm font-semibold text-fg-muted">{m.account_section_play()}</span>
-            }
-          >
+          <MenuSection header={<MenuSectionTitle>{m.account_section_play()}</MenuSectionTitle>}>
             <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>
           </MenuSection>
         )}
+        {/* Applies at once, with no Save (UX-9), and is remembered on this device (UX-18). */}
+        <MenuRadioSection
+          header={<MenuSectionTitle>{m.account_section_theme()}</MenuSectionTitle>}
+          value={theme}
+          onChange={setTheme}
+          options={themes}
+        />
         <MenuSection
           header={
             <>
@@ -52,7 +55,8 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
           <MenuItem href={hrefOf({ page: "games" })}>{m.account_games()}</MenuItem>
           <MenuItem href={hrefOf({ page: "progress" })}>{m.account_progress()}</MenuItem>
           <MenuItem href={hrefOf({ page: "licences" })}>{m.footer_licences()}</MenuItem>
-          {/* A full load of the app's home: nothing of this account's state stays behind. */}
+          {/* Always the last item, where people look for it. A full load of the app's home:
+              nothing of this account's state stays behind. */}
           <MenuItem
             onAction={() =>
               void authClient.signOut().then(() => window.location.assign(hrefOf({ page: "play" })))
@@ -61,15 +65,6 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
             {m.account_sign_out()}
           </MenuItem>
         </MenuSection>
-        {/* Applies at once, with no Save (UX-9), and is remembered on this device (UX-18). */}
-        <MenuRadioSection
-          header={
-            <span className="block text-sm font-semibold text-fg-muted">{m.account_section_theme()}</span>
-          }
-          value={theme}
-          onChange={setTheme}
-          options={themes}
-        />
       </Menu>
     </MenuTrigger>
   );
