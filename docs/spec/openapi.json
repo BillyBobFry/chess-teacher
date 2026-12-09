@@ -2862,6 +2862,22 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 400
+          },
+          "opening": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "plies": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              }
+            },
+            "required": ["id", "plies"],
+            "additionalProperties": false
           }
         },
         "required": ["version", "startFen", "moves", "userColour", "config", "lessons", "analysis"],
@@ -3081,6 +3097,21 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 400
+          },
+          "opening": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "plies": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              }
+            },
+            "required": ["id", "plies"]
           }
         },
         "required": ["version", "startFen", "moves", "userColour", "config", "lessons", "analysis"],

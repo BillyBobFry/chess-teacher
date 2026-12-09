@@ -1,5 +1,5 @@
 import { SessionStateSchema } from "@chess-teacher/contract";
-import { STANDARD_START, analyseGame, newSession } from "@chess-teacher/core";
+import { OPENING_CHOICES, STANDARD_START, analyseGame, newSession } from "@chess-teacher/core";
 import { describe, expect, it } from "vitest";
 import { contractState } from "../src/api/client.ts";
 import { SCHOLARS, scholarsEngines } from "./scholars.ts";
@@ -10,13 +10,21 @@ describe("the session state sent to the API", () => {
     expect(contractState(state)).toBe(state);
   });
 
-  it("is one the contract accepts: a new game, a game with a lesson, an import with its result", async () => {
+  it("is one the contract accepts: a new game, one from an opening, a game with a lesson, an import with its result", async () => {
     const analysed = await analyseGame(
       { startFen: STANDARD_START, moves: SCHOLARS.slice(0, 6), userColour: "b" },
       scholarsEngines,
     );
     expect(analysed.lessons.length).toBeGreaterThan(0);
-    for (const state of [newSession({ userColour: "w" }), analysed, { ...analysed, result: "lost" as const }])
+    const italian = OPENING_CHOICES.find((c) => c.id === "italian");
+    const opened = italian ? [newSession({ userColour: "w", opening: italian })] : [];
+    expect(opened).toHaveLength(1);
+    for (const state of [
+      newSession({ userColour: "w" }),
+      ...opened,
+      analysed,
+      { ...analysed, result: "lost" as const },
+    ])
       expect(SessionStateSchema.safeParse(contractState(state)).success).toBe(true);
   });
 });

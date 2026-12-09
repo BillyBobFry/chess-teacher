@@ -330,6 +330,8 @@ function GameApp({
             busy={g.busy === "engine"}
             initial={loadNewGameSettings(browserStorage())}
             onStart={async (opts) => {
+              // A random colour stores `opening: null`, on purpose: an opening is for one colour, so
+              // none is remembered.
               saveNewGameSettings(browserStorage(), opts);
               await g.newGame(opts);
               setChoosing(false);
@@ -442,6 +444,7 @@ function GameApp({
               onRedo={redo}
               canUndo={g.canUndo}
               canRedo={g.canRedo}
+              opening={state.opening?.id ?? null}
             />
           )
         }

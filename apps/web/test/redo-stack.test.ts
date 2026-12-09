@@ -238,7 +238,7 @@ describe("the redo stack", () => {
 
   it("is emptied by a new game", async () => {
     await afterAnUndo();
-    await render().newGame({ colour: "w", opponentRating: 1500, easy: false });
+    await render().newGame({ colour: "w", opponentRating: 1500, easy: false, opening: null });
     await settle();
     expect(render().game?.id).toBe("created");
     expect(render().canRedo).toBe(false);

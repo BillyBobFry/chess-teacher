@@ -5,6 +5,7 @@ import {
   STANDARD_START,
   Game,
   MATE_SCORE,
+  OPENING_CHOICES,
   detectMistake,
   gameOutcome,
   guessCause,
@@ -21,6 +22,7 @@ import {
   opponentMove,
   plyOf,
   pyRound,
+  recentUserMoves,
   recordFoundCause,
   resign,
   lessonsOnLine,
@@ -865,6 +867,23 @@ describe("rewind", () => {
     const undone = takeBack(state);
     expect(undone?.branches).toHaveLength(1);
     expect(undone?.rewinds).toBe(0);
+  });
+
+  it("goes back no further than the end of an opening the game started from", () => {
+    const italian = OPENING_CHOICES.find((c) => c.id === "italian");
+    if (!italian) throw new Error("expected the Italian Game");
+    const start = newSession({ userColour: "w", opening: italian });
+    const state = {
+      ...start,
+      moves: [...start.moves, "c2c3", "g8f6", "d2d3", "d7d6"],
+      lessons: [{ ...lesson(1, 0, italian.moves.length), resolvedPly: italian.moves.length + 4 }],
+    };
+    expect(rewind(state, 1).moves).toEqual(italian.moves);
+    // Finding the cause: the line's moves were the opening's, not the player's.
+    expect(recentUserMoves(state, lesson(2, 0, italian.moves.length + 2)).map(([ply]) => ply)).toEqual([
+      italian.moves.length,
+      italian.moves.length + 2,
+    ]);
   });
 });
 

@@ -506,6 +506,46 @@ try {
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
   });
 
+  await step("choose an opening: the line is played, named, and undo stops at its end", async () => {
+    await page.getByRole("button", { name: "New game" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Start a new game?" })
+      .getByRole("button", { name: "Start a new game" })
+      .click();
+    await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor();
+    // Random colour has no openings, and says why.
+    await page
+      .getByRole("radiogroup", { name: "Play as" })
+      .getByRole("radio", { name: "Random" })
+      .check({ force: true });
+    await page.getByText("Play as White or Black to choose an opening.").waitFor();
+    await page
+      .getByRole("radiogroup", { name: "Play as" })
+      .getByRole("radio", { name: "White" })
+      .check({ force: true });
+    const field = page.getByRole("button", { name: /^No opening/ });
+    await field.click();
+    await shot("2e-opening-select");
+    await page.getByRole("option", { name: /^Italian Game/ }).click();
+    await page.getByText("Develop quickly, fight for the centre and castle early.").first().waitFor();
+    await page.getByRole("button", { name: "Start game" }).click();
+    await page.getByText(/^Playing the Italian Game\./).waitFor({ timeout: 30_000 });
+    await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+    // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 are on the move list already, and it is White's move 4.
+    const played = (
+      await page
+        .locator(".moves")
+        .getByRole("button", { name: /\(\w+'s move \d+: / })
+        .allTextContents()
+    ).join(" ");
+    if (!/Bc4/.test(played) || !/Bc5/.test(played))
+      throw new Error(`the Italian line isn't on the board: ${played}`);
+    // Undo is off: the player has not moved, and the line is not theirs to take back.
+    const undo = page.getByRole("button", { name: "Undo" });
+    if (await undo.isEnabled()) throw new Error("undo is on at the end of a chosen opening");
+    await shot("2f-opening-game");
+  });
+
   await step("reload: still signed in, game resumes from the server", async () => {
     await page.waitForTimeout(500); // let the last save finish
     await page.reload();

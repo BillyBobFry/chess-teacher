@@ -97,6 +97,9 @@ export const SessionStateSchema = z.looseObject({
     .optional(),
   // Optional: saves from version 9 and earlier didn't count rewinds.
   rewinds: z.number().int().min(0).max(400).optional(),
+  // The opening the player chose to start from, whose moves are the game's first `plies`. Only a
+  // game started from one has it.
+  opening: z.object({ id: z.string().max(40), plies: z.number().int().min(1).max(8) }).optional(),
 });
 
 export const RevealSchema = z.object({

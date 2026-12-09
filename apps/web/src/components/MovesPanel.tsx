@@ -1,5 +1,6 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { Redo2, Undo2 } from "lucide-react";
+import { openingText } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { IconButton } from "../ui/IconButton.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
@@ -23,6 +24,7 @@ export function MovesPanel({
   onRedo,
   canUndo,
   canRedo,
+  opening,
 }: {
   startFen: string;
   moves: string[];
@@ -31,7 +33,10 @@ export function MovesPanel({
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  /** The id of the opening the game started from (`SessionState.opening`), or null. */
+  opening: string | null;
 }) {
+  const started = opening === null ? null : openingText(opening);
   return (
     // The list scrolls and the rest stays put, so Undo and Redo are always in reach.
     <div className={PANEL}>
@@ -55,6 +60,7 @@ export function MovesPanel({
         />
       </div>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {started && <p className="muted small">{m.game_opening(started)}</p>}
         <MoveList startFen={startFen} moves={moves} orientation={orientation} replay={null} />
         <p className="muted small">{m.panel_play_hint()}</p>
         <p className="muted small">

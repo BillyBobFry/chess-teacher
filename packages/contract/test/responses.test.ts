@@ -11,6 +11,7 @@ import {
   OkResponseSchema,
   PracticeResponseSchema,
   PrincipleDetailResponseSchema,
+  SessionStateSchema,
 } from "../src/index.ts";
 
 const ID = "3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f";
@@ -83,5 +84,11 @@ describe("response schemas", () => {
   it("take only `ok: true` as done", () => {
     expect(OkResponseSchema.safeParse({ ok: true }).success).toBe(true);
     expect(OkResponseSchema.safeParse({ ok: false }).success).toBe(false);
+  });
+
+  it("take a saved game's opening only up to the 8 plies a chosen line may have", () => {
+    const opening = SessionStateSchema.shape.opening;
+    expect(opening.safeParse({ id: "nimzo-indian", plies: 8 }).success).toBe(true);
+    expect(opening.safeParse({ id: "nimzo-indian", plies: 9 }).success).toBe(false);
   });
 });
