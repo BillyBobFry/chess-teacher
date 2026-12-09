@@ -5,6 +5,10 @@ match: [Italian Game]
 moves: [e4, e5, Nf3, Nc6, Bc4]
 lines:
   two-knights: [e4, e5, Nf3, Nc6, Bc4, Nf6, Ng5, d5, exd5]
+  two-knights-na5: [e4, e5, Nf3, Nc6, Bc4, Nf6, Ng5, d5, exd5, Na5]
+  fried-liver: [e4, e5, Nf3, Nc6, Bc4, Nf6, Ng5, d5, exd5, Nxd5, Nxf7]
+  giuoco-piano: [e4, e5, Nf3, Nc6, Bc4, Bc5]
+  evans: [e4, e5, Nf3, Nc6, Bc4, Bc5, b4]
 text:
   en-GB:
     title: Italian Game
@@ -20,7 +24,7 @@ text:
     strong:
       - Natural moves that put each piece on a useful square.
       - It works for the centre from the start.
-      - You can castle on your next move.
+      - "{You can castle on your next move|main}."
     weak:
       - The bishop on c4 can be attacked, and chasing it can gain Black time.
       - Black's centre is not under pressure at once, so Black has time to settle.
@@ -28,17 +32,17 @@ text:
       - Castle kingside early; the knight and bishop are already out of the way.
       - 'The quiet plan: c3 and d3, keeping the centre closed and building up slowly (the Giuoco Pianissimo, or "very quiet game").'
       - "The sharp plan: c3, then d4, putting two pawns in the centre and opening the game."
-      - "The Evans Gambit, 4.b4 after 3...Bc5: you give a pawn (a gambit) for quick development and attacking chances."
+      - "The Evans Gambit, {4.b4 after 3...Bc5|evans}: you give a pawn (a gambit) for quick development and attacking chances."
     mistakes:
       - Going after f7 with one or two pieces when Black has already defended it, so you lose time.
       - Bringing the queen out before the other pieces, where Black can chase it and gain time.
       - Leaving the bishop where a black pawn or knight can attack it and gain time.
     against: >-
       White is aiming at f7 and at castling quickly. Develop your knights and bishops, keep f7
-      defended and castle. The main replies are 3...Bc5 (the Giuoco Piano) and 3...Nf6 (the Two
-      Knights Defence). After {3...Nf6 4.Ng5|two-knights@7}, which attacks f7, defend with 4...d5. After {5.exd5|two-knights},
-      the usual move is 5...Na5, attacking the bishop: you give up a pawn to get ahead in
-      development. Taking back with 5...Nxd5 allows 6.Nxf7 (the Fried Liver Attack), a knight
+      defended and castle. The main replies are {3...Bc5|giuoco-piano} (the Giuoco Piano) and {3...Nf6|two-knights@6} (the Two
+      Knights Defence). After {3...Nf6 4.Ng5|two-knights@7}, which attacks f7, defend with {4...d5|two-knights@8}. After {5.exd5|two-knights},
+      the usual move is {5...Na5, attacking the bishop|two-knights-na5}: you give up a pawn to get ahead in
+      development. Taking back with {5...Nxd5 allows 6.Nxf7|fried-liver} (the Fried Liver Attack), a knight
       sacrifice that pulls your king into the open, which is dangerous for Black.
 principles:
   - principle: develop

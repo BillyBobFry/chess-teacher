@@ -3,19 +3,26 @@ name: Four Knights Game
 colour: white
 match: [Four Knights Game]
 moves: [e4, e5, Nf3, Nc6, Nc3, Nf6]
+lines:
+  petrov: [e4, e5, Nf3, Nf6, Nc3, Nc6]
+  spanish: [e4, e5, Nf3, Nc6, Nc3, Nf6, Bb5, Bb4, O-O, O-O, d3, d6, Bg5]
+  scotch-four: [e4, e5, Nf3, Nc6, Nc3, Nf6, d4, exd4, Nxd4, Bb4, Nxc6, bxc6, Bd3]
+  fork-trick: [e4, e5, Nf3, Nc6, Nc3, Nf6, Bc4, Nxe4, Nxe4, d5]
+  halloween: [e4, e5, Nf3, Nc6, Nc3, Nf6, Nxe5, Nxe5]
+  rubinstein: [e4, e5, Nf3, Nc6, Nc3, Nf6, Bb5, Nd4]
 text:
   en-GB:
     title: Four Knights Game
     idea: Bring out both knights first, for a sound and balanced game.
     what: >-
-      Both sides bring out both knights: 1.e4 e5 2.Nf3 Nc6 3.Nc3 Nf6. The position is
+      Both sides bring out both knights: {1.e4 e5 2.Nf3 Nc6 3.Nc3 Nf6|main}. The position is
       symmetrical (each side mirrors the other). It often leads to quiet positional play, where
       slow manoeuvres matter more than tactics, and it has a reputation for draws, though some
       lines are sharp.
     when: >-
       Play it when you want natural, sound moves and a calm game. It is also a way to avoid the
-      theory (known lines worked out in advance) of the Petrov Defence, 1.e4 e5 2.Nf3 Nf6, since
-      3.Nc3 there can reach the same position.
+      theory (known lines worked out in advance) of the Petrov Defence, {1.e4 e5 2.Nf3 Nf6|petrov@4}, since
+      {3.Nc3 there can reach the same position|petrov}.
     strong:
       - Natural, sound development that follows the rule "knights before bishops".
       - It avoids the theory of the Petrov Defence.
@@ -24,17 +31,17 @@ text:
       - The position can become closed (the pawns block each other), with few chances to attack.
       - It can feel simple, and Black can often copy your moves.
     sets_up:
-      - The most common fourth moves are 4.Bb5 (the Spanish Four Knights) and 4.d4 (the Scotch Four Knights).
-      - After 4.Bb5, Black's most common reply is 4...Bb4, copying you. Play often goes 5.O-O O-O 6.d3 d6, a closed position, and 7.Bg5 is the most aggressive try, pinning Black's knight (it can't move without exposing the queen).
-      - After 4.d4 exd4 5.Nxd4, the main line goes 5...Bb4 6.Nxc6 bxc6 7.Bd3.
+      - The most common fourth moves are {4.Bb5|spanish@7} (the Spanish Four Knights) and {4.d4|scotch-four@7} (the Scotch Four Knights).
+      - After 4.Bb5, Black's most common reply is {4...Bb4, copying you|spanish@8}. Play often goes {5.O-O O-O 6.d3 d6|spanish@12}, a closed position, and {7.Bg5 is the most aggressive try, pinning Black's knight (it can't move without exposing the queen)|spanish}.
+      - After {4.d4 exd4 5.Nxd4|scotch-four@9}, the main line goes {5...Bb4 6.Nxc6 bxc6 7.Bd3|scotch-four}.
     mistakes:
-      - "Playing 4.Bc4, which looks natural: 4...Nxe4 5.Nxe4 d5 attacks the bishop and the knight with one pawn (a fork, called here the fork trick), and Black wins the piece back. Sources call 4.Bc4 inferior."
-      - "Playing 4.Nxe5 (the Halloween Gambit): White gives a knight for a pawn, hoping to chase Black's knights with d4 and e5. It is regarded as dubious."
+      - "Playing 4.Bc4, which looks natural: {4...Nxe4 5.Nxe4 d5 attacks the bishop and the knight with one pawn|fork-trick} (a fork, called here the fork trick), and Black wins the piece back. Sources call 4.Bc4 inferior."
+      - "Playing {4.Nxe5|halloween@7} (the Halloween Gambit): {White gives a knight for a pawn|halloween}, hoping to chase Black's knights with d4 and e5. It is regarded as dubious."
     against: >-
-      White wants a sound, quiet game. Develop naturally and keep the balance. After 4.Bb5,
-      4...Bb4 copies White, and 4...Nd4 (the Rubinstein Variation) is a sharper try that
-      unbalances the game. After 4.Bc4, 4...Nxe4 5.Nxe4 d5 wins the piece back with a pawn fork.
-      After 4.Nxe5 (the Halloween Gambit), you are a knight up for a pawn: keep your knights safe
+      White wants a sound, quiet game. Develop naturally and keep the balance. After {4.Bb5,
+      4...Bb4|spanish@8} copies White, and {4...Nd4|rubinstein} (the Rubinstein Variation) is a sharper try that
+      unbalances the game. After {4.Bc4, 4...Nxe4 5.Nxe4 d5|fork-trick} wins the piece back with a pawn fork.
+      After {4.Nxe5|halloween@7} (the Halloween Gambit), {you are a knight up for a pawn|halloween}: keep your knights safe
       and develop the rest.
 principles:
   - principle: develop

@@ -3,12 +3,20 @@ name: King's Gambit
 colour: white
 match: [King's Gambit]
 moves: [e4, e5, f4]
+lines:
+  knights-gambit: [e4, e5, f4, exf4, Nf3]
+  bishops-gambit: [e4, e5, f4, exf4, Bc4, Qh4+, Kf1]
+  declined-bc5: [e4, e5, f4, Bc5]
+  bc5-fxe5-g3: [e4, e5, f4, Bc5, fxe5, Qh4+, g3, Qxe4+]
+  bc5-fxe5-ke2: [e4, e5, f4, Bc5, fxe5, Qh4+, Ke2, Qxe4]
+  falkbeer: [e4, e5, f4, d5, exd5]
+  d5-fxe5: [e4, e5, f4, d5, fxe5, Qh4+, g3, Qxe4+]
 text:
   en-GB:
     title: King's Gambit
     idea: Give the f-pawn to pull Black's e-pawn away from the centre, then attack f7.
     what: >-
-      On move 2 White pushes the f-pawn to f4 and offers it. It is a gambit: an opening that
+      {On move 2 White pushes the f-pawn to f4 and offers it|main}. It is a gambit: an opening that
       gives up material, here a pawn, for something else. If Black takes, White aims to take the
       centre and attack f7, a square only Black's king defends. It is one of the oldest openings
       in chess.
@@ -20,22 +28,22 @@ text:
       - It pulls Black's e-pawn away from the centre.
       - It can give you a strong pawn centre.
     weak:
-      - It weakens White's own king. The diagonal from h4 to e1 is open, so ...Qh4+ is a check to watch for.
+      - It weakens White's own king. {The diagonal from h4 to e1 is open, so ...Qh4+ is a check to watch for|main}.
       - It is risky, and Black has many good ways to meet it.
       - You start a pawn down if Black takes and keeps it.
     sets_up:
-      - After 2...exf4, 3.Nf3 (the King's Knight's Gambit) is the most popular move. It develops and stops 3...Qh4+.
+      - After {2...exf4, 3.Nf3|knights-gambit} (the King's Knight's Gambit) is the most popular move. It develops and stops 3...Qh4+.
       - Black then either holds the extra pawn with ...g5 or gives it back with an early ...d5 to develop quickly.
-      - "3.Bc4 (the Bishop's Gambit) allows 3...Qh4+ 4.Kf1: White loses the right to castle, but gains time when Nf3 chases the queen."
-      - If Black declines with 2...Bc5, the bishop stops White castling kingside. White can later trade it off with a knight on a4 (Nc3, then Na4).
+      - "{3.Bc4|bishops-gambit@5} (the Bishop's Gambit) allows {3...Qh4+ 4.Kf1|bishops-gambit}: White loses the right to castle, but gains time when Nf3 chases the queen."
+      - If Black declines with {2...Bc5, the bishop stops White castling kingside|declined-bc5}. White can later trade it off with a knight on a4 (Nc3, then Na4).
     mistakes:
-      - "After 2...Bc5, taking with 3.fxe5 loses: 3...Qh4+ wins the rook after 4.g3 Qxe4+, and 4.Ke2 Qxe4 is checkmate."
-      - "After 2...d5, the same check works: 3.fxe5 Qh4+ 4.g3 Qxe4+ wins the rook. The usual move is 3.exd5."
+      - "After {2...Bc5, taking with 3.fxe5|bc5-fxe5-g3@5} loses: {3...Qh4+ wins the rook after 4.g3 Qxe4+|bc5-fxe5-g3}, and {4.Ke2 Qxe4 is checkmate|bc5-fxe5-ke2}."
+      - "After 2...d5, the same check works: {3.fxe5 Qh4+ 4.g3 Qxe4+ wins the rook|d5-fxe5}. The usual move is {3.exd5|falkbeer}."
       - Forgetting your own king. With the f-pawn gone, checks on the diagonal to e1 come quickly.
     against: >-
       White wants your e-pawn away from the centre and an attack on f7, which only your king
-      guards. You can take, 2...exf4, then either hold the pawn with ...g5 or give it back with
-      ...d5 to develop quickly. Or decline it: 2...Bc5 stops White castling kingside, and 2...d5
+      guards. You can take, {2...exf4|knights-gambit@4}, then either hold the pawn with ...g5 or give it back with
+      ...d5 to develop quickly. Or decline it: {2...Bc5 stops White castling kingside|declined-bc5}, and {2...d5|falkbeer@4}
       (the Falkbeer Countergambit) hits back in the centre. Look for ...Qh4+ on the open diagonal
       to White's king, and keep f7 guarded.
 principles:
