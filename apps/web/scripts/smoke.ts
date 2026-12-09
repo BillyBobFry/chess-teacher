@@ -1729,6 +1729,66 @@ try {
   });
 
   await step(
+    "your games name each game's opening, and the Opening filter narrows the list to one",
+    async () => {
+      await page.goto(`${BASE}/app/games`);
+      const grid = page.getByRole("grid", { name: "Finished games" });
+      const rows = grid.getByRole("row");
+      // The imported Scholar's Mate (1. e4 e5 2. Bc4) names its opening, as plain text in its row.
+      const bishops = rows.filter({ hasText: "As Black · Lost · PGN · Bishop's Opening" });
+      await bishops.first().waitFor({ timeout: 10_000 });
+      if (await bishops.first().locator("a").count())
+        throw new Error("a game's opening is a link inside its row");
+      const all = await rows.count();
+
+      await page.getByRole("button", { name: "Filter", exact: true }).click();
+      const filters = page.getByRole("dialog", { name: "Filter games" });
+      // React Aria names the Select's button by its value, then its label.
+      const field = filters.getByRole("button", { name: /^Any opening/ });
+      await field.waitFor({ timeout: 10_000 });
+      const fieldBox = await field.boundingBox();
+      if (!fieldBox || fieldBox.height < 44)
+        throw new Error(`the Opening filter is ${fieldBox?.height}px high, under 44px (UX-23)`);
+      await field.click();
+      await shot("6c4-games-opening-select");
+      const listed = page.waitForResponse(
+        (r) => r.url().endsWith("/api/games?status=finished&opening=Bishop%27s+Opening") && r.ok(),
+      );
+      await page.getByRole("option", { name: /^Bishop's Opening/ }).click();
+      await listed;
+      await page.getByRole("button", { name: "Filter (1 on)" }).waitFor();
+      await filters.getByRole("button", { name: /^Bishop's Opening/ }).waitFor();
+      const narrowed = await rows.allTextContents();
+      if (narrowed.length === 0 || narrowed.some((text) => !text.includes("Bishop's Opening")))
+        throw new Error(`the Opening filter left games of other openings: ${narrowed.join(" | ")}`);
+      await shot("6c4-games-opening-filtered");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("6c4-games-opening-filtered-dark");
+      await page.emulateMedia({ colorScheme: null });
+      if (new URL(page.url()).search !== "?opening=Bishop%27s+Opening")
+        throw new Error(`the URL doesn't name the opening: ${page.url()}`);
+
+      // A family the player has no games of, from a hand-edited URL, matches none, and is offered
+      // in the filter so it can be cleared.
+      await page.keyboard.press("Escape");
+      await filters.waitFor({ state: "detached" });
+      await page.goto(`${BASE}/app/games?opening=Grob+Opening`);
+      await page.getByText("No games match these filters.").waitFor();
+      await page.getByRole("button", { name: "Filter (1 on)" }).click();
+      await filters.getByRole("button", { name: /^Grob Opening/ }).waitFor();
+      await filters.getByRole("button", { name: "Clear filters" }).click();
+      await rows.nth(all - 1).waitFor();
+      if ((await rows.count()) !== all)
+        throw new Error(`expected ${all} games once cleared, got ${await rows.count()}`);
+      await filters.getByRole("button", { name: /^Any opening/ }).waitFor();
+      if (new URL(page.url()).search !== "") throw new Error(`clearing left ${page.url()}`);
+      await page.keyboard.press("Escape");
+      await filters.waitFor({ state: "detached" });
+    },
+  );
+
+  await step(
     "import games from Lichess by username: the side chosen, one imported before, listed as from Lichess",
     async () => {
       const shown = page.locator("main :not(.sr-only)");

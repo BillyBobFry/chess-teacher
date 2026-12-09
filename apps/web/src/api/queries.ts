@@ -116,6 +116,15 @@ export const finishedGamesQuery = (filters: GameFilters) =>
     queryFn: () => api.finishedGames(filters),
   });
 
+/**
+ * The opening families of the player's finished games, to narrow the list to one. Under the
+ * games' key, as a new game can change them.
+ */
+export const openingFamiliesQuery = queryOptions({
+  queryKey: ["games", "openings"],
+  queryFn: api.openingFamilies,
+});
+
 export const activeGamesQuery = queryOptions({
   queryKey: ["games", { status: "active" }],
   queryFn: api.activeGames,
@@ -150,13 +159,18 @@ export const createGameMutation = {
 
 /**
  * Saves an imported game, finished. Refused with 409 `already_imported` for a game the
- * player imported before. A new finished game changes the lists of games, the progress page
- * and whether there is anything to practise.
+ * player imported before. A new finished game changes the lists of games, the openings played,
+ * the progress page and whether there is anything to practise.
  */
 export const importGameMutation = {
   mutationFn: (body: CreateGameBody) => api.createGame(body),
   onSuccess: () => {
-    for (const queryKey of [finishedGamesQuery({}).queryKey, progressQuery.queryKey, meQuery.queryKey])
+    for (const queryKey of [
+      finishedGamesQuery({}).queryKey,
+      openingFamiliesQuery.queryKey,
+      progressQuery.queryKey,
+      meQuery.queryKey,
+    ])
       void queryClient.invalidateQueries({ queryKey });
   },
 };

@@ -17,6 +17,7 @@ import type {
   GameSummary,
   MeResponse,
   OkResponse,
+  OpeningFamiliesResponse,
   PlayerName,
   PlayerNamesResponse,
   PracticeResponse,
@@ -87,6 +88,7 @@ export const api = {
   activeGames: () => request<GameSummary[]>("/games?status=active"),
   finishedGames: (filters: GameFilters) =>
     request<GameSummary[]>(`/games?${searchOf({ status: "finished", ...filters })}`),
+  openingFamilies: () => request<OpeningFamiliesResponse>("/games/openings"),
   game: (id: string) => request<GameRecord>(`/games/${id}`),
   createGame: (body: CreateGameBody) => request<GameRecord>("/games", { method: "POST", json: body }),
   fetchGames: (body: FetchGamesBody, signal: AbortSignal) =>

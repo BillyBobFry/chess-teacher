@@ -20,6 +20,7 @@ const game = (summary: Partial<GameSummary>): GameSummary => ({
   updatedAt: "2026-11-15T12:00:00Z",
   playedAt: null,
   playedTimeKnown: false,
+  opening: null,
   ...summary,
 });
 
@@ -71,6 +72,25 @@ describe("a game's line", () => {
         ].join(" "),
       ),
     );
+  });
+
+  it("names the opening a game played after its result, as plain text in the game's link", () => {
+    const client = new QueryClient();
+    client.setQueryData(finishedGamesQuery({}).queryKey, [
+      game({ id: "g1", opening: "Sicilian Defense: Najdorf Variation" }),
+    ]);
+    const html = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
+      ),
+    );
+    // The row is the game's link (a grid row that opens its review): nothing in it is a link of its own.
+    // From the row to the page's Back button, the one thing after the list.
+    const row = html.slice(html.indexOf('data-href="/games/g1"'), html.lastIndexOf("<button"));
+    expect(row).toContain("As White · Won · Sicilian Defense: Najdorf Variation · Opponent rating 1400");
+    expect(row).not.toMatch(/<a\b|\shref=/);
   });
 
   it("dates an imported game by when it was played, and by its day alone when its time isn't known", () => {

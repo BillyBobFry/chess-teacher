@@ -8,7 +8,9 @@ import {
   ApiErrorSchema,
   ExplanationResponseSchema,
   GameSummarySchema,
+  GamesQuery,
   OkResponseSchema,
+  OpeningFamiliesResponseSchema,
   PracticeResponseSchema,
   PrincipleDetailResponseSchema,
   SessionStateSchema,
@@ -29,6 +31,7 @@ const summary = {
   updatedAt: "2026-12-07T09:30:00.000Z",
   playedAt: "2026-12-01T00:00:00.000Z",
   playedTimeKnown: false,
+  opening: "Sicilian Defense: Najdorf Variation",
 };
 
 describe("response schemas", () => {
@@ -37,6 +40,20 @@ describe("response schemas", () => {
     expect(GameSummarySchema.safeParse({ ...summary, outcome: "resigned" }).success).toBe(false);
     expect(GameSummarySchema.safeParse({ ...summary, updatedAt: "7 December 2026" }).success).toBe(false);
     expect(GameSummarySchema.safeParse({ ...summary, moves: -1 }).success).toBe(false);
+  });
+
+  it("take a game's summary with no opening as null, never left out", () => {
+    expect(GameSummarySchema.safeParse({ ...summary, opening: null }).success).toBe(true);
+    expect(GameSummarySchema.safeParse({ ...summary, opening: undefined }).success).toBe(false);
+  });
+
+  it("take the opening families played, each with a count of games", () => {
+    const families = { openings: [{ family: "Sicilian Defense", games: 3 }] };
+    expect(OpeningFamiliesResponseSchema.safeParse(families).success).toBe(true);
+    expect(OpeningFamiliesResponseSchema.safeParse({ openings: [] }).success).toBe(true);
+    expect(
+      OpeningFamiliesResponseSchema.safeParse({ openings: [{ family: "Sicilian Defense" }] }).success,
+    ).toBe(false);
   });
 
   it("take an explanation with parts, with old plain text, or with neither, but only a status it has", () => {
@@ -90,5 +107,15 @@ describe("response schemas", () => {
     const opening = SessionStateSchema.shape.opening;
     expect(opening.safeParse({ id: "nimzo-indian", plies: 8 }).success).toBe(true);
     expect(opening.safeParse({ id: "nimzo-indian", plies: 9 }).success).toBe(false);
+  });
+});
+
+describe("a list of games' query", () => {
+  it("takes an opening family by name, but not an empty or overlong one", () => {
+    expect(GamesQuery.safeParse({ opening: "Sicilian Defense" }).data).toEqual({
+      opening: "Sicilian Defense",
+    });
+    expect(GamesQuery.safeParse({ opening: "" }).success).toBe(false);
+    expect(GamesQuery.safeParse({ opening: "x".repeat(201) }).success).toBe(false);
   });
 });

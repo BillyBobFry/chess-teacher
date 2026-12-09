@@ -462,6 +462,23 @@
   "games_filter_colour": "Colour",
   "games_filter_clear": "Clear filters",
   "games_filtered_empty": "No games match these filters.",
+  "games_filter_opening": "Opening",
+  "games_filter_opening_any": "Any opening",
+  "games_filter_opening_variations": "Each opening includes its variations.",
+  "games_filter_opening_games": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game",
+        "countPlural=other": "{countValue} games"
+      }
+    }
+  ],
   "game_load_error": "This game didn't load. Check your connection and try again.",
   "progress_error": "Couldn't load your progress. Please try again.",
   "progress_empty": "Nothing yet. Play a game: every lesson you meet is counted here by the principle it teaches.",
