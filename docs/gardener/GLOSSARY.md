@@ -1,14 +1,16 @@
 # Glossary
 
 The pinned vocabulary: one row per concept, the name to use, and where each layer spells it.
-Written by the architecture gardener (`.claude/skills/architecture-gardener/`); a rename to
-match this table happens only in a tend run, through a backlog item. Anchors are from
-`origin/main` `7f729e3` (2026-11-27), except where a row names a later commit; the principle,
-concept, principle id, engine line and move rows rechecked on `c0a6cb6` (2026-11-29); the lesson
-kind, reveal and FEN rows on `e5e66f2` (2026-12-05); the replay, imported game and game result
-rows, and the import id, fetched name, pending Analyse and inline button rows, on `665729f`
-(2026-12-07); the game origin, game filters, public URL, database driver and self-hosted server
-rows, and the imported game and game result rows' anchors, on `67ce887` (2026-12-07).
+Kept for the architecture gardener (`.claude/skills/architecture-gardener/`); a rename to
+match this table happens only in a tend run of a gardener item. `ARCH-n` ids, here, in `adr/`
+and in code comments, name items in the gardener backlog, which is kept outside the repo.
+Anchors are from `origin/main` `7f729e3` (2026-11-27), except where a row names a later commit;
+the principle, concept, principle id, engine line and move rows rechecked on `c0a6cb6`
+(2026-11-29); the lesson kind, reveal and FEN rows on `e5e66f2` (2026-12-05); the replay,
+imported game and game result rows, and the import id, fetched name, pending Analyse and inline
+button rows, on `665729f` (2026-12-07); the game origin, game filters, public URL, database
+driver and self-hosted server rows, and the imported game and game result rows' anchors, on
+`67ce887` (2026-12-07).
 
 | Term               | Meaning                                                                                                                                                                     | Core                                                                                                                                                                                                                           | Lesson text and catalogue                                                                          | Contract and API                                                                                                                                                                                                                     | Web                                                                                                                                                                                                                                   | Notes                                                                                                                                                                                                                                      |
 | :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
