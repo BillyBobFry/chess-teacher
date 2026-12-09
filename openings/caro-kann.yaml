@@ -3,14 +3,20 @@ name: Caro-Kann Defense
 colour: black
 match: [Caro-Kann Defense]
 moves: [e4, c6]
+lines:
+  classical: [e4, c6, d4, d5, Nc3, dxe4, Nxe4, Bf5, Ng3, Bg6]
+  advance: [e4, c6, d4, d5, e5, Bf5, Nf3, e6, Be2, c5]
+  early-e6: [e4, c6, d4, d5, e5, e6]
+  bayonet: [e4, c6, d4, d5, e5, Bf5, g4]
+  panov: [e4, c6, d4, d5, exd5, cxd5, c4]
 text:
   en-GB:
     title: Caro-Kann Defence
     idea: Prepare ...d5 with ...c6, so you challenge the centre without shutting in your bishop.
     what: >-
       Black answers 1.e4 with ...c6, to play ...d5 next and challenge White's pawn on e4. Unlike
-      the French Defence (1...e6), it keeps the diagonal open for Black's bishop that moves on
-      light squares, which often comes out to f5 or g4. It is known as a solid, positional
+      the French Defence (1...e6), {it keeps the diagonal open for Black's bishop that moves on
+      light squares|classical@4}, which often comes out to f5 or g4. It is known as a solid, positional
       defence and is played at every level, up to world champions.
     when: >-
       Play it when you want a sound pawn structure and a solid game against 1.e4, and you are
@@ -26,18 +32,18 @@ text:
       - "Pushing the c-pawn on to c5 later costs a second move, where the French plays ...c5 in one."
       - White has many good ways to meet it.
     sets_up:
-      - "The usual start is 2.d4 d5. In the Classical (3.Nc3 or 3.Nd2, then 3...dxe4 4.Nxe4 Bf5), your bishop comes out before ...e6. After 5.Ng3 it drops back to g6."
-      - "In the Advance (3.e5), after 3...Bf5 Black follows with ...e6 and ...c5 to attack White's pawn on d4, as in 4.Nf3 e6 5.Be2 c5."
-      - "In the Exchange (3.exd5 cxd5), the pawns are symmetrical. 4.c4 (the Panov Attack) often leads to an isolated queen's pawn: a d-pawn with no pawns of its own beside it."
+      - "The usual start is {2.d4 d5|classical@4}. In the Classical (3.Nc3 or 3.Nd2, then {3...dxe4 4.Nxe4 Bf5|classical@8}), your bishop comes out before ...e6. {After 5.Ng3 it drops back to g6|classical}."
+      - "In the Advance (3.e5), after {3...Bf5 Black follows with ...e6 and ...c5 to attack White's pawn on d4, as in 4.Nf3 e6 5.Be2 c5|advance}."
+      - "{In the Exchange (3.exd5 cxd5), the pawns are nearly symmetrical|panov@6}. {4.c4 (the Panov Attack)|panov} often leads to an isolated queen's pawn: a d-pawn with no pawns of its own beside it."
     mistakes:
-      - In the Classical and the Advance, playing ...e6 before the bishop on c8 has come out, which shuts it in as in the French.
+      - In the Classical and the Advance, {playing ...e6 before the bishop on c8 has come out, which shuts it in as in the French|early-e6}.
       - Staying passive with no plan for the pawn break ...c5 against the Advance.
       - Falling so far behind in development that White's lead turns into an attack.
     against: >-
       Black wants a solid position: the bishop out to f5 or g4, then ...e6 and a safe king.
       Use your extra space. The Advance Variation (3.e5 Bf5) became the most popular line in the
-      21st century: gain space and be ready for Black's ...c5. After 3.e5 Bf5, 4.g4 (the Bayonet Attack)
-      chases the bishop at once. Black's development is often slower, so develop quickly and
+      21st century: gain space and be ready for Black's ...c5. {After 3.e5 Bf5, 4.g4 (the Bayonet Attack)
+      chases the bishop at once|bayonet}. Black's development is often slower, so develop quickly and
       look to use the lead.
 principles:
   - principle: develop
@@ -63,3 +69,4 @@ review:
     - playing ...e6 before the bishop comes out, as a mistake (the shut-in bishop is readable off the board)
     - staying passive with no plan for ...c5 against the Advance, as a mistake
     - falling behind in development until White attacks, as a mistake
+    - that the Exchange's pawns are nearly symmetrical (read off the board; the text said symmetrical, but White keeps a c-pawn and Black an e-pawn)

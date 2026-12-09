@@ -3,13 +3,17 @@ name: Grünfeld Defense
 colour: black
 match: [Grünfeld Defense]
 moves: [d4, Nf6, c4, g6, Nc3, d5]
+lines:
+  exchange: [d4, Nf6, c4, g6, Nc3, d5, cxd5, Nxd5, e4, Nxc3, bxc3, Bg7, Bc4, c5, Ne2, Nc6]
+  russian: [d4, Nf6, c4, g6, Nc3, d5, Nf3, Bg7, Qb3, dxc4, Qxc4, O-O, e4]
+  bf4: [d4, Nf6, c4, g6, Nc3, d5, Bf4]
 text:
   en-GB:
     title: Grünfeld Defence
     idea: Let White build a big pawn centre, then attack it with pieces and ...c5.
     what: >-
-      After 1.d4 Nf6 2.c4 g6 3.Nc3, Black strikes at once with 3...d5. White can take on d5 and
-      build a big pawn centre with e4. Black lets that happen, then attacks the centre with ...c5,
+      {After 1.d4 Nf6 2.c4 g6 3.Nc3, Black strikes at once with 3...d5|main}. {White can take on d5 and
+      build a big pawn centre with e4|exchange@9}. Black lets that happen, then attacks the centre with ...c5,
       the knights and the bishop on g7, a fianchetto (the bishop behind the knight's pawn, on the
       long diagonal from h8 to a1). It is a hypermodern opening: a cousin of the King's Indian,
       but more direct in the centre.
@@ -26,16 +30,16 @@ text:
       - There is a lot of theory to learn.
       - A big centre is a target, but it can also roll forward and push Black back if Black's pressure comes too slowly.
     sets_up:
-      - "The Exchange Variation: 4.cxd5 Nxd5 5.e4 Nxc3 6.bxc3 Bg7. Black follows with ...c5 and ...Nc6, piling pressure on d4."
-      - "Against the Russian System, 4.Nf3 Bg7 5.Qb3, White hits d5. A main line is 5...dxc4 6.Qxc4 O-O 7.e4, and Black then picks a plan, for example 7...a6 and ...b5 (the Hungarian Variation)."
+      - "The Exchange Variation: {4.cxd5 Nxd5 5.e4 Nxc3 6.bxc3 Bg7|exchange@12}. {Black follows with ...c5 and ...Nc6, piling pressure on d4|exchange}."
+      - "Against the Russian System, {4.Nf3 Bg7 5.Qb3|russian@9}, White hits d5. A main line is {5...dxc4 6.Qxc4 O-O 7.e4|russian}, and Black then picks a plan, for example 7...a6 and ...b5 (the Hungarian Variation)."
       - Castle kingside. The bishop on g7 guards the king and aims at the centre.
     mistakes:
       - Never playing ...c5, so White's pawns on d4 and e4 have nothing to fear.
       - Swapping off the bishop on g7, the piece that hits d4 and guards your king.
     against: >-
       Black is daring you to build a big centre, and plans to attack it with ...c5, the bishop on
-      g7 and the knights. If you build it with 4.cxd5 Nxd5 5.e4, keep d4 well defended and develop
-      quickly: your extra space is the reward. If you would rather avoid the sharpest theory, 4.Bf4
+      g7 and the knights. If you build it with {4.cxd5 Nxd5 5.e4|exchange@9}, keep d4 well defended and develop
+      quickly: your extra space is the reward. If you would rather avoid the sharpest theory, {4.Bf4|bf4}
       is generally thought a safer choice for White.
 principles:
   - principle: centre

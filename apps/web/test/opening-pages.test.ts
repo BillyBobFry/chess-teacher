@@ -244,13 +244,16 @@ describe("an opening's page", () => {
       const plain = Object.values(e.text).flatMap((t) => Object.values(t).flat());
       expect(plain.filter((s) => /[{}]/.test(s))).toEqual([]);
     }
-    // An entry without spans has no button in its text: its sections are as they were.
-    const sicilian = await page("sicilian", false);
-    const sections = sicilian.slice(
-      sicilian.indexOf("What it is"),
-      sicilian.indexOf("Principles it teaches"),
-    );
-    expect(sections).not.toContain('role="button"');
+    // Every board button in a page's text is a span the entry declares: its words are in the
+    // entry's plain text, and it says what it does for a screen reader.
+    for (const e of registry.entries) {
+      const html = await page(e.id, false);
+      const sections = html.slice(html.indexOf("What it is"), html.indexOf("Principles it teaches"));
+      const buttons = sections.match(/role="button"/g)?.length ?? 0;
+      const cues = sections.match(/\(show on the board\)/g)?.length ?? 0;
+      expect(cues, e.id).toBe(buttons);
+      expect(buttons, e.id).toBeGreaterThan(0);
+    }
   });
 
   it("never shows how far its text has been checked", async () => {

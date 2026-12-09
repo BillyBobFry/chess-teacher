@@ -3,13 +3,19 @@ name: Réti Opening
 colour: white
 match: [Réti Opening]
 moves: [Nf3, d5, c4]
+lines:
+  accepted: [Nf3, d5, c4, dxc4, e3]
+  accepted-e4: [Nf3, d5, c4, dxc4, e4]
+  advance: [Nf3, d5, c4, d4]
+  both-bishops: [Nf3, d5, c4, e6, g3, Nf6, Bg2, Be7, O-O, O-O, b3, c5, Bb2]
+  slav: [Nf3, d5, c4, c6, d4]
 text:
   en-GB:
     title: Réti Opening
     idea: Develop the knight, then hit Black's d5 pawn from the side with c4.
     what: >-
-      White opens with the knight to f3 and, after 1...d5, attacks the d5 pawn from the side
-      with 2.c4. It is a hypermodern opening: White controls the centre from a distance with
+      {White opens with the knight to f3 and, after 1...d5, attacks the d5 pawn from the side
+      with 2.c4|main}. It is a hypermodern opening: White controls the centre from a distance with
       pieces and side pawns instead of filling it with pawns. It is named after Richard Réti, who
       championed this way of playing.
     when: >-
@@ -19,15 +25,15 @@ text:
     strong:
       - The first move develops a piece, controls e5 and prepares castling.
       - It is flexible, and White decides later what to do with the centre pawns.
-      - "If Black takes on c4 (2...dxc4), White can win the pawn back with 3.e3 or 3.e4, and Black is left a little behind in development."
+      - "{If Black takes on c4 (2...dxc4), White can win the pawn back with 3.e3|accepted} or {3.e4|accepted-e4}, and Black is left a little behind in development."
     weak:
       - The knight on f3 blocks the f-pawn.
-      - "Black can push the pawn on to d4 (2...d4), gaining space; this is a common reply."
+      - "{Black can push the pawn on to d4 (2...d4), gaining space|advance}; this is a common reply."
       - Black has many good ways to answer it.
     sets_up:
-      - "White often fianchettoes both bishops (g3 with Bg2, b3 with Bb2, so each bishop sits behind a pawn on a long diagonal), and castles kingside."
+      - "{White often fianchettoes both bishops (g3 with Bg2, b3 with Bb2, so each bishop sits behind a pawn on a long diagonal), and castles kingside|both-bishops}."
       - In this setup White often leaves the d- and e-pawns back and expands on the queenside, often with b4.
-      - "Against 2...c6 or 2...e6, the game often turns into the English Opening; after 2...c6 3.d4 it is the Slav Defence."
+      - "Against 2...c6 or 2...e6, the game often turns into the English Opening; after {2...c6 3.d4 it is the Slav Defence|slav}."
     mistakes:
       - Playing slow moves while Black builds a big centre that cramps your pieces.
       - "After 2...d4, carrying on as if nothing has changed, and letting Black's pawn cramp your position."

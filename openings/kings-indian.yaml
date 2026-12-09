@@ -3,14 +3,19 @@ name: King's Indian Defense
 colour: black
 match: [King's Indian Defense]
 moves: [d4, Nf6, c4, g6, Nc3, Bg7]
+lines:
+  classical: [d4, Nf6, c4, g6, Nc3, Bg7, e4, d6, Nf3, O-O, Be2, e5, O-O, Nc6, d5, Ne7]
+  samisch: [d4, Nf6, c4, g6, Nc3, Bg7, e4, d6, f3]
+  four-pawns: [d4, Nf6, c4, g6, Nc3, Bg7, e4, d6, f4, O-O, Nf3, c5]
+  fianchetto: [d4, Nf6, c4, g6, Nc3, Bg7, Nf3, O-O, g3, d6, Bg2, Nbd7, O-O]
 text:
   en-GB:
     title: King's Indian Defence
     idea: Let White take the centre with pawns, then strike back with ...e5 and attack on the kingside.
     what: >-
-      Black plays ...Nf6, ...g6, ...Bg7 and ...d6 and castles, letting White build a big pawn
-      centre with c4, d4 and e4. The bishop on g7 is a fianchetto: it sits behind the knight's
-      pawn, on the long diagonal from h8 to a1. Black then hits the centre, usually with ...e5,
+      {Black plays ...Nf6, ...g6, ...Bg7 and ...d6 and castles, letting White build a big pawn
+      centre with c4, d4 and e4|classical@10}. {The bishop on g7 is a fianchetto: it sits behind the knight's
+      pawn, on the long diagonal from h8 to a1|main}. Black then hits the centre, usually with ...e5,
       sometimes with ...c5. Letting the opponent take the centre and attacking it later is called
       hypermodern play.
     when: >-
@@ -25,12 +30,12 @@ text:
       - White usually gets more space.
       - It is sharp, and not the best choice for beginners.
       - White often builds strong pressure on the queenside.
-      - "If White puts the bishop on g2 (the Fianchetto Variation), White's king is well guarded and Black's usual attack seldom works."
+      - "{If White puts the bishop on g2 (the Fianchetto Variation), White's king is well guarded|fianchetto} and Black's usual attack seldom works."
     sets_up:
-      - "The main line is 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5."
-      - "If White closes the centre with d5 (7.O-O Nc6 8.d5 Ne7), a race begins: White pushes c4 to c5 on the queenside, while Black moves the knight from f6 to d7 and pushes ...f5 and ...f4 against White's king."
-      - "Against 5.f3 (the Sämisch), the kings often castle on opposite sides and both attack."
-      - "Against 5.f4 (the Four Pawns Attack), White is behind in development; Black opens the centre with ...c5."
+      - "The main line is {3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5|classical@12}."
+      - "If {White closes the centre with d5 (7.O-O Nc6 8.d5 Ne7)|classical}, a race begins: White pushes c4 to c5 on the queenside, while Black moves the knight from f6 to d7 and pushes ...f5 and ...f4 against White's king."
+      - "Against {5.f3 (the Sämisch)|samisch}, the kings often castle on opposite sides and both attack."
+      - "Against {5.f4 (the Four Pawns Attack), White is behind in development; Black opens the centre with ...c5|four-pawns}."
     mistakes:
       - Never playing ...e5 or ...c5, so White's centre pawns just give White more space.
       - "In the race after d5, only defending on the queenside: White's c5 break gets in while Black has no attack of its own."

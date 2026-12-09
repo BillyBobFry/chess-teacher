@@ -3,12 +3,16 @@ name: Queen's Gambit
 colour: white
 match: [Queen's Gambit]
 moves: [d4, d5, c4]
+lines:
+  qga-trap: [d4, d5, c4, dxc4, e3, b5, a4, c6, axb5, cxb5, Qf3]
+  qgd-exchange: [d4, d5, c4, e6, Nc3, Nf6, cxd5, exd5]
+  slav: [d4, d5, c4, c6]
 text:
   en-GB:
     title: Queen's Gambit
     idea: Press on d5 with pawns and pieces, and develop before you open the centre.
     what: >-
-      After 1.d4 d5, White offers the c-pawn to pull Black's d-pawn away from the centre. It is
+      {After 1.d4 d5, White offers the c-pawn to pull Black's d-pawn away from the centre|main}. It is
       not a real gambit (an opening that gives up material for something else): if Black takes
       on c4, Black can't keep the extra pawn without getting a worse position. It is one of the
       oldest openings and is still played at every level.
@@ -24,16 +28,16 @@ text:
       - You get fewer chances to attack Black's king than in many 1.e4 openings.
       - Black can hit back at your pawn on d4.
     sets_up:
-      - "If Black takes on c4 (the Queen's Gambit Accepted), develop and win the pawn back. Black gives up the centre for a while to develop freely."
-      - "Against 2...e6 (the Queen's Gambit Declined), Black's bishop that moves on light squares is shut in behind its pawns. Black will try to free the game with ...c5 or ...e5."
-      - "If you exchange on d5 (the Exchange Variation), two plans: the minority attack, pushing b4 and b5 where you have fewer pawns to leave Black a weak pawn on c6; or f3 and e4 to take the centre."
+      - "{If Black takes on c4 (the Queen's Gambit Accepted)|qga-trap@4}, develop and win the pawn back. Black gives up the centre for a while to develop freely."
+      - "{Against 2...e6 (the Queen's Gambit Declined), Black's bishop that moves on light squares is shut in behind its pawns|qgd-exchange@4}. Black will try to free the game with ...c5 or ...e5."
+      - "{If you exchange on d5 (the Exchange Variation)|qgd-exchange}, two plans: the minority attack, pushing b4 and b5 where you have fewer pawns to leave Black a weak pawn on c6; or f3 and e4 to take the centre."
     mistakes:
       - Rushing to win the pawn back on c4 before you have developed.
       - Opening the centre before your pieces are out and your king has castled.
-      - "Missing Black's mistake: after 2...dxc4 3.e3 b5 4.a4 c6 5.axb5 cxb5, 6.Qf3 attacks the rook on a8 along the long diagonal and wins material."
+      - "Missing Black's mistake: after {2...dxc4 3.e3 b5 4.a4 c6 5.axb5 cxb5, 6.Qf3 attacks the rook on a8 along the long diagonal|qga-trap} and wins material."
     against: >-
-      White wants a big centre and pressure on d5. You can decline with 2...e6, or with 2...c6
-      (the Slav), which leaves your bishop that moves on light squares free, and hold a pawn on
+      White wants a big centre and pressure on d5. You can decline with {2...e6|qgd-exchange@4}, or with {2...c6
+      (the Slav), which leaves your bishop that moves on light squares free|slav}, and hold a pawn on
       d5. Your game may be cramped; exchange pieces and free it later with ...c5 or ...e5. If you
       take on c4, don't try to keep the pawn: develop your pieces instead.
 principles:

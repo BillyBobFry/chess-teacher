@@ -3,19 +3,24 @@ name: Nimzo-Indian Defense
 colour: black
 match: [Nimzo-Indian Defense]
 moves: [d4, Nf6, c4, e6, Nc3, Bb4]
+lines:
+  no-knight: [d4, Nf6, c4, e6, Nf3]
+  rubinstein: [d4, Nf6, c4, e6, Nc3, Bb4, e3, O-O, Bd3, d5, Nf3, c5, O-O]
+  samisch: [d4, Nf6, c4, e6, Nc3, Bb4, a3, Bxc3+, bxc3]
+  qc2: [d4, Nf6, c4, e6, Nc3, Bb4, Qc2, Bxc3+, Qxc3]
 text:
   en-GB:
     title: Nimzo-Indian Defence
     idea: Pin White's knight to stop e4, and give up a bishop for it when that doubles White's pawns.
     what: >-
-      After 1.d4 Nf6 2.c4 e6 3.Nc3, Black plays 3...Bb4. The bishop pins the knight on c3: it
-      can't move without leaving White's king in check, so White can't easily play e4. Black is
+      {After 1.d4 Nf6 2.c4 e6 3.Nc3, Black plays 3...Bb4|main}. {The bishop pins the knight on c3: it
+      can't move without leaving White's king in check, so White can't easily play e4|main}. Black is
       often ready to take the knight, giving White the bishop pair (two bishops, which like open
       positions) in return for doubled pawns (two of White's pawns on one file), a lasting
       weakness. It is named after Aron Nimzowitsch and played at every level.
     when: >-
       Play it against 1.d4 when you want a flexible, strategic game with easy development. It
-      needs White's knight on c3: after 1.d4 Nf6 2.c4 e6 3.Nf3 there is no knight to pin.
+      needs White's knight on c3: {after 1.d4 Nf6 2.c4 e6 3.Nf3 there is no knight to pin|no-knight}.
     strong:
       - Sound, with quick development. Black can castle on move 4.
       - It fights for e4 and stops White from simply taking the centre.
@@ -28,10 +33,10 @@ text:
     sets_up:
       - Castle quickly, then fight for the light squares e4 and d5.
       - "If you take on c3 and double White's pawns, keep the position closed so the bishops have less room, and aim at the doubled pawns."
-      - "Against 4.e3 (the Rubinstein, the most popular reply), a main line is 4...O-O 5.Bd3 d5 6.Nf3 c5 7.O-O."
-      - "Against 4.a3 (the Sämisch), White invites 4...Bxc3+ 5.bxc3, which doubles the pawns, though the pawn on c4 often falls later."
+      - "Against 4.e3 (the Rubinstein, the most popular reply), a main line is {4...O-O 5.Bd3 d5 6.Nf3 c5 7.O-O|rubinstein}."
+      - "Against 4.a3 (the Sämisch), White invites {4...Bxc3+ 5.bxc3, which doubles the pawns|samisch}, though the pawn on c4 often falls later."
     mistakes:
-      - "After 4.Qc2, taking on c3 for no reason before White has spent a move on a3: the queen takes back, White gets the two bishops and no doubled pawns."
+      - "After 4.Qc2, taking on c3 for no reason before White has spent a move on a3: {the queen takes back, White gets the two bishops and no doubled pawns|qc2}."
       - Opening the centre after giving up your bishop, so White's two bishops come alive.
     against: >-
       Black wants to stop e4, double your c-pawns and keep the position closed. Your trumps are

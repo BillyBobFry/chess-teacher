@@ -3,13 +3,18 @@ name: Catalan Opening
 colour: white
 match: [Catalan Opening]
 moves: [d4, Nf6, c4, e6, g3]
+lines:
+  closed: [d4, Nf6, c4, e6, g3, d5, Bg2, Be7, Nf3, O-O, O-O]
+  queen-a4: [d4, Nf6, c4, e6, g3, d5, Bg2, dxc4, Qa4+]
+  hold-b5: [d4, Nf6, c4, e6, g3, d5, Bg2, dxc4, Nf3, a6, O-O, b5, a4, Bb7, b3]
+  uncovered: [d4, Nf6, c4, e6, g3, d5, Bg2, dxc4, Nf3, a6, O-O, b5, Ne5, Nd5]
 text:
   en-GB:
     title: Catalan Opening
     idea: Put the bishop on g2, aiming down the long diagonal at Black's queenside.
     what: >-
-      White plays d4 and c4, then g3 and Bg2: a fianchetto, where the bishop goes to g2 behind a
-      pawn on g3. From g2 the bishop looks along the long diagonal, h1 to a8, at the centre and
+      {White plays d4 and c4, then g3 and Bg2: a fianchetto, where the bishop goes to g2 behind a
+      pawn on g3|closed@7}. From g2 the bishop looks along the long diagonal, h1 to a8, at the centre and
       Black's queenside. It is a positional opening, where plans and pressure matter more than
       quick attacks.
     when: >-
@@ -25,10 +30,10 @@ text:
       - The advantage is often small, and winning with it needs good technique.
       - Black can blunt the bishop on g2 with ...c6, or bring a bishop to c6 to block it.
     sets_up:
-      - "In the Open Catalan, Black takes on c4 (...dxc4). White often lets the pawn go for a while: the long diagonal is now open for the bishop."
-      - "After 4.Bg2 dxc4, White can win the pawn back at once with 5.Qa4+, a check that also attacks c4, but more often just develops."
-      - "If Black holds the pawn with ...b5, White breaks up the queenside pawns with a4 and b3."
-      - "In the Closed Catalan, Black doesn't take on c4, and the game turns slow, with both sides moving pieces to better squares."
+      - "{In the Open Catalan, Black takes on c4 (...dxc4)|queen-a4@8}. White often lets the pawn go for a while: the long diagonal is now open for the bishop."
+      - "After {4.Bg2 dxc4, White can win the pawn back at once with 5.Qa4+, a check that also attacks c4|queen-a4}, but more often just develops."
+      - "{If Black holds the pawn with ...b5, White breaks up the queenside pawns with a4 and b3|hold-b5}."
+      - "{In the Closed Catalan, Black doesn't take on c4|closed}, and the game turns slow, with both sides moving pieces to better squares."
     mistakes:
       - Giving up the pawn on c4 without a plan to win it back or to use the open diagonal.
       - Moving the bishop off the long diagonal, or trading it off cheaply, which gives up the point of the opening.
@@ -38,8 +43,8 @@ text:
       can take on c4 (the Open Catalan) and either try to hold the pawn with ...b5 or give it
       back to finish developing. Or keep your pawn on d5 (the Closed Catalan): solid, though a
       little cramped. Either way, block the diagonal with ...c6 or a bishop on c6. Once your
-      b-pawn has left b7, watch the rook on a8: if a white piece moves off the diagonal and
-      uncovers an attack on it, ...Nd5 blocks the bishop.
+      b-pawn has left b7, watch the rook on a8: {if a white piece moves off the diagonal and
+      uncovers an attack on it, ...Nd5 blocks the bishop|uncovered}.
 principles:
   - principle: activity
     why:
