@@ -453,16 +453,19 @@ export function createApp(deps: AppDeps) {
 
   /** The opening families of the user's finished games, so a list can be narrowed to one. */
   app.get("/games/openings", async (c) => {
-    const games_ = count();
+    const played = count();
     const rows = await db
-      .select({ family: games.openingFamily, games: games_ })
+      .select({ family: games.openingFamily, games: played })
       .from(games)
       .where(and(eq(games.userId, c.get("userId")), eq(games.finished, true), isNotNull(games.openingFamily)))
       .groupBy(games.openingFamily)
-      .orderBy(desc(games_), asc(games.openingFamily))
+      .orderBy(desc(played), asc(games.openingFamily))
       .limit(LISTED_OPENING_FAMILIES);
     return c.json<OpeningFamiliesResponse>({
-      openings: rows.flatMap(({ family, games }) => (family === null ? [] : [{ family, games }])),
+      // The filter above leaves no null family; the check only narrows the type.
+      openings: rows.flatMap((row) =>
+        row.family === null ? [] : [{ family: row.family, games: row.games }],
+      ),
     });
   });
 
