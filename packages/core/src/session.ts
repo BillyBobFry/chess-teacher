@@ -26,6 +26,7 @@ import {
   type RuleLesson,
   type TeachingConfig,
 } from "./lessons.ts";
+import { inBook } from "./openings.ts";
 import { chooseOpponentMove, type OpponentMode } from "./opponent.ts";
 import {
   awaitedHappened,
@@ -327,6 +328,14 @@ export async function userMove(state: SessionState, move: string, engines: Engin
   ) {
     for (const older of pending(s, CONSEQUENCE))
       if (awaitsMaterial(older)) resolve(older, "superseded", game);
+  }
+
+  // No lessons during the opening: a move into the book is never taught, not even asked about
+  // (no diagnosis, no rules), and the game is judged from where it leaves the book
+  // (architecture §5.1).
+  if (engines.book && inBook(engines.book, s.startFen, game.fen)) {
+    s.analysis = null;
+    return { state: s, events };
   }
 
   // The opponent's move before this one: taking back a piece they just took isn't a win.

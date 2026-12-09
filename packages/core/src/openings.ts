@@ -61,6 +61,13 @@ export function loadOpeningBook(): Promise<OpeningBook> {
 }
 
 /**
+ * Whether a game from `startFen` stands in the book at `fen`: a position on a named line. Only a
+ * game from the standard start can be; one set up from a position has no book.
+ */
+export const inBook = (book: OpeningBook, startFen: string, fen: string): boolean =>
+  isStandardStart(startFen) && book.positions.has(positionKey(fen));
+
+/**
  * The last named position the game reaches in its first moves (as many as the longest named line
  * has), or null: the deepest named line it followed, by any move order.
  */
