@@ -5,8 +5,9 @@ import { Link } from "../ui/Link.tsx";
 
 /**
  * A link that opens in a new tab, and says so before it's pressed: an icon beside it, and words
- * for screen readers (UX-36). On its own, not in a sentence, so it takes a full 44px target on a
- * touch screen (UX-23).
+ * for screen readers (UX-36). It takes a full 44px target on a touch screen (UX-23), so it goes
+ * where that can't stretch a line of text: on a line of its own, or as a flex item beside its
+ * words (an opening's sources). Never inside a sentence.
  */
 export function NewTabLink({ href, children }: { href: string; children: ReactNode }) {
   return (

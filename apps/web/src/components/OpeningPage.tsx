@@ -166,7 +166,9 @@ function OpeningContent({
           {page.sources.map((s) => {
             const read = date.format(new Date(s.accessed));
             return (
-              <li key={s.url}>
+              // Side by side, wrapping whole: the link's 44px target on a touch screen centres
+              // the words beside it rather than stretching their line (UX-23).
+              <li key={s.url} className="flex flex-wrap items-center gap-x-1">
                 <NewTabLink href={s.url}>{s.title}</NewTabLink>{" "}
                 <span className="text-sm text-fg-muted">
                   {s.author
