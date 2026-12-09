@@ -1,5 +1,6 @@
 /** What the teaching core needs from a chess engine. Adapters live in @chess-teacher/engine. */
 
+import type { OpeningBook } from "./openings.ts";
 import type { RuleJudge } from "./rules.ts";
 
 export const MATE_SCORE = 10_000;
@@ -57,6 +58,11 @@ export interface Engines {
   opponent: Engine;
   /** The principle packs' rules, judged on each of the player's moves; none without it (rules.ts). */
   rules?: RuleJudge;
+  /**
+   * The opening book: a move of the player's into it is never taught (`inBook`). Without it,
+   * every move is judged.
+   */
+  book?: OpeningBook;
 }
 
 /** A classical evaluation broken down by term, in pawns from White's point of view. */

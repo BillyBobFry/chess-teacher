@@ -454,7 +454,9 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   `eval.reply`. No extra engine call, but for a rule with `advice` about to be taught: one
   search among its advised moves, unless that analysis scored one already (Advice, above).
   `RuleBook` replays the game as it goes, so judging a move
-  late in a game costs one move's replay, not the game's.
+  late in a game costs one move's replay, not the game's. A move into the opening book is
+  never judged, by rules or `diagnose` (architecture §5.1): a rule such as `early_queen` is
+  only asked about the moves that leave the book, and those after them.
 - **Built-in packs only.** The app loads `material`, `pieces` and `opening` when the engines
   start, in that order, which is the order their rules win in (material first, the most
   concrete lesson). Their examples are not run in the app: the pack tests run every one in CI,
