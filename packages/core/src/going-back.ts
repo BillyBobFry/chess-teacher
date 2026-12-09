@@ -67,11 +67,15 @@ export function rewind(state: SessionState, lessonId: number): SessionState {
   return s;
 }
 
-/** Index in `moves` of the user's latest move, or -1 if they haven't moved yet. */
+/**
+ * Index in `moves` of the user's latest move, or -1 if they haven't moved yet. The moves of an
+ * opening the game started from were the line's, not the player's: they are the game's start.
+ */
 function lastUserMoveIndex(s: SessionState): number {
   const first = turnOf(s.startFen) === s.userColour ? 0 : 1;
   if (s.moves.length <= first) return -1;
-  return first + 2 * Math.floor((s.moves.length - 1 - first) / 2);
+  const index = first + 2 * Math.floor((s.moves.length - 1 - first) / 2);
+  return index < (s.opening?.plies ?? 0) ? -1 : index;
 }
 
 export const canTakeBack = (s: SessionState): boolean => lastUserMoveIndex(s) >= 0;

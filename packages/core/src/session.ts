@@ -26,6 +26,7 @@ import {
   type RuleLesson,
   type TeachingConfig,
 } from "./lessons.ts";
+import type { OpeningChoice } from "./opening-choices.ts";
 import { inBook } from "./openings.ts";
 import { chooseOpponentMove, type OpponentMode } from "./opponent.ts";
 import {
@@ -116,6 +117,13 @@ export interface SessionState {
   branches: Branch[];
   /** How many times the player rewound to before a lesson's mistake. Undoing a move doesn't count. */
   rewinds: number;
+  /**
+   * The opening the player chose to start from (`OPENING_CHOICES`): its moves are the first
+   * `plies` of every line, played for both sides before the player's first decision, so going
+   * back never goes into them. Absent when the game started from its start position. Optional,
+   * so saves without it need no upgrade.
+   */
+  opening?: { id: string; plies: number };
 }
 
 export type GameEventKind = "created" | "warning" | "triggered" | "chanceGone" | "fixed" | "expired";
@@ -131,15 +139,23 @@ export interface StepResult {
   events: GameEvent[];
 }
 
-export function newSession(opts: {
-  userColour: Colour;
-  config?: Partial<TeachingConfig>;
-  startFen?: string;
-}): SessionState {
+/**
+ * A game about to start. With an `opening`, from the standard position with the opening's line
+ * already played: its moves are the game's first, as any moves are, but were the line's, not
+ * the player's or the opponent's choices, so no lesson comes of them and no bot played them.
+ */
+export function newSession(
+  opts: { userColour: Colour; config?: Partial<TeachingConfig> } & (
+    { startFen?: string; opening?: undefined } | { startFen?: undefined; opening: OpeningChoice }
+  ),
+): SessionState {
+  const { opening } = opts;
+  if (opening && opening.colour !== opts.userColour)
+    throw new Error(`The opening ${opening.id} is for the other colour.`);
   return {
     version: SESSION_STATE_VERSION,
     startFen: opts.startFen ?? STANDARD_START,
-    moves: [],
+    moves: opening ? [...opening.moves] : [],
     userColour: opts.userColour,
     config: { ...DEFAULT_CONFIG, ...opts.config },
     lessons: [],
@@ -151,6 +167,7 @@ export function newSession(opts: {
     line: 0,
     branches: [],
     rewinds: 0,
+    ...(opening ? { opening: { id: opening.id, plies: opening.moves.length } } : {}),
   };
 }
 
@@ -743,12 +760,15 @@ export function recordFoundCause(state: SessionState, lessonId: number, found: b
 export const isGameOver = (s: SessionState): boolean => gameOf(s).isGameOver();
 export const isUserTurn = (s: SessionState): boolean => gameOf(s).turn === s.userColour;
 
-/** [ply, move] for the user's recent moves, always including the lesson's mistake. */
+/**
+ * [ply, move] for the user's recent moves, always including the lesson's mistake. Not the moves
+ * of an opening the game started from: the line chose those, not the player.
+ */
 export function recentUserMoves(s: SessionState, lesson: Lesson): [number, MoveRef][] {
   const replay = new Game(s.startFen);
   const out: [number, MoveRef][] = [];
   s.moves.forEach((move, i) => {
-    if (replay.turn === s.userColour) {
+    if (replay.turn === s.userColour && i >= (s.opening?.plies ?? 0)) {
       const fen = replay.fen;
       out.push([
         plyOf(s.startFen) + i,
