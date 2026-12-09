@@ -67,7 +67,8 @@ function startedAnalysis(): {
       return null;
     });
   // A chunk of its own, loaded before the first move is judged. If it doesn't arrive, the game
-  // goes on teaching book moves as well, and the next game tries again.
+  // goes on teaching book moves as well, and the next move tries again (every move asks for its
+  // engines). No timeout: it is same-origin, and the analyst and Maia carry the same risk.
   book ??= loadOpeningBook().catch((err: unknown) => {
     console.error("The opening book didn't load", err);
     book = null;

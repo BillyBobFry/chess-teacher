@@ -16,7 +16,7 @@ import {
 
 const book = await loadOpeningBook();
 
-/** A rule that fires on every move it is asked about, as the opening pack's early_queen would on these. */
+/** A rule that fires on every move it is asked about. */
 const earlyQueen: FiredRule = {
   rule: "chess-teacher/opening/early_queen",
   packVersion: 1,
