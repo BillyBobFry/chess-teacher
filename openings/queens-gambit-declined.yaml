@@ -3,13 +3,19 @@ name: Queen's Gambit Declined
 colour: black
 match: [Queen's Gambit Declined]
 moves: [d4, d5, c4, e6]
+lines:
+  orthodox: [d4, d5, c4, e6, Nc3, Nf6, Bg5, Be7, e3, O-O, Nf3, Nbd7, Rc1, c6, Bd3, dxc4]
+  tartakower: [d4, d5, c4, e6, Nc3, Nf6, Bg5, Be7, e3, O-O, Nf3, h6, Bh4, b6]
+  exchange: [d4, d5, c4, e6, Nc3, Nf6, cxd5, exd5]
+  elephant-trap:
+    [d4, d5, c4, e6, Nc3, Nf6, Bg5, Nbd7, cxd5, exd5, Nxd5, Nxd5, Bxd8, Bb4+, Qd2, Bxd2+, Kxd2, Kxd8]
 text:
   en-GB:
     title: Queen's Gambit Declined
     idea: Hold the pawn on d5 with ...e6, develop calmly, then free the game with ...c5 or ...e5.
     what: >-
-      After 1.d4 d5 2.c4, White offers the c-pawn. With 2...e6 Black declines it and backs up the
-      pawn on d5 with another pawn instead. Black gets a solid position, but the pawn on e6 shuts
+      {After 1.d4 d5 2.c4, White offers the c-pawn|main@3}. {With 2...e6 Black declines it and backs up the
+      pawn on d5 with another pawn instead|main}. Black gets a solid position, but the pawn on e6 shuts
       in the bishop that moves on light squares, the one on c8. It is one of the oldest and most
       trusted answers to the Queen's Gambit.
     when: >-
@@ -25,21 +31,21 @@ text:
       - White usually has more space, so your position can feel cramped.
       - You have to time your pawn break well to get chances of your own.
     sets_up:
-      - Develop with ...Nf6, ...Be7 and ...Nbd7, and castle kingside.
+      - "{Develop with ...Nf6, ...Be7 and ...Nbd7, and castle kingside|orthodox@12}."
       - "Free the game with ...c5, sometimes ...e5. After ...c5, one side often ends up with an isolated pawn (no pawns of its own on the files beside it) in return for active pieces."
-      - "Free the bishop on c8, trade it, or use it to defend. In the Tartakower Variation, ...h6 and ...b6 let it go to b7."
-      - "Take on c4 only when it gains a tempo (a move), for example when White's bishop has just gone to d3 and must move again to take back."
+      - "Free the bishop on c8, trade it, or use it to defend. {In the Tartakower Variation, ...h6 and ...b6 let it go to b7|tartakower}."
+      - "Take on c4 only when it gains a tempo (a move), for example {when White's bishop has just gone to d3 and must move again to take back|orthodox}."
     mistakes:
       - Leaving the bishop on c8 at home all game while your other pieces are out.
       - Taking on c4 when it gains nothing, so White takes back with a developing move.
       - Never playing ...c5 or ...e5, so White's extra space keeps growing.
     against: >-
       Black has built a wall on d5 and e6 and wants to free the game later with ...c5 or ...e5.
-      Develop with Nc3, Bg5 and e3, and try to keep the bishop on c8 shut in. In the Exchange
-      Variation (cxd5 exd5) you can push b4 and b5 where you have fewer pawns (the minority
-      attack), or build the centre with e4. Watch for the Elephant Trap: after 3.Nc3 Nf6 4.Bg5
-      Nbd7 5.cxd5 exd5, taking 6.Nxd5?? loses to 6...Nxd5 7.Bxd8 Bb4+ 8.Qd2 Bxd2+ 9.Kxd2 Kxd8,
-      and Black has won a knight for a pawn.
+      Develop with {Nc3, Bg5 and e3|orthodox@9}, and try to keep the bishop on c8 shut in. In {the Exchange
+      Variation (cxd5 exd5)|exchange} you can push b4 and b5 where you have fewer pawns (the minority
+      attack), or build the centre with e4. Watch for the Elephant Trap: after {3.Nc3 Nf6 4.Bg5
+      Nbd7 5.cxd5 exd5|elephant-trap@10}, taking {6.Nxd5?? loses to 6...Nxd5 7.Bxd8 Bb4+ 8.Qd2 Bxd2+ 9.Kxd2 Kxd8,
+      and Black has won a knight for a pawn|elephant-trap}.
 principles:
   - principle: centre
     why:

@@ -3,13 +3,17 @@ name: Pirc Defense
 colour: black
 match: [Pirc Defense]
 moves: [e4, d6, d4, Nf6, Nc3, g6]
+lines:
+  classical: [e4, d6, d4, Nf6, Nc3, g6, Nf3, Bg7, Be2, O-O, O-O]
+  austrian: [e4, d6, d4, Nf6, Nc3, g6, f4, Bg7, Nf3, O-O, Be2, c5]
+  attack-150: [e4, d6, d4, Nf6, Nc3, g6, Be3, Bg7, Qd2, c6, f3]
 text:
   en-GB:
     title: Pirc Defence
     idea: Let White build a pawn centre, then hit it from the side with the bishop on g7 and a pawn break.
     what: >-
-      After 1.e4 d6 2.d4 Nf6 3.Nc3 g6, Black puts the bishop on g7. This is a fianchetto: the
-      knight's pawn moves up and the bishop goes behind it, on the long diagonal from h8 to a1.
+      After {1.e4 d6 2.d4 Nf6 3.Nc3 g6|main}, Black puts the bishop on g7. This is a fianchetto: {the
+      knight's pawn moves up and the bishop goes behind it, on the long diagonal from h8 to a1|classical@8}.
       Black lets White put pawns on d4 and e4, then works against that centre from the sides.
       Controlling the centre with pieces from a distance, instead of filling it with pawns, is
       called hypermodern play.
@@ -29,17 +33,17 @@ text:
       - Castle kingside early, behind the bishop on g7.
       - "Hit White's centre with a pawn break (a pawn move that attacks the opponent's pawns to open the game): ...e5 or ...c5, both helped by the bishop on g7."
       - Or gain space on the queenside with ...a6 or ...c6, then ...b5.
-      - "Against the Austrian Attack, 4.f4, White wants to push e4 to e5 with the f-pawn's help. Black usually castles and answers with ...c5."
+      - "Against {the Austrian Attack, 4.f4, White wants to push e4 to e5 with the f-pawn's help|austrian@7}. {Black usually castles and answers with ...c5|austrian}."
     mistakes:
       - Waiting too long for a pawn break, so White's centre pawns push forward and drive your pieces back.
       - "Letting White swap off your bishop on g7 (the plan behind White's Be3 and Qd2, the 150 Attack). Without it, the squares round your castled king are weak."
       - Setting up your pieces and then shuffling them with no plan while White builds an attack.
     against: >-
       Black wants you to overextend, then to hit your centre with ...e5 or ...c5 and the bishop on
-      g7. Use your space, but develop and keep your centre pawns protected. A calm choice is the
-      Classical system, 4.Nf3 with Be2 and castling, which keeps pawns on d4 and e4. A sharper one
-      is the Austrian Attack, 4.f4, using the f-pawn to support e4 to e5. Or play Be3, Qd2 and f3
-      (the 150 Attack), aiming to swap off Black's bishop on g7 and attack the king.
+      g7. Use your space, but develop and keep your centre pawns protected. A calm choice is {the
+      Classical system, 4.Nf3 with Be2 and castling, which keeps pawns on d4 and e4|classical}. A sharper one
+      is the Austrian Attack, 4.f4, using the f-pawn to support e4 to e5. Or play {Be3, Qd2 and f3
+      (the 150 Attack)|attack-150}, aiming to swap off Black's bishop on g7 and attack the king.
 principles:
   - principle: centre
     why:
