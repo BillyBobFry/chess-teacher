@@ -3,14 +3,19 @@ name: Dutch Defense
 colour: black
 match: [Dutch Defense]
 moves: [d4, f5]
+lines:
+  leningrad: [d4, f5, g3, Nf6, Bg2, g6, Nf3, Bg7, O-O, O-O, c4, d6, Nc3, Qe8, d5]
+  stonewall: [d4, f5, c4, Nf6, g3, e6, Bg2, d5, Nf3, c6]
+  hopton: [d4, f5, Bg5, h6, Bh4, g5, Bg3, f4, e3, fxg3, Qh5#]
+  staunton: [d4, f5, e4, fxe4, Nc3]
 text:
   en-GB:
     title: Dutch Defence
     idea: Grab e4 with the f-pawn for an unbalanced game, at some cost to your king's safety.
     what: >-
-      Black answers 1.d4 with 1...f5. The pawn controls e4 and gains space on the kingside, with
-      an attack there in mind for later. It also weakens Black's king, especially along the
-      diagonal from e8 to h5, and the square e6. It has never been a main line, but world
+      {Black answers 1.d4 with 1...f5|main}. The pawn controls e4 and gains space on the kingside, with
+      an attack there in mind for later. {It also weakens Black's king, especially along the
+      diagonal from e8 to h5, and the square e6|main}. It has never been a main line, but world
       champions such as Botvinnik and Alekhine played it.
     when: >-
       Play it against 1.d4 when you want an unbalanced game and are ready to look after your
@@ -25,20 +30,20 @@ text:
       - White gets space in the centre.
       - The square e6 can become weak.
     sets_up:
-      - "The Leningrad: ...Nf6, ...g6, ...Bg7, castle, then ...d6. White often pushes d5 to press on e6."
-      - "The Stonewall: pawns on c6, d5, e6 and f5, which lock up e4 so a knight can settle there."
+      - "The Leningrad: {...Nf6, ...g6, ...Bg7, castle, then ...d6|leningrad@12}. {White often pushes d5 to press on e6|leningrad}."
+      - "The Stonewall: {pawns on c6, d5, e6 and f5, which lock up e4 so a knight can settle there|stonewall}."
       - "The Classical: ...e6 and ...Be7, without the bishop on g7 or the Stonewall pawns."
       - Some players start with 1...e6 and play ...f5 next, to avoid the Staunton Gambit, 2.e4.
     mistakes:
-      - "Chasing the bishop with pawns in the Hopton Attack: after 1.d4 f5 2.Bg5 h6 3.Bh4 g5 4.Bg3 f4 5.e3, taking 5...fxg3?? loses to 6.Qh5, checkmate, along the open diagonal to your king."
+      - "Chasing the bishop with pawns in the Hopton Attack: after {1.d4 f5 2.Bg5 h6 3.Bh4 g5 4.Bg3 f4 5.e3|hopton@9}, taking {5...fxg3?? loses to 6.Qh5, checkmate, along the open diagonal to your king|hopton}."
       - Pushing more pawns in front of your king before your pieces are out.
       - Leaving the diagonal from e8 to h5 open before you castle, so a white queen on h5 gives a dangerous check.
     against: >-
       Black wants e4 and an attack on your king, and has weakened that king to get them. Aim at
       the weakness: the diagonal from h5 to e8 and the square e6. You can develop quietly and take
       the centre, or play 2.Bg5 (the Hopton Attack) to make Black decide early. Or try the
-      Staunton Gambit, 2.e4: after 2...fxe4 you are a pawn down in return for quick development
-      with 3.Nc3, though Chess.com says this gambit no longer scores well for White.
+      Staunton Gambit, {2.e4: after 2...fxe4 you are a pawn down in return for quick development
+      with 3.Nc3|staunton}, though Chess.com says this gambit no longer scores well for White.
 principles:
   - principle: king_safety
     why:
