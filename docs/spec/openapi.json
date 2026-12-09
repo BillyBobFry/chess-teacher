@@ -2873,7 +2873,7 @@
               "plies": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 40
+                "maximum": 8
               }
             },
             "required": ["id", "plies"],
@@ -3108,7 +3108,7 @@
               "plies": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 40
+                "maximum": 8
               }
             },
             "required": ["id", "plies"]
