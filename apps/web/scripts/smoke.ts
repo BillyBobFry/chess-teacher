@@ -1438,6 +1438,100 @@ try {
     },
   );
 
+  // The Ruy Lopez's first sentence is bound to its line, 1. e4 e5 2. Nf3 Nc6 3. Bb5.
+  const RUY_SENTENCE = /^White brings out the king's knight, .* pawn on e5 \(show on the board\)$/;
+
+  /** The line's popover: the board where the line ends, and both sides' moves with numbers. */
+  async function ruyPopover(p: Page) {
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("grid", { name: "Board after 3. Bb5" }).waitFor();
+    for (const [n, name] of [
+      ["2.", /^Nc6 \(Black's move 2: /],
+      ["3.", /^Bb5 \(White's move 3: /],
+    ] as const)
+      await dialog.locator(".moves li", { hasText: n }).getByRole("button", { name }).waitFor();
+    return dialog;
+  }
+
+  await step(
+    "a sentence on an opening's page, signed out, on a phone: pressed, it shows its line's board",
+    async () => {
+      const visitor = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        deviceScaleFactor: scale,
+        isMobile: true,
+        hasTouch: true,
+        locale: "en-GB",
+      });
+      try {
+        const v = await visitor.newPage();
+        v.on("pageerror", (e) => errors.push(e.message));
+        v.on(
+          "console",
+          (msg) => msg.type() === "error" && errors.push(`${msg.text()} ${msg.location().url}`),
+        );
+        await v.goto(`${BASE}/app/openings/ruy-lopez`);
+        const sentence = v.getByRole("button", { name: RUY_SENTENCE });
+        await sentence.waitFor({ timeout: 30_000 });
+        await sentence.tap();
+        const dialog = await ruyPopover(v);
+        // It fits the phone, and the page still doesn't scroll sideways.
+        const box = await dialog.boundingBox();
+        if (!box || box.x < 0 || box.x + box.width > 375)
+          throw new Error(`the popover overflows: ${JSON.stringify(box)}`);
+        await v.screenshot({ path: join(outDir, "9b-opening-span-phone.png") });
+        await v.emulateMedia({ colorScheme: "dark" });
+        await v.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await v.screenshot({ path: join(outDir, "9b-opening-span-phone-dark.png") });
+        await v.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      } finally {
+        await visitor.close();
+      }
+    },
+  );
+
+  await step(
+    "a sentence on an opening's page: hover only tints it, keys step its line, Escape returns to it",
+    async () => {
+      await page.goto(`${BASE}/app/openings/ruy-lopez`);
+      const sentence = page.getByRole("button", { name: RUY_SENTENCE });
+      await sentence.waitFor({ timeout: 30_000 });
+      const paragraph = sentence.locator("xpath=ancestor::p[1]");
+      await page.mouse.move(0, 0);
+      const before = [await sentence.boundingBox(), await paragraph.boundingBox()];
+      const tint = () => sentence.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const rest = await tint();
+      await sentence.hover();
+      // Colours fade (UX-25): let the tint settle before measuring.
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      const after = [await sentence.boundingBox(), await paragraph.boundingBox()];
+      if (JSON.stringify(after) !== JSON.stringify(before))
+        throw new Error(`hover moved the words: ${JSON.stringify(before)} then ${JSON.stringify(after)}`);
+      if ((await tint()) === rest) throw new Error("hover doesn't tint the sentence");
+      await shot("9c-opening-span-hover");
+      await page.mouse.move(0, 0);
+
+      // By keyboard: open it, step back a move with the arrow keys, then close it.
+      await sentence.focus();
+      await page.keyboard.press("Enter");
+      const dialog = await ruyPopover(page);
+      await page.keyboard.press("ArrowLeft");
+      await dialog.getByRole("grid", { name: "Board after 2… Nc6" }).waitFor();
+      await page.keyboard.press("End");
+      await dialog.getByRole("grid", { name: "Board after 3. Bb5" }).waitFor();
+      await shot("9c-opening-span");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("9c-opening-span-dark");
+      await page.emulateMedia({ colorScheme: null });
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      if (!(await sentence.evaluate((el) => el === document.activeElement)))
+        throw new Error("Escape didn't return focus to the sentence");
+    },
+  );
+
   await step("a missed mate is taught as it happens, with the mate a press away", async () => {
     // White mates with 1. Ra8+ Rd8 2. Rxd8#, plays 1. h3 instead, and Black covers with 1... Rd8.
     const start = "6k1/5ppp/8/8/8/8/3r1PPP/R5K1 w - - 0 1";
