@@ -195,8 +195,8 @@ every save has them, and the contract doesn't change.
   fields, as repetition counts them), how many named lines pass through it, and the ECO code and
   name of a line that ends there. A test fails if the recording falls out of step with the TSVs.
   Positions, not move orders, so transpositions match. The core loads it with a dynamic import
-  (`loadOpeningBook`); the web app fetches that chunk (about 90 KB gzipped) when a review first
-  needs it, never with the app.
+  (`loadOpeningBook`); the web app fetches that chunk (about 90 KB gzipped) when the engines
+  start, or when a review first needs it, never with the app.
 - **The name** (`identifyOpening`): the last named position the game reaches within as many
   moves as the longest line has, so the deepest line it followed, shown as "B90 · Sicilian
   Defense: Najdorf Variation". Only for games from the standard start; nothing when no line is
@@ -206,8 +206,17 @@ every save has them, and the contract doesn't change.
   book's moves there instead, those more named lines go through first. Nothing when the game
   stays in the book that long, or plays on past where every line through its position ends (the
   book ran out; it wasn't left). The move list marks that one move (UX-107); the mark opens the
-  book's moves, and the replay says the same under the board on that move. It is information
-  only: lessons fire as before, book move or not.
+  book's moves, and the replay says the same under the board on that move. The mark is
+  information only.
+- **No lessons in the book** (William's decision, Dec 2026). A move of the player's into a book
+  position (`inBook`: any position a named line passes through, in a game from the standard
+  start) is never taught: `userMove` records its evaluation and resolves the lessons it fixes,
+  but runs neither `diagnose` nor the packs' rules on it. The first move out of the book is
+  judged as any other, as is every move after it, a transposition back into the book aside. The
+  book reaches the core with the engines (`Engines.book`): the web app loads it with them, so it
+  is there before the first move, for a live game and an imported one alike. Without it (the
+  chunk didn't load, or a caller such as `tools/sim` doesn't pass it) every move is judged as
+  before. A game set up from a position has no book.
 
 ## 6. The engine on the device
 
