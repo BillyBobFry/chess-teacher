@@ -40,6 +40,7 @@ const row = (fullStrength: { count: number; first: number; last: number } | null
         id: 1,
         lesson: mistake(),
         source: "played",
+        mode: "standard",
         played: [],
         gameId: "g",
         open: false,

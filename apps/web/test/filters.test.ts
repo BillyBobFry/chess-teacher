@@ -7,6 +7,15 @@ describe("a list's filters in its URL", () => {
     expect(filtersOf(`?${searchOf(filters)}`)).toEqual(filters);
   });
 
+  it("reads back test games only, or none, and names them after where the games came from", () => {
+    for (const mode of ["test", "standard"] as const)
+      expect(filtersOf(`?${searchOf({ mode })}`)).toEqual({ mode });
+    expect(searchOf({ outcome: "won", mode: "test", source: "played" }).toString()).toBe(
+      "source=played&mode=test&outcome=won",
+    );
+    expect(filtersOf("?mode=casual")).toEqual({});
+  });
+
   it("counts the filters that are on", () => {
     expect(filterCount({ source: "imported", outcome: undefined, colour: "b" })).toBe(2);
     expect(filterCount({ opening: "Sicilian Defense" })).toBe(1);

@@ -359,7 +359,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     operationId: "listGames",
     summary: "The user's latest 20 games that match every filter given, newest first by their date",
     description:
-      "`status` active lists unfinished games, finished the finished ones. `source` imported matches a game " +
+      "`status` active lists unfinished games, finished the finished ones. `mode` test lists test games only, " +
+      "standard the others. `source` imported matches a game " +
       "from any imported source. `outcome` matches finished games only. `colour` is the colour the user had. " +
       "`opening` is an opening family: it matches the family's games in any of its variations, and a family " +
       "no game has matches none.",

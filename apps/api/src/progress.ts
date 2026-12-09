@@ -79,6 +79,7 @@ export function summaryOf(row: GameRow): GameSummary {
   return {
     id: row.id,
     source: row.source,
+    mode: row.mode,
     userColour: s.userColour,
     moves: s.moves.length,
     finished: row.finished,

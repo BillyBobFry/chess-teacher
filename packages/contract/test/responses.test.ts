@@ -21,6 +21,7 @@ const ID = "3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f";
 const summary = {
   id: ID,
   source: "pgn",
+  mode: "standard",
   userColour: "b",
   moves: 7,
   finished: true,
@@ -40,6 +41,7 @@ describe("response schemas", () => {
     expect(GameSummarySchema.safeParse({ ...summary, outcome: "resigned" }).success).toBe(false);
     expect(GameSummarySchema.safeParse({ ...summary, updatedAt: "7 December 2026" }).success).toBe(false);
     expect(GameSummarySchema.safeParse({ ...summary, moves: -1 }).success).toBe(false);
+    expect(GameSummarySchema.safeParse({ ...summary, mode: undefined }).success).toBe(false);
   });
 
   it("take a game's summary with no opening as null, never left out", () => {

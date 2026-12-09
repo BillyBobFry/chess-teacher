@@ -10,6 +10,7 @@ import { Principle } from "../src/components/Principle.tsx";
 const game = (summary: Partial<GameSummary>): GameSummary => ({
   id: "g1",
   source: "played",
+  mode: "standard",
   userColour: "w",
   moves: 40,
   finished: true,

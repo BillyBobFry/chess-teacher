@@ -82,6 +82,7 @@ function render(element: ReactElement, answered: [readonly unknown[], unknown][]
 const GAME: GameSummary = {
   id: "6f1c2a3e-1b2c-4d5e-8f90-123456789abc",
   source: "played",
+  mode: "standard",
   userColour: "w",
   moves: 40,
   finished: true,

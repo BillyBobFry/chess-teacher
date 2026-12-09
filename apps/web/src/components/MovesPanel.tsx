@@ -1,4 +1,4 @@
-import { openingChoice } from "@chess-teacher/core";
+import { openingChoice, type GameMode } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { Redo2, Undo2 } from "lucide-react";
 import { openingText } from "../lib/openings.ts";
@@ -17,7 +17,10 @@ const HEADING_ROW = "flex flex-wrap items-center gap-2";
 // Apple platforms use Cmd for shortcuts; everywhere else, Ctrl.
 const APPLE = /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** The game's moves beside the board, with Undo and Redo and how to play. */
+/**
+ * The game's moves beside the board, with Undo and Redo and how to play. A test game has no Undo
+ * or Redo: nothing in it is ever taken back, so they'd never do anything (UX-54).
+ */
 export function MovesPanel({
   startFen,
   moves,
@@ -27,6 +30,7 @@ export function MovesPanel({
   canUndo,
   canRedo,
   opening,
+  mode,
 }: {
   startFen: string;
   moves: string[];
@@ -37,6 +41,7 @@ export function MovesPanel({
   canRedo: boolean;
   /** The id of the opening the game started from (`SessionState.opening`), or null. */
   opening: string | null;
+  mode: GameMode;
 }) {
   const started = opening === null ? null : openingText(opening);
   const choice = opening === null ? undefined : openingChoice(opening);
@@ -45,22 +50,26 @@ export function MovesPanel({
     <div className={PANEL}>
       <div className={HEADING_ROW}>
         <h2 className="m-0 me-auto text-base">{m.panel_moves()}</h2>
-        <IconButton
-          icon={Undo2}
-          label={m.moves_undo()}
-          shortcut={APPLE ? m.shortcut_undo_apple() : m.shortcut_undo()}
-          aria-keyshortcuts="Control+Z Meta+Z"
-          onPress={onUndo}
-          isDisabled={!canUndo}
-        />
-        <IconButton
-          icon={Redo2}
-          label={m.moves_redo()}
-          shortcut={APPLE ? m.shortcut_redo_apple() : m.shortcut_redo()}
-          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-          onPress={onRedo}
-          isDisabled={!canRedo}
-        />
+        {mode === "standard" && (
+          <>
+            <IconButton
+              icon={Undo2}
+              label={m.moves_undo()}
+              shortcut={APPLE ? m.shortcut_undo_apple() : m.shortcut_undo()}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              onPress={onUndo}
+              isDisabled={!canUndo}
+            />
+            <IconButton
+              icon={Redo2}
+              label={m.moves_redo()}
+              shortcut={APPLE ? m.shortcut_redo_apple() : m.shortcut_redo()}
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+              onPress={onRedo}
+              isDisabled={!canRedo}
+            />
+          </>
+        )}
       </div>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {started && choice && (
@@ -77,7 +86,7 @@ export function MovesPanel({
           </p>
         )}
         <MoveList startFen={startFen} moves={moves} orientation={orientation} replay={null} />
-        <p className="muted small">{m.panel_play_hint()}</p>
+        <p className="muted small">{mode === "test" ? m.panel_test_hint() : m.panel_play_hint()}</p>
         <p className="muted small">
           <ParaglideMessage
             message={m.board_keyboard_hint}

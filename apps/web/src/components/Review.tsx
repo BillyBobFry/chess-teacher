@@ -202,6 +202,7 @@ function Line({
               id={item.lesson.id}
               lesson={item.lesson}
               source={source}
+              mode={state.mode ?? "standard"}
               played={playedLine(state, item.lesson)}
               gameId={gameId}
               open={open === item.lesson.id}

@@ -28,6 +28,7 @@ function rowText(lesson: Lesson, source: GameSource): string {
         id: lesson.id,
         lesson,
         source,
+        mode: "standard",
         played: [],
         gameId: "g",
         open: false,

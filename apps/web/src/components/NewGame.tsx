@@ -14,13 +14,16 @@ import { Select } from "../ui/Select.tsx";
 import { Slider } from "../ui/Slider.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 
-/** What an opponent at this rating plays like, in words a new player can judge. */
-function playsLike(rating: number): string {
-  if (rating < 800) return m.new_game_rating_new();
-  if (rating < 1100) return m.new_game_rating_basics();
-  if (rating < 1400) return m.new_game_rating_regular();
-  if (rating < 1700) return m.new_game_rating_strong();
-  return m.new_game_rating_club();
+/**
+ * What an opponent at this rating plays like, in words a new player can judge; in a test game,
+ * without the levelling up to punish a mistake, which it never does there.
+ */
+function playsLike(rating: number, punish: boolean): string {
+  if (rating < 800) return punish ? m.new_game_rating_new() : m.new_game_rating_new_test();
+  if (rating < 1100) return punish ? m.new_game_rating_basics() : m.new_game_rating_basics_test();
+  if (rating < 1400) return punish ? m.new_game_rating_regular() : m.new_game_rating_regular_test();
+  if (rating < 1700) return punish ? m.new_game_rating_strong() : m.new_game_rating_strong_test();
+  return punish ? m.new_game_rating_club() : m.new_game_rating_club_test();
 }
 
 const NO_OPENING = "none";
@@ -64,6 +67,8 @@ export function NewGame({
   const [colour, setColour] = useState(initial.colour);
   const [rating, setRating] = useState(initial.opponentRating);
   const [easy, setEasy] = useState(initial.easy);
+  // Not among the choices remembered (`initial`): every new game punishes until it's turned off.
+  const [punish, setPunish] = useState(true);
   // Kept while the colour changes, so going back to that colour finds it chosen again.
   const [chosenOpening, setOpening] = useState<OpeningId | null>(initial.opening);
   const opening =
@@ -135,10 +140,20 @@ export function NewGame({
         step={OPPONENT_RATING.step}
         // Ratings are written 1100, never 1,100.
         formatOptions={{ useGrouping: false }}
-        description={playsLike(rating)}
+        description={playsLike(rating, punish)}
       />
 
-      <Checkbox className="mt-4 mb-7" isSelected={easy} onChange={setEasy}>
+      <Checkbox
+        className="mt-4"
+        isSelected={punish}
+        onChange={setPunish}
+        description={m.new_game_punish_help()}
+      >
+        {m.new_game_punish()}
+      </Checkbox>
+
+      {/* A test game warns of nothing, as its help just above says. */}
+      <Checkbox className="mt-2 mb-7" isSelected={easy && punish} isDisabled={!punish} onChange={setEasy}>
         {m.new_game_warn()}
       </Checkbox>
 
@@ -146,7 +161,9 @@ export function NewGame({
         variant="primary"
         size="large"
         isDisabled={busy}
-        onPress={() => onStart({ colour, opponentRating: rating, easy, opening })}
+        onPress={() =>
+          onStart({ colour, opponentRating: rating, easy, opening, mode: punish ? "standard" : "test" })
+        }
       >
         {busy ? m.busy_engine() : m.new_game_start()}
       </Button>

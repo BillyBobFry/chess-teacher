@@ -1,6 +1,7 @@
 /**
  * The new-game choices, remembered on this device so the next game starts from them (UX-18).
- * Only the choices are kept, never a game.
+ * Only the choices are kept, never a game. Not whether the game punishes mistakes: a test game
+ * is one the player asks for each time, so every new game punishes them until it's turned off.
  */
 
 import { OPPONENT_RATING } from "@chess-teacher/contract";
@@ -8,7 +9,7 @@ import { openingChoice, type OpeningId } from "@chess-teacher/core";
 import { z } from "zod";
 import type { NewGameOptions } from "./useGame.ts";
 
-export type NewGameSettings = NewGameOptions;
+export type NewGameSettings = Omit<NewGameOptions, "mode">;
 
 /** Bump the version when the shape changes, so old values are ignored rather than misread. */
 export const NEW_GAME_SETTINGS_KEY = "chess-teacher.new-game-settings.v1";
@@ -57,8 +58,10 @@ export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSet
 }
 
 export function saveNewGameSettings(storage: SettingsStorage | null, settings: NewGameSettings): void {
+  // The settings' own fields, whatever else the object passed has (a game's mode, say).
+  const { colour, opponentRating, easy, opening } = settings;
   try {
-    storage?.setItem(NEW_GAME_SETTINGS_KEY, JSON.stringify(settings));
+    storage?.setItem(NEW_GAME_SETTINGS_KEY, JSON.stringify({ colour, opponentRating, easy, opening }));
   } catch {
     // Private browsing or a full quota: the next game starts from the defaults instead.
   }

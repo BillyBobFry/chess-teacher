@@ -11,7 +11,9 @@ import {
   guessCause,
   awaitedHappened,
   balanceOf,
+  canTakeBack,
   diagnosisFacts,
+  finish,
   judgeLine,
   lessonFromDossier,
   lessonIndex,
@@ -502,6 +504,71 @@ describe("credit for material lessons", () => {
     expect(s.lessons.map((l) => l.status)).toEqual(["pending"]);
     s = (await userMove(s, "g5f7", engines)).state;
     expect(s.lessons.map((l) => l.status)).toEqual(["superseded"]);
+  });
+});
+
+describe("a test game", () => {
+  // 2. Ng5 hangs the knight to 2... Qxg5; at the player's level, the opponent plays `reply`.
+  const start = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 2";
+  const engines = (reply: string): Engines => {
+    const game = new Game(start);
+    const lines = new Map<string, Candidate[]>();
+    lines.set(game.fen, [{ move: "b1c3", score: 30, pv: ["b1c3", "b8c6", "f1c4", "g8f6"] }]);
+    game.push("f3g5");
+    lines.set(game.fen, [{ move: "d8g5", score: 300, pv: ["d8g5", "d2d4", "g5g6"] }]);
+    const engine = {
+      analyse: (fen: string) => Promise.resolve(lines.get(fen) ?? []),
+      play: () => Promise.resolve(reply),
+    };
+    return { analyst: engine, opponent: engine };
+  };
+  const blundered = async (mode: "standard" | "test", reply: string) => {
+    const s = newSession({ userColour: "w", startFen: start, config: { easy: true }, mode });
+    return userMove(s, "f3g5", engines(reply));
+  };
+
+  it("is a standard game unless asked for, and says it is a test game in its save", () => {
+    expect(newSession({ userColour: "w" }).mode).toBeUndefined();
+    expect(newSession({ userColour: "w", mode: "test" }).mode).toBe("test");
+  });
+
+  it("has an opponent that never levels up to punish a mistake", async () => {
+    const standard = await opponentMove((await blundered("standard", "b8c6")).state, engines("b8c6"));
+    expect([standard.move, standard.mode]).toEqual(["d8g5", "levelled"]);
+    const test = await opponentMove((await blundered("test", "b8c6")).state, engines("b8c6"));
+    expect([test.move, test.mode]).toEqual(["b8c6", "normal"]);
+    expect(test.state.lessons.map((l) => l.status)).toEqual(["pending"]);
+  });
+
+  it("says nothing while it is played, but keeps its lessons for the review", async () => {
+    const standard = await blundered("standard", "d8g5");
+    expect(standard.events.map((e) => e.kind)).toEqual(["created", "warning"]);
+    const made = await blundered("test", "d8g5");
+    expect(made.events).toEqual([]);
+    expect(made.state.lessons.map((l) => l.status)).toEqual(["pending"]);
+    // The opponent at the player's level takes the knight: the lesson lands, unannounced.
+    const replied = await opponentMove(made.state, engines("d8g5"));
+    expect(replied.events).toEqual([]);
+    expect(replied.state.lessons).toMatchObject([{ status: "triggered", deferred: false }]);
+    const next = await startUserTurn(replied.state, engines("d8g5"));
+    expect(next.events).toEqual([]);
+    expect(finish(next.state).lessons.map((l) => l.status)).toEqual(["triggered"]);
+  });
+
+  it("keeps a mistake still waiting when another lesson lands, as a game played elsewhere does", async () => {
+    // Made on the latest move (as `one lesson at a time` has it), so too recent to land yet.
+    const waiting = lesson(2, 0, plyOf(start) + 1, "pending");
+    const { state } = await blundered("test", "d8g5");
+    const s = { ...state, lessons: [...state.lessons, waiting] };
+    const replied = await opponentMove(s, engines("d8g5"));
+    expect(replied.state.lessons.map((l) => l.status)).toEqual(["triggered", "pending"]);
+  });
+
+  it("can't be taken back or rewound", async () => {
+    const { state } = await opponentMove((await blundered("test", "d8g5")).state, engines("d8g5"));
+    expect(canTakeBack(state)).toBe(false);
+    expect(takeBack(state)).toBeNull();
+    expect(() => rewind(state, 1)).toThrow();
   });
 });
 

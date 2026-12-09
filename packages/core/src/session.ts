@@ -73,6 +73,14 @@ export interface Branch {
   modes: (OpponentMode | null)[];
 }
 
+/**
+ * How a game is played. A standard game teaches as it goes: the opponent levels up to punish a
+ * mistake, and each lesson is shown when it lands. A test game is the player on their own, to
+ * see how they do: the opponent plays at its level throughout, nothing is said and nothing is
+ * taken back while it is played, and its lessons wait for the review.
+ */
+export type GameMode = "standard" | "test";
+
 export interface SessionState {
   version: number;
   startFen: string;
@@ -124,6 +132,8 @@ export interface SessionState {
    * so saves without it need no upgrade.
    */
   opening?: { id: string; plies: number };
+  /** How the game is played. Absent for a standard game, and in saves from before test games. */
+  mode?: GameMode;
 }
 
 export type GameEventKind = "created" | "warning" | "triggered" | "chanceGone" | "fixed" | "expired";
@@ -145,7 +155,7 @@ export interface StepResult {
  * the player's or the opponent's choices, so no lesson comes of them and no bot played them.
  */
 export function newSession(
-  opts: { userColour: Colour; config?: Partial<TeachingConfig> } & (
+  opts: { userColour: Colour; config?: Partial<TeachingConfig>; mode?: GameMode } & (
     { startFen?: string; opening?: undefined } | { startFen?: undefined; opening: OpeningChoice }
   ),
 ): SessionState {
@@ -168,8 +178,17 @@ export function newSession(
     branches: [],
     rewinds: 0,
     ...(opening ? { opening: { id: opening.id, plies: opening.moves.length } } : {}),
+    ...(opts.mode === "test" ? { mode: "test" } : {}),
   };
 }
+
+export const isTestGame = (s: Pick<SessionState, "mode">): boolean => s.mode === "test";
+
+/**
+ * What a step of a game tells the player: nothing in a test game, whose lessons wait for the
+ * review.
+ */
+const told = (s: SessionState, events: GameEvent[]): GameEvent[] => (isTestGame(s) ? [] : events);
 
 // ------------------------------------------------------------------ helpers
 
@@ -263,6 +282,8 @@ export async function startUserTurn(
   const game = gameOf(s);
   const events: GameEvent[] = [];
   const cands = await analysis(s, game, engines);
+  // A test game shows no lessons, so has none to pace.
+  const oneAtATime = paced && !isTestGame(s);
   // One lesson at a time: a chance that went on the same move as another lesson was revealed
   // (the opponent's reply often does both), or along with another chance, goes to the review.
   let shown = s.lessons.some(
@@ -284,10 +305,10 @@ export async function startUserTurn(
     lesson.trigger = { kind: "chance_gone" };
     lesson.deferred = shown;
     events.push(event("chanceGone", lesson));
-    if (!shown && paced) sendWaitingToReview(s, game, events);
+    if (!shown && oneAtATime) sendWaitingToReview(s, game, events);
     shown = true;
   }
-  return { state: s, events };
+  return { state: s, events: told(s, events) };
 }
 
 /** A missed mate is taken by any move that still forces mate, not only the engine's first. */
@@ -352,7 +373,7 @@ export async function userMove(state: SessionState, move: string, engines: Engin
   // (architecture §5.1).
   if (engines.book && inBook(engines.book, s.startFen, game.fen)) {
     s.analysis = null;
-    return { state: s, events };
+    return { state: s, events: told(s, events) };
   }
 
   // The opponent's move before this one: taking back a piece they just took isn't a win.
@@ -422,7 +443,7 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     events.push(event("created", lesson));
   }
   s.analysis = null;
-  return { state: s, events };
+  return { state: s, events: told(s, events) };
 }
 
 /** Lessons that wait for material to fall, which a newer material blunder muddies. */
@@ -524,9 +545,11 @@ export async function opponentMove(
   const s = clone(state);
   const game = gameOf(s);
   if (game.turn === s.userColour) throw new Error("It is the user's turn.");
-  const active = s.config.levelUp ? activeLesson(s) : null;
+  // A test game's opponent plays at the player's level throughout.
+  const active = s.config.levelUp && !isTestGame(s) ? activeLesson(s) : null;
   const { move, mode } = await chooseOpponentMove(game, active, engines, s.config);
-  return { state: s, events: replyPlayed(s, game, move, mode, true), move, mode };
+  const events = replyPlayed(s, game, move, mode, !isTestGame(s));
+  return { state: s, events: told(s, events), move, mode };
 }
 
 /**

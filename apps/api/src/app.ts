@@ -222,6 +222,7 @@ export function createApp(deps: AppDeps) {
    * Moves must be legal from the start position, on every line; the server can check that much.
    * Each line has its own id, the line being played the latest, and every lesson is on one of them.
    * Only an imported game records how it ended (`result`), and only when the board didn't decide.
+   * Only a game played here can be a test game: an imported one was played elsewhere.
    */
   function checkGame(state: CreateGameBody["state"], source: GameSource): ApiErrorCode | null {
     const line = state.line ?? 0;
@@ -232,6 +233,7 @@ export function createApp(deps: AppDeps) {
     // The core measures these positions and would refuse one that isn't a position a game can be in.
     const fens = [...state.lessons.map((l) => l.fenBefore), ...(state.analysis ? [state.analysis.fen] : [])];
     if (!fens.every(isGameFen)) return "invalid_request";
+    if (state.mode === "test" && isImportedSource(source)) return "invalid_request";
     try {
       for (const moves of branches.map((b) => b.moves)) new Game(state.startFen, moves);
       const game = new Game(state.startFen, state.moves);
@@ -275,13 +277,14 @@ export function createApp(deps: AppDeps) {
   /**
    * The user's recent games, newest first by their date: the ones progress counts and practice
    * draws on. An imported game counts as of when it was played, so importing old games doesn't
-   * push out the games played lately.
+   * push out the games played lately. Not test games: the player played those to see how they
+   * do, not to learn from (as the game's record says, whatever a request says).
    */
   const recentGames = (userId: string) =>
     db
       .select(gameColumns)
       .from(games)
-      .where(eq(games.userId, userId))
+      .where(and(eq(games.userId, userId), eq(games.mode, "standard")))
       .orderBy(desc(gameDate))
       .limit(PROGRESS_GAMES);
 
@@ -429,7 +432,7 @@ export function createApp(deps: AppDeps) {
    * `?status=active` for unfinished ones, `?status=finished` for done.
    */
   app.get("/games", zValidator("query", GamesQuery), async (c) => {
-    const { status, source, outcome, colour, opening } = c.req.valid("query");
+    const { status, source, mode, outcome, colour, opening } = c.req.valid("query");
     const userId = c.get("userId");
     if (outcome) await fillOutcomes(userId);
     const rows = await db
@@ -441,6 +444,7 @@ export function createApp(deps: AppDeps) {
           status && eq(games.finished, status === "finished"),
           source &&
             (source === "played" ? eq(games.source, "played") : inArray(games.source, [...IMPORTED_SOURCES])),
+          mode && eq(games.mode, mode),
           outcome && eq(games.outcome, outcome),
           colour && sql`${games.state}->>'userColour' = ${colour}`,
           opening === undefined ? undefined : eq(games.openingFamily, opening),
@@ -547,6 +551,7 @@ export function createApp(deps: AppDeps) {
             }
           : {
               source: body.source,
+              mode: body.state.mode ?? "standard",
               reveal: body.reveal,
               finished: body.finished,
               outcome: outcomeOf(body.state, body.finished),
@@ -642,6 +647,8 @@ export function createApp(deps: AppDeps) {
           eq(games.userId, userId),
           // An imported game stays as it was played: there is nothing to play on in it.
           notInArray(games.source, [...IMPORTED_SOURCES]),
+          // A game is played as it was created: a test game stays out of progress and practice.
+          eq(games.mode, body.state.mode ?? "standard"),
           eq(games.stateVersion, body.expectedVersion),
         ),
       )
@@ -649,7 +656,8 @@ export function createApp(deps: AppDeps) {
     if (row) return c.json<SaveGameResponse>({ stateVersion: row.stateVersion });
     const existing = await ownGame(userId, id);
     if (!existing) return c.json(failure("not_found"), 404);
-    if (isImportedSource(existing.source)) return c.json(failure("invalid_request"), 400);
+    if (isImportedSource(existing.source) || existing.mode !== (body.state.mode ?? "standard"))
+      return c.json(failure("invalid_request"), 400);
     return c.json(failure("conflict", { stateVersion: existing.stateVersion }), 409);
   });
 

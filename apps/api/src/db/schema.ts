@@ -6,6 +6,7 @@
 import type {
   CoachNote,
   GameExplanationResponse,
+  GameMode,
   GameOutcome,
   GameSource,
   PlayerService,
@@ -104,6 +105,12 @@ export const games = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     source: text("source").$type<GameSource>().notNull().default("played"),
+    /**
+     * How the game is played, as its state's `mode` says when it is created; it never changes.
+     * A test game counts towards neither progress nor practice. Kept so the server reads its own
+     * record of it, not what a request says, and so a list can be narrowed to it.
+     */
+    mode: text("mode").$type<GameMode>().notNull().default("standard"),
     externalId: text("external_id"),
     state: jsonb("state").notNull(),
     stateVersion: integer("state_version").notNull().default(1),
@@ -179,6 +186,7 @@ export const gameColumns = {
   id: games.id,
   userId: games.userId,
   source: games.source,
+  mode: games.mode,
   externalId: games.externalId,
   state: games.state,
   stateVersion: games.stateVersion,
