@@ -90,6 +90,7 @@ packages/
              (principles, details, triggers, hints, moves) with the message catalogue.
   pack/      Loads and evaluates principle packs (docs/spec/README.md); the web app judges
              each move with the built-in packs' rules through it (core's RuleJudge).
+             Also loads the opening registry (`openings/`, docs/spec/openings.md).
 tools/
   sim/       Simulation harness, recorded games and feature fixtures for tests.
   maia/      Converts Maia-3's weights to ONNX, once (Python); the model ships as a release.
@@ -238,6 +239,15 @@ name for it, and a test holds the book to naming the line that way.
   line of play: undo (`takeBack`) stops there, a rewind can't reach it (no lesson is made
   before it), and finding a lesson's cause offers only the player's own moves after it. The
   game screen names the opening and its idea above the move list from `id`.
+
+### 5.3 The opening registry
+
+A page for each opening the app explains, one YAML file each in `openings/`, in the format of
+`docs/spec/openings.md`, loaded by `packages/pack` (`loadOpeningRegistry`). An entry gives the
+opening's line, its text by locale in fixed short sections, the principles it teaches (none is
+valid), related entries, its sources and how far its text has been checked. A game finds its
+page from the opening table's name for what it played (`findOpeningPage`): the entry with the
+longest `match` prefix of the name. Nothing shows the pages yet.
 
 ## 6. The engine on the device
 

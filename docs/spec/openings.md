@@ -1,0 +1,116 @@
+# The opening registry
+
+The opening registry holds a page for each opening the app explains: what it is, when to play
+it, what it is good and bad at, what it sets you up for, how it commonly goes wrong for a
+player of 600 to 1400, and what to do when the opponent plays it. Each entry is a YAML file in
+`openings/`, named after its id (`openings/italian.yaml`); the loader is in `packages/pack`
+(`loadOpeningRegistry`).
+
+Status: the format, the loader and three entries (`italian`, `queens-gambit`, `sicilian`).
+Nothing shows them yet: a page for each opening, the opening picker reading its openings from
+the registry and stored openings are later changes.
+
+**Why here.** An entry is content written as data, like a principle pack: YAML checked by a
+Zod schema, published as JSON Schema with a test that keeps the two equal, refused with a
+message when it is wrong, and loaded by a host that imports the files at build time. So it
+follows the packs: the schema and loader sit beside the pack evaluator in `packages/pack`,
+which already carries YAML, Zod and chess.js and stays platform-independent, and the files sit
+beside `packs/` in a folder of their own, since an entry is not a pack (`packs/` holds only
+files in the pack format).
+
+## Format
+
+The schema is `opening.schema.json` (JSON Schema, generated from the Zod schema in
+`packages/pack/src/opening-schema.ts`; a test keeps them equal). Unknown keys are errors.
+
+```yaml
+id: sicilian # kebab-case, unique; the file is <id>.yaml
+name: Sicilian Defense # the opening table's name for it, or the start of one
+colour: black # the side the page is written for, and the board is shown from
+match: [Sicilian Defense] # the starts of the table's names it is the page for (Matching)
+moves: [e4, c5] # the line that defines it, in SAN from the standard start
+text: # by locale; en-GB is required
+  en-GB:
+    title: Sicilian Defence # what it is called in this locale
+    idea: … # one line, as the opening picker shows it
+    what: … # what it is
+    when: … # when to play it, and who it suits
+    strong: … # what it is good at
+    weak: … # what it is bad at
+    sets_up: … # typical plans, pawn breaks and where the pieces go
+    mistakes: … # how it commonly goes wrong at 600 to 1400
+    against: … # if the opponent plays it: what they aim for, what to hold on to
+principles: # optional; may be empty
+  - principle: centre # one of the host's principles
+    why: { en-GB: … } # one line, by locale
+related: [] # optional: other entries' ids
+sources: # at least one
+  - title: Sicilian Defence
+    author: … # optional
+    url: https://… # https only
+    accessed: 2026-12-09 # the day it was read for the entry
+review: # internal, never shown
+  status: drafted # or checked, which needs checked_by
+  unverified: [] # claims in the text that no source backs, a short phrase each
+```
+
+### Text
+
+A section is a short paragraph or a list of short items, plain text only: the host shows it as
+text, never as markup, as it does a rule's text (`rules.md`, Text). No em dashes and no emoji
+(`docs/design/ux-principles.md`, Copy), and terms are explained where they are first used.
+A locale has every section or is left out: a host shows the player's locale where the entry
+has it and falls back to en-GB, the whole page at once, so a page never mixes two. A
+principle's `why` falls back on its own the same way.
+
+The text is not in the app's message catalogue, which is compiled into the app; showing it
+needs UX-32 to allow registry text beside pack text, which is for the change that adds the
+page.
+
+`name` is the table's, in English with US spelling (the review shows the table's names);
+`title` is what the player's locale calls it ("Sicilian Defence" in en-GB).
+
+### Principles and related entries
+
+`principles` links a page to principles of the curriculum it genuinely teaches, each with a
+line on why. It is optional, and a page with none is valid: an opening is not filed under a
+principle. The loader is given the host's principles and refuses any other, and the same one
+twice. `related` names other entries freely; each must exist and not be the entry itself.
+
+### Sources and review
+
+Every entry cites at least one source it was written from, with the day it was read. Text a
+source doesn't back is listed in `review.unverified` until it is checked or removed. `status`
+is `drafted` until someone has checked the text against its sources, when it is `checked`
+with their name in `checked_by`. The review block is for authors and is never shown.
+
+## Matching
+
+A game's opening is named by the opening table (`identifyOpening`, `architecture.md` §5.1).
+`findOpeningPage(name)` finds the page for that name: the entry with a `match` prefix the name
+starts with, the longest such prefix winning, so a page for "Sicilian Defense: Najdorf
+Variation" would win over "Sicilian Defense" for a Najdorf. A prefix starts a name when it is
+all of it, or when the name goes on after it with a space, a colon or a comma: "Queen's Gambit"
+starts "Queen's Gambit Declined", but "Sicilian Defense" doesn't start "Sicilian Defenses".
+Two entries may not match the same prefix. Matching doesn't look at the player's colour: a
+page has a section for when the opponent plays the opening.
+
+The loader doesn't hold the table, which is large and loaded on its own. `checkOpeningNames`
+refuses an entry whose `name` or a `match` prefix starts no name in the table; a host's tests
+run it on the entries it ships, as they run a pack's examples, and check that each entry's
+`moves` reach a name its page is found for (`packages/pack/test/openings.test.ts`).
+
+## Limits
+
+An entry over a limit is refused (`packages/pack/src/limits.ts`, `OPENING_LIMITS`): 32 KB of
+source; 64 characters an id; 120 characters a name, a `match` prefix or a title; 8 prefixes;
+24 moves; 160 characters an idea or a principle's `why`; 600 characters a section, a list's
+items counted together, and 8 items a list; 16 locales; 8 principles; 16 related entries; 12
+sources; 32 unverified claims of 300 characters.
+
+## Errors
+
+The loader refuses an entry with `invalid_opening` (a `PackError`), naming the entry and what
+is wrong: YAML that doesn't parse, the schema, an illegal move, an em dash or an emoji, an
+unknown principle or related id, two entries with one id or one `match` prefix, or (from
+`checkOpeningNames`) a name the table doesn't have.

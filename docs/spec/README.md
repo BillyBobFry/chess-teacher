@@ -11,6 +11,8 @@ is in the other pages:
 | [`rules.md`](rules.md)                               | Rules: how a pack judges a move as it is played. The runtime hook.                                                 |
 | [`rules.vectors.yaml`](rules.vectors.yaml)           | Conformance vectors for what a rule is given about a move.                                                         |
 | [`pack.schema.json`](pack.schema.json)               | The format as JSON Schema, for editors and tools that don't run our code.                                          |
+| [`openings.md`](openings.md)                         | The opening registry: a page for each opening, its format and how a game finds its page.                           |
+| [`opening.schema.json`](opening.schema.json)         | The registry's entry format as JSON Schema.                                                                        |
 | [`openapi.json`](openapi.json)                       | The HTTP API as OpenAPI 3.1, generated from `packages/contract` (`pnpm --filter @chess-teacher/contract openapi`). |
 | [`findings.md`](findings.md)                         | What writing the spec found in the core, and the decisions it forced.                                              |
 | [`benchmark.md`](benchmark.md)                       | How fast packs evaluate against the core's features, and rules per move.                                           |
