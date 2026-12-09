@@ -60,7 +60,7 @@ export function MovesPanel({
         />
       </div>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {started && <p className="mt-0 mb-2 text-sm text-fg-muted">{m.game_opening(started)}</p>}
+        {started && <p className="muted small">{m.game_opening(started)}</p>}
         <MoveList startFen={startFen} moves={moves} orientation={orientation} replay={null} />
         <p className="muted small">{m.panel_play_hint()}</p>
         <p className="muted small">
