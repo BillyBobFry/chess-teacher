@@ -1,0 +1,56 @@
+id: vienna
+name: Vienna Game
+colour: white
+match: [Vienna Game, "Vienna Gambit, with Max Lange Defense"]
+moves: [e4, e5, Nc3]
+text:
+  en-GB:
+    title: Vienna Game
+    idea: Bring out the queen's knight first, guarding e4 and keeping the push f4 ready.
+    what: >-
+      Instead of the usual 2.Nf3, White brings out the queen's knight, which guards the pawn on
+      e4. The original idea was a delayed King's Gambit: pushing the f-pawn to f4 to attack
+      Black's pawn on e5. Today White often plays more quietly, with 3.Bc4 or 3.g3.
+    when: >-
+      Play it when you want a 1.e4 e5 opening with less theory (known lines worked out in
+      advance) than the Ruy Lopez or the Italian, and a choice between sharp play with f4 and a
+      quieter setup. It is played less often, so it can catch opponents by surprise.
+    strong:
+      - Less theory than the Ruy Lopez or the Italian.
+      - The f-pawn can go to f4 quickly, and the queen's path to h5 stays open.
+      - Plans that are clear and easy to follow.
+      - It avoids the Petrov Defence (1.e4 e5 2.Nf3 Nf6).
+    weak:
+      - It puts less pressure on Black at once than 2.Nf3, which attacks e5.
+      - The knight on c3 blocks the c-pawn, so preparing d4 with c3 is harder.
+    sets_up:
+      - "After 2...Nf6, 3.f4 (often called the Vienna Gambit) offers the f-pawn. Black's usual reply is 3...d5, hitting back in the centre; after 4.fxe5 Nxe4 White gets open lines and attacking chances, but Black can usually hold."
+      - "After 2...Nc6, 3.f4 is the Vienna Gambit in its original sense, with the same idea: give a pawn for the centre."
+      - "Quieter: 3.Bc4, aiming at f7, or 3.g3 and Bg2, a fianchetto (the bishop goes to the long diagonal after the pawn in front of it moves)."
+    mistakes:
+      - "After 2...Nf6 3.Bc4 Nxe4, taking back with 4.Nxe4 allows 4...d5, attacking the bishop and the knight with one pawn (a fork), and Black wins the piece back. The usual move is 4.Qh5, which threatens mate on f7."
+      - Pushing f4 and then leaving your king in the middle, where the opened lines can be used against it.
+    against: >-
+      White may be aiming for f4 to attack your centre, or for a quiet setup with Bc4 or g3. The
+      most common reply is 2...Nf6. Against 3.f4, hit back with 3...d5; taking with 3...exf4
+      lets 4.e5 drive your knight back to g8. Against 3.Bc4 you can take on e4, but after 4.Qh5
+      you must stop the mate on f7, usually with 4...Nd6.
+principles:
+  - principle: centre
+    why:
+      en-GB: The push f4 attacks Black's pawn on e5, giving a pawn to win control of the centre.
+related: [kings-gambit, italian, open-game]
+sources:
+  - title: Vienna Game
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Vienna_Game
+    accessed: 2026-12-09
+  - title: Vienna Game - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Vienna-Game
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - leaving the king in the middle after f4 as a mistake (general principle only)
