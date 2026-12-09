@@ -1,0 +1,63 @@
+id: catalan
+name: Catalan Opening
+colour: white
+match: [Catalan Opening]
+moves: [d4, Nf6, c4, e6, g3]
+text:
+  en-GB:
+    title: Catalan Opening
+    idea: Put the bishop on g2, aiming down the long diagonal at Black's queenside.
+    what: >-
+      White plays d4 and c4, then g3 and Bg2: a fianchetto, where the bishop goes to g2 behind a
+      pawn on g3. From g2 the bishop looks along the long diagonal, h1 to a8, at the centre and
+      Black's queenside. It is a positional opening, where plans and pressure matter more than
+      quick attacks.
+    when: >-
+      Play it when you like slow pressure and are happy to play for a small advantage that lasts
+      into the endgame. It often gives small, nagging edges rather than quick wins, and turning
+      them into a win takes patient, careful play.
+    strong:
+      - The bishop on g2 puts long-term pressure on the centre and Black's queenside.
+      - It is thought to give White a small advantage with precise play.
+      - "Against the Closed Catalan, Black's game is solid but can be cramped (short of space) for a while."
+    weak:
+      - The pawn on c4 can be attacked, and Black can take it.
+      - The advantage is often small, and winning with it needs good technique.
+      - Black can blunt the bishop on g2 with ...c6, or bring a bishop to c6 to block it.
+    sets_up:
+      - "In the Open Catalan, Black takes on c4 (...dxc4). White often lets the pawn go for a while: the long diagonal is now open for the bishop."
+      - "After 4.Bg2 dxc4, White can win the pawn back at once with 5.Qa4+, a check that also attacks c4, but more often just develops."
+      - "If Black holds the pawn with ...b5, White breaks up the queenside pawns with a4 and b3."
+      - "In the Closed Catalan, Black doesn't take on c4, and the game turns into slow manoeuvring."
+    mistakes:
+      - Giving up the pawn on c4 without a plan to win it back or to use the open diagonal.
+      - Moving the bishop off the long diagonal, or trading it off cheaply, which gives up the point of the opening.
+      - "Expecting a quick attack: the pressure builds slowly."
+    against: >-
+      White wants the bishop on g2 to press down the long diagonal against your queenside. You
+      can take on c4 (the Open Catalan) and either try to hold the pawn with ...b5 or give it
+      back to finish developing. Or keep your pawn on d5 (the Closed Catalan): solid, though a
+      little cramped. Either way, block the diagonal with ...c6 or a bishop on c6, and watch the
+      rook on a8: if a white piece moves off the diagonal and uncovers an attack on it, ...Nd5
+      blocks the bishop.
+principles:
+  - principle: activity
+    why:
+      en-GB: The bishop on g2 works along the whole long diagonal, and White may give a pawn to open it.
+related: [queens-gambit, english, reti]
+sources:
+  - title: Catalan Opening
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Catalan_Opening
+    accessed: 2026-12-09
+  - title: Catalan Opening - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Catalan-Opening
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - giving up c4 without a plan, as a mistake
+    - moving the bishop off the diagonal or trading it cheaply, as a mistake
+    - expecting a quick attack, as a mistake
