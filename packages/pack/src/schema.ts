@@ -134,6 +134,9 @@ const RuleExample = z
     message: "only an example that fires gives squares or facts",
   });
 
+/** A key of text by locale: BCP 47, a language and an optional region. */
+export const Locale = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, "a locale such as en-GB");
+
 const Text = z.strictObject({
   title: z.string().min(1).max(PACK_LIMITS.title),
   text: z.string().min(1).max(PACK_LIMITS.text),
@@ -166,7 +169,7 @@ const RuleCommon = {
     .default({}),
   /** Title and teaching text by locale; en-GB, the app's source locale, is required. */
   text: z
-    .record(z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, "a locale such as en-GB"), Text)
+    .record(Locale, Text)
     .refine((t) => "en-GB" in t, { message: "text needs en-GB, the source locale" })
     .refine(...atMost(PACK_LIMITS.locales, "locales")),
   examples: z.array(RuleExample).min(2).max(PACK_LIMITS.examples),

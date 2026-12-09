@@ -50,7 +50,7 @@ export interface Rule {
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 
 /** No em dashes and no emoji in user-facing text (docs/design/ux-principles.md, Copy). */
-const FORBIDDEN_IN_TEXT = /—|\p{Extended_Pictographic}/u;
+export const FORBIDDEN_IN_TEXT = /—|\p{Extended_Pictographic}/u;
 
 function checkText(rule: RuleSource): void {
   for (const [locale, { title, text }] of Object.entries(rule.text)) {
