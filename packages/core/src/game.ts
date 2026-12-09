@@ -23,7 +23,10 @@ export const uciParts = (uci: string): UciParts =>
     ? { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }
     : { from: uci.slice(0, 2), to: uci.slice(2, 4) };
 
-const positionKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
+export const positionKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
+
+/** Whether a game starts where chess does, whatever its move counters say. */
+export const isStandardStart = (fen: string): boolean => positionKey(fen) === positionKey(STANDARD_START);
 
 /** python-chess's ply count for a FEN: 2 × (fullmove − 1), plus one if black is to move. */
 export const plyOf = (fen: string): number => {

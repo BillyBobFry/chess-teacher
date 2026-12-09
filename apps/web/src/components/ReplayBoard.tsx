@@ -2,6 +2,7 @@ import {
   lessonMove,
   reviewTree,
   whereLinesPart,
+  type BookExit,
   type Lesson,
   type ReviewLine,
   type SessionState,
@@ -11,6 +12,7 @@ import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useEffect, useMemo, useRef } from "react";
 import type { Replay } from "../game/useReplay.ts";
 import { moveTitle } from "../lib/moves.ts";
+import { bookExitText } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -18,7 +20,7 @@ import type { Key } from "../ui/Disclosure.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
 import { BalanceGraph } from "./BalanceGraph.tsx";
 import { Board, orientationOf } from "./Board.tsx";
-import { FullStrengthMark } from "./MoveList.tsx";
+import { BookMark, FullStrengthMark } from "./MoveList.tsx";
 import { lessonRowId } from "./Review.tsx";
 import { Stepper } from "./Stepper.tsx";
 import { Notation, notated } from "./Notation.tsx";
@@ -68,6 +70,8 @@ export function ReplayBoard({
   const coming = replay.lessons.some(({ at }) => at === step);
   // The move just played, if the opponent played it at full strength: undefined if it didn't.
   const pursued = replay.levelled.get(step - 1);
+  // The move just played, if it left the opening book.
+  const leftBook = replay.bookExit?.ply === step - 1 ? replay.bookExit : null;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -146,7 +150,8 @@ export function ReplayBoard({
         shortcuts
       />
       {/* Room for the notes held open, so stepping on and off a lesson doesn't move the page
-          (UX-27): at most a full-strength note (a line) and a lesson's note (two), a gap between. */}
+          (UX-27): a line's note (full strength, or leaving the book) and a lesson's note (two
+          lines), a gap between. Both one-line notes on one move, with a lesson, is rare. */}
       <div className="grid min-h-19 content-start gap-1">
         {earlierTry && (
           <p className="m-0 flex flex-wrap items-baseline gap-x-3">
@@ -161,6 +166,7 @@ export function ReplayBoard({
         {/* Read out as the replay steps onto a lesson, like the board reads the move. */}
         <div aria-live="polite" className="grid gap-1">
           {pursued !== undefined && <FullStrengthNote lesson={pursued} />}
+          {leftBook && <BookExitNote exit={leftBook} />}
           {lessons.map(({ lesson }) => (
             <p key={lesson.id} className="m-0 flex flex-wrap items-baseline gap-x-3">
               <span className="font-semibold">
@@ -213,6 +219,16 @@ export function FullStrengthNote({ lesson }: { lesson: Lesson | null }) {
           m.replay_full_strength_unknown()
         )}
       </span>
+    </p>
+  );
+}
+
+/** Under the move that left the opening book: that it did, and the book's moves there instead. */
+export function BookExitNote({ exit }: { exit: BookExit }) {
+  return (
+    <p className="m-0 flex items-baseline gap-2">
+      <BookMark />
+      <Notation text={bookExitText(exit)} />
     </p>
   );
 }

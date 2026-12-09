@@ -1,12 +1,17 @@
-import { CONSEQUENCE, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
+import { CONSEQUENCE, MISSED_CHANCE, turnOf, type BookExit, type LessonKind } from "@chess-teacher/core";
+import { BookOpen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
+import { bookExitText } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import type { Orientation } from "./Board.tsx";
 import { ListMoveButton } from "./MoveButton.tsx";
-import { Figurines } from "./Notation.tsx";
+import { Figurines, Notation } from "./Notation.tsx";
+
+// In a list rather than a sentence, so it can take a full 44px target (UX-23).
+const TARGET = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 /**
  * Marks a move the opponent played at full strength: a diamond, a different shape from a
@@ -26,6 +31,15 @@ export const NoteMark = () => (
     data-mark="note"
     className="size-2.5 shrink-0 bg-success [clip-path:polygon(50%_0,100%_100%,0_100%)]"
   />
+);
+
+/**
+ * Marks the move that left the opening book: a book, a shape no other mark has (UX-36), in the
+ * muted text colour, as leaving the book is neither good nor bad. Its meaning is said in words
+ * beside it.
+ */
+export const BookMark = () => (
+  <BookOpen aria-hidden data-mark="book-exit" className="size-3 shrink-0 text-fg-muted" />
 );
 
 /**
@@ -55,6 +69,8 @@ export interface MarkKinds {
   fullStrength: boolean;
   /** A move with a coach's note. */
   note: boolean;
+  /** The move that left the opening book. */
+  bookExit: boolean;
 }
 
 export function markKinds({
@@ -62,7 +78,8 @@ export function markKinds({
   punished,
   levelled,
   notes,
-}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes">): MarkKinds {
+  bookExit,
+}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit">): MarkKinds {
   const kinds = new Set(lessons.values());
   const punishments = new Set(punished.values());
   return {
@@ -72,6 +89,7 @@ export function markKinds({
     chanceGone: punishments.has(MISSED_CHANCE),
     fullStrength: levelled.size > 0,
     note: notes.size > 0,
+    bookExit: bookExit !== null,
   };
 }
 
@@ -79,11 +97,19 @@ export function markKinds({
  * What each mark in the review's move list means, with the same marks beside the words, so the
  * two can't drift apart. Only the kinds of mark the game has.
  */
-export function MoveMarksLegend({ mistake, punished, chance, chanceGone, fullStrength, note }: MarkKinds) {
+export function MoveMarksLegend({
+  mistake,
+  punished,
+  chance,
+  chanceGone,
+  fullStrength,
+  note,
+  bookExit,
+}: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
     <li className="flex gap-2">
-      <span className="flex h-5 w-2.5 shrink-0 items-center justify-center">{mark}</span>
+      <span className="flex h-5 w-3 shrink-0 items-center justify-center">{mark}</span>
       <span>{label}</span>
     </li>
   );
@@ -95,6 +121,7 @@ export function MoveMarksLegend({ mistake, punished, chance, chanceGone, fullStr
       {chanceGone && item(<LessonMark kind={MISSED_CHANCE} mark="punished" />, m.moves_mark_chance_gone())}
       {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
       {note && item(<NoteMark />, m.moves_mark_note())}
+      {bookExit && item(<BookMark />, m.moves_mark_book_exit())}
     </ul>
   );
 }
@@ -112,6 +139,8 @@ export interface MoveListReplay {
   levelled: ReadonlySet<number>;
   /** The moves with a coach's note (a game's explanation, D18). */
   notes: ReadonlySet<number>;
+  /** Where the game first left the opening book, or null. */
+  bookExit: BookExit | null;
 }
 
 /**
@@ -155,9 +184,6 @@ export function MoveList({
     else if (item.bottom > view.bottom) box.scrollTop += item.bottom - view.bottom;
   }, [step]);
 
-  // In a list rather than a sentence, so it can take a full 44px target (UX-23).
-  const size = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
-
   /** `empty` stands in for White's move when the game started with Black to move. */
   const cell = (i: number | null, empty: string) => {
     const move = i === null ? undefined : played[i];
@@ -173,13 +199,14 @@ export function MoveList({
     const punished = replay.punished.get(i);
     const levelled = replay.levelled.has(i);
     const noted = replay.notes.has(i);
+    const leftBook = replay.bookExit?.ply === i ? replay.bookExit : null;
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
     return (
       <span className="flex items-center gap-1">
         <Button
           variant="item"
-          className={size}
+          className={TARGET}
           aria-current={i === replay.step - 1 ? "true" : undefined}
           onPress={() => replay.onStep(i + 1)}
         >
@@ -206,6 +233,7 @@ export function MoveList({
         {punished && <LessonMark kind={punished} mark="punished" />}
         {levelled && <FullStrengthMark />}
         {noted && <NoteMark />}
+        {leftBook && <BookExitButton exit={leftBook} />}
       </span>
     );
   };
@@ -220,7 +248,7 @@ export function MoveList({
       {marks && Object.values(marks).some(Boolean) && (
         <p className="m-0 mb-1">
           <PopoverTrigger>
-            <Button variant="link" className={size}>
+            <Button variant="link" className={TARGET}>
               {m.moves_marks_about()}
             </Button>
             <Popover label={m.moves_marks_label()}>
@@ -249,5 +277,26 @@ export function MoveList({
         <div ref={end} />
       </div>
     </>
+  );
+}
+
+/**
+ * The mark on the move that left the opening book, pressed to say so and which moves the book
+ * has there instead: they're only on this move, so the legend can't say them (UX-107).
+ * Not an `IconButton`: it's a mark explained on press, never by a hover tooltip (UX-107), the
+ * same mark as in the legend, not an action's icon that must read alone (UX-24).
+ */
+function BookExitButton({ exit }: { exit: BookExit }) {
+  return (
+    <PopoverTrigger>
+      <Button variant="item" className={TARGET} aria-label={m.moves_book_exit_label()}>
+        <BookMark />
+      </Button>
+      <Popover label={m.moves_book_exit_label()}>
+        <p className="m-0">
+          <Notation text={bookExitText(exit)} />
+        </p>
+      </Popover>
+    </PopoverTrigger>
   );
 }

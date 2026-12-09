@@ -1,6 +1,8 @@
 import type { GameSource } from "@chess-teacher/contract";
 import {
   gameOutcome,
+  identifyOpening,
+  isStandardStart,
   lineOf,
   levelledStretch,
   playedLine,
@@ -14,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { gameExplanationQuery } from "../api/queries.ts";
 import type { Replay } from "../game/useReplay.ts";
+import { openingBookQuery } from "../lib/openings.ts";
 import { punishingMoves } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 import { orientationOf } from "./Board.tsx";
@@ -24,6 +27,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
 import { DisclosureGroup } from "../ui/Disclosure.tsx";
+import { SkeletonText } from "../ui/Skeleton.tsx";
 import { Notation } from "./Notation.tsx";
 
 /** A lesson's row in the review, so it can be scrolled to (from a link, or the replay). */
@@ -93,7 +97,11 @@ export function Review({
   return (
     <section className="review">
       <h2>{m.review_title()}</h2>
-      <p className="muted">{result}</p>
+      {/* One group: the opening sits right under the result (UX-49). */}
+      <div className="muted my-4">
+        <p className="m-0">{result}</p>
+        <OpeningName startFen={state.startFen} moves={state.moves} />
+      </div>
       <GameExplanation gameId={gameId} state={state} onShowMove={replay.showMove} />
       {lessons.length === 0 ? (
         <p>{earned ? m.review_none() : m.review_none_neutral()}</p>
@@ -110,7 +118,15 @@ export function Review({
         startFen={state.startFen}
         moves={lineMoves}
         orientation={orientationOf(state.userColour)}
-        replay={{ step: replay.step, onStep: replay.go, lessons: lessonAt, punished, levelled, notes }}
+        replay={{
+          step: replay.step,
+          onStep: replay.go,
+          lessons: lessonAt,
+          punished,
+          levelled,
+          notes,
+          bookExit: replay.bookExit,
+        }}
       />
       <div className="actions">
         {/* With a game in progress, a new game would resign it; the way on is back to that game. */}
@@ -121,6 +137,29 @@ export function Review({
       </div>
     </section>
   );
+}
+
+/**
+ * The opening the game played, by its ECO code and name ("B90 · Sicilian Defense: Najdorf
+ * Variation"), worked out from its moves so every save has it. Nothing for a game the table
+ * can't name. The names are the table's, in English. The name is the game's main line
+ * (`state.moves`), whichever line is being replayed; the book's mark in the moves follows the
+ * replayed line.
+ */
+export function OpeningName({ startFen, moves }: { startFen: string; moves: readonly string[] }) {
+  const { data: book, isPending, errorUpdateCount } = useQuery(openingBookQuery);
+  const opening = useMemo(() => book && identifyOpening(book, startFen, moves), [book, startFen, moves]);
+  // Every first move from the start is named, so such a game always has a name: hold its line
+  // while the book loads (UX-27), and nothing under it moves when the name comes. Quietly: it's
+  // a detail, not what the page is waiting for. If the book can't load, the line goes, and
+  // stays gone while it's tried again (on mounting again), so the page doesn't jump.
+  if (isPending && errorUpdateCount === 0 && isStandardStart(startFen) && moves.length > 0)
+    return (
+      <div aria-hidden>
+        <SkeletonText className="w-64 max-w-full" />
+      </div>
+    );
+  return opening ? <p className="m-0">{m.review_opening({ eco: opening.eco, name: opening.name })}</p> : null;
 }
 
 /** One line of play: its lessons, and the lines left behind from it, in the order they happened. */
