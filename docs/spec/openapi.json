@@ -529,7 +529,7 @@
       "get": {
         "operationId": "listGames",
         "summary": "The user's latest 20 games that match every filter given, newest first by their date",
-        "description": "`status` active lists unfinished games, finished the finished ones. `source` imported matches a game from any imported source. `outcome` matches finished games only. `colour` is the colour the user had.",
+        "description": "`status` active lists unfinished games, finished the finished ones. `source` imported matches a game from any imported source. `outcome` matches finished games only. `colour` is the colour the user had. `opening` is an opening family: it matches the family's games in any of its variations, and a family no game has matches none.",
         "security": [
           {
             "session": []
@@ -570,6 +570,16 @@
             "schema": {
               "type": "string",
               "enum": ["w", "b"]
+            }
+          },
+          {
+            "name": "opening",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
             }
           }
         ],
@@ -703,6 +713,48 @@
                   "properties": {
                     "error": {
                       "enum": ["game_too_large"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/games/openings": {
+      "get": {
+        "operationId": "listOpeningFamilies",
+        "summary": "The opening families of the user's finished games, most played first, then by name",
+        "description": "A family is the part of an opening's name before any `:`, as the opening table names it. Games with no opening kept are not counted. At most 50.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The families, with their games.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningFamiliesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
                     }
                   }
                 }
@@ -2146,6 +2198,9 @@
           },
           "playedTimeKnown": {
             "type": "boolean"
+          },
+          "opening": {
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -2160,7 +2215,8 @@
           "rewinds",
           "updatedAt",
           "playedAt",
-          "playedTimeKnown"
+          "playedTimeKnown",
+          "opening"
         ],
         "additionalProperties": false
       },
@@ -2188,6 +2244,11 @@
           "colour": {
             "type": "string",
             "enum": ["w", "b"]
+          },
+          "opening": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         }
       },
@@ -2264,6 +2325,31 @@
           }
         },
         "required": ["ok"],
+        "additionalProperties": false
+      },
+      "OpeningFamiliesResponse": {
+        "type": "object",
+        "properties": {
+          "openings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "games": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["family", "games"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["openings"],
         "additionalProperties": false
       },
       "PlayerNameBody": {

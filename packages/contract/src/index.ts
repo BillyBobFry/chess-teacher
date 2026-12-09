@@ -331,11 +331,20 @@ export const GameSummarySchema = z.object({
    */
   playedAt: instant.nullable(),
   playedTimeKnown: z.boolean(),
+  /**
+   * The opening the game played, as the opening table names it (in English, whatever the
+   * locale): "Sicilian Defense: Najdorf Variation". Null when the table names none, for a game
+   * set up from a position, and for a game saved before openings were kept.
+   */
+  opening: z.string().nullable(),
 });
 export type GameSummary = z.infer<typeof GameSummarySchema>;
 
 /** Where a list of games may say a game came from: played here, or imported from any source. */
 export const GAME_ORIGINS = ["played", "imported"] as const;
+
+/** The longest opening family a list of games can be narrowed to: longer than any the table has. */
+export const OPENING_FAMILY_MAX = 200;
 
 /** The outcomes a list of games can be narrowed to: "ended" says too little to look for. */
 export const LISTED_OUTCOMES = ["won", "lost", "drawn"] as const;
@@ -352,8 +361,26 @@ export const GamesQuery = z.object({
   outcome: z.enum(LISTED_OUTCOMES).optional(),
   /** The colour the player had. */
   colour: z.enum(COLOURS).optional(),
+  /**
+   * An opening family, the part of an opening's name before any ":" ("Sicilian Defense"): its
+   * games, in any of its variations. A family no game has matches none.
+   */
+  opening: z.string().min(1).max(OPENING_FAMILY_MAX).optional(),
 });
 export type GamesQuery = z.infer<typeof GamesQuery>;
+
+/** The most opening families a player is said to have played: more than a list can usefully offer. */
+export const LISTED_OPENING_FAMILIES = 50;
+
+/**
+ * The opening families of the player's finished games (the part of each opening's name before
+ * any ":"), each with how many of those games it has: most played first, then by name. Up to
+ * `LISTED_OPENING_FAMILIES`.
+ */
+export const OpeningFamiliesResponseSchema = z.object({
+  openings: z.array(z.object({ family: z.string(), games: count })),
+});
+export type OpeningFamiliesResponse = z.infer<typeof OpeningFamiliesResponseSchema>;
 
 /**
  * The sites a player's names are remembered for, so their side in an imported game can be

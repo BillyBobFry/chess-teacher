@@ -27,8 +27,10 @@ import {
   GamesQuery,
   GameRecordSchema,
   GameSummarySchema,
+  LISTED_OPENING_FAMILIES,
   MeResponseSchema,
   OkResponseSchema,
+  OpeningFamiliesResponseSchema,
   PlayerNameBody,
   PlayerNamesResponseSchema,
   PracticeItemSchema,
@@ -101,6 +103,7 @@ const RESPONSES = {
   PracticeResponse: PracticeResponseSchema,
   PracticeResultResponse: PracticeResultResponseSchema,
   GameSummaryList: z.array(GameSummarySchema),
+  OpeningFamiliesResponse: OpeningFamiliesResponseSchema,
   GameRecord: GameRecordSchema,
   CheckImportedResponse: CheckImportedResponseSchema,
   FetchGamesResponse: FetchGamesResponseSchema,
@@ -357,11 +360,29 @@ export const API_ROUTES: readonly ApiRoute[] = [
     summary: "The user's latest 20 games that match every filter given, newest first by their date",
     description:
       "`status` active lists unfinished games, finished the finished ones. `source` imported matches a game " +
-      "from any imported source. `outcome` matches finished games only. `colour` is the colour the user had.",
+      "from any imported source. `outcome` matches finished games only. `colour` is the colour the user had. " +
+      "`opening` is an opening family: it matches the family's games in any of its variations, and a family " +
+      "no game has matches none.",
     signedIn: true,
     queryFrom: "GamesQuery",
     success: { status: 200, description: "The games' summaries.", schema: "GameSummaryList" },
     errors: { 400: ["invalid_request"] },
+  },
+  {
+    method: "get",
+    path: "/games/openings",
+    operationId: "listOpeningFamilies",
+    summary: "The opening families of the user's finished games, most played first, then by name",
+    description:
+      "A family is the part of an opening's name before any `:`, as the opening table names it. Games " +
+      `with no opening kept are not counted. At most ${LISTED_OPENING_FAMILIES}.`,
+    signedIn: true,
+    success: {
+      status: 200,
+      description: "The families, with their games.",
+      schema: "OpeningFamiliesResponse",
+    },
+    errors: {},
   },
   {
     method: "post",
