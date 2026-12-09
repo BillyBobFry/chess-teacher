@@ -218,7 +218,8 @@ Text) and the opening registry's (an opening page's title, sections, principles'
 sources, [`openings.md`](../spec/openings.md), Text). Both are written outside the app's code,
 by us, a coach or an LLM, as data checked when it is loaded, while the catalogue is compiled
 into the app, so their text can't be in it. It is shown only as plain text, never as markup or
-through a catalogue message, in the player's locale where the content has it and in en-GB
+through a catalogue message (one exception: words an opening's author bound to a line, which
+the loader has already read out of the text, are a button, UX-114), in the player's locale where the content has it and in en-GB
 otherwise; an opening page falls back as a whole, so it never mixes two locales. Each loader
 refuses an em dash or an emoji in it (UX-31). The words round it (a page's headings, its
 labels) are catalogue text as usual.
@@ -398,6 +399,27 @@ most specific entry that matches it, and only then: a name without a page stays 
 no placeholder or "coming soon" (UX-54). The name is plain until the registry has loaded and
 then becomes a link in place, in the same words and size, so nothing moves (UX-27). A principle
 on the page links to the principle's page only when signed in, as that page needs an account.
+Words in its idea and sections that its author bound to a line of moves open that line's board
+(UX-114); the rest of its text is plain.
+
+**UX-114 Words can show their board.** A phrase or sentence in an opening page's text that
+describes a position, or the moves written in it ("4.Ng5 d5 5.exd5"), can open the board it
+describes. It is one button (`LineSpan`): the words as they are, in the text's own look, then a
+small board icon after them, kept on the last word's line. The icon is the cue, always shown,
+so it works on touch and needs no hover (UX-23, UX-36); screen readers hear the words, then
+"(show on the board)". Hover, only on a device that can hover, and pressing tint the
+background and change nothing else: no weight, size, padding, border or underline, so the words
+never move or rewrap, and the tint follows each line a span wraps onto. Keyboard focus shows the
+focus ring (UX-22). On a touch screen its target is the line it sits on, like a move in a
+sentence, and the icon's grows to 44px without stretching the line. Pressed, it opens a sheet (`Sheet`) on the position the words describe, with the line's moves for
+both sides, numbered, under the board, to step back through how it got there (buttons, the
+arrow keys, Home and End, as in a replay); Esc closes it and returns focus to the words. A
+sheet, not a popover, because a popover only gets the room on one side of the words, and the
+board, the stepper and the moves must all be in view without scrolling: below 40rem it is a
+bottom sheet the full width, from there up a panel in the middle, and the board shrinks to
+leave the stepper and the moves their room. Only the author binds words, and
+each binding must show exactly what its words say; nothing is bound by guessing, and unmarked
+text stays plain. A span never holds another span or a link.
 
 **UX-108 Imported games are material for practice.** A game imported from elsewhere was played
 against a real person, not our opponent. Its review says what happened in that game, and never
