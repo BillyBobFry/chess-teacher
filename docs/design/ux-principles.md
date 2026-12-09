@@ -138,6 +138,13 @@ behave differently look different. Nothing that cannot be pressed is styled like
 **UX-61 Text links are underlined.** A link inside text is underlined at rest, so it is never colour
 alone (UX-36). Things that already look pressable need no underline.
 
+**UX-112 A link that opens a new tab says so.** Links open in the same tab, except a page outside
+the app (a source, a licence) and a page opened from the middle of a choice the player would lose
+by leaving (the opening picker's "Read more"). Such a link carries the cue before it is pressed:
+an icon beside its text, and "(opens in a new tab)" for screen readers, never colour alone
+(UX-36). It is `rel="noopener"`, and on its own (not inside a sentence) it takes a 44px target on
+touch (UX-23). One component draws it (`NewTabLink`).
+
 **UX-8 Hover is a surface step.** Cards and rows change background one neutral step on hover
 (`surface` to `surface-muted`). The border and everything else stay as at rest: no coloured hover
 border, no hover shadow.
@@ -203,12 +210,16 @@ sentence from parts, because word order differs by language. Spelling and vocabu
 locale (colour and color), never one hardcoded variant.
 
 Two exceptions. React Aria's own built-in strings are localised through its `I18nProvider`
-([`components.md`](components.md)). Text from a loaded principle pack (a rule's title and
-teaching text) comes from the pack, by locale ([`rules.md`](../spec/rules.md), Text): packs are
-written outside the app, by us, a coach or an LLM, and loaded at run time, while the catalogue
-is compiled into the app, so pack text can't be in it. It is shown only as plain text, never
-as markup or through a catalogue message, in the player's locale where the pack has it and in
-en-GB otherwise. The pack loader refuses an em dash or an emoji in it (UX-31).
+([`components.md`](components.md)). Text from loaded content comes from the content, by
+locale: a principle pack's (a rule's title and teaching text, [`rules.md`](../spec/rules.md),
+Text) and the opening registry's (an opening page's title, sections, principles' lines and
+sources, [`openings.md`](../spec/openings.md), Text). Both are written outside the app's code,
+by us, a coach or an LLM, as data checked when it is loaded, while the catalogue is compiled
+into the app, so their text can't be in it. It is shown only as plain text, never as markup or
+through a catalogue message, in the player's locale where the content has it and in en-GB
+otherwise; an opening page falls back as a whole, so it never mixes two locales. Each loader
+refuses an em dash or an emoji in it (UX-31). The words round it (a page's headings, its
+labels) are catalogue text as usual.
 
 **UX-33 Numbers, dates and lists use Intl.** Format dates, numbers, lists and plurals with `Intl`,
 passing the active locale (`getLocale()`), never hand-built and never the browser default by
@@ -369,8 +380,22 @@ marks, and no two meanings share a shape: a lesson's move and the move that puni
 chance away) are one shape, hollow then filled in, with colour telling a mistake from a missed
 chance; a full-strength move is another shape. The move that left the opening book has a book: the
 one mark that is itself pressed, because what it explains (the book's moves there) belongs to that
-move alone. Its popover says it in one line ("Left the opening book here. Book moves: Nc6, e6."),
-and the legend lists it like the others.
+move alone. Its popover says it in one line, naming the opening the game had reached before it
+when the table names one ("Left the Italian Game here. Book moves: Nc6, e6.", the name a link
+to its page under UX-113; otherwise "Left the opening book here. Book moves: Nc6, e6."), and
+the legend lists it like the others.
+
+**UX-113 An opening's name leads to its page, where it has one.** Each opening in the registry
+has a page, public like the licences: its title and idea, its line on a board to step through as
+a review's replay is, then what it is, when to play it, its strengths and weaknesses, what it
+sets up, common mistakes and what to do when the opponent plays it, the principles it teaches,
+related openings and its sources. How far its text has been checked is for its authors and is
+never shown. Wherever the app shows an opening's name (the review, the game in progress, where
+a game left the book, the opening picker's "Read more"), the name is a link to the page of the
+most specific entry that matches it, and only then: a name without a page stays plain text, with
+no placeholder or "coming soon" (UX-54). The name is plain until the registry has loaded and
+then becomes a link in place, in the same words and size, so nothing moves (UX-27). A principle
+on the page links to the principle's page only when signed in, as that page needs an account.
 
 **UX-108 Imported games are material for practice.** A game imported from elsewhere was played
 against a real person, not our opponent. Its review says what happened in that game, and never

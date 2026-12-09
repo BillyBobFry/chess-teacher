@@ -34,6 +34,9 @@ on react-chessboard (UX-100), not a primitive.
 - **Variants are a small, closed union** declared with `tv()` from `tailwind-variants`
   (`variant: "primary" | "secondary" | "critical" | "link"`). A default must be what nearly
   every caller wants (UX-37); otherwise the prop is required.
+  `Link` adds `text`, a link inside a sentence: it stays inline and wraps with the words round
+  it, where the `link` look is an inline box. A link that opens a new tab is a `NewTabLink`
+  (`components/NewTabLink.tsx`), which adds the cue UX-112 asks for.
 - **Style states with React Aria's data attributes**, not CSS pseudo-classes:
   `data-hovered:`, `data-pressed:`, `data-focus-visible:`, `data-disabled:`, `data-selected:`.
   React Aria doesn't report hover from touch, so nothing hover-only leaks onto phones (UX-23),
