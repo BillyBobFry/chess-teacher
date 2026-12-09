@@ -183,6 +183,32 @@ Porting notes from the Python prototype:
 - python-chess's UCI handling is replaced by a small parser in `packages/engine`
   (`info ... multipv N score cp|mate ... pv ...` lines, `bestmove`).
 
+### 5.1 Opening names and the book
+
+The review names a game's opening and marks where it left the opening book, from Lichess's
+table of named openings (`packages/core/data/openings`, CC0, about 3,900 lines with their ECO
+code). Nothing is stored: both are worked out from the saved moves when the review shows, so
+every save has them, and the contract doesn't change.
+
+- **The table.** `packages/core/scripts/record-openings.ts` replays every line once and records
+  each position a line passes through into `src/openings-data.ts`: its key (the first four FEN
+  fields, as repetition counts them), how many named lines pass through it, and the ECO code and
+  name of a line that ends there. A test fails if the recording falls out of step with the TSVs.
+  Positions, not move orders, so transpositions match. The core loads it with a dynamic import
+  (`loadOpeningBook`); the web app fetches that chunk (about 90 KB gzipped) when a review first
+  needs it, never with the app.
+- **The name** (`identifyOpening`): the last named position the game reaches within as many
+  moves as the longest line has, so the deepest line it followed, shown as "B90 · Sicilian
+  Defense: Najdorf Variation". Only for games from the standard start; nothing when no line is
+  named. Names are the table's, in English.
+- **Leaving the book** (`bookExit`): the first move, within the game's first 20, that goes from
+  a position in the table to one that isn't, whoever played it, with at most three of the
+  book's moves there instead, those more named lines go through first. Nothing when the game
+  stays in the book that long, or plays on past where every line through its position ends (the
+  book ran out; it wasn't left). The move list marks that one move (UX-107); the mark opens the
+  book's moves, and the replay says the same under the board on that move. It is information
+  only: lessons fire as before, book move or not.
+
 ## 6. The engine on the device
 
 - **Build:** Stockfish 19 WASM _lite, single-threaded_ (1.7 MB). Single-threaded avoids
@@ -465,7 +491,8 @@ state logic. It needs a Stockfish native module (or WASM in a WebView) behind th
 The app is **AGPL-3.0** (D11), with a CLA for contributors. Stockfish is **GPL-3.0** and
 is distributed to browsers (and later bundled in the mobile app); its licence ships next to
 the engine and the Licences screen links to its source. GPL-3.0 and AGPL-3.0 are
-compatible. chess.js is BSD-2-Clause; react-chessboard and React are MIT. Worth a proper
+compatible. chess.js is BSD-2-Clause; react-chessboard and React are MIT. The opening names
+are Lichess's chess-openings table, CC0 (public domain). Worth a proper
 legal check before charging money, particularly for the app stores.
 
 ## 11. Milestone 1 (done)
