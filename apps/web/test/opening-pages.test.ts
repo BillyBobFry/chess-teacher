@@ -222,6 +222,37 @@ describe("an opening's page", () => {
     expect(text(html)).toContain("Wikipedia contributors. Read on 9 Dec 2026.");
   });
 
+  it("makes the words its author bound to a line a button to see it, the rest plain text", async () => {
+    const html = await page("ruy-lopez", false);
+    const what = html.slice(html.indexOf("What it is"), html.indexOf("When to play it"));
+    expect(text(what)).toContain(
+      "White brings out the king's knight, then puts the bishop on b5, where it attacks the knight " +
+        "on c6: the piece that defends Black's pawn on e5 (show on the board) . It is one of the oldest",
+    );
+    expect(what.match(/role="button"/g)).toHaveLength(1);
+    // A span in a list's item is its own button too.
+    const mistakes = html.slice(html.indexOf("Common mistakes"), html.indexOf("If your opponent plays it"));
+    expect(mistakes.match(/role="button"/g)).toHaveLength(1);
+    expect(text(mistakes)).toContain("after 3...a6 4.Bxc6 dxc6 5.Nxe5, 5...Qd4 (show on the board) attacks");
+  });
+
+  it("shows the text as written, with no markup, on a page and in its plain text", async () => {
+    for (const e of registry.entries) {
+      const html = await page(e.id, false);
+      expect(text(html)).not.toMatch(/[{}]/);
+      // The plain text, for the title and anywhere else without a board, has none either.
+      const plain = Object.values(e.text).flatMap((t) => Object.values(t).flat());
+      expect(plain.filter((s) => /[{}]/.test(s))).toEqual([]);
+    }
+    // An entry without spans has no button in its text: its sections are as they were.
+    const sicilian = await page("sicilian", false);
+    const sections = sicilian.slice(
+      sicilian.indexOf("What it is"),
+      sicilian.indexOf("Principles it teaches"),
+    );
+    expect(sections).not.toContain('role="button"');
+  });
+
   it("never shows how far its text has been checked", async () => {
     expect(text(await page("sicilian", true))).not.toMatch(/drafted|checked|unverified/i);
   });

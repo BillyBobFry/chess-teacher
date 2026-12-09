@@ -3,13 +3,15 @@ name: Ruy Lopez
 colour: white
 match: [Ruy Lopez]
 moves: [e4, e5, Nf3, Nc6, Bb5]
+lines:
+  exchange-qd4: [e4, e5, Nf3, Nc6, Bb5, a6, Bxc6, dxc6, Nxe5, Qd4]
 text:
   en-GB:
     title: Ruy Lopez
     idea: Press on the knight that guards e5, castle early and build up slowly in the centre.
     what: >-
-      White brings out the king's knight, then puts the bishop on b5, where it attacks the
-      knight on c6: the piece that defends Black's pawn on e5. It is one of the oldest openings
+      {White brings out the king's knight, then puts the bishop on b5, where it attacks the
+      knight on c6: the piece that defends Black's pawn on e5|main}. It is one of the oldest openings
       and one of the most deeply studied, and is played at every level.
     when: >-
       Play it when you want a long, strategic game: the fight is usually for the centre first,
@@ -28,7 +30,7 @@ text:
       - In the closed main lines, c3 prepares the pawn break d4 (a pawn move that challenges Black's pawns), and the queen's knight goes round by d2 and f1 to g3, aiming both knights at Black's kingside.
       - "The Exchange Variation, 4.Bxc6 after 3...a6: Black gets doubled pawns (two pawns on one file) but keeps both bishops."
     mistakes:
-      - "Trying to win the pawn at once: after 3...a6 4.Bxc6 dxc6 5.Nxe5, 5...Qd4 attacks the knight and the pawn on e4, and Black wins the pawn back."
+      - "Trying to win the pawn at once: after {3...a6 4.Bxc6 dxc6 5.Nxe5, 5...Qd4|exchange-qd4} attacks the knight and the pawn on e4, and Black wins the pawn back."
       - Leaving the bishop where Black's pawns can trap it with ...a6, ...b5 and ...c4 (the Noah's Ark Trap).
     against: >-
       White wants to press on e5 by attacking the knight that guards it, then build up slowly.
