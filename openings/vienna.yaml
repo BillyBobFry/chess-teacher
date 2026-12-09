@@ -3,38 +3,46 @@ name: Vienna Game
 colour: white
 match: [Vienna Game, "Vienna Gambit, with Max Lange Defense"]
 moves: [e4, e5, Nc3]
+lines:
+  petrov: [e4, e5, Nf3, Nf6]
+  vienna-gambit: [e4, e5, Nc3, Nf6, f4, d5, fxe5, Nxe4]
+  vienna-exf4: [e4, e5, Nc3, Nf6, f4, exf4, e5, Ng8]
+  original-gambit: [e4, e5, Nc3, Nc6, f4]
+  vienna-g3: [e4, e5, Nc3, Nf6, g3]
+  bishop-nxe4: [e4, e5, Nc3, Nf6, Bc4, Nxe4, Nxe4, d5]
+  bishop-qh5: [e4, e5, Nc3, Nf6, Bc4, Nxe4, Qh5, Nd6]
 text:
   en-GB:
     title: Vienna Game
     idea: Bring out the queen's knight first, guarding e4 and keeping the push f4 ready.
     what: >-
-      Instead of the usual 2.Nf3, White brings out the queen's knight, which guards the pawn on
-      e4. The original idea was a delayed King's Gambit: pushing the f-pawn to f4 to attack
-      Black's pawn on e5. Today White often plays more quietly, with 3.Bc4 or 3.g3.
+      Instead of the usual 2.Nf3, {White brings out the queen's knight, which guards the pawn on
+      e4|main}. The original idea was a delayed King's Gambit: {pushing the f-pawn to f4 to attack
+      Black's pawn on e5|original-gambit}. Today White often plays more quietly, with 3.Bc4 or 3.g3.
     when: >-
       Play it when you want a 1.e4 e5 opening with less theory (known lines worked out in
       advance) than the Ruy Lopez or the Italian, and a choice between sharp play with f4 and a
       quieter setup. It is played less often, so it can catch opponents by surprise.
     strong:
       - Less theory than the Ruy Lopez or the Italian.
-      - The f-pawn can go to f4 quickly, and the queen's path to h5 stays open.
+      - "{The f-pawn can go to f4 quickly, and the queen's path to h5 stays open|main}."
       - Plans that are clear and easy to follow.
-      - It avoids the Petrov Defence (1.e4 e5 2.Nf3 Nf6).
+      - It avoids the Petrov Defence ({1.e4 e5 2.Nf3 Nf6|petrov}).
     weak:
-      - It puts less pressure on Black at once than 2.Nf3, which attacks e5.
-      - The knight on c3 blocks the c-pawn, so preparing d4 with c3 is harder.
+      - It puts less pressure on Black at once than {2.Nf3, which attacks e5|petrov@3}.
+      - "{The knight on c3 blocks the c-pawn|main}, so preparing d4 with c3 is harder."
     sets_up:
-      - "After 2...Nf6, 3.f4 (often called the Vienna Gambit) offers the f-pawn. Black's usual reply is 3...d5, hitting back in the centre; after 4.fxe5 Nxe4 White gets open lines and attacking chances, but Black can usually hold."
-      - "After 2...Nc6, 3.f4 is the Vienna Gambit in its original sense, with the same idea: give a pawn for the centre."
-      - "Quieter: 3.Bc4, aiming at f7, or 3.g3 and Bg2, a fianchetto (the bishop goes to the long diagonal after the pawn in front of it moves)."
+      - "After {2...Nf6, 3.f4|vienna-gambit@5} (often called the Vienna Gambit) offers the f-pawn. Black's usual reply is {3...d5|vienna-gambit@6}, hitting back in the centre; after {4.fxe5 Nxe4|vienna-gambit} White gets open lines and attacking chances, but Black can usually hold."
+      - "After {2...Nc6, 3.f4|original-gambit} is the Vienna Gambit in its original sense, with the same idea: give a pawn for the centre."
+      - "Quieter: {3.Bc4, aiming at f7|bishop-qh5@5}, or {3.g3|vienna-g3} and Bg2, a fianchetto (the bishop goes to the long diagonal after the pawn in front of it moves)."
     mistakes:
-      - "After 2...Nf6 3.Bc4 Nxe4, taking back with 4.Nxe4 allows 4...d5, attacking the bishop and the knight with one pawn (a fork), and Black wins the piece back. The usual move is 4.Qh5, which threatens mate on f7."
+      - "After {2...Nf6 3.Bc4 Nxe4|bishop-nxe4@6}, taking back with {4.Nxe4 allows 4...d5, attacking the bishop and the knight with one pawn|bishop-nxe4} (a fork), and Black wins the piece back. The usual move is {4.Qh5, which threatens mate on f7|bishop-qh5@7}."
       - Pushing f4 and then leaving your king in the middle, where the opened lines can be used against it.
     against: >-
       White may be aiming for f4 to attack your centre, or for a quiet setup with Bc4 or g3. The
-      most common reply is 2...Nf6. Against 3.f4, hit back with 3...d5; taking with 3...exf4
-      lets 4.e5 drive your knight back to g8. Against 3.Bc4 you can take on e4, but after 4.Qh5
-      you must stop the mate on f7, usually with 4...Nd6.
+      most common reply is 2...Nf6. Against {3.f4, hit back with 3...d5|vienna-gambit@6}; taking with {3...exf4
+      lets 4.e5 drive your knight back to g8|vienna-exf4}. Against 3.Bc4 you can take on e4, but {after 4.Qh5
+      you must stop the mate on f7|bishop-qh5@7}, usually with {4...Nd6|bishop-qh5}.
 principles:
   - principle: centre
     why:
