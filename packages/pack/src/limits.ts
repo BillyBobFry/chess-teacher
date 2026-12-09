@@ -50,7 +50,7 @@ export const OPENING_LIMITS = {
   moves: 24,
   /** Characters in its idea, and in the line on why a principle applies. */
   line: 160,
-  /** Characters in one section: a paragraph, or a list's items together. */
+  /** Characters (code points) in one section: a paragraph, or a list's items together. */
   section: 600,
   /** Items in a section written as a list. */
   items: 8,

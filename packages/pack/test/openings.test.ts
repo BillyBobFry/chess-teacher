@@ -184,6 +184,13 @@ describe("loading the opening registry", () => {
     refusal(() => load(entry({ text: { "en-GB": { ...SECTIONS, what } } })));
   });
 
+  it("counts a section's characters as code points, so a letter outside the BMP is one", () => {
+    // U+1D465, mathematical italic x: two UTF-16 code units, one code point.
+    const what = "\u{1D465}".repeat(OPENING_LIMITS.section);
+    expect(load(entry({ text: { "en-GB": { ...SECTIONS, what } } })).entries).toHaveLength(1);
+    refusal(() => load(entry({ text: { "en-GB": { ...SECTIONS, what: `${what}x` } } })));
+  });
+
   it("counts a list's items together against the limit", () => {
     const item = "x".repeat(OPENING_LIMITS.section / 2);
     refusal(() => load(entry({ text: { "en-GB": { ...SECTIONS, mistakes: [item, item, "x"] } } })));

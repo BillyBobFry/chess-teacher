@@ -113,7 +113,9 @@ An entry over a limit is refused (`packages/pack/src/limits.ts`, `OPENING_LIMITS
 source; 64 characters an id; 120 characters a name, a `match` prefix or a title; 8 prefixes;
 24 moves; 160 characters an idea or a principle's `why`; 600 characters a section, a list's
 items counted together, and 8 items a list; 16 locales; 8 principles; 16 related entries; 12
-sources; 32 unverified claims of 300 characters.
+sources; 32 unverified claims of 300 characters. A section's characters are Unicode code
+points; the other limits count UTF-16 code units, as JavaScript's string length does, which is
+the same for text in the BMP and two for a character outside it.
 
 ## Errors
 

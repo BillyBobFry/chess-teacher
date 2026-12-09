@@ -27,8 +27,9 @@ const line = text().max(OPENING_LIMITS.line);
 /** A short paragraph, or a list whose items together are no longer than one. */
 const Section = z
   .union([text(), z.array(text()).min(1).max(OPENING_LIMITS.items)])
-  .refine((s) => (typeof s === "string" ? s : s.join("")).length <= OPENING_LIMITS.section, {
-    message: `a section has at most ${OPENING_LIMITS.section} characters`,
+  // Spread counts code points, so a letter outside the BMP is one character, as a reader sees it.
+  .refine((s) => [...(typeof s === "string" ? s : s.join(""))].length <= OPENING_LIMITS.section, {
+    message: `a section has at most ${OPENING_LIMITS.section} characters (Unicode code points)`,
   });
 
 /** The page's text in one locale: every section, so a locale is either whole or left out. */
