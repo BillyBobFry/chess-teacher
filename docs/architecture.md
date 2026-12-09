@@ -188,8 +188,8 @@ Porting notes from the Python prototype:
 
 The review names a game's opening and marks where it left the opening book, from Lichess's
 table of named openings (`packages/core/data/openings`, CC0, about 3,900 lines with their ECO
-code). Nothing is stored: both are worked out from the saved moves when the review shows, so
-every save has them, and the contract doesn't change.
+code). The review works both out from the saved moves when it shows, so every save has them.
+Only the name is also stored, so the list of games can show it and be narrowed by it (below).
 
 - **The table.** `packages/core/scripts/record-openings.ts` replays every line once and records
   each position a line passes through into `src/openings-data.ts`: its key (the first four FEN
@@ -218,6 +218,17 @@ every save has them, and the contract doesn't change.
   is there before the first move, for a live game and an imported one alike. Without it (the
   chunk didn't load, or a caller such as `tools/sim` doesn't pass it) every move is judged as
   before. A game set up from a position has no book.
+- **Stored for the list of games.** The server keeps the name on each game (`games.opening`),
+  worked out with `identifyOpening` from the saved moves on every save (`POST /games`, played or
+  imported, and `PUT /games/:id`), so a rewind or more moves name it again; the client sends
+  nothing for it (D4). The server loads the table once per process (`loadOpeningBook`, which
+  memoises it); when it doesn't load, or names nothing, the game keeps null and the save goes
+  ahead, and the next save tries again. Games saved before the column are left with null: no
+  backfill. `games.opening_family` is a Postgres generated column, the name's part before any
+  ":" ("Sicilian Defense"), so `GET /games?opening=` matches a family with all its variations by
+  equality and `GET /games/openings` counts the families of the player's finished games. The
+  table (about 750 KB of source) is part of the API's function in production, as
+  `scripts/build-vercel.mjs` bundles the API whole, without splitting.
 
 ### 5.2 Starting from a chosen opening
 
@@ -310,11 +321,16 @@ GET  /api/me/practice/next                        a practice session: due positi
                                                   across principles (lesson-core-design §4.6)
 POST /api/me/practice/:id/result                  how one went; says when it comes back
 GET  /api/games?status=active                     recent unfinished games, newest first by game date
-GET  /api/games?status=finished                   recent finished games by game date, with source, outcome, opponent rating, lesson count, rewind count and when played
-GET  /api/games?source=&outcome=&colour=          narrowed to games played here or imported, won,
-                                                  lost or drawn, and the player's colour; outcome
+GET  /api/games?status=finished                   recent finished games by game date, with source, outcome, opponent rating, lesson count, rewind count, when played and opening
+GET  /api/games?source=&outcome=&colour=&opening= narrowed to games played here or imported, won,
+                                                  lost or drawn, the player's colour, and an opening
+                                                  family (with its variations; one with no games
+                                                  matches none); outcome
                                                   is kept in its own column, which a game finished
                                                   before it was kept gets on the first such read
+GET  /api/games/openings                          the opening families of the player's finished
+                                                  games, { openings: { family, games }[] }, most
+                                                  played first then by name, at most 50
 POST /api/games                                   create a game (session state): played here, or
                                                   imported (`source`, finished, analysed whole by
                                                   the core's analyseGame); 409 already_imported
@@ -443,16 +459,16 @@ engine's evaluations; quotas bound the cost of anyone faking them.
 
 **Data model** (`apps/api/src/db/schema.ts`):
 
-| Table                                        | Key columns                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user`, `session`, `account`, `verification` | Better Auth's, with the names and columns it expects; `user` is id, name, email, email_verified, image, created_at, updated_at                                                                                                                                                                                                                                                            |
-| `games`                                      | id, user_id, source (played/pgn/lichess/chesscom), external_id, state (json, the latest `SessionState`, lessons included), state_version, opponent_rating, reveal (json), finished, outcome (won/lost/drawn/ended; null while unfinished, and for a game finished before it was kept until a list narrowed by outcome is read), created_at, updated_at, played_at, played_time_known, pgn |
-| `player_names`                               | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                                                                                                                                                                                         |
-| `explanations`                               | id, user_id, game_id, lesson_id (one per game and lesson), status (pending/ready/rejected/error), model, prompt_version, locale, text, input_tokens, output_tokens, cost_usd, error, attempts                                                                                                                                                                                             |
-| `game_explanations`                          | id, user_id, game_id (one per game), status (pending/ready/failed), prompt_version, note_prompt_version, locale, lessons (json: lesson id and parts), notes (json: coach's notes), model, input_tokens, output_tokens, cost_usd, error, attempts, reserved_at (while being written: when it took the game's place in the allowance)                                                       |
-| `coached_games`                              | user_id, period, game_id                                                                                                                                                                                                                                                                                                                                                                  |
-| `lesson_feedback`                            | id, user_id, game_id, lesson_id (one per game and lesson), rating (1/-1), comment, feature, principle, kind                                                                                                                                                                                                                                                                               |
-| `practice_items`                             | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                                                                                                                                                                                      |
+| Table                                        | Key columns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`, `session`, `account`, `verification` | Better Auth's, with the names and columns it expects; `user` is id, name, email, email_verified, image, created_at, updated_at                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `games`                                      | id, user_id, source (played/pgn/lichess/chesscom), external_id, state (json, the latest `SessionState`, lessons included), state_version, opponent_rating, reveal (json), finished, outcome (won/lost/drawn/ended; null while unfinished, and for a game finished before it was kept until a list narrowed by outcome is read), opening (the opening table's name, worked out on every save; null when none is named, for a set-up game, and for a game saved before it was kept), opening_family (generated: the name before any ":"), created_at, updated_at, played_at, played_time_known, pgn |
+| `player_names`                               | id, user_id, service (lichess/chesscom/other), name (unique per user and service, regardless of case), created_at                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `explanations`                               | id, user_id, game_id, lesson_id (one per game and lesson), status (pending/ready/rejected/error), model, prompt_version, locale, text, input_tokens, output_tokens, cost_usd, error, attempts                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `game_explanations`                          | id, user_id, game_id (one per game), status (pending/ready/failed), prompt_version, note_prompt_version, locale, lessons (json: lesson id and parts), notes (json: coach's notes), model, input_tokens, output_tokens, cost_usd, error, attempts, reserved_at (while being written: when it took the game's place in the allowance)                                                                                                                                                                                                                                                               |
+| `coached_games`                              | user_id, period, game_id                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `lesson_feedback`                            | id, user_id, game_id, lesson_id (one per game and lesson), rating (1/-1), comment, feature, principle, kind                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `practice_items`                             | user_id, game_id, lesson_id, interval_days, due_at, attempts, first_try, last_result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Practice items hold only scheduling: the position and its answer stay in the lesson, in its
 game's state, so an item exists only while its game does (deleting the game deletes it). An
