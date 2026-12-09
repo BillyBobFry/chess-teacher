@@ -6,7 +6,8 @@ player of 600 to 1400, and what to do when the opponent plays it. Each entry is 
 `openings/`, named after its id (`openings/italian.yaml`); the loader is in `packages/pack`
 (`loadOpeningRegistry`).
 
-Status: the format, the loader, three entries (`italian`, `queens-gambit`, `sicilian`) and a
+Status: the format, the loader, 24 entries (the three seeds and the 21 other openings in the
+picker) and a
 public page for each in the web app (`/openings/:id`), which an opening's name links to where
 the app shows one; words in an entry's text bound to a line of moves, seeded in the Ruy Lopez and
 the Italian. The opening picker reading its openings from the registry and stored openings are

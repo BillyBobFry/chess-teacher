@@ -1473,6 +1473,9 @@ try {
         await v.goto(`${BASE}/app/openings/ruy-lopez`);
         const sentence = v.getByRole("button", { name: RUY_SENTENCE });
         await sentence.waitFor({ timeout: 30_000 });
+        // The 44px touch area of each icon reaches past it: it must not widen the page.
+        if (await v.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+          throw new Error("the opening's page scrolls sideways at 375px with its board icons");
         await sentence.tap();
         const dialog = await ruyPopover(v);
         // It fits the phone, and the page still doesn't scroll sideways.
