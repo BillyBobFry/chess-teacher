@@ -1426,7 +1426,11 @@ try {
         await v.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
         await v.screenshot({ path: join(outDir, "9a-opening-page-phone-dark.png"), fullPage: true });
         // The way back for a visitor is to the start: signing in.
-        await v.getByRole("button", { name: "Back" }).click();
+        // The replay's stepper has a Back of its own (a step back); the page's is the text one.
+        await v
+          .getByRole("button", { name: "Back", exact: true })
+          .and(v.getByText("Back", { exact: true }))
+          .click();
         await v.getByRole("heading", { name: "Welcome back" }).waitFor({ timeout: 30_000 });
       } finally {
         await visitor.close();
