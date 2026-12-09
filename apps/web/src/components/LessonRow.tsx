@@ -28,7 +28,8 @@ const SUMMARY_GRID = "grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5";
  * imported game's opponent was a real player, not ours, and nothing was shown during it, so
  * its lessons say only what happened in the game. One that expired wasn't punished before it
  * expired or the game ended (ADR 0003): "didn't lead to a quick punishment". A test game's are
- * worded alike: its opponent played at its level throughout, and showed nothing either.
+ * worded alike: its opponent never got better to punish a mistake, and there were no lessons or
+ * warnings while it was played either.
  */
 function outcome(l: Lesson, source: GameSource, mode: GameMode): { text: string; tick: boolean } {
   const plain = (text: string) => ({ text, tick: false });

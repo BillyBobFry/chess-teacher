@@ -2026,7 +2026,7 @@ try {
     const punishText = "Punish me for my mistakes";
     const punish = page.getByRole("checkbox", { name: punishText });
     if (!(await punish.isChecked())) throw new Error("Punish me for my mistakes doesn't start ticked");
-    const help = /^Turn off to play a test game: the opponent never adapts/;
+    const help = /^Turn off to play a test game: the opponent never gets better to punish a mistake/;
     const described = await page.evaluate(
       (ids) => ids.map((id) => document.getElementById(id)?.textContent ?? ""),
       ((await punish.getAttribute("aria-describedby")) ?? "").split(" "),
@@ -2044,7 +2044,7 @@ try {
 
     await page.getByRole("button", { name: "Start game" }).click();
     await page
-      .getByText(/^Test game: your opponent plays at its level throughout/)
+      .getByText(/^Test game: the opponent never gets better to punish a mistake/)
       .waitFor({ timeout: 30_000 });
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
     if (await page.getByRole("button", { name: /^(Undo|Redo)$/ }).count())

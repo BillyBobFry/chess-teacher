@@ -54,12 +54,27 @@ export function openingOptions(colour: Colour | "random"): OpeningOption[] {
   ];
 }
 
+/**
+ * The game the form starts, and the choices remembered for the next one (UX-18). A test game
+ * warns of nothing, so it starts without warnings, but the player's choice of them is kept.
+ */
+export function newGameStart(choices: NewGameSettings & { punish: boolean }): {
+  game: NewGameOptions;
+  remembered: NewGameSettings;
+} {
+  const { punish, ...remembered } = choices;
+  return {
+    game: { ...remembered, easy: remembered.easy && punish, mode: punish ? "standard" : "test" },
+    remembered,
+  };
+}
+
 export function NewGame({
   onStart,
   busy,
   initial,
 }: {
-  onStart: (o: NewGameOptions) => void;
+  onStart: (start: ReturnType<typeof newGameStart>) => void;
   busy: boolean;
   /** The choices the player made last time (UX-18). */
   initial: NewGameSettings;
@@ -161,9 +176,7 @@ export function NewGame({
         variant="primary"
         size="large"
         isDisabled={busy}
-        onPress={() =>
-          onStart({ colour, opponentRating: rating, easy, opening, mode: punish ? "standard" : "test" })
-        }
+        onPress={() => onStart(newGameStart({ colour, opponentRating: rating, easy, opening, punish }))}
       >
         {busy ? m.busy_engine() : m.new_game_start()}
       </Button>

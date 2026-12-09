@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { configQuery } from "../src/api/queries.ts";
 import { LessonRow } from "../src/components/LessonRow.tsx";
 import { MovesPanel } from "../src/components/MovesPanel.tsx";
-import { NewGame } from "../src/components/NewGame.tsx";
+import { NewGame, newGameStart } from "../src/components/NewGame.tsx";
 import { DEFAULT_NEW_GAME_SETTINGS } from "../src/game/new-game-settings.ts";
 import { newGameSession } from "../src/game/useGame.ts";
 import { gameFacts } from "../src/lib/result.ts";
@@ -48,6 +48,18 @@ describe("choosing a test game", () => {
     const options = { ...DEFAULT_NEW_GAME_SETTINGS };
     expect(isTestGame(newGameSession({ ...options, mode: "test" }, "w", 12))).toBe(true);
     expect(isTestGame(newGameSession({ ...options, mode: "standard" }, "w", 12))).toBe(false);
+  });
+
+  it("starts a test game without warnings, but remembers the player's choice of them for the next game", () => {
+    const choices = { ...DEFAULT_NEW_GAME_SETTINGS, easy: true };
+    const test = newGameStart({ ...choices, punish: false });
+    expect(test.game).toMatchObject({ mode: "test", easy: false });
+    expect(test.remembered).toEqual(choices);
+    expect(newGameSession(test.game, "w", 12).config.easy).toBe(false);
+    expect(newGameStart({ ...choices, punish: true })).toEqual({
+      game: { ...choices, mode: "standard" },
+      remembered: choices,
+    });
   });
 });
 

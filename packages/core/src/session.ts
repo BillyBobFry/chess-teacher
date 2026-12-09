@@ -76,8 +76,8 @@ export interface Branch {
 /**
  * How a game is played. A standard game teaches as it goes: the opponent levels up to punish a
  * mistake, and each lesson is shown when it lands. A test game is the player on their own, to
- * see how they do: the opponent plays at its level throughout, nothing is said and nothing is
- * taken back while it is played, and its lessons wait for the review.
+ * see how they do: the opponent never gets better to punish a mistake, there are no lessons or
+ * warnings while it is played and no move is taken back, and its lessons wait for the review.
  */
 export type GameMode = "standard" | "test";
 
@@ -167,7 +167,8 @@ export function newSession(
     startFen: opts.startFen ?? STANDARD_START,
     moves: opening ? [...opening.moves] : [],
     userColour: opts.userColour,
-    config: { ...DEFAULT_CONFIG, ...opts.config },
+    // A test game's opponent never levels up, so it never warns that it will (`easy`) either.
+    config: { ...DEFAULT_CONFIG, ...opts.config, ...(opts.mode === "test" ? { levelUp: false } : {}) },
     lessons: [],
     modes: [],
     analysis: null,
@@ -545,8 +546,7 @@ export async function opponentMove(
   const s = clone(state);
   const game = gameOf(s);
   if (game.turn === s.userColour) throw new Error("It is the user's turn.");
-  // A test game's opponent plays at the player's level throughout.
-  const active = s.config.levelUp && !isTestGame(s) ? activeLesson(s) : null;
+  const active = s.config.levelUp ? activeLesson(s) : null;
   const { move, mode } = await chooseOpponentMove(game, active, engines, s.config);
   const events = replyPlayed(s, game, move, mode, !isTestGame(s));
   return { state: s, events: told(s, events), move, mode };
