@@ -19,7 +19,7 @@ export interface Env {
    * Public base URL of the site, e.g. https://chess.example.com. Unset locally: it's then
    * taken from each request, so the web dev server can run on any port.
    */
-  authUrl?: string;
+  publicUrl?: string;
   /**
    * Running on a developer's machine: not production (NODE_ENV or VERCEL_ENV), not on Vercel
    * (VERCEL), and no PUBLIC_URL, which only a hosted site sets.
@@ -117,7 +117,7 @@ export function validateEnv(e: Record<string, string | undefined>): string[] {
 export function readEnv(e: Record<string, string | undefined> = process.env): Env {
   const v = RuntimeEnvSchema.parse(e);
   // The site's URL: BETTER_AUTH_URL, else PUBLIC_URL, else (on Vercel) the deployment's own.
-  const authUrl = v.BETTER_AUTH_URL ?? v.PUBLIC_URL ?? v.VERCEL_URL;
+  const publicUrl = v.BETTER_AUTH_URL ?? v.PUBLIC_URL ?? v.VERCEL_URL;
   // Production is NODE_ENV=production anywhere; on Vercel, also VERCEL_ENV. Any Vercel
   // deployment, preview included, is not local.
   const production = v.NODE_ENV === "production" || v.VERCEL_ENV === "production";
@@ -132,11 +132,13 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
     databaseUrl: v.DATABASE_URL,
     databaseDriver: v.DATABASE_DRIVER,
     pgliteDir: v.PGLITE_DIR,
-    authUrl,
+    publicUrl,
     local,
     authSecret,
     trustedOrigins: [
-      ...new Set([authUrl, v.PUBLIC_URL, v.VERCEL_URL, v.VERCEL_BRANCH_URL].filter((x): x is string => !!x)),
+      ...new Set(
+        [publicUrl, v.PUBLIC_URL, v.VERCEL_URL, v.VERCEL_BRANCH_URL].filter((x): x is string => !!x),
+      ),
     ],
     google:
       v.GOOGLE_CLIENT_ID && v.GOOGLE_CLIENT_SECRET
