@@ -1,0 +1,72 @@
+id: italian
+name: Italian Game
+colour: white
+match: [Italian Game]
+moves: [e4, e5, Nf3, Nc6, Bc4]
+text:
+  en-GB:
+    title: Italian Game
+    idea: Develop quickly, fight for the centre and castle early.
+    what: >-
+      White brings out the king's knight and bishop first. The bishop on c4 looks at f7, a pawn
+      that only Black's king defends. It is one of the oldest openings in chess and is often
+      taught to beginners.
+    when: >-
+      Play it when you want an opening built on the basic rules: develop your pieces (bring them
+      off their starting squares), fight for the centre and castle. You can keep the game quiet
+      with d3, or open it with c3 and d4.
+    strong:
+      - Natural moves that put each piece on a useful square.
+      - It works for the centre from the start.
+      - You can castle on your next move.
+    weak:
+      - The bishop on c4 can be attacked, and chasing it can gain Black time.
+      - Black's centre is not under pressure at once, so Black has time to settle.
+    sets_up:
+      - Castle kingside early; the knight and bishop are already out of the way.
+      - 'The quiet plan: c3 and d3, keeping the centre closed and building up slowly (the Giuoco Pianissimo, or "very quiet game").'
+      - "The sharp plan: c3, then d4, putting two pawns in the centre and opening the game."
+      - "The Evans Gambit, 4.b4: you give a pawn (a gambit) for quick development and attacking chances."
+    mistakes:
+      - Going after f7 too early, moving the same knight twice or bringing the queen out before the other pieces. Black has good defences, and you lose time.
+      - Opening the centre with d4 before you have castled.
+      - Leaving the bishop where a black pawn or knight can attack it and gain time.
+    against: >-
+      White is aiming at f7 and at castling quickly. Develop your knights and bishops, keep f7
+      defended and castle. The main replies are 3...Bc5 (the Giuoco Piano) and 3...Nf6 (the Two
+      Knights Defence). After 3...Nf6 4.Ng5, which attacks f7, defend with 4...d5. Taking back
+      with 5...Nxd5 is considered risky; 5...Na5, attacking the bishop, is the usual move.
+principles:
+  - principle: develop
+    why:
+      en-GB: The knight and bishop come out on White's first moves, ready for castling.
+  - principle: centre
+    why:
+      en-GB: The knight on f3 watches the centre, and c3 with d4 builds a pawn centre.
+  - principle: king_safety
+    why:
+      en-GB: With the kingside pieces out, White can castle on the fourth move.
+related: [sicilian]
+sources:
+  - title: Italian Game
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Italian_Game
+    accessed: 2026-12-09
+  - title: Italian Game - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Italian-Game
+    accessed: 2026-12-09
+  - title: Two Knights Defense
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Two_Knights_Defense
+    accessed: 2026-12-09
+  - title: Chess opening
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Chess_opening
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - opening the centre with d4 before castling as a mistake in this opening (general principle only)
+    - moving the same knight twice as a mistake here (no source says so of this opening)

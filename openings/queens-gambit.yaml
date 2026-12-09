@@ -1,0 +1,68 @@
+id: queens-gambit
+name: Queen's Gambit
+colour: white
+match: [Queen's Gambit]
+moves: [d4, d5, c4]
+text:
+  en-GB:
+    title: Queen's Gambit
+    idea: Press on d5 with pawns and pieces, and develop before you open the centre.
+    what: >-
+      After 1.d4 d5, White offers the c-pawn to pull Black's d-pawn away from the centre. It is
+      not a real gambit (an opening that gives up material for something else): if Black takes
+      on c4, Black can't keep the extra pawn without getting a worse position. It is one of the
+      oldest openings and is still played at every level.
+    when: >-
+      Play it after 1.d4 d5 when you would rather have a strategic game, decided by plans and
+      pawn structure, than an all-out tactical fight. It usually turns out that way.
+    strong:
+      - It fights for the centre and puts pressure on Black at once.
+      - It gains space.
+      - It is sound. Black can't simply win a pawn.
+    weak:
+      - You may have to spend moves winning the pawn back.
+      - You get fewer chances to attack Black's king than in many 1.e4 openings.
+      - Black can hit back at your pawn on d4.
+    sets_up:
+      - "If Black takes on c4 (the Queen's Gambit Accepted), develop and win the pawn back. Black gives up the centre for a while to develop freely."
+      - "Against 2...e6 (the Queen's Gambit Declined), Black's light-squared bishop is shut in behind its pawns. Black will try to free the game with ...c5 or ...e5."
+      - "If you exchange on d5 (the Exchange Variation), two plans: the minority attack, pushing b4 and b5 where you have fewer pawns to leave Black a weak pawn on c6; or f3 and e4 to take the centre."
+    mistakes:
+      - Rushing to win the pawn back on c4 before you have developed.
+      - Opening the centre before your pieces are out and your king has castled.
+      - "Missing Black's mistake: after 2...dxc4 3.e3 b5 4.a4 c6 5.axb5 cxb5, 6.Qf3 attacks the rook on a8 along the long diagonal and wins material."
+    against: >-
+      White wants a big centre and pressure on d5. You can decline with 2...e6, or with 2...c6
+      (the Slav), which keeps your light-squared bishop free, and hold a pawn on d5. Your game
+      may be cramped; exchange pieces and free it later with ...c5 or ...e5. If you take on c4,
+      don't try to keep the pawn: develop your pieces instead.
+principles:
+  - principle: centre
+    why:
+      en-GB: 2.c4 attacks Black's pawn on d5 to win more of the centre for White.
+  - principle: target_weaknesses
+    why:
+      en-GB: In the Exchange Variation, the minority attack aims to give Black a weak pawn to attack.
+sources:
+  - title: Queen's Gambit
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Queen%27s_Gambit
+    accessed: 2026-12-09
+  - title: Queen's Gambit - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Queens-Gambit
+    accessed: 2026-12-09
+  - title: Queen's Gambit Declined
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Queen%27s_Gambit_Declined
+    accessed: 2026-12-09
+  - title: Chess opening
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Chess_opening
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - rushing to win the pawn back before developing, as a mistake for White
+    - opening the centre before castling as a mistake in this opening (general principle only)
