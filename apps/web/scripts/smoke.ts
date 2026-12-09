@@ -4,7 +4,8 @@
  * headless Chromium:
  *   landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
- *   the new-game dialog and its settings' checkbox → reload and resume →
+ *   the new-game dialog and its settings' checkbox → choose an opening, with a link to read
+ *   more in a new tab → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
  *   end → resign a game and review it →
@@ -14,7 +15,8 @@
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
  *   back and forward move between pages → sign out and back in → the theme, from the account
  *   menu, on desktop, a phone and the landing page → licences → a forced mate's
- *   line in a review → a missed mate, and a chance to win material missed with the last move,
+ *   line in a review → a reviewed game's opening name, on to its page and back → an opening's
+ *   page signed out, on a phone, light and dark → a missed mate, and a chance to win material missed with the last move,
  *   revealed as they happen → a pack's rule taught in its own words → three wrong guesses at a
  *   cause → import games from PGN (one that can't be read, then the same game again, with
  *   nothing new to analyse), forget and remember again the name played under, forget it and see
@@ -528,6 +530,14 @@ try {
     await shot("2e-opening-select");
     await page.getByRole("option", { name: /^Italian Game/ }).click();
     await page.getByText("Develop quickly, fight for the centre and castle early.").first().waitFor();
+    // Its page opens in a new tab, so the choices here stay as they are, and says so (UX-36).
+    const readMore = page.getByRole("link", { name: "Read more (opens in a new tab)" });
+    await readMore.waitFor();
+    if (
+      (await readMore.getAttribute("target")) !== "_blank" ||
+      !/noopener/.test((await readMore.getAttribute("rel")) ?? "")
+    )
+      throw new Error("the opening's Read more doesn't open in a new tab");
     await page.getByRole("button", { name: "Start game" }).click();
     await page.getByText(/^Playing the Italian Game\./).waitFor({ timeout: 30_000 });
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
@@ -1348,6 +1358,77 @@ try {
     if ((await board.textContent()) !== before) throw new Error("the review's board moved with the line");
     await page.keyboard.press("Escape");
   });
+
+  await step("a reviewed game's opening name leads to the opening's page, and back", async () => {
+    // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5: an Italian Game, which has a page.
+    const moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
+    await postGame(page, gameBody({ ...newSession({ userColour: "w" }), moves }));
+    await page.goto(`${BASE}/app/`);
+    await page.getByRole("button", { name: "Resign" }).click();
+    await page.getByRole("button", { name: "Resign game" }).click();
+    await page.getByRole("heading", { name: "Game review" }).waitFor();
+    // Plain text, then a link once the registry has loaded.
+    await page
+      .locator(".review")
+      .getByRole("link", { name: /^Italian Game/ })
+      .click();
+    await page.waitForURL(`${BASE}/app/openings/italian`);
+    await page.getByRole("heading", { level: 1, name: "Italian Game" }).waitFor();
+    await page.goBack();
+    await page.getByRole("heading", { name: "Game review" }).waitFor();
+  });
+
+  await step(
+    "an opening's page, signed out, on a phone: its line on a board, then its sections",
+    async () => {
+      const visitor = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        deviceScaleFactor: scale,
+        isMobile: true,
+        hasTouch: true,
+        locale: "en-GB",
+      });
+      try {
+        const v = await visitor.newPage();
+        v.on("pageerror", (e) => errors.push(e.message));
+        await v.goto(`${BASE}/app/openings/italian`);
+        await v.getByRole("heading", { level: 1, name: "Italian Game" }).waitFor({ timeout: 30_000 });
+        const board = v.getByRole("grid", { name: "Opening board" });
+        await board.waitFor();
+        // 1. e4 e5 2. Nf3 Nc6 3. Bc4, stepped back to the start and forward again.
+        const moves = v.locator(".moves").getByRole("button", { name: /\(\w+'s move \d+: / });
+        if ((await moves.count()) !== 5)
+          throw new Error(`the Italian's line has ${await moves.count()} moves`);
+        const stepper = v.getByRole("group", { name: "Step through the opening" });
+        await stepper.getByRole("button", { name: "Start" }).click();
+        await stepper.getByText("Start", { exact: true }).waitFor();
+        await stepper.getByRole("button", { name: "Forward" }).click();
+        for (const name of ["What it is", "If your opponent plays it", "Principles it teaches", "Sources"])
+          await v.getByRole("heading", { level: 2, name }).waitFor();
+        // Signed out, a principle is named, not linked: its page needs an account.
+        if (await v.locator('a[href*="/progress/"]').count())
+          throw new Error("a principle links to a page that needs an account");
+        const source = v.getByRole("link", { name: /\(opens in a new tab\)$/ }).first();
+        if ((await source.getAttribute("target")) !== "_blank")
+          throw new Error("a source doesn't open in a new tab");
+        // The board fits the phone's width (UX-40).
+        const box = await board.boundingBox();
+        if (!box || box.x < 0 || box.x + box.width > 375)
+          throw new Error(`the board overflows: ${JSON.stringify(box)}`);
+        if (await v.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+          throw new Error("the opening's page scrolls sideways at 375px");
+        await v.screenshot({ path: join(outDir, "9a-opening-page-phone.png"), fullPage: true });
+        await v.emulateMedia({ colorScheme: "dark" });
+        await v.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await v.screenshot({ path: join(outDir, "9a-opening-page-phone-dark.png"), fullPage: true });
+        // The way back for a visitor is to the start: signing in.
+        await v.getByRole("button", { name: "Back" }).click();
+        await v.getByRole("heading", { name: "Welcome back" }).waitFor({ timeout: 30_000 });
+      } finally {
+        await visitor.close();
+      }
+    },
+  );
 
   await step("a missed mate is taught as it happens, with the mate a press away", async () => {
     // White mates with 1. Ra8+ Rd8 2. Rxd8#, plays 1. h3 instead, and Black covers with 1... Rd8.
