@@ -3,15 +3,20 @@ name: Scandinavian Defense
 colour: black
 match: [Scandinavian Defense]
 moves: [e4, d5]
+lines:
+  queen-a5: [e4, d5, exd5, Qxd5, Nc3, Qa5, d4, c6, Nf3, Nf6, Bc4, Bf5, Bd2, e6]
+  queen-d6: [e4, d5, exd5, Qxd5, Nc3, Qd6]
+  queen-d8: [e4, d5, exd5, Qxd5, Nc3, Qd8]
+  modern: [e4, d5, exd5, Nf6, d4, Nxd5]
 text:
   en-GB:
     title: Scandinavian Defence
     idea: Hit White's e4 pawn at once with ...d5, and open the game from the first move.
     what: >-
-      Black answers 1.e4 with 1...d5, attacking the e4 pawn straight away. The aim is to stop
-      White from building a centre with pawns, which forces an open game. White nearly always
-      takes, 2.exd5, and Black takes back with the queen (2...Qxd5) or later with the knight
-      (2...Nf6). It used to be called the Centre Counter.
+      {Black answers 1.e4 with 1...d5, attacking the e4 pawn straight away|main}. The aim is to stop
+      White from building a centre with pawns, which forces an open game. {White nearly always
+      takes, 2.exd5, and Black takes back with the queen (2...Qxd5)|queen-a5@4} or {later with the knight
+      (2...Nf6)|modern@4}. It used to be called the Centre Counter.
     when: >-
       Play it when you want an open game from the start and a clear, simple setup, with both
       your bishops free to come out. Be ready to spend a move or two on your queen, and for
@@ -21,13 +26,13 @@ text:
       - Both your bishops usually have room to come out.
       - "A clear setup: queen out early, then ...c6, ...e6 and the bishops to f5 or g4, much like a Caro-Kann."
     weak:
-      - "After 2...Qxd5 3.Nc3, the knight attacks your queen and you lose time (a tempo, one move) moving it again."
+      - "{After 2...Qxd5 3.Nc3, the knight attacks your queen|queen-a5@5} and you lose time (a tempo, one move) moving it again."
       - White usually gets more space in the centre.
       - White can attack quickly if you fall behind.
     sets_up:
-      - "After 2...Qxd5 3.Nc3, the main retreat is 3...Qa5. The main line goes on 4.d4 c6 5.Nf3 Nf6 6.Bc4 Bf5 7.Bd2 e6."
-      - 3...Qd6 has grown in popularity. 3...Qd8 is the oldest, playable but rather passive.
-      - "2...Nf6 (the Modern Variation) takes back on d5 with the knight, so the queen isn't chased, though the knight moves twice."
+      - "{After 2...Qxd5 3.Nc3, the main retreat is 3...Qa5|queen-a5@6}. The main line goes on {4.d4 c6 5.Nf3 Nf6 6.Bc4 Bf5 7.Bd2 e6|queen-a5}."
+      - "{3...Qd6|queen-d6} has grown in popularity. {3...Qd8|queen-d8} is the oldest, playable but rather passive."
+      - "{2...Nf6 (the Modern Variation) takes back on d5 with the knight, so the queen isn't chased, though the knight moves twice|modern}."
     mistakes:
       - Moving the queen again and again, to squares where a white knight or bishop can attack it while developing.
       - Leaving the kingside undeveloped while you sort out the queen.

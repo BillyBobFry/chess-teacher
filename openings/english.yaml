@@ -3,13 +3,16 @@ name: English Opening
 colour: white
 match: [English Opening]
 moves: [c4]
+lines:
+  botvinnik: [c4, e5, Nc3, Nc6, g3, g6, Bg2, Bg7, e4, d6, Nge2, Nge7, d3]
+  symmetrical: [c4, c5]
 text:
   en-GB:
     title: English Opening
     idea: Fight for the centre from the side with the c-pawn, and stay flexible.
     what: >-
-      White starts with the c-pawn instead of the d- or e-pawn. The pawn on c4 claims the d5
-      square from the side. This is the hypermodern idea: control the centre from a distance with
+      White starts with the c-pawn instead of the d- or e-pawn. {The pawn on c4 claims the d5
+      square from the side|main}. This is the hypermodern idea: control the centre from a distance with
       pieces and side pawns, rather than filling it with pawns at once. It is a flank opening (one
       that starts on the side of the board) and is often used to move into other openings later.
     when: >-
@@ -26,18 +29,18 @@ text:
       - There are fewer direct chances to attack the king.
       - Black can put a strong pawn on e5.
     sets_up:
-      - "A common setup: Nc3, then g3 and Bg2, a fianchetto, where the bishop sits on g2 behind the g3 pawn and looks down the long diagonal."
-      - "After 1...e5, White has Black's position from the Sicilian Defence with one extra move."
-      - "The Botvinnik System: c4, Nc3, d3, e4, g3, Bg2 and Ne2, which holds the d5 square with pawns and pieces."
-      - "After 1...c5 (the Symmetrical Variation), both sides start on the side of the board."
+      - "A common setup: {Nc3, then g3 and Bg2, a fianchetto, where the bishop sits on g2 behind the g3 pawn and looks down the long diagonal|botvinnik@7}."
+      - "{After 1...e5, White has Black's position from the Sicilian Defence with one extra move|botvinnik@2}."
+      - "The Botvinnik System: {c4, Nc3, d3, e4, g3, Bg2 and Ne2|botvinnik}, which holds the d5 square with pawns and pieces."
+      - "{After 1...c5 (the Symmetrical Variation), both sides start on the side of the board|symmetrical}."
     mistakes:
       - Making slow pawn moves while Black takes the centre with ...e5 and ...d5.
       - Forgetting to develop the knights and bishops because the opening feels quiet.
       - Not knowing what you want if Black's moves turn the game into another opening.
     against: >-
       White wants to control d5 from the side and keep the choice of which opening the game turns
-      into. You can claim the centre with ...e5, which gives you the Sicilian with colours
-      reversed, or answer with ...c5 or ...Nf6, the most common reply. Develop your pieces and
+      into. You can {claim the centre with ...e5, which gives you the Sicilian with colours
+      reversed|botvinnik@2}, or answer with ...c5 or ...Nf6, the most common reply. Develop your pieces and
       castle.
 principles:
   - principle: centre
