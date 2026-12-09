@@ -38,9 +38,10 @@ text:
     against: >-
       White wants to push e4 and then attack your king with pieces that already point at it.
       Develop and castle, and keep an eye on the e4 square. You can play ...Bf5 early, before
-      White plays Bd3, so your bishop is outside your pawns (the Anti-Colle). Or you can set up
-      as in the Queen's Indian Defence (...b6 and ...Bb7), so that White's e4 push hits empty
-      squares while your pieces press on the centre and the queenside.
+      White plays Bd3, so your bishop is outside your pawns (the Anti-Colle). If your d-pawn is
+      not on d5, you can set up as in the Queen's Indian Defence (...b6 and ...Bb7). Then your
+      bishop on b7 helps watch e4, White's e4 push has no pawn to hit, and your pieces press on
+      the centre and the queenside.
 principles:
   - principle: centre
     why:
