@@ -21,7 +21,7 @@ text:
       - After ...dxc4, the pawn on c6 supports ...b5, which can threaten to keep the extra pawn.
     weak:
       - The pawn on c6 takes the square the queen's knight would like.
-      - Often the bishop can only come out once Black gives up the centre with ...dxc4.
+      - In several main lines the bishop comes out only after Black gives up the centre with ...dxc4, as an early ...Bf5 can let White's queen attack b7.
       - If Black later wants ...c5, the c-pawn has moved twice, which costs a tempo (a move).
     sets_up:
       - "The main line is 3.Nf3 Nf6 4.Nc3 dxc4 5.a4 Bf5. White's a4 stops ...b5, so Black doesn't keep the pawn: the bishop comes out to f5, and ...e6 follows."
@@ -55,4 +55,4 @@ review:
   unverified:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
     - trying to keep the pawn on c4 after a4 as a mistake
-    - the pawn on b7 losing its defender once the bishop leaves c8, and Qb3 attacking it (read off the board, not sourced)
+    - the pawn on b7 losing its defender once the bishop leaves c8, as a general rule (the source shows Qb3 only against an early ...Bf5)
