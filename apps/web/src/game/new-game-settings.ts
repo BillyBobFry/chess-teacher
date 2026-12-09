@@ -4,6 +4,7 @@
  */
 
 import { OPPONENT_RATING } from "@chess-teacher/contract";
+import { openingChoice, type OpeningId } from "@chess-teacher/core";
 import { z } from "zod";
 import type { NewGameOptions } from "./useGame.ts";
 
@@ -16,6 +17,7 @@ export const DEFAULT_NEW_GAME_SETTINGS: NewGameSettings = {
   colour: "w",
   opponentRating: OPPONENT_RATING.default,
   easy: true,
+  opening: null,
 };
 
 /** The part of `Storage` this needs, so tests can pass a stand-in. */
@@ -32,6 +34,11 @@ const StoredSettings = z.object({
     .multipleOf(OPPONENT_RATING.step)
     .catch(DEFAULT_NEW_GAME_SETTINGS.opponentRating),
   easy: z.boolean().catch(DEFAULT_NEW_GAME_SETTINGS.easy),
+  // Absent from choices saved before openings could be chosen.
+  opening: z
+    .custom<OpeningId>((id) => typeof id === "string" && openingChoice(id) !== undefined)
+    .nullable()
+    .catch(DEFAULT_NEW_GAME_SETTINGS.opening),
 });
 
 export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSettings {
@@ -39,7 +46,11 @@ export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSet
     const raw = storage?.getItem(NEW_GAME_SETTINGS_KEY);
     if (raw == null) return DEFAULT_NEW_GAME_SETTINGS;
     const parsed = StoredSettings.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : DEFAULT_NEW_GAME_SETTINGS;
+    if (!parsed.success) return DEFAULT_NEW_GAME_SETTINGS;
+    const { opening, ...settings } = parsed.data;
+    // An opening is for one colour: with another, or a random one, there's none to start from.
+    const fits = opening !== null && openingChoice(opening)?.colour === settings.colour;
+    return { ...settings, opening: fits ? opening : null };
   } catch {
     return DEFAULT_NEW_GAME_SETTINGS;
   }

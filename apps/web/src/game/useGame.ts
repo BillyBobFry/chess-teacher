@@ -18,6 +18,7 @@ import {
   lessonMove,
   newSession,
   openReveal,
+  openingChoice,
   opponentMove,
   resign as resignGame,
   rewind,
@@ -28,6 +29,8 @@ import {
   userMove,
   type Colour,
   type GameEvent,
+  type OpeningId,
+  type SessionState,
 } from "@chess-teacher/core";
 import { hintText, moveText } from "@chess-teacher/lesson-text";
 import { errorText } from "../api/errors.ts";
@@ -45,6 +48,20 @@ export interface NewGameOptions {
   colour: Colour | "random";
   opponentRating: number;
   easy: boolean;
+  /** The opening to start from, for the colour chosen; none with a random colour. */
+  opening: OpeningId | null;
+}
+
+/**
+ * A new game for the player of `colour` (drawn already if it was random), with the chosen
+ * opening's line played: the opponent's moves in it are the line's, so no bot is asked for them.
+ */
+export function newGameSession(o: NewGameOptions, colour: Colour, analysisDepth: number): SessionState {
+  const config = { analysisDepth, easy: o.easy };
+  const opening = o.opening === null ? undefined : openingChoice(o.opening);
+  return opening?.colour === colour
+    ? newSession({ userColour: colour, config, opening })
+    : newSession({ userColour: colour, config });
 }
 
 /** Undo and redo wait while a lesson is open, after the game, and while a move is checked. */
@@ -263,7 +280,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
       const { depth } = await engines(o.opponentRating);
       setBusy(null);
       const created = await createGame({
-        state: newSession({ userColour: colour, config: { analysisDepth: depth, easy: o.easy } }),
+        state: newGameSession(o, colour, depth),
         opponentRating: o.opponentRating,
         reveal: null,
         finished: false,

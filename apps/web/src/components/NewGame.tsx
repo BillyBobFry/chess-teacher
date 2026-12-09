@@ -1,11 +1,14 @@
 import { OPPONENT_RATING } from "@chess-teacher/contract";
+import { openingChoice, openingChoices, type Colour, type OpeningId } from "@chess-teacher/core";
 import { useState } from "react";
 import type { NewGameSettings } from "../game/new-game-settings.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
+import { openingText } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Checkbox } from "../ui/Checkbox.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
+import { Select } from "../ui/Select.tsx";
 import { Slider } from "../ui/Slider.tsx";
 
 /** What an opponent at this rating plays like, in words a new player can judge. */
@@ -15,6 +18,34 @@ function playsLike(rating: number): string {
   if (rating < 1400) return m.new_game_rating_regular();
   if (rating < 1700) return m.new_game_rating_strong();
   return m.new_game_rating_club();
+}
+
+const NO_OPENING = "none";
+
+interface OpeningOption {
+  value: OpeningId | typeof NO_OPENING;
+  label: string;
+  description: string;
+}
+
+/**
+ * The openings to offer the player of `colour`, after starting from the first move. An opening
+ * is for one colour, so a random colour has none: it's drawn only once the game starts.
+ */
+export function openingOptions(colour: Colour | "random"): OpeningOption[] {
+  const none: OpeningOption = {
+    value: NO_OPENING,
+    label: m.new_game_opening_none(),
+    description: m.new_game_opening_none_idea(),
+  };
+  if (colour === "random") return [none];
+  return [
+    none,
+    ...openingChoices(colour).flatMap((c) => {
+      const text = openingText(c.id);
+      return text ? [{ value: c.id, label: text.name, description: text.idea }] : [];
+    }),
+  ];
 }
 
 export function NewGame({
@@ -30,6 +61,11 @@ export function NewGame({
   const [colour, setColour] = useState(initial.colour);
   const [rating, setRating] = useState(initial.opponentRating);
   const [easy, setEasy] = useState(initial.easy);
+  // Kept while the colour changes, so going back to that colour finds it chosen again.
+  const [chosenOpening, setOpening] = useState<OpeningId | null>(initial.opening);
+  const opening =
+    chosenOpening !== null && openingChoice(chosenOpening)?.colour === colour ? chosenOpening : null;
+  const options = openingOptions(colour);
 
   return (
     <section className="new-game">
@@ -47,6 +83,20 @@ export function NewGame({
           { value: "b", label: m.colour_black() },
           { value: "random", label: m.colour_random() },
         ]}
+      />
+
+      <Select
+        className="my-6"
+        label={m.new_game_opening()}
+        value={opening ?? NO_OPENING}
+        onChange={(id) => setOpening(id === NO_OPENING ? null : id)}
+        options={options}
+        isDisabled={colour === "random"}
+        description={
+          colour === "random"
+            ? m.new_game_opening_random()
+            : (options.find((o) => o.value === (opening ?? NO_OPENING))?.description ?? "")
+        }
       />
 
       <Slider
@@ -70,7 +120,7 @@ export function NewGame({
         variant="primary"
         size="large"
         isDisabled={busy}
-        onPress={() => onStart({ colour, opponentRating: rating, easy })}
+        onPress={() => onStart({ colour, opponentRating: rating, easy, opening })}
       >
         {busy ? m.busy_engine() : m.new_game_start()}
       </Button>
