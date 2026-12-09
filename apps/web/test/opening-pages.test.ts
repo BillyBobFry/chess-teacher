@@ -7,6 +7,7 @@ import { OpeningPage } from "../src/components/OpeningPage.tsx";
 import { OpeningPageLink } from "../src/components/OpeningPageLink.tsx";
 import { isOpeningPageId, openingPageFor, openingPageText } from "../src/lib/opening-pages.ts";
 import { hrefOf } from "../src/lib/router.ts";
+import { getLocale, overwriteGetLocale } from "../src/paraglide/runtime.js";
 import { registry, withRegistry, type Registry } from "./opening-registry.ts";
 
 const entry = (id: string): Entry => {
@@ -99,6 +100,26 @@ describe("an opening page's text", () => {
     expect(shown.text).toEqual(enGB(italian));
     const first = firstPrinciple(italian);
     expect(shown.why(first)).toBe(first.why["en-GB"]);
+  });
+});
+
+describe("an opening's page in a locale its entry doesn't have", () => {
+  it("is en-GB throughout: its text, its principles' titles and its related openings", async () => {
+    const before = getLocale;
+    overwriteGetLocale(() => "en-US");
+    try {
+      const html = await withRegistry(
+        createElement(OpeningPage, { id: "italian", signedIn: false, onBack: () => {} }),
+      );
+      const read = text(html);
+      expect(read).toContain(enGB(entry("italian")).idea);
+      // en-US spells it "center".
+      expect(read).toContain("Control the centre");
+      expect(read).not.toContain("Control the center");
+      expect(read).toContain(enGB(entry("sicilian")).title);
+    } finally {
+      overwriteGetLocale(before);
+    }
   });
 });
 

@@ -54,15 +54,20 @@ export const openingPageFor = (
 
 /**
  * A page's text in the player's locale where the entry has it, otherwise in en-GB: the whole
- * page at once, principles' lines included, so a page never mixes two locales.
+ * page at once, principles' lines included, so a page never mixes two locales. `shown` is the
+ * locale it is in, for the rest of the page's words that come from elsewhere.
  */
 export function openingPageText(
   page: OpeningPage,
   locale: Locale,
-): { text: OpeningText; why: (principle: OpeningPage["principles"][number]) => string } {
+): {
+  shown: Locale;
+  text: OpeningText;
+  why: (principle: OpeningPage["principles"][number]) => string;
+} {
   const shown = page.text[locale] ? locale : baseLocale;
   const text = page.text[shown];
   // The loader refuses an entry without en-GB.
   if (!text) throw new Error(`opening ${page.id} has no ${baseLocale} text`);
-  return { text, why: (principle) => principle.why[shown] ?? "" };
+  return { shown, text, why: (principle) => principle.why[shown] ?? "" };
 }

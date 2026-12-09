@@ -46,7 +46,9 @@ export function OpeningPage({ id, signedIn, onBack }: { id: string; signedIn: bo
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const page = registry?.byId(id);
-  // The URL names only an opening with a file, so the registry has it; if not, it isn't a page.
+  // The router sends here only an id with a file, and the pack's tests check each file's entry
+  // has its name as its id, so a loaded registry has it. Should one not, there is no page to
+  // show: go to the game instead, replacing the URL so Back doesn't land on it again.
   const missing = !!registry && !page;
   useEffect(() => {
     if (missing) navigate({ page: "play" }, { replace: true });
@@ -99,7 +101,7 @@ function OpeningContent({
   signedIn: boolean;
 }) {
   const locale = getLocale();
-  const { text, why } = openingPageText(page, locale);
+  const { shown, text, why } = openingPageText(page, locale);
   const related = page.related.flatMap((r) => registry.byId(r) ?? []);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   return (
@@ -119,7 +121,7 @@ function OpeningContent({
               // The loader refuses a principle the core doesn't have.
               const { principle } = p;
               if (!isPrincipleId(principle)) return [];
-              const title = principleTitle(principle, locale);
+              const title = principleTitle(principle, shown);
               return [
                 <li key={principle}>
                   <span className="font-semibold">
@@ -148,7 +150,11 @@ function OpeningContent({
             {related.map((r) => (
               <li key={r.id}>
                 <Link variant="link" href={hrefOf({ page: "opening", id: r.id })}>
-                  {openingPageText(r, locale).text.title}
+                  {
+                    // In the page's locale, so the page reads as one; en-GB where the related
+                    // entry lacks it, as every entry has en-GB.
+                    openingPageText(r, shown).text.title
+                  }
                 </Link>
               </li>
             ))}
