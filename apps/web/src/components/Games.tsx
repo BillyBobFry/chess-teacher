@@ -1,8 +1,8 @@
-import { isImportedGame } from "@chess-teacher/contract";
+import { isImportedGame, type OpeningFamiliesResponse } from "@chess-teacher/contract";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ListFilter } from "lucide-react";
 import { useRef, useState } from "react";
-import { finishedGamesQuery } from "../api/queries.ts";
+import { finishedGamesQuery, openingFamiliesQuery } from "../api/queries.ts";
 import { filterCount, filtersOf, searchOf, type GameFilters } from "../lib/filters.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { hrefOf, replaceSearch, useSearch } from "../lib/router.ts";
@@ -14,7 +14,8 @@ import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
-import { Skeleton, SkeletonText } from "../ui/Skeleton.tsx";
+import { Select } from "../ui/Select.tsx";
+import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 
 /**
  * The player's finished games, newest first; each opens its review. Filters narrow the list,
@@ -43,6 +44,8 @@ export function Games({
     // The list stays while the filtered one loads, rather than giving way to "Loading".
     placeholderData: keepPreviousData,
   });
+  // Asked for with the list, so the families are there by the time the filters are opened.
+  const openings = useQuery(openingFamiliesQuery);
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const locale = getLocale();
@@ -76,6 +79,8 @@ export function Games({
           {(filtered || settled?.length !== 0) && (
             <Filters
               filters={filters}
+              // Families that didn't load are none: the filter is left out, as for a player with none.
+              families={openings.isError ? [] : (openings.data?.openings ?? null)}
               onChange={setFilters}
               isLoading={isPlaceholderData}
               isOpen={filtersOpen}
@@ -126,6 +131,8 @@ export function Games({
             const when = gameDate(g, locale);
             const facts = [
               ...gameFacts(g),
+              // The opening table's own name, in its English whatever the locale (UX-32).
+              ...(g.opening === null ? [] : [g.opening]),
               // An imported game's source may not say how its opponent was rated.
               ...(g.opponentRating === null ? [] : [m.games_opponent_rating({ rating: g.opponentRating })]),
               m.games_lessons({ count: g.lessons }),
@@ -180,12 +187,15 @@ const ANY = "any";
  */
 function Filters({
   filters,
+  families,
   onChange,
   isLoading,
   isOpen,
   onOpenChange,
 }: {
   filters: GameFilters;
+  /** The opening families played; null while they load. */
+  families: readonly OpeningFamily[] | null;
   onChange: (next: GameFilters) => void;
   isLoading: boolean;
   /** Whether the popover is open: its status, not the list's skeleton, then says it is loading. */
@@ -240,6 +250,11 @@ function Filters({
             options={[any, { value: "w", label: m.colour_white() }, { value: "b", label: m.colour_black() }]}
             onChange={(v) => onChange({ ...filters, colour: on(v) })}
           />
+          <OpeningFilter
+            value={filters.opening}
+            families={families}
+            onChange={(opening) => onChange({ ...filters, opening })}
+          />
           {/* Always there, so pressing it never takes away the control focus is on (UX-22). */}
           <div className="flex items-center justify-between gap-4">
             <Button variant="link" onPress={() => onChange({})}>
@@ -252,5 +267,53 @@ function Filters({
         </div>
       </Popover>
     </PopoverTrigger>
+  );
+}
+
+type OpeningFamily = OpeningFamiliesResponse["openings"][number];
+
+/**
+ * The opening family to narrow the list to, from those the player's finished games played, each
+ * with its count of games. A family the page's URL names that isn't among them is offered too,
+ * so it can be changed back. Left out when there is no family to offer (UX-17, UX-54); while the
+ * families load, its place is kept, as most players who have games have one (UX-27).
+ */
+export function OpeningFilter({
+  value,
+  families,
+  onChange,
+}: {
+  value: string | undefined;
+  /** Null while they load. */
+  families: readonly OpeningFamily[] | null;
+  onChange: (family: string | undefined) => void;
+}) {
+  if (families === null && value === undefined)
+    return (
+      <div aria-hidden className="flex max-w-md flex-col gap-1">
+        <SkeletonText className="w-20" />
+        <SkeletonBlock className="h-11 w-full rounded-control" />
+        <SkeletonText className="w-3/4 text-sm" />
+      </div>
+    );
+  const played = families ?? [];
+  if (played.length === 0 && value === undefined) return null;
+  const stale = value !== undefined && !played.some((f) => f.family === value);
+  return (
+    <Select
+      label={m.games_filter_opening()}
+      value={value ?? ANY}
+      options={[
+        { value: ANY, label: m.games_filter_opening_any() },
+        ...(stale ? [{ value, label: value }] : []),
+        ...played.map((f) => ({
+          value: f.family,
+          label: f.family,
+          description: m.games_filter_opening_games({ count: f.games }),
+        })),
+      ]}
+      description={m.games_filter_opening_variations()}
+      onChange={(v) => onChange(v === ANY ? undefined : v)}
+    />
   );
 }

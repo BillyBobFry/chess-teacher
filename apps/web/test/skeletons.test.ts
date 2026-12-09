@@ -92,6 +92,7 @@ const GAME: GameSummary = {
   updatedAt: "2026-11-02T10:00:00.000Z",
   playedAt: null,
   playedTimeKnown: false,
+  opening: null,
 };
 
 describe("Your games while the list loads", () => {

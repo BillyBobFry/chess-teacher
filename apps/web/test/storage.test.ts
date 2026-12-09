@@ -2,7 +2,13 @@ import { CreateGameBody, type MeResponse, type SaveGameBody } from "@chess-teach
 import { newSession, SESSION_STATE_VERSION, type SavedSessionState } from "@chess-teacher/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../src/api/client.ts";
-import { finishedGamesQuery, meQuery, progressQuery, queryClient } from "../src/api/queries.ts";
+import {
+  finishedGamesQuery,
+  meQuery,
+  openingFamiliesQuery,
+  progressQuery,
+  queryClient,
+} from "../src/api/queries.ts";
 import {
   ConflictError,
   createGame,
@@ -165,7 +171,7 @@ describe("importing a game", () => {
     playedTimeKnown: false,
   });
 
-  it("sends the game and refreshes the lists of games, the progress page and the account", async () => {
+  it("sends the game and refreshes the lists of games, the openings played, the progress page and the account", async () => {
     const calls = serve(() => ({ id: "imported", stateVersion: 0 }));
     // A filtered list too: the unfiltered key is its prefix.
     const filtered = finishedGamesQuery({ outcome: "won" }).queryKey;
@@ -173,11 +179,19 @@ describe("importing a game", () => {
     queryClient.setQueryData(filtered, []);
     queryClient.setQueryData(progressQuery.queryKey, { games: 0, lessons: 0, principles: [] });
     queryClient.setQueryData(meQuery.queryKey, me);
-    const keys = [finishedGamesQuery({}).queryKey, filtered, progressQuery.queryKey, meQuery.queryKey];
+    queryClient.setQueryData(openingFamiliesQuery.queryKey, { openings: [] });
+    const keys = [
+      finishedGamesQuery({}).queryKey,
+      filtered,
+      progressQuery.queryKey,
+      meQuery.queryKey,
+      openingFamiliesQuery.queryKey,
+    ];
 
     expect(await importGame(imported)).toEqual({ id: "imported", stateVersion: 0 });
     expect(calls).toEqual([{ method: "POST", url: "/api/games", body: imported }]);
     expect(keys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([
+      true,
       true,
       true,
       true,

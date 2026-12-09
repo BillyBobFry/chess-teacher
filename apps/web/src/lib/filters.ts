@@ -1,4 +1,10 @@
-import { COLOURS, GAME_ORIGINS, LISTED_OUTCOMES, type GamesQuery } from "@chess-teacher/contract";
+import {
+  COLOURS,
+  GAME_ORIGINS,
+  LISTED_OUTCOMES,
+  OPENING_FAMILY_MAX,
+  type GamesQuery,
+} from "@chess-teacher/contract";
 
 /** What the list of finished games is narrowed to: each filter left out matches every game. */
 export type GameFilters = Omit<GamesQuery, "status">;
@@ -15,11 +21,25 @@ export function filtersOf(search: string): GameFilters {
   const source = oneOf(GAME_ORIGINS, params.get("source"));
   const outcome = oneOf(LISTED_OUTCOMES, params.get("outcome"));
   const colour = oneOf(COLOURS, params.get("colour"));
-  return { ...(source && { source }), ...(outcome && { outcome }), ...(colour && { colour }) };
+  // Any family the API takes: one the player has no games of lists none, as the API says.
+  const family = params.get("opening");
+  const opening = family && family.length <= OPENING_FAMILY_MAX ? family : undefined;
+  return {
+    ...(source && { source }),
+    ...(outcome && { outcome }),
+    ...(colour && { colour }),
+    ...(opening && { opening }),
+  };
 }
 
 /** Always in this order, so the same filters make the same URL whichever was set first. */
-const FIELDS = ["status", "source", "outcome", "colour"] as const satisfies readonly (keyof GamesQuery)[];
+const FIELDS = [
+  "status",
+  "source",
+  "outcome",
+  "colour",
+  "opening",
+] as const satisfies readonly (keyof GamesQuery)[];
 
 /** A query string of these filters, and the status if given, leaving out those not set. */
 export function searchOf(query: GamesQuery): URLSearchParams {
