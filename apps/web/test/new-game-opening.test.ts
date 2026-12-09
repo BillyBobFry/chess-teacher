@@ -67,6 +67,13 @@ describe("choosing an opening for a new game", () => {
     expect(text(link)).toBe("Read more (opens in a new tab)");
   });
 
+  it("keeps a line for Read more while the pages load, so nothing under it moves when it comes", async () => {
+    const loaded = await newGame({ colour: "w", opening: "italian" });
+    const link = loaded.match(/<a [^>]*>.*?<\/a>/)?.[0] ?? "";
+    expect(link).not.toBe("");
+    expect(await newGame({ colour: "w", opening: "italian" }, "loading")).toBe(loaded.replace(link, ""));
+  });
+
   it("offers nothing more to read for an opening without a page, or until the pages load", async () => {
     expect(await newGame({ colour: "w", opening: "ruy-lopez" })).not.toContain("Read more");
     expect(await newGame({ colour: "w", opening: null })).not.toContain("Read more");

@@ -102,13 +102,22 @@ export function NewGame({
         description={
           colour === "random" ? (
             m.new_game_opening_random()
-          ) : page ? (
-            // In a new tab, so the choices made here stay as they are.
+          ) : choice ? (
             <>
-              {idea}{" "}
-              <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>
-                {m.new_game_opening_read_more()}
-              </NewTabLink>
+              {idea}
+              {/*
+               * Read more on its own line, which is there for any opening chosen: whether it has a
+               * page is known only once the registry loads (the names it matches are in its files),
+               * so the line is kept empty till then and nothing under it moves (UX-23's target
+               * included). In a new tab, so the choices made here stay as they are.
+               */}
+              <span className="flex min-h-lh pointer-coarse:min-h-11">
+                {page && (
+                  <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>
+                    {m.new_game_opening_read_more()}
+                  </NewTabLink>
+                )}
+              </span>
             </>
           ) : (
             idea
