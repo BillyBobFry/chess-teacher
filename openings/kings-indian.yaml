@@ -16,18 +16,19 @@ text:
     when: >-
       Play it against 1.d4 and 2.c4 when you want an unbalanced fight and are happy to give White
       space for a while. The games are sharp: often each side attacks on a different side of the
-      board. Chess.com does not recommend it for beginners.
+      board.
     strong:
       - Unbalanced games, where Black plays for a win and not only for a draw.
       - Black often gets an attack against White's king.
       - World champions such as Kasparov and Fischer played it.
     weak:
       - White usually gets more space.
+      - It is sharp, and not the best choice for beginners.
       - White often builds strong pressure on the queenside.
       - "If White puts the bishop on g2 (the Fianchetto Variation), White's king is well guarded and Black's usual attack seldom works."
     sets_up:
-      - "The main line is 3.Nc3 Bg7 4.e4 d6 5.Nf3 0-0 6.Be2 e5."
-      - "If White closes the centre with d5 (7.0-0 Nc6 8.d5 Ne7), a race begins: White pushes c4 to c5 on the queenside, while Black moves the knight from f6 to d7 and pushes ...f5 and ...f4 against White's king."
+      - "The main line is 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5."
+      - "If White closes the centre with d5 (7.O-O Nc6 8.d5 Ne7), a race begins: White pushes c4 to c5 on the queenside, while Black moves the knight from f6 to d7 and pushes ...f5 and ...f4 against White's king."
       - "Against 5.f3 (the Sämisch), the kings often castle on opposite sides and both attack."
       - "Against 5.f4 (the Four Pawns Attack), White is behind in development; Black opens the centre with ...c5."
     mistakes:
