@@ -81,8 +81,11 @@ named once.
 
 ### Sources and review
 
-Every entry cites at least one source it was written from, with the day it was read, which
-can't be after today (the host may tell the loader which day that is), and no URL twice. Text a
+Every entry cites at least one source it was written from, with the day it was read, and no
+URL twice. The loader doesn't compare that day with the clock: it runs on a player's device,
+whose clock may be wrong, and a wrong clock mustn't refuse the registry. `checkOpeningDates`
+refuses a source read after the day it is given, and a day that isn't one; a host's tests run
+it on the entries they ship with the real date, as they run `checkOpeningNames`. Text a
 source doesn't back is listed in `review.unverified` until it is checked or removed. `status`
 is `drafted` until someone has checked the text against its sources, when it is `checked`
 with their name in `checked_by`. The review block is for authors and is never shown.
@@ -119,6 +122,7 @@ is wrong. Until an entry has passed the schema it is named by its place among th
 host passed (`entry 2`), with its id beside it if the id is good (`entry 2 (sicilian)`); after
 that, by its id. What is wrong: YAML that doesn't parse, the schema (each failing field and
 where it is), an illegal move, an em dash or an emoji, an unknown principle or related id, a
-`why` in other locales than the text's, a source read after today, the same prefix, principle,
-related id or source URL twice in one entry, two entries with one id or one `match` prefix, or
-(from `checkOpeningNames`) a name the table doesn't have.
+`why` in other locales than the text's, the same prefix, principle, related id or source URL
+twice in one entry, two entries with one id or one `match` prefix, (from `checkOpeningNames`)
+a name the table doesn't have, or (from `checkOpeningDates`) a source read after the day it is
+given.

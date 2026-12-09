@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   OPENING_LIMITS,
   PackError,
+  checkOpeningDates,
   checkOpeningNames,
   loadOpeningRegistry,
   openingJsonSchema,
@@ -50,8 +51,7 @@ const entry = (fields: Record<string, unknown> = {}) =>
     ...fields,
   });
 
-const load = (...entries: string[]) =>
-  loadOpeningRegistry(entries, { principles: PRINCIPLE_IDS, today: "2026-12-09" });
+const load = (...entries: string[]) => loadOpeningRegistry(entries, { principles: PRINCIPLE_IDS });
 
 function errorOf(run: () => unknown): { code: string; message: string } | null {
   try {
@@ -170,9 +170,9 @@ describe("loading the opening registry", () => {
     );
   });
 
-  it("refuses a source accessed after today", () => {
-    const sources = [{ title: "A page", url: "https://example.org", accessed: "2026-12-10" }];
-    expect(refusal(() => load(entry({ sources })))).toMatch(/2026-12-10/);
+  it("accepts a source accessed on any day, so a device's wrong clock can't refuse the registry", () => {
+    const sources = [{ title: "A page", url: "https://example.org", accessed: "2999-01-01" }];
+    expect(load(entry({ sources })).entries).toHaveLength(1);
   });
 
   it("refuses a move that isn't legal, naming it", () => {
@@ -238,6 +238,33 @@ describe("checkOpeningNames", () => {
   });
 });
 
+describe("checkOpeningDates", () => {
+  const source = (accessed: string) => [{ title: "A page", url: "https://example.org", accessed }];
+
+  it("accepts a source accessed today or before", () => {
+    const registry = load(
+      entry({
+        sources: [
+          ...source("2026-12-09"),
+          ...source("2020-01-01").map((s) => ({ ...s, url: "https://example.org/old" })),
+        ],
+      }),
+    );
+    expect(() => checkOpeningDates(registry, "2026-12-09")).not.toThrow();
+  });
+
+  it("refuses a source accessed after today, naming the day", () => {
+    const registry = load(entry({ sources: source("2026-12-10") }));
+    expect(refusal(() => checkOpeningDates(registry, "2026-12-09"))).toMatch(/2026-12-10/);
+  });
+
+  it("refuses a today that isn't a day, rather than comparing it", () => {
+    const registry = load(entry());
+    for (const today of ["2026-02-30", "9 December 2026", "2026-12-9", ""])
+      expect(() => checkOpeningDates(registry, today)).toThrow(/today/);
+  });
+});
+
 describe("findOpeningPage", () => {
   const registry = load(
     entry(),
@@ -278,6 +305,10 @@ describe("the openings in openings/", () => {
 
   it("uses names and prefixes the opening table has", () => {
     expect(() => checkOpeningNames(ours, tableNames)).not.toThrow();
+  });
+
+  it("cites no source read after today", () => {
+    expect(() => checkOpeningDates(ours, new Date().toISOString().slice(0, 10))).not.toThrow();
   });
 
   it.each(ours.entries.map((e) => [e.id, e] as const))(

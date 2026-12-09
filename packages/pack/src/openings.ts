@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { PackError } from "./errors.ts";
 import { OPENING_LIMITS } from "./limits.ts";
-import { OpeningSchema, type OpeningSource } from "./opening-schema.ts";
+import { Day, OpeningSchema, type OpeningSource } from "./opening-schema.ts";
 import { FORBIDDEN_IN_TEXT } from "./rule.ts";
 
 export interface OpeningPage extends OpeningSource {
@@ -27,8 +27,6 @@ export interface OpeningRegistry {
 export interface OpeningRegistryOptions {
   /** The host's principles: an entry may name only these. */
   principles: readonly string[];
-  /** The day it is, YYYY-MM-DD, after which no source can have been read; today in UTC by default. */
-  today?: string;
 }
 
 const refuse = (message: string): never => {
@@ -108,7 +106,7 @@ function checkText(entry: OpeningSource): void {
 
 export function loadOpeningRegistry(
   sources: readonly string[],
-  { principles, today = new Date().toISOString().slice(0, 10) }: OpeningRegistryOptions,
+  { principles }: OpeningRegistryOptions,
 ): OpeningRegistry {
   const entries = sources.map((yaml, index): OpeningPage => {
     const entry = parse(yaml, index);
@@ -127,9 +125,6 @@ export function loadOpeningRegistry(
         refuse(
           `${entry.id}: principle ${principle}'s why must be in the text's locales, no more and no fewer`,
         );
-    }
-    for (const { url, accessed } of entry.sources) {
-      if (accessed > today) refuse(`${entry.id}: source ${url} accessed on ${accessed}, after today`);
     }
     return { ...entry, uci: replay(entry) };
   });
@@ -176,6 +171,21 @@ export function checkOpeningNames(registry: OpeningRegistry, tableNames: Iterabl
     for (const prefix of [entry.name, ...entry.match]) {
       if (!names.some((name) => startsName(name, prefix)))
         refuse(`${entry.id}: "${prefix}" starts no name in the opening table`);
+    }
+  }
+}
+
+/**
+ * Refuses an entry citing a source read after `today`, a day as YYYY-MM-DD. It isn't part of
+ * loading, which a player's device does and whose clock may be wrong: a host's tests run it on
+ * the entries it ships, with the real date.
+ */
+export function checkOpeningDates(registry: OpeningRegistry, today: string): void {
+  if (!Day.safeParse(today).success) throw new RangeError(`today, "${today}", is not a day as YYYY-MM-DD`);
+  for (const entry of registry.entries) {
+    for (const { url, accessed } of entry.sources) {
+      // Two days as YYYY-MM-DD compare as strings in the order of the calendar.
+      if (accessed > today) refuse(`${entry.id}: source ${url} accessed on ${accessed}, after today`);
     }
   }
 }

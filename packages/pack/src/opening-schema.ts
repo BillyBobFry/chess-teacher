@@ -68,7 +68,7 @@ const Principle = z.strictObject({
 const sourceField = text().max(OPENING_LIMITS.sourceField);
 
 /** A calendar day, YYYY-MM-DD, that exists. */
-const day = z
+export const Day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "a day, YYYY-MM-DD")
   .refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d), {
@@ -80,7 +80,7 @@ const Citation = z.strictObject({
   author: sourceField.optional(),
   url: z.url({ protocol: /^https$/ }).max(OPENING_LIMITS.sourceField),
   /** When it was read for the entry. */
-  accessed: day,
+  accessed: Day,
 });
 
 /** Claims in the text that no source backs, each in a short phrase. */

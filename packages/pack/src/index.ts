@@ -4,6 +4,7 @@ export { Replay, STANDARD_START, gameFacts, moveFacts, type MoveFacts, type Move
 export { OPENING_LIMITS, PACK_LIMITS, RULE_COST_LIMIT } from "./limits.ts";
 export type { OpeningSource, OpeningText } from "./opening-schema.ts";
 export {
+  checkOpeningDates,
   checkOpeningNames,
   loadOpeningRegistry,
   openingJsonSchema,
