@@ -247,7 +247,15 @@ A page for each opening the app explains, one YAML file each in `openings/`, in 
 opening's line, its text by locale in fixed short sections, the principles it teaches (none is
 valid), related entries, its sources and how far its text has been checked. A game finds its
 page from the opening table's name for what it played (`findOpeningPage`): the entry with the
-longest `match` prefix of the name. Nothing shows the pages yet.
+longest `match` prefix of the name.
+
+The web app shows each entry as a public page at `/openings/:id` (`OpeningPage.tsx`; it needs no
+account, like the licences). The files' names are in the app, so the router knows an id at once;
+their text and the loader are lazy chunks, fetched by `openingRegistryQuery`
+(`apps/web/src/lib/opening-pages.ts`) when a page or a name that may have one is first shown.
+Wherever the app shows an opening's name (the review, the game in progress, where a game left
+the book, the opening picker), the name links to its page once the registry has loaded and
+only if it has one (`OpeningPageLink`); the review block is never read.
 
 ## 6. The engine on the device
 
