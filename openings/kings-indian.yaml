@@ -1,0 +1,67 @@
+id: kings-indian
+name: King's Indian Defense
+colour: black
+match: [King's Indian Defense]
+moves: [d4, Nf6, c4, g6, Nc3, Bg7]
+text:
+  en-GB:
+    title: King's Indian Defence
+    idea: Let White take the centre with pawns, then strike back with ...e5 and attack on the kingside.
+    what: >-
+      Black plays ...Nf6, ...g6, ...Bg7 and ...d6 and castles, letting White build a big pawn
+      centre with c4, d4 and e4. The bishop on g7 is a fianchetto: it sits behind the knight's
+      pawn, on the long diagonal from h8 to a1. Black then hits the centre, usually with ...e5,
+      sometimes with ...c5. Letting the opponent take the centre and attacking it later is called
+      hypermodern play.
+    when: >-
+      Play it against 1.d4 and 2.c4 when you want an unbalanced fight and are happy to give White
+      space for a while. The games are sharp: often each side attacks on a different side of the
+      board. Chess.com does not recommend it for beginners.
+    strong:
+      - Unbalanced games, where Black plays for a win and not only for a draw.
+      - Black often gets an attack against White's king.
+      - World champions such as Kasparov and Fischer played it.
+    weak:
+      - White usually gets more space.
+      - White often builds strong pressure on the queenside.
+      - "If White puts the bishop on g2 (the Fianchetto Variation), White's king is well guarded and Black's usual attack seldom works."
+    sets_up:
+      - "The main line is 3.Nc3 Bg7 4.e4 d6 5.Nf3 0-0 6.Be2 e5."
+      - "If White closes the centre with d5 (7.0-0 Nc6 8.d5 Ne7), a race begins: White pushes c4 to c5 on the queenside, while Black moves the knight from f6 to d7 and pushes ...f5 and ...f4 against White's king."
+      - "Against 5.f3 (the Sämisch), the kings often castle on opposite sides and both attack."
+      - "Against 5.f4 (the Four Pawns Attack), White is behind in development; Black opens the centre with ...c5."
+    mistakes:
+      - Never playing ...e5 or ...c5, so White's centre pawns just give White more space.
+      - "In the race after d5, only defending on the queenside: White's c5 break gets in while Black has no attack of its own."
+      - Pushing the pawns in front of your king while the centre is still open, which leaves your king exposed.
+    against: >-
+      Black lets you have the centre, planning to hit it with ...e5 or ...c5 and then to attack
+      your king. Take the space, but finish developing and castle. In the main line (5.Nf3 and
+      6.Be2), if Black plays ...e5 you can close the centre with d5 and attack on the queenside
+      with c4 to c5 while Black attacks on the kingside. For a calmer game, put your bishop on g2
+      (the Fianchetto Variation): with your king well guarded, Black's usual attack seldom works.
+principles:
+  - principle: centre
+    why:
+      en-GB: Black gives White the centre, then fights for it with ...e5 or ...c5 and the bishop on g7.
+related: [pirc, grunfeld]
+sources:
+  - title: King's Indian Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/King%27s_Indian_Defence
+    accessed: 2026-12-09
+  - title: King's Indian Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Kings-Indian-Defense
+    accessed: 2026-12-09
+  - title: Hypermodernism (chess)
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Hypermodernism_(chess)
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - never playing a pawn break as a mistake in this opening
+    - only defending on the queenside in the race as a mistake (the sources describe the race, not this mistake)
+    - pushing the king's pawns with the centre open as a mistake in this opening

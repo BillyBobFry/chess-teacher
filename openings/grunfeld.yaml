@@ -1,0 +1,67 @@
+id: grunfeld
+name: Grünfeld Defense
+colour: black
+match: [Grünfeld Defense]
+moves: [d4, Nf6, c4, g6, Nc3, d5]
+text:
+  en-GB:
+    title: Grünfeld Defence
+    idea: Let White build a big pawn centre, then attack it with pieces and ...c5.
+    what: >-
+      After 1.d4 Nf6 2.c4 g6 3.Nc3, Black strikes at once with 3...d5. White can take on d5 and
+      build a big pawn centre with e4. Black lets that happen, then attacks the centre with ...c5,
+      the knights and the bishop on g7, a fianchetto (the bishop behind the knight's pawn, on the
+      long diagonal from h8 to a1). It is a hypermodern opening: a cousin of the King's Indian,
+      but more direct in the centre.
+    when: >-
+      Play it against 1.d4, 2.c4 and 3.Nc3 when you want an active game in which you knock down
+      White's centre instead of building your own. Be ready for a lot of theory (known lines
+      worked out in advance), especially in the Exchange Variation.
+    strong:
+      - Very active. Black's pieces and ...c5 press on d4 early.
+      - Black's job is to knock White's centre down, not to build one.
+      - World champions such as Kasparov and Fischer played it.
+    weak:
+      - White gets a big centre and more space.
+      - There is a lot of theory to learn.
+      - A big centre is a target, but it can also roll forward and push Black back if Black's pressure comes too slowly.
+    sets_up:
+      - "The Exchange Variation: 4.cxd5 Nxd5 5.e4 Nxc3 6.bxc3 Bg7. Black follows with ...c5 and ...Nc6, piling pressure on d4."
+      - "Against the Russian System, 4.Nf3 Bg7 5.Qb3, White hits d5. Black usually takes with 5...dxc4 6.Qxc4, and plays for ...a6, ...b5 and ...c5."
+      - Castle kingside. The bishop on g7 guards the king and aims at the centre.
+    mistakes:
+      - Never playing ...c5, so White's pawns on d4 and e4 have nothing to fear.
+      - Swapping off the bishop on g7, the piece that hits d4 and guards your king.
+    against: >-
+      Black is daring you to build a big centre, and plans to attack it with ...c5, the bishop on
+      g7 and the knights. If you build it with 4.cxd5 Nxd5 5.e4, keep d4 well defended and develop
+      quickly: your extra space is the reward. If you would rather avoid the sharpest theory, 4.Bf4
+      is generally thought a safer choice for White.
+principles:
+  - principle: centre
+    why:
+      en-GB: Black attacks White's pawn centre with ...c5 and pieces instead of filling the centre with pawns.
+related: [kings-indian]
+sources:
+  - title: Grünfeld Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Gr%C3%BCnfeld_Defence
+    accessed: 2026-12-09
+  - title: Grunfeld Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Grunfeld-Defense
+    accessed: 2026-12-09
+  - title: Fianchetto
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Fianchetto
+    accessed: 2026-12-09
+  - title: Hypermodernism (chess)
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Hypermodernism_(chess)
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - never playing ...c5 as a mistake in this opening
+    - swapping off the bishop on g7 as a mistake (the fianchetto source gives the weakness in general)
