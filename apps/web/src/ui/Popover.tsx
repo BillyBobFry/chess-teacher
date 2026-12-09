@@ -34,7 +34,12 @@ export function Popover({
 }) {
   const width = size === "large" ? "w-84" : "w-64";
   return (
-    <AriaPopover placement="bottom start" offset={4} className={`${floatingPanel} ${width} p-3`}>
+    // React Aria caps its height to the room on screen; what doesn't fit scrolls inside it.
+    <AriaPopover
+      placement="bottom start"
+      offset={4}
+      className={`${floatingPanel} ${width} overflow-y-auto overscroll-contain p-3`}
+    >
       <Dialog aria-label={label} className="outline-none">
         {children}
       </Dialog>

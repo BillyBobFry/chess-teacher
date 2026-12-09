@@ -145,6 +145,20 @@ export interface MoveListReplay {
   bookExit: NamedBookExit | null;
 }
 
+const NONE = new Map<number, never>();
+const NOTHING = new Set<number>();
+
+/** A replay with nothing to mark: a line of moves to step through, on `step`. */
+export const plainReplay = (step: number, onStep: (step: number) => void): MoveListReplay => ({
+  step,
+  onStep,
+  lessons: NONE,
+  punished: NONE,
+  levelled: NOTHING,
+  notes: NOTHING,
+  bookExit: null,
+});
+
 /**
  * The game's moves in pairs. In play each move previews its board, and the list keeps the
  * latest in view; in the review (`replay`) each move puts the replay's board there.

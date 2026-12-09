@@ -1,8 +1,14 @@
 import { STANDARD_START, isPrincipleId } from "@chess-teacher/core";
 import { principleTitle } from "@chess-teacher/lesson-text";
-import type { OpeningPage as Entry, OpeningRegistry, OpeningText } from "@chess-teacher/pack";
+import type {
+  OpeningPage as Entry,
+  OpeningRegistry,
+  OpeningSection,
+  OpeningSegment,
+  OpeningText,
+} from "@chess-teacher/pack";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useStepKeys } from "../game/useStepKeys.ts";
 import { moveTitle, lineMoves } from "../lib/moves.ts";
 import { openingPageText, openingRegistryQuery } from "../lib/opening-pages.ts";
@@ -14,7 +20,8 @@ import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 import { Board } from "./Board.tsx";
-import { MoveList, type MoveListReplay } from "./MoveList.tsx";
+import { LineSpan } from "./MoveButton.tsx";
+import { MoveList, plainReplay } from "./MoveList.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { StepKeysHint } from "./ReplayBoard.tsx";
 import { Stepper } from "./Stepper.tsx";
@@ -101,17 +108,19 @@ function OpeningContent({
   signedIn: boolean;
 }) {
   const locale = getLocale();
-  const { shown, text, why } = openingPageText(page, locale);
+  const { shown, text, segments, why } = openingPageText(page, locale);
   const related = page.related.flatMap((r) => registry.byId(r) ?? []);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   return (
     <>
       <h1>{text.title}</h1>
-      <p className={READ}>{text.idea}</p>
+      <p className={READ}>
+        <Segments segments={segments.idea} page={page} />
+      </p>
       <OpeningLine page={page} />
       {SECTIONS.map(([key, heading]) => (
         <TextSection key={key} heading={heading()}>
-          <Body section={text[key]} />
+          <Body section={segments[key]} page={page} />
         </TextSection>
       ))}
       {page.principles.length > 0 && (
@@ -195,19 +204,54 @@ function TextSection({ heading, children }: { heading: string; children: ReactNo
 }
 
 /** A section of an entry's text: a short paragraph, or a list of short items (shown as one). */
-function Body({ section }: { section: OpeningText[keyof OpeningText] }) {
-  if (typeof section === "string") return <p className={READ}>{section}</p>;
+function Body({ section, page }: { section: OpeningSection; page: Entry }) {
+  if (section.kind === "paragraph")
+    return (
+      <p className={READ}>
+        <Segments segments={section.segments} page={page} />
+      </p>
+    );
   return (
     <ul className={READ}>
-      {section.map((item) => (
-        <li key={item}>{item}</li>
+      {section.items.map((item, i) => (
+        // The items are the entry's, fixed while the page is shown.
+        <li key={i}>
+          <Segments segments={item} page={page} />
+        </li>
       ))}
     </ul>
   );
 }
 
-const NONE = new Map<number, never>();
-const NOTHING = new Set<number>();
+/**
+ * Text from the entry: plain text, and the words its author bound to a line of moves, each a
+ * button to see that line's board. Only the author binds words, so the rest stays plain text.
+ */
+function Segments({ segments, page }: { segments: OpeningSegment[]; page: Entry }) {
+  return segments.map((segment, i) =>
+    "span" in segment ? (
+      <BoundWords key={i} span={segment} page={page} />
+    ) : (
+      <Fragment key={i}>{segment.text}</Fragment>
+    ),
+  );
+}
+
+function BoundWords({ span, page }: { span: Extract<OpeningSegment, { span: string }>; page: Entry }) {
+  const uci = page.lines[span.line]?.uci;
+  const moves = useMemo(
+    () => (uci ? lineMoves(STANDARD_START, uci.slice(0, span.ply)) : []),
+    [uci, span.ply],
+  );
+  const [first, ...rest] = moves;
+  // The loader refuses a span on a line the entry hasn't, or past its end.
+  if (!first) return span.span;
+  return (
+    <LineSpan moves={[first, ...rest]} orientation={page.colour}>
+      {span.span}
+    </LineSpan>
+  );
+}
 
 /**
  * The opening's line on a board, from the standard start and from the side the page is written
@@ -228,15 +272,6 @@ function OpeningLine({ page }: { page: Entry }) {
   );
   useStepKeys(view.step, total, go);
   const last = moves[view.step - 1] ?? null;
-  const replay: MoveListReplay = {
-    step: view.step,
-    onStep: go,
-    lessons: NONE,
-    punished: NONE,
-    levelled: NOTHING,
-    notes: NOTHING,
-    bookExit: null,
-  };
   return (
     <div className={LINE}>
       <Board
@@ -257,7 +292,12 @@ function OpeningLine({ page }: { page: Entry }) {
         onStep={go}
         shortcuts
       />
-      <MoveList startFen={STANDARD_START} moves={page.uci} orientation={page.colour} replay={replay} />
+      <MoveList
+        startFen={STANDARD_START}
+        moves={page.uci}
+        orientation={page.colour}
+        replay={plainReplay(view.step, go)}
+      />
       <StepKeysHint />
     </div>
   );

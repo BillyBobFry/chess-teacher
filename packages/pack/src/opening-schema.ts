@@ -24,20 +24,27 @@ const tableName = z
 
 const line = text().max(OPENING_LIMITS.line);
 
-/** A short paragraph, or a list whose items together are no longer than one. */
-const Section = z
-  .union([text(), z.array(text()).min(1).max(OPENING_LIMITS.items)])
-  // Spread counts code points, so a letter outside the BMP is one character, as a reader sees it.
-  .refine((s) => [...(typeof s === "string" ? s : s.join(""))].length <= OPENING_LIMITS.section, {
-    message: `a section has at most ${OPENING_LIMITS.section} characters (Unicode code points)`,
-  });
+/** A move in SAN. */
+const san = z.string().min(2).max(8);
+
+/** A line's name, which text binds to: kebab-case, like an id. */
+const lineName = z
+  .string()
+  .max(OPENING_LIMITS.id)
+  .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, "a kebab-case name, such as two-knights");
+
+/**
+ * A short paragraph, or a list of short items. Its length is what a reader sees, which only the
+ * loader knows once it has read the markup (opening-text.ts), so the loader checks it.
+ */
+const Section = z.union([text(), z.array(text()).min(1).max(OPENING_LIMITS.items)]);
 
 /** The page's text in one locale: every section, so a locale is either whole or left out. */
 const Text = z.strictObject({
   /** What the opening is called in this locale. */
   title: text().max(OPENING_LIMITS.name),
-  /** The idea behind it, in one line. */
-  idea: line,
+  /** The idea behind it, in one line: the loader checks its length, as a section's. */
+  idea: text(),
   what: Section,
   when: Section,
   strong: Section,
@@ -110,7 +117,20 @@ export const OpeningSchema = z.strictObject({
    */
   match: z.array(tableName).min(1).max(OPENING_LIMITS.match),
   /** The line that defines it, in SAN from the standard start. */
-  moves: z.array(z.string().min(2).max(8)).min(1).max(OPENING_LIMITS.moves),
+  moves: z.array(san).min(1).max(OPENING_LIMITS.moves),
+  /**
+   * Other lines its text is bound to, by name, each in SAN from the standard start. `main` is
+   * the entry's own moves.
+   */
+  lines: z
+    .record(lineName, z.array(san).min(1).max(OPENING_LIMITS.linePlies))
+    .refine((lines) => !("main" in lines), {
+      message: "main is the entry's own moves: name the line otherwise",
+    })
+    .refine((lines) => Object.keys(lines).length <= OPENING_LIMITS.lines, {
+      message: `at most ${OPENING_LIMITS.lines} lines`,
+    })
+    .default({}),
   text: byLocale(Text),
   /** Principles of the curriculum it teaches. A page may have none. */
   principles: z.array(Principle).max(OPENING_LIMITS.principles).default([]),

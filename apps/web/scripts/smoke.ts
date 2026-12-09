@@ -57,7 +57,7 @@ import { moveText } from "@chess-teacher/lesson-text";
 import { figurines, splitMoves } from "../src/lib/notation.ts";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
-import type { BrowserType, Page, devices as Devices } from "playwright";
+import type { BrowserType, Locator, Page, devices as Devices } from "playwright";
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright") as { chromium: BrowserType; devices: typeof Devices };
@@ -1435,6 +1435,141 @@ try {
       } finally {
         await visitor.close();
       }
+    },
+  );
+
+  // The Ruy Lopez's first sentence is bound to its line, 1. e4 e5 2. Nf3 Nc6 3. Bb5.
+  const RUY_SENTENCE = /^White brings out the king's knight, .* pawn on e5 \(show on the board\)$/;
+
+  /** The line's sheet: the board where the line ends, and both sides' moves with numbers. */
+  async function ruyPopover(p: Page) {
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("grid", { name: "Board after 3. Bb5" }).waitFor();
+    for (const [n, name] of [
+      ["2.", /^Nc6 \(Black's move 2: /],
+      ["3.", /^Bb5 \(White's move 3: /],
+    ] as const)
+      await dialog.locator(".moves li", { hasText: n }).getByRole("button", { name }).waitFor();
+    return dialog;
+  }
+
+  /**
+   * The line's sheet shows its board, the stepper and the line's moves all at once: the stepper's
+   * buttons and the last row are on the screen, and the sheet hasn't scrolled to get them there.
+   */
+  async function lineFits(p: Page, dialog: Locator) {
+    const { width, height } = await p.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    for (const [what, part] of [
+      ["the stepper's Back", dialog.getByRole("button", { name: /^Back/ })],
+      ["the stepper's Forward", dialog.getByRole("button", { name: /^Forward/ })],
+      ["the row with Bb5", dialog.locator(".moves li", { hasText: "3." })],
+    ] as const) {
+      const box = await part.boundingBox();
+      if (!box || box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height)
+        throw new Error(`${what} isn't on a ${width}x${height} screen: ${JSON.stringify(box)}`);
+    }
+    const scroll = await dialog.evaluate((el) => ({
+      top: el.scrollTop,
+      full: el.scrollHeight,
+      shown: el.clientHeight,
+    }));
+    if (scroll.top !== 0 || scroll.full > scroll.shown + 1)
+      throw new Error(`the line's sheet scrolls at ${width}x${height}: ${JSON.stringify(scroll)}`);
+  }
+
+  for (const height of [812, 667])
+    await step(
+      `a sentence on an opening's page, signed out, on a ${height}px phone: pressed, it shows its line's board, stepper and moves`,
+      async () => {
+        const visitor = await browser.newContext({
+          viewport: { width: 375, height },
+          deviceScaleFactor: scale,
+          isMobile: true,
+          hasTouch: true,
+          locale: "en-GB",
+        });
+        try {
+          const v = await visitor.newPage();
+          v.on("pageerror", (e) => errors.push(e.message));
+          v.on(
+            "console",
+            (msg) => msg.type() === "error" && errors.push(`${msg.text()} ${msg.location().url}`),
+          );
+          await v.goto(`${BASE}/app/openings/ruy-lopez`);
+          const sentence = v.getByRole("button", { name: RUY_SENTENCE });
+          await sentence.waitFor({ timeout: 30_000 });
+          // The 44px touch area of each icon reaches past it: it must not widen the page.
+          if (await v.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+            throw new Error("the opening's page scrolls sideways at 375px with its board icons");
+          await sentence.tap();
+          const dialog = await ruyPopover(v);
+          // It fits the phone, and the page still doesn't scroll sideways.
+          const box = await dialog.boundingBox();
+          if (!box || box.x < 0 || box.x + box.width > 375)
+            throw new Error(`the sheet overflows: ${JSON.stringify(box)}`);
+          await lineFits(v, dialog);
+          const name = height === 812 ? "9b-opening-span-phone" : `9b-opening-span-phone-${height}`;
+          await v.screenshot({ path: join(outDir, `${name}.png`) });
+          await v.emulateMedia({ colorScheme: "dark" });
+          await v.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+          await v.screenshot({ path: join(outDir, `${name}-dark.png`) });
+          await v.keyboard.press("Escape");
+          await dialog.waitFor({ state: "hidden" });
+        } finally {
+          await visitor.close();
+        }
+      },
+    );
+
+  await step(
+    "a sentence on an opening's page: hover only tints it, keys step its line, Escape returns to it",
+    async () => {
+      await page.goto(`${BASE}/app/openings/ruy-lopez`);
+      const sentence = page.getByRole("button", { name: RUY_SENTENCE });
+      await sentence.waitFor({ timeout: 30_000 });
+      const paragraph = sentence.locator("xpath=ancestor::p[1]");
+      // Hovering scrolls the page to the words, so a box on the screen would move for that reason
+      // alone: measure the words by their place and size in the paragraph, and the paragraph's size.
+      const measure = async () => {
+        const [words, box] = [await sentence.boundingBox(), await paragraph.boundingBox()];
+        if (!words || !box) throw new Error("the sentence or its paragraph isn't on the page");
+        return [words.x - box.x, words.y - box.y, words.width, words.height, box.width, box.height];
+      };
+      await page.mouse.move(0, 0);
+      const before = await measure();
+      const tint = () => sentence.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const rest = await tint();
+      await sentence.hover();
+      // Colours fade (UX-25): let the tint settle before measuring.
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      const after = await measure();
+      if (JSON.stringify(after) !== JSON.stringify(before))
+        throw new Error(`hover moved the words: ${JSON.stringify(before)} then ${JSON.stringify(after)}`);
+      if ((await tint()) === rest) throw new Error("hover doesn't tint the sentence");
+      await shot("9c-opening-span-hover");
+      await page.mouse.move(0, 0);
+
+      // By keyboard: open it, step back a move with the arrow keys, then close it.
+      await sentence.focus();
+      await page.keyboard.press("Enter");
+      const dialog = await ruyPopover(page);
+      await lineFits(page, dialog);
+      await page.keyboard.press("ArrowLeft");
+      await dialog.getByRole("grid", { name: "Board after 2… Nc6" }).waitFor();
+      await page.keyboard.press("End");
+      await dialog.getByRole("grid", { name: "Board after 3. Bb5" }).waitFor();
+      await shot("9c-opening-span");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("9c-opening-span-dark");
+      await page.emulateMedia({ colorScheme: null });
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      if (!(await sentence.evaluate((el) => el === document.activeElement)))
+        throw new Error("Escape didn't return focus to the sentence");
     },
   );
 

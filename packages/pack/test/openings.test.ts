@@ -227,6 +227,147 @@ describe("loading the opening registry", () => {
   });
 });
 
+describe("text bound to a line of moves", () => {
+  const TWO_KNIGHTS = ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "Ng5", "d5", "exd5"];
+  const ITALIAN = { moves: ["e4", "e5", "Nf3", "Nc6", "Bc4"], lines: { "two-knights": TWO_KNIGHTS } };
+  /** An entry whose en-GB text has `sections` in place of a good one's. */
+  const marked = (sections: Partial<Record<keyof typeof SECTIONS, unknown>>, fields = {}) =>
+    entry({ ...ITALIAN, text: { "en-GB": { ...SECTIONS, ...sections } }, ...fields });
+  const page = (...args: Parameters<typeof marked>) => load(marked(...args)).byId("sicilian");
+
+  it("reads spans out of a section, bound to a line and to how far along it", () => {
+    const loaded = page({ what: "After {4.Ng5 d5 5.exd5|two-knights}, {the bishop|main@5} is out." });
+    expect(loaded?.segments["en-GB"]?.what).toEqual({
+      kind: "paragraph",
+      segments: [
+        { text: "After " },
+        { span: "4.Ng5 d5 5.exd5", line: "two-knights", ply: 9 },
+        { text: ", " },
+        { span: "the bishop", line: "main", ply: 5 },
+        { text: " is out." },
+      ],
+    });
+  });
+
+  it("reads spans in a list's items and in the idea", () => {
+    const loaded = page({
+      idea: "{Develop|two-knights@3} quickly.",
+      sets_up: ["A plan.", "Then {exd5|two-knights}."],
+    });
+    const gb = loaded?.segments["en-GB"];
+    expect(gb?.idea).toEqual([{ span: "Develop", line: "two-knights", ply: 3 }, { text: " quickly." }]);
+    expect(gb?.sets_up).toEqual({
+      kind: "list",
+      items: [
+        [{ text: "A plan." }],
+        [{ text: "Then " }, { span: "exd5", line: "two-knights", ply: 9 }, { text: "." }],
+      ],
+    });
+  });
+
+  it("gives the text without its markup to everything that shows it as plain text", () => {
+    const loaded = page({
+      idea: "{Develop|main} quickly.",
+      what: "Braces {{like these}} stay, {once|main}.",
+    });
+    expect(loaded?.text["en-GB"]?.idea).toBe("Develop quickly.");
+    expect(loaded?.text["en-GB"]?.what).toBe("Braces {like these} stay, once.");
+    expect(loaded?.segments["en-GB"]?.what).toEqual({
+      kind: "paragraph",
+      segments: [
+        { text: "Braces {like these} stay, " },
+        { span: "once", line: "main", ply: 5 },
+        { text: "." },
+      ],
+    });
+  });
+
+  it("gives each line, the entry's own moves as main, in SAN and UCI", () => {
+    const loaded = page({});
+    expect(loaded?.lines.main).toEqual({ san: ITALIAN.moves, uci: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"] });
+    expect(loaded?.lines["two-knights"]?.san).toEqual(TWO_KNIGHTS);
+    expect(loaded?.lines["two-knights"]?.uci.at(-1)).toBe("e4d5");
+  });
+
+  it("leaves the title and a principle's why as they are written", () => {
+    const why = { "en-GB": "It {stays} as written." };
+    const loaded = page({ title: "A {title}" }, { principles: [{ principle: "centre", why }] });
+    expect(loaded?.text["en-GB"]?.title).toBe("A {title}");
+    expect(loaded?.principles[0]?.why).toEqual(why);
+  });
+
+  it("refuses a line with a move that isn't legal, naming the line and the move", () => {
+    const lines = { "two-knights": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "Ng5", "d5", "exd6"] };
+    expect(refusal(() => load(marked({}, { lines })))).toBe(
+      "sicilian: line two-knights, move 9, exd6, is not a legal move in SAN there",
+    );
+  });
+
+  it("refuses a line called main, which is the entry's own moves", () => {
+    expect(refusal(() => load(marked({}, { lines: { main: ["e4"] } })))).toMatch(/main/);
+  });
+
+  it("refuses more lines than the limit, a line too long, and a name that isn't kebab-case", () => {
+    const many = Object.fromEntries(
+      Array.from({ length: OPENING_LIMITS.lines + 1 }, (_, i) => [`line-${i}`, ["e4"]]),
+    );
+    refusal(() => load(marked({}, { lines: many })));
+    const shuffle = ["Nf3", "Nf6", "Ng1", "Ng8"];
+    const long = Array.from({ length: OPENING_LIMITS.linePlies / 4 + 1 }, () => shuffle).flat();
+    refusal(() => load(marked({}, { lines: { long } })));
+    refusal(() => load(marked({}, { lines: { Two_Knights: ["e4"] } })));
+  });
+
+  it("refuses a span bound to a line the entry doesn't have, naming the entry and the span", () => {
+    expect(refusal(() => load(marked({ what: "After {4.Ng5|fried-liver}." })))).toBe(
+      'sicilian: en-GB what: span "4.Ng5": no line fried-liver',
+    );
+  });
+
+  it("refuses a span's ply of 0, or past the end of its line", () => {
+    expect(refusal(() => load(marked({ what: "{Start|main@0}." })))).toMatch(/"Start".*main has 5 moves/);
+    expect(refusal(() => load(marked({ what: "{End|main@6}." })))).toMatch(/"End".*main has 5 moves/);
+    expect(load(marked({ what: "{End|main@5}." })).entries).toHaveLength(1);
+  });
+
+  it("refuses spans inside spans, braces that don't pair, and a span with no text or no line", () => {
+    const refused = (what: string) => refusal(() => load(marked({ what })));
+    expect(refused("{Out {in|main} out|main}.")).toMatch(/^sicilian: en-GB what: .*inside/);
+    expect(refused("An {open span.")).toMatch(/^sicilian: en-GB what: .*\{/);
+    expect(refused("A close} alone.")).toMatch(/^sicilian: en-GB what: .*\}/);
+    expect(refused("Empty {   |main}.")).toMatch(/^sicilian: en-GB what: /);
+    expect(refused("No line {here}.")).toMatch(/^sicilian: en-GB what: span "here"/);
+    expect(refused("Bad ply {here|main@two}.")).toMatch(/^sicilian: en-GB what: span "here"/);
+    expect(refused("Spaces { here |main}.")).toMatch(/^sicilian: en-GB what: span " here "/);
+    expect(refusal(() => load(marked({ sets_up: ["Fine.", "Not {fine."] })))).toMatch(
+      /^sicilian: en-GB sets_up item 2: /,
+    );
+  });
+
+  it("refuses a locale whose spans name a line the entry doesn't have", () => {
+    const text = {
+      "en-GB": { ...SECTIONS, what: "{Out|two-knights}." },
+      "en-US": { ...SECTIONS, what: "{Out|two-knight}." },
+    };
+    expect(refusal(() => load(entry({ ...ITALIAN, text })))).toBe(
+      'sicilian: en-US what: span "Out": no line two-knight',
+    );
+  });
+
+  it("counts only the text a reader sees against a section's and an idea's limits", () => {
+    const what = `{${"x".repeat(OPENING_LIMITS.section)}|two-knights@9}`;
+    expect(load(marked({ what })).entries).toHaveLength(1);
+    refusal(() => load(marked({ what: `${what}x` })));
+    const idea = `{${"x".repeat(OPENING_LIMITS.line)}|main}`;
+    expect(load(marked({ idea })).entries).toHaveLength(1);
+    refusal(() => load(marked({ idea: `${idea}x` })));
+  });
+
+  it("refuses an em dash in a span's text", () => {
+    refusal(() => load(marked({ what: "{Sharp — very|main}." })));
+  });
+});
+
 describe("checkOpeningNames", () => {
   const names = new Set(["Sicilian Defense", "Sicilian Defense: Najdorf Variation"]);
 

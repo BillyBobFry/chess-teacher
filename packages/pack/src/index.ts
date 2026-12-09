@@ -8,10 +8,14 @@ export {
   checkOpeningNames,
   loadOpeningRegistry,
   openingJsonSchema,
+  type OpeningLine,
   type OpeningPage,
   type OpeningRegistry,
   type OpeningRegistryOptions,
+  type OpeningSection,
+  type OpeningSegments,
 } from "./openings.ts";
+export type { OpeningSegment } from "./opening-text.ts";
 export { PRIMITIVES, loadPack, packJsonSchema, type Feature, type LoadOptions, type Pack } from "./pack.ts";
 export { exampleMismatch, type FactValue, type Rule, type RuleResult } from "./rule.ts";
 export {
