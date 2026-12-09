@@ -45,7 +45,7 @@ export const NOTE_PROMPT_VERSION = 1;
  * Bounds on one game's explanation, so one request has a bounded cost: at most this many
  * lessons and notes, each one call to the model.
  */
-export const GAME_EXPLANATION_LIMITS = { lessons: 8, notes: 5 } as const;
+const GAME_EXPLANATION_LIMITS = { lessons: 8, notes: 5 } as const;
 
 /**
  * A move gets a note when it cost at least this much: centipawns (a mate counted as
@@ -208,7 +208,7 @@ export function checkNote(note: CoachNoteParts, f: NoteFacts): string | null {
   return invented.length ? `moves not in the position: ${invented.join(", ")}` : null;
 }
 
-export const NOTE_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
+const NOTE_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
 not the strategy (rated about 600 to 1400). You will receive one of their moves from a finished \
 game, the position before it, and what a chess engine measured during the game: how the \
 evaluation and the student's winning chances changed with the move. Every fact is correct. No \
@@ -244,7 +244,7 @@ function parseNote(raw: string): CoachNoteParts | null {
   }
 }
 
-export async function explainNote(
+async function explainNote(
   client: LlmClient,
   model: string,
   f: NoteFacts,
@@ -268,7 +268,7 @@ type CoachedLesson = Exclude<Lesson, { source: "rule" }>;
  * The lessons a game's explanation explains: the ones the review shows, but a rule's, without
  * an explanation of their own (`explained`), at most `max`, in the order they were made.
  */
-export function lessonsToExplain(
+function lessonsToExplain(
   state: SessionState,
   explained: ReadonlySet<number>,
   max: number = GAME_EXPLANATION_LIMITS.lessons,
