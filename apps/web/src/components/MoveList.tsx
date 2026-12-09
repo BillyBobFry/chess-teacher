@@ -1,14 +1,16 @@
-import { CONSEQUENCE, MISSED_CHANCE, turnOf, type BookExit, type LessonKind } from "@chess-teacher/core";
+import { CONSEQUENCE, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { BookOpen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
-import { bookExitText } from "../lib/openings.ts";
+import { bookMovesText, type NamedBookExit } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import type { Orientation } from "./Board.tsx";
 import { ListMoveButton } from "./MoveButton.tsx";
-import { Figurines, Notation } from "./Notation.tsx";
+import { Figurines, Notation, notated } from "./Notation.tsx";
+import { OpeningPageLink } from "./OpeningPageLink.tsx";
 
 // In a list rather than a sentence, so it can take a full 44px target (UX-23).
 const TARGET = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
@@ -140,7 +142,7 @@ export interface MoveListReplay {
   /** The moves with a coach's note (a game's explanation, D18). */
   notes: ReadonlySet<number>;
   /** Where the game first left the opening book, or null. */
-  bookExit: BookExit | null;
+  bookExit: NamedBookExit | null;
 }
 
 /**
@@ -286,7 +288,7 @@ export function MoveList({
  * Not an `IconButton`: it's a mark explained on press, never by a hover tooltip (UX-107), the
  * same mark as in the legend, not an action's icon that must read alone (UX-24).
  */
-function BookExitButton({ exit }: { exit: BookExit }) {
+function BookExitButton({ exit }: { exit: NamedBookExit }) {
   return (
     <PopoverTrigger>
       <Button variant="item" className={TARGET} aria-label={m.moves_book_exit_label()}>
@@ -294,9 +296,31 @@ function BookExitButton({ exit }: { exit: BookExit }) {
       </Button>
       <Popover label={m.moves_book_exit_label()}>
         <p className="m-0">
-          <Notation text={bookExitText(exit)} />
+          <BookExitText exit={exit} />
         </p>
       </Popover>
     </PopoverTrigger>
+  );
+}
+
+/**
+ * That a line left the opening book, and the book's moves there instead: in one line, naming the
+ * opening it had reached, linked to its page when there is one.
+ */
+export function BookExitText({ exit }: { exit: NamedBookExit }) {
+  const moves = bookMovesText(exit);
+  if (exit.opening === null) return <Notation text={m.moves_book_exit({ moves })} />;
+  const opening = exit.opening;
+  return (
+    <span>
+      <ParaglideMessage
+        message={m.moves_book_exit_named}
+        inputs={{ opening, moves }}
+        markup={{
+          opening: ({ children }) => <OpeningPageLink name={opening}>{children}</OpeningPageLink>,
+          moves: ({ children }) => notated(children),
+        }}
+      />
+    </span>
   );
 }

@@ -2,6 +2,7 @@ import { isRuleId, type PrincipleSource } from "@chess-teacher/contract";
 import { isConceptId, isPrincipleId } from "@chess-teacher/core";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { m } from "../paraglide/messages.js";
+import { isOpeningPageId } from "./opening-pages.ts";
 
 /**
  * Each page of the app has its own URL under Vite's base (`/app/`), so a refresh stays on the
@@ -20,7 +21,9 @@ export type Route =
   | { page: "import" }
   /** One principle from the progress page, and the lessons behind it. */
   | { page: "principle"; source: PrincipleSource; id: string }
-  | { page: "licences" };
+  | { page: "licences" }
+  /** An opening's page from the registry, by its id. Public: it needs no account. */
+  | { page: "opening"; id: string };
 
 /**
  * A principle page's path names the kind of id the player knows it by: a feature lesson's
@@ -56,6 +59,8 @@ export function hrefOf(route: Route): string {
       return `${base()}/progress/${PRINCIPLE_SEGMENT[route.source]}/${encodeURIComponent(route.id)}`;
     case "licences":
       return `${base()}/licences`;
+    case "opening":
+      return `${base()}/openings/${encodeURIComponent(route.id)}`;
   }
 }
 
@@ -84,6 +89,11 @@ export function routeOf(pathname: string): Route | null {
       /^\d+$/.test(parts[3] ?? "")
     ) {
       return { page: "pastGame", id: decodeURIComponent(parts[1]), lesson: Number(parts[3]) };
+    }
+    if (parts.length === 2 && parts[0] === "openings" && parts[1]) {
+      // Only an opening the registry has: anything else isn't a page.
+      const id = decodeURIComponent(parts[1]);
+      if (isOpeningPageId(id)) return { page: "opening", id };
     }
     if (parts.length === 3 && parts[0] === "progress" && parts[2]) {
       // Only ids this version of the core knows, or a rule's: anything else isn't a page.
@@ -207,6 +217,7 @@ const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
   import: m.import_title,
   principle: m.progress_title,
   licences: m.licences_title,
+  opening: m.opening_page_title,
 };
 
 /**
@@ -225,10 +236,13 @@ export function useFocusOnNavigate(pathname: string) {
   }, [pathname]);
 }
 
-/** Names the browser tab after the page; signed out, only Licences has a page of its own. */
+/** The pages that are the same signed out; every other page is the sign-in screen then. */
+export const isPublic = (page: Route["page"]): boolean => page === "licences" || page === "opening";
+
+/** Names the browser tab after the page; signed out, only a public page has a page of its own. */
 export function usePageTitle(route: Route, signedIn: boolean) {
   useEffect(() => {
-    const page = signedIn || route.page === "licences" ? PAGE_TITLE[route.page] : null;
+    const page = signedIn || isPublic(route.page) ? PAGE_TITLE[route.page] : null;
     document.title = page ? m.document_title({ page: page() }) : m.app_name();
   }, [route.page, signedIn]);
 }

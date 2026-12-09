@@ -3,13 +3,16 @@ import { openingChoice, openingChoices, type Colour, type OpeningId } from "@che
 import { useState } from "react";
 import type { NewGameSettings } from "../game/new-game-settings.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
+import { openingPageFor, useOpeningRegistry } from "../lib/opening-pages.ts";
 import { openingText } from "../lib/openings.ts";
+import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Checkbox } from "../ui/Checkbox.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { Select } from "../ui/Select.tsx";
 import { Slider } from "../ui/Slider.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /** What an opponent at this rating plays like, in words a new player can judge. */
 function playsLike(rating: number): string {
@@ -66,6 +69,10 @@ export function NewGame({
   const opening =
     chosenOpening !== null && openingChoice(chosenOpening)?.colour === colour ? chosenOpening : null;
   const options = openingOptions(colour);
+  const idea = options.find((o) => o.value === (opening ?? NO_OPENING))?.description ?? "";
+  const choice = opening === null ? undefined : openingChoice(opening);
+  const registry = useOpeningRegistry();
+  const page = choice && openingPageFor(registry, choice.name);
 
   return (
     <section className="new-game">
@@ -93,9 +100,19 @@ export function NewGame({
         options={options}
         isDisabled={colour === "random"}
         description={
-          colour === "random"
-            ? m.new_game_opening_random()
-            : (options.find((o) => o.value === (opening ?? NO_OPENING))?.description ?? "")
+          colour === "random" ? (
+            m.new_game_opening_random()
+          ) : page ? (
+            // In a new tab, so the choices made here stay as they are.
+            <>
+              {idea}{" "}
+              <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>
+                {m.new_game_opening_read_more()}
+              </NewTabLink>
+            </>
+          ) : (
+            idea
+          )
         }
       />
 

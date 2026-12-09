@@ -2,7 +2,6 @@ import {
   lessonMove,
   reviewTree,
   whereLinesPart,
-  type BookExit,
   type Lesson,
   type ReviewLine,
   type SessionState,
@@ -11,8 +10,9 @@ import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useEffect, useMemo, useRef } from "react";
 import type { Replay } from "../game/useReplay.ts";
+import { useStepKeys } from "../game/useStepKeys.ts";
 import { moveTitle } from "../lib/moves.ts";
-import { bookExitText } from "../lib/openings.ts";
+import type { NamedBookExit } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -20,17 +20,10 @@ import type { Key } from "../ui/Disclosure.tsx";
 import { Kbd } from "../ui/Kbd.tsx";
 import { BalanceGraph } from "./BalanceGraph.tsx";
 import { Board, orientationOf } from "./Board.tsx";
-import { BookMark, FullStrengthMark } from "./MoveList.tsx";
+import { BookExitText, BookMark, FullStrengthMark } from "./MoveList.tsx";
 import { lessonRowId } from "./Review.tsx";
 import { Stepper } from "./Stepper.tsx";
 import { Notation, notated } from "./Notation.tsx";
-
-/**
- * Where focus is, the arrow keys, Home and End already mean something (the board's squares,
- * a slider, a menu), so they don't step the replay.
- */
-const KEEPS_KEYS =
-  "input, textarea, select, dialog, [role=dialog], [role=grid], [role=slider], [role=menu], [role=listbox], [role=radiogroup], [role=tablist], [role=toolbar]";
 
 const findLine = (line: ReviewLine, id: number): ReviewLine | null => {
   if (line.id === id) return line;
@@ -73,28 +66,7 @@ export function ReplayBoard({
   // The move just played, if it left the opening book.
   const leftBook = replay.bookExit?.ply === step - 1 ? replay.bookExit : null;
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const target = e.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest(KEEPS_KEYS))) return;
-      const to =
-        e.key === "ArrowLeft"
-          ? step - 1
-          : e.key === "ArrowRight"
-            ? step + 1
-            : e.key === "Home"
-              ? 0
-              : e.key === "End"
-                ? total
-                : null;
-      if (to === null) return;
-      e.preventDefault();
-      go(to);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [step, total, go]);
+  useStepKeys(step, total, go);
 
   // Where an earlier try leaves the line it hangs off in the review, as the review says it.
   const tree = useMemo(() => reviewTree(state), [state]);
@@ -184,15 +156,21 @@ export function ReplayBoard({
           ))}
         </div>
       </div>
-      {/* Touch screens have no keys to press. */}
-      <p className="m-0 text-sm text-fg-muted pointer-coarse:hidden">
-        <ParaglideMessage
-          message={m.replay_keyboard_hint}
-          inputs={{}}
-          markup={{ kbd: ({ children }) => <Kbd>{children}</Kbd> }}
-        />
-      </p>
+      <StepKeysHint />
     </>
+  );
+}
+
+/** How the keys step a replay (`useStepKeys`). Touch screens have no keys to press. */
+export function StepKeysHint() {
+  return (
+    <p className="m-0 text-sm text-fg-muted pointer-coarse:hidden">
+      <ParaglideMessage
+        message={m.replay_keyboard_hint}
+        inputs={{}}
+        markup={{ kbd: ({ children }) => <Kbd>{children}</Kbd> }}
+      />
+    </p>
   );
 }
 
@@ -224,11 +202,11 @@ export function FullStrengthNote({ lesson }: { lesson: Lesson | null }) {
 }
 
 /** Under the move that left the opening book: that it did, and the book's moves there instead. */
-export function BookExitNote({ exit }: { exit: BookExit }) {
+export function BookExitNote({ exit }: { exit: NamedBookExit }) {
   return (
     <p className="m-0 flex items-baseline gap-2">
       <BookMark />
-      <Notation text={bookExitText(exit)} />
+      <BookExitText exit={exit} />
     </p>
   );
 }

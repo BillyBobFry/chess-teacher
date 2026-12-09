@@ -1,4 +1,6 @@
 import {
+  bookExit,
+  identifyOpening,
   loadOpeningBook,
   openingChoice,
   type BookExit,
@@ -23,11 +25,27 @@ export const openingBookQuery = queryOptions({
 /** The opening book, or null while it loads. */
 export const useOpeningBook = (): OpeningBook | null => useQuery(openingBookQuery).data ?? null;
 
-/** What the move that left the book did, and the book's moves there instead, in one line. */
-export const bookExitText = ({ continuations }: BookExit): string =>
-  m.moves_book_exit({
-    moves: new Intl.ListFormat(getLocale(), { type: "unit", style: "short" }).format(continuations),
-  });
+/** Where a line first left the opening book, and what the book called the opening it had reached. */
+export interface NamedBookExit extends BookExit {
+  /** The table's name for the deepest named position before the move that left it, if any. */
+  opening: string | null;
+}
+
+/** Where a line first left the opening book (`bookExit`), with the opening it had reached by then. */
+export function namedBookExit(
+  book: OpeningBook,
+  startFen: string,
+  moves: readonly string[],
+): NamedBookExit | null {
+  const exit = bookExit(book, startFen, moves);
+  return (
+    exit && { ...exit, opening: identifyOpening(book, startFen, moves.slice(0, exit.ply))?.name ?? null }
+  );
+}
+
+/** The book's moves where a line left it, as a list in the player's locale ("Bb5, Bc4, d4"). */
+export const bookMovesText = ({ continuations }: BookExit): string =>
+  new Intl.ListFormat(getLocale(), { type: "unit", style: "short" }).format(continuations);
 
 /** What each opening a player can choose is called, and the idea behind it, in one sentence. */
 const OPENING_TEXT: Record<OpeningId, { name: () => string; idea: () => string }> = {

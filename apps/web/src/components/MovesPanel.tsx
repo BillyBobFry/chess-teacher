@@ -1,3 +1,4 @@
+import { openingChoice } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { Redo2, Undo2 } from "lucide-react";
 import { openingText } from "../lib/openings.ts";
@@ -7,6 +8,7 @@ import { Kbd } from "../ui/Kbd.tsx";
 import { SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 import type { Orientation } from "./Board.tsx";
 import { MoveList } from "./MoveList.tsx";
+import { OpeningPageLink } from "./OpeningPageLink.tsx";
 
 /** The panel's column, and its heading row, shared with the skeleton. */
 const PANEL = "flex min-h-0 flex-1 flex-col gap-2";
@@ -37,6 +39,7 @@ export function MovesPanel({
   opening: string | null;
 }) {
   const started = opening === null ? null : openingText(opening);
+  const choice = opening === null ? undefined : openingChoice(opening);
   return (
     // The list scrolls and the rest stays put, so Undo and Redo are always in reach.
     <div className={PANEL}>
@@ -60,7 +63,19 @@ export function MovesPanel({
         />
       </div>
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {started && <p className="muted small">{m.game_opening(started)}</p>}
+        {started && choice && (
+          <p className="muted small">
+            {/* Its page opens in this tab: the game is saved after every move, and the header
+                leads back to it. */}
+            <ParaglideMessage
+              message={m.game_opening}
+              inputs={started}
+              markup={{
+                opening: ({ children }) => <OpeningPageLink name={choice.name}>{children}</OpeningPageLink>,
+              }}
+            />
+          </p>
+        )}
         <MoveList startFen={startFen} moves={moves} orientation={orientation} replay={null} />
         <p className="muted small">{m.panel_play_hint()}</p>
         <p className="muted small">
