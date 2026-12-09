@@ -5,20 +5,34 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { queryClient } from "../src/api/queries.ts";
 import { OpeningName } from "../src/components/Review.tsx";
+import { openingRegistryQuery } from "../src/lib/opening-pages.ts";
 import { openingBookQuery } from "../src/lib/openings.ts";
+import { hrefOf } from "../src/lib/router.ts";
+import { registry } from "./opening-registry.ts";
 
 // 1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be2
+// 1. e4 e5 2. Nf3 Nc6 3. Bb5: the Ruy Lopez, which has no page.
+const RUY_LOPEZ = ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5"];
 const NAJDORF = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6", "f1e2"];
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 const book = await loadOpeningBook();
 
 type Book = "loaded" | "loading" | "failed";
 
-/** The review's opening line, with the book loaded, on its way or failed to load. */
-async function render(startFen: string, moves: string[], state: Book = "loaded"): Promise<string> {
+/**
+ * The review's opening line, with the book loaded, on its way or failed to load, and the opening
+ * registry loaded with `pages`.
+ */
+async function render(
+  startFen: string,
+  moves: string[],
+  state: Book = "loaded",
+  pages: "pages" | "no pages" = "no pages",
+): Promise<string> {
   // The app's options: a failed load mounting again tries again, which shows as loading.
   const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   if (state === "loaded") client.setQueryData(openingBookQuery.queryKey, book);
+  if (pages === "pages") client.setQueryData(openingRegistryQuery.queryKey, registry);
   if (state === "failed")
     await client.prefetchQuery({
       ...openingBookQuery,
@@ -38,6 +52,20 @@ describe("OpeningName", () => {
     expect(await opening(STANDARD_START, NAJDORF)).toBe(
       "B92 · Sicilian Defense: Najdorf Variation, Opocensky Variation",
     );
+  });
+
+  it("links the name to its opening's page, the ECO code staying text", async () => {
+    expect(await render(STANDARD_START, NAJDORF, "loaded", "pages")).toMatch(
+      new RegExp(
+        `^<p class="m-0">B92 · <a [^>]*href="${hrefOf({ page: "opening", id: "sicilian" })}"[^>]*>Sicilian Defense: Najdorf Variation, Opocensky Variation</a></p>$`,
+      ),
+    );
+  });
+
+  it("names an opening without a page in plain text", async () => {
+    const html = await render(STANDARD_START, RUY_LOPEZ, "loaded", "pages");
+    expect(html).not.toContain("<a");
+    expect(await opening(STANDARD_START, RUY_LOPEZ, "loaded", "pages")).toBe("C60 · Ruy Lopez");
   });
 
   it("names nothing for a game from another start", async () => {

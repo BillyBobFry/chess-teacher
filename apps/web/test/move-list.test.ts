@@ -173,7 +173,10 @@ describe("MoveList in the review", () => {
 
   it("marks the move that left the opening book with a button that says so, and only that move", () => {
     // 3. Bb5 left the book, which has 3. Bc4 and 3. d4 there.
-    const html = list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4", "d4"] } });
+    const html = list(START, GAME, {
+      ...review,
+      bookExit: { ply: 4, continuations: ["Bc4", "d4"], opening: null },
+    });
     const label = 'aria-label="Left the opening book"';
     const rowsWithMark = [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, row = ""]) => row.includes(label));
     expect(rowsWithMark).toEqual([false, false, true, false, false]);
@@ -190,9 +193,9 @@ describe("MoveList in the review", () => {
     expect(text(list(START, GAME, { ...review, lessons: mistake }))).toContain(about);
     expect(text(list(START, GAME, { ...review, levelled: new Set([3]) }))).toContain(about);
     expect(text(list(START, GAME, { ...review, notes: new Set([2]) }))).toContain(about);
-    expect(text(list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4"] } }))).toContain(
-      about,
-    );
+    expect(
+      text(list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4"], opening: null } })),
+    ).toContain(about);
     expect(text(list(START, GAME, review))).not.toContain(about);
     expect(text(list(START, GAME, null))).not.toContain(about);
   });
@@ -235,7 +238,7 @@ describe("markKinds", () => {
   });
 
   it("finds the move that left the opening book", () => {
-    expect(markKinds({ ...review, bookExit: { ply: 4, continuations: ["Bb5"] } })).toEqual({
+    expect(markKinds({ ...review, bookExit: { ply: 4, continuations: ["Bb5"], opening: null } })).toEqual({
       ...none,
       bookExit: true,
     });

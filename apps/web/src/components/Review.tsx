@@ -12,6 +12,7 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { moveText } from "@chess-teacher/lesson-text";
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { gameExplanationQuery } from "../api/queries.ts";
@@ -29,6 +30,7 @@ import { Button } from "../ui/Button.tsx";
 import { DisclosureGroup } from "../ui/Disclosure.tsx";
 import { SkeletonText } from "../ui/Skeleton.tsx";
 import { Notation } from "./Notation.tsx";
+import { OpeningPageLink } from "./OpeningPageLink.tsx";
 
 /** A lesson's row in the review, so it can be scrolled to (from a link, or the replay). */
 export const lessonRowId = (lessonId: Key) => `review-lesson-${lessonId}`;
@@ -159,7 +161,19 @@ export function OpeningName({ startFen, moves }: { startFen: string; moves: read
         <SkeletonText className="w-64 max-w-full" />
       </div>
     );
-  return opening ? <p className="m-0">{m.review_opening({ eco: opening.eco, name: opening.name })}</p> : null;
+  if (!opening) return null;
+  // The name is a link to the opening's page, when it has one; the code stays text.
+  return (
+    <p className="m-0">
+      <ParaglideMessage
+        message={m.review_opening}
+        inputs={{ eco: opening.eco, name: opening.name }}
+        markup={{
+          opening: ({ children }) => <OpeningPageLink name={opening.name}>{children}</OpeningPageLink>,
+        }}
+      />
+    </p>
+  );
 }
 
 /** One line of play: its lessons, and the lines left behind from it, in the order they happened. */

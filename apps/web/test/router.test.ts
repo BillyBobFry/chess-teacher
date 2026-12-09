@@ -15,6 +15,8 @@ describe("routes", () => {
     { page: "principle", source: "diagnosis", id: "lost_time" },
     { page: "principle", source: "rule", id: "chess-teacher/opening/early_queen" },
     { page: "licences" },
+    { page: "opening", id: "italian" },
+    { page: "opening", id: "queens-gambit" },
   ];
 
   it.each(routes)("a link to $page leads back to the same page", (route) => {
@@ -36,6 +38,9 @@ describe("routes", () => {
     "/progress/concept/hanging",
     "/progress/rule/hanging",
     "/games/%E0%A4%A",
+    "/openings",
+    "/openings/nowhere",
+    "/openings/italian/x",
   ])("%s is not a page", (path) => {
     expect(routeOf(path)).toBeNull();
   });

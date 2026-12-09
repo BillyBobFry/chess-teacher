@@ -1,11 +1,12 @@
 import { OPENING_CHOICES, STANDARD_START, identifyOpening, loadOpeningBook } from "@chess-teacher/core";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MovesPanel } from "../src/components/MovesPanel.tsx";
 import { NewGame, openingOptions } from "../src/components/NewGame.tsx";
 import { DEFAULT_NEW_GAME_SETTINGS, type NewGameSettings } from "../src/game/new-game-settings.ts";
 import { newGameSession } from "../src/game/useGame.ts";
+import { hrefOf } from "../src/lib/router.ts";
+import { withRegistry, type Registry } from "./opening-registry.ts";
 
 /** The text the markup reads as. */
 const text = (html: string) =>
@@ -15,19 +16,20 @@ const text = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const newGame = (initial: Partial<NewGameSettings>) =>
-  renderToStaticMarkup(
+const newGame = (initial: Partial<NewGameSettings>, registry: Registry = "loaded") =>
+  withRegistry(
     createElement(NewGame, {
       onStart: () => {},
       busy: false,
       initial: { ...DEFAULT_NEW_GAME_SETTINGS, ...initial },
     }),
+    registry,
   );
 
 describe("choosing an opening for a new game", () => {
-  it("starts from no opening, as a game always did", () => {
+  it("starts from no opening, as a game always did", async () => {
     expect(DEFAULT_NEW_GAME_SETTINGS.opening).toBeNull();
-    expect(text(newGame({}))).toContain("Opening No opening");
+    expect(text(await newGame({}))).toContain("Opening No opening");
   });
 
   it("offers the openings of the colour the player plays, after no opening", () => {
@@ -43,15 +45,39 @@ describe("choosing an opening for a new game", () => {
     });
   });
 
-  it("offers none with a random colour, and says to choose a colour for one", () => {
+  it("offers none with a random colour, and says to choose a colour for one", async () => {
     expect(openingOptions("random").map((o) => o.value)).toEqual(["none"]);
-    expect(text(newGame({ colour: "random" }))).toContain("Play as White or Black to choose an opening.");
+    expect(text(await newGame({ colour: "random" }))).toContain(
+      "Play as White or Black to choose an opening.",
+    );
   });
 
-  it("shows the opening chosen last time, with its idea, when it is for the same colour", () => {
-    const shown = text(newGame({ colour: "b", opening: "sicilian" }));
+  it("shows the opening chosen last time, with its idea, when it is for the same colour", async () => {
+    const shown = text(await newGame({ colour: "b", opening: "sicilian" }));
     expect(shown).toContain("Sicilian Defence");
     expect(shown).toContain(openingOptions("b").find((o) => o.value === "sicilian")?.description);
+  });
+
+  it("offers to read more about the chosen opening, in a new tab, when it has a page", async () => {
+    const html = await newGame({ colour: "w", opening: "italian" });
+    const link = html.match(/<a [^>]*>.*?<\/a>/)?.[0] ?? "";
+    expect(link).toContain(`href="${hrefOf({ page: "opening", id: "italian" })}"`);
+    expect(link).toContain('target="_blank"');
+    expect(link).toContain('rel="noopener"');
+    expect(text(link)).toBe("Read more (opens in a new tab)");
+  });
+
+  it("keeps a line for Read more while the pages load, so nothing under it moves when it comes", async () => {
+    const loaded = await newGame({ colour: "w", opening: "italian" });
+    const link = loaded.match(/<a [^>]*>.*?<\/a>/)?.[0] ?? "";
+    expect(link).not.toBe("");
+    expect(await newGame({ colour: "w", opening: "italian" }, "loading")).toBe(loaded.replace(link, ""));
+  });
+
+  it("offers nothing more to read for an opening without a page, or until the pages load", async () => {
+    expect(await newGame({ colour: "w", opening: "ruy-lopez" })).not.toContain("Read more");
+    expect(await newGame({ colour: "w", opening: null })).not.toContain("Read more");
+    expect(await newGame({ colour: "w", opening: "italian" }, "loading")).not.toContain("Read more");
   });
 });
 
@@ -72,23 +98,32 @@ describe("a new game's start", () => {
 
 describe("the moves beside the board", () => {
   const panel = (opening: Parameters<typeof MovesPanel>[0]["opening"]) =>
-    text(
-      renderToStaticMarkup(
-        createElement(MovesPanel, {
-          startFen: STANDARD_START,
-          moves: [],
-          orientation: "white",
-          onUndo: () => {},
-          onRedo: () => {},
-          canUndo: false,
-          canRedo: false,
-          opening,
-        }),
-      ),
+    withRegistry(
+      createElement(MovesPanel, {
+        startFen: STANDARD_START,
+        moves: [],
+        orientation: "white",
+        onUndo: () => {},
+        onRedo: () => {},
+        canUndo: false,
+        canRedo: false,
+        opening,
+      }),
     );
 
-  it("say which opening the game started from, and its idea", () => {
-    expect(panel("italian")).toMatch(/Playing the Italian Game\. \S/);
-    expect(panel(null)).not.toContain("Playing the");
+  it("say which opening the game started from, and its idea", async () => {
+    expect(text(await panel("italian"))).toMatch(/Playing the Italian Game ?\. \S/);
+    expect(text(await panel(null))).not.toContain("Playing the");
+  });
+
+  it("link the opening's name to its page when it has one", async () => {
+    expect(await panel("italian")).toMatch(
+      new RegExp(
+        `Playing the <a [^>]*href="${hrefOf({ page: "opening", id: "italian" })}"[^>]*>Italian Game</a>\\.`,
+      ),
+    );
+    const ruy = await panel("ruy-lopez");
+    expect(text(ruy)).toMatch(/Playing the Ruy Lopez ?\. \S/);
+    expect(ruy).not.toContain("<a");
   });
 });

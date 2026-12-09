@@ -13,6 +13,7 @@ import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
 import { NewGame } from "./components/NewGame.tsx";
+import { OpeningPage } from "./components/OpeningPage.tsx";
 import { PAST_GAME_EXPANDED, PastGame, PastGameSkeleton } from "./components/PastGame.tsx";
 import { PRACTICE_EXPANDED, Practice, PracticeSkeleton } from "./components/Practice.tsx";
 import { Principle } from "./components/Principle.tsx";
@@ -80,6 +81,16 @@ export function App() {
       <Shell layout="page">
         <main className="page">
           <Licences onBack={() => goBack(PLAY)} />
+        </main>
+      </Shell>
+    );
+  }
+  // Public, like the licences; signed in, it's one of the app's pages, with its header.
+  if (route.page === "opening" && !session.isPending && !session.data) {
+    return (
+      <Shell layout="page">
+        <main className="page">
+          <OpeningPage key={route.id} id={route.id} signedIn={false} onBack={() => goBack(PLAY)} />
         </main>
       </Shell>
     );
@@ -286,6 +297,16 @@ function GameApp({
       <Shell nav={nav} layout="page">
         <main className="page">
           <Principle key={`${route.source}:${route.id}`} source={route.source} id={route.id} />
+        </main>
+      </Shell>
+    );
+  }
+
+  if (route.page === "opening") {
+    return (
+      <Shell nav={nav} layout="page">
+        <main className="page">
+          <OpeningPage key={route.id} id={route.id} signedIn onBack={() => goBack(PLAY)} />
         </main>
       </Shell>
     );

@@ -6,9 +6,10 @@ player of 600 to 1400, and what to do when the opponent plays it. Each entry is 
 `openings/`, named after its id (`openings/italian.yaml`); the loader is in `packages/pack`
 (`loadOpeningRegistry`).
 
-Status: the format, the loader and three entries (`italian`, `queens-gambit`, `sicilian`).
-Nothing shows them yet: a page for each opening, the opening picker reading its openings from
-the registry and stored openings are later changes.
+Status: the format, the loader, three entries (`italian`, `queens-gambit`, `sicilian`) and a
+public page for each in the web app (`/openings/:id`), which an opening's name links to where
+the app shows one. The opening picker reading its openings from the registry and stored
+openings are later changes.
 
 **Why here.** An entry is content written as data, like a principle pack: YAML checked by a
 Zod schema, published as JSON Schema with a test that keeps the two equal, refused with a
@@ -64,9 +65,8 @@ has it and falls back to en-GB, the whole page at once, so a page never mixes tw
 principle's `why` falls back with the page, it is in exactly the text's locales: every locale
 the text has, and no other. A string may not be only spaces.
 
-The text is not in the app's message catalogue, which is compiled into the app; showing it
-needs UX-32 to allow registry text beside pack text, which is for the change that adds the
-page.
+The text is not in the app's message catalogue, which is compiled into the app; UX-32 allows
+registry text beside pack text, shown as plain text only.
 
 `name` is the table's, in English with US spelling (the review shows the table's names);
 `title` is what the player's locale calls it ("Sicilian Defence" in en-GB).

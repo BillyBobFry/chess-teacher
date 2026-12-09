@@ -1,4 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   Button,
   Label,
@@ -38,7 +39,8 @@ export function Select<T extends string>({
   value: T;
   onChange: (value: T) => void;
   options: readonly { value: T; label: string; description?: string }[];
-  description: string;
+  /** Text, or text with a link in it (to read more about the choice). */
+  description: ReactNode;
   /** Nothing can be chosen right now; `description` says why (UX-12). */
   isDisabled?: boolean;
   /** Placement only. */
