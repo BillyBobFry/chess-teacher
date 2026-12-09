@@ -237,7 +237,7 @@ export function useFocusOnNavigate(pathname: string) {
 }
 
 /** The pages that are the same signed out; every other page is the sign-in screen then. */
-export const isPublic = (page: Route["page"]): boolean => page === "licences" || page === "opening";
+const isPublic = (page: Route["page"]): boolean => page === "licences" || page === "opening";
 
 /** Names the browser tab after the page; signed out, only a public page has a page of its own. */
 export function usePageTitle(route: Route, signedIn: boolean) {
