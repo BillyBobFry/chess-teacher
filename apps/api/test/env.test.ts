@@ -12,7 +12,7 @@ describe("readEnv", () => {
     expect(env.databaseUrl).toBeUndefined();
     expect(env.databaseDriver).toBeUndefined();
     expect(env.pgliteDir).toBeUndefined();
-    expect(env.authUrl).toBeUndefined();
+    expect(env.publicUrl).toBeUndefined();
     expect(env.trustedOrigins).toEqual([]);
     expect(env.google).toBeUndefined();
     expect(env.anthropicApiKey).toBeUndefined();
@@ -80,7 +80,7 @@ describe("readEnv", () => {
       VERCEL_URL: "app-abc.vercel.app",
       VERCEL_BRANCH_URL: "app-git-x.vercel.app",
     });
-    expect(preview.authUrl).toBe("https://app-abc.vercel.app");
+    expect(preview.publicUrl).toBe("https://app-abc.vercel.app");
     expect(new Set(preview.trustedOrigins)).toEqual(
       new Set(["https://app-abc.vercel.app", "https://app-git-x.vercel.app"]),
     );
@@ -90,7 +90,7 @@ describe("readEnv", () => {
       VERCEL_URL: "app-abc.vercel.app",
       BETTER_AUTH_URL: "https://chess.example.com",
     });
-    expect(configured.authUrl).toBe("https://chess.example.com");
+    expect(configured.publicUrl).toBe("https://chess.example.com");
     expect(new Set(configured.trustedOrigins)).toEqual(
       new Set(["https://chess.example.com", "https://app-abc.vercel.app"]),
     );
@@ -98,7 +98,7 @@ describe("readEnv", () => {
 
   it("takes the site from PUBLIC_URL anywhere, trusting it, before Vercel's URL and after BETTER_AUTH_URL", () => {
     const hosted = readEnv({ PUBLIC_URL: "https://chess.example.com/", BETTER_AUTH_SECRET: SECRET });
-    expect(hosted.authUrl).toBe("https://chess.example.com");
+    expect(hosted.publicUrl).toBe("https://chess.example.com");
     expect(hosted.trustedOrigins).toEqual(["https://chess.example.com"]);
 
     const onVercel = readEnv({
@@ -107,7 +107,7 @@ describe("readEnv", () => {
       PUBLIC_URL: "https://chess.example.com",
       BETTER_AUTH_SECRET: SECRET,
     });
-    expect(onVercel.authUrl).toBe("https://chess.example.com");
+    expect(onVercel.publicUrl).toBe("https://chess.example.com");
     expect(new Set(onVercel.trustedOrigins)).toEqual(
       new Set(["https://chess.example.com", "https://app-abc.vercel.app"]),
     );
@@ -117,7 +117,7 @@ describe("readEnv", () => {
       BETTER_AUTH_SECRET: SECRET,
       BETTER_AUTH_URL: "https://auth.example.com",
     });
-    expect(auth.authUrl).toBe("https://auth.example.com");
+    expect(auth.publicUrl).toBe("https://auth.example.com");
     expect(new Set(auth.trustedOrigins)).toEqual(
       new Set(["https://auth.example.com", "https://chess.example.com"]),
     );
@@ -125,7 +125,7 @@ describe("readEnv", () => {
 
   it("takes PUBLIC_URL only as an http or https URL, naming the variable otherwise", () => {
     expect(validateEnv({ PUBLIC_URL: "" })).toEqual([]);
-    expect(readEnv({ PUBLIC_URL: "" }).authUrl).toBeUndefined();
+    expect(readEnv({ PUBLIC_URL: "" }).publicUrl).toBeUndefined();
     for (const value of ["chess.example.com", "ftp://chess.example.com"])
       expect(validateEnv({ PUBLIC_URL: value })).toEqual([expect.stringContaining("PUBLIC_URL")]);
   });

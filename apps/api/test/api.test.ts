@@ -261,7 +261,7 @@ async function setup(
 ) {
   const env = {
     ...readEnv({ FREE_COACHED_GAMES_PER_MONTH: String(opts.perMonth ?? 30), ...opts.vars }),
-    authUrl: ORIGIN,
+    publicUrl: ORIGIN,
     trustedOrigins: [ORIGIN],
   };
   const server = await createServer({

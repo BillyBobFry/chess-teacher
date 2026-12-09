@@ -9,7 +9,7 @@ import { isLocalOrigin, type Env } from "./env.ts";
 
 export function createAuth(db: Db, env: Env) {
   return betterAuth({
-    baseURL: env.authUrl,
+    baseURL: env.publicUrl,
     basePath: "/api/auth",
     secret: env.authSecret,
     // Locally, the web dev server may be on any port (Vite picks the next free one), so
