@@ -20,7 +20,7 @@ text:
       - Sound, with quick development. Black can castle on move 4.
       - It fights for e4 and stops White from simply taking the centre.
       - In return for the bishops, Black often gets the better pawns.
-      - Black scores well with it, whichever fourth move White chooses.
+      - "Whichever of the nine most common fourth moves White picks, White wins only 34 to 37% of games."
     weak:
       - White often gets the two bishops.
       - White will try to open the centre, where the bishops are strongest.
@@ -28,10 +28,10 @@ text:
     sets_up:
       - Castle quickly, then fight for the light squares e4 and d5.
       - "If you take on c3 and double White's pawns, keep the position closed so the bishops have less room, and aim at the doubled pawns."
-      - "Against 4.e3 (the Rubinstein, the most popular reply), a main line is 4...0-0 5.Bd3 d5 6.Nf3 c5 7.0-0."
+      - "Against 4.e3 (the Rubinstein, the most popular reply), a main line is 4...O-O 5.Bd3 d5 6.Nf3 c5 7.O-O."
       - "Against 4.a3 (the Sämisch), White invites 4...Bxc3+ 5.bxc3, which doubles the pawns, though the pawn on c4 often falls later."
     mistakes:
-      - "Taking on c3 when White can take back without doubled pawns, for example with the queen after 4.Qc2, which gives White the two bishops for nothing."
+      - "After 4.Qc2, taking on c3 for no reason before White has spent a move on a3: the queen takes back, White gets the two bishops and no doubled pawns."
       - Opening the centre after giving up your bishop, so White's two bishops come alive.
     against: >-
       Black wants to stop e4, double your c-pawns and keep the position closed. Your trumps are
@@ -60,5 +60,5 @@ review:
   status: drafted
   unverified:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
-    - taking on c3 when the queen can take back as a mistake (read off the board, not sourced as a mistake)
+    - taking on c3 after 4.Qc2 before White plays a3, as a mistake (the main lines take after 5.a3; not sourced as a mistake)
     - opening the centre after giving up the bishop as a mistake (the sources say Black wants it closed)
