@@ -1,0 +1,72 @@
+id: sicilian
+name: Sicilian Defense
+colour: black
+match: [Sicilian Defense]
+moves: [e4, c5]
+text:
+  en-GB:
+    title: Sicilian Defence
+    idea: Fight for d4 from the side, for an unbalanced game, where the two sides have different pawns and plans.
+    what: >-
+      Black answers 1.e4 with the c-pawn instead of the e-pawn. It fights for the d4 square from
+      the side and makes the game unbalanced from the first move: the two sides get different
+      pawns and different plans. It is the most popular answer to 1.e4.
+    when: >-
+      Play it when you want an unbalanced game with chances for both sides, for example when
+      you need to win. Be ready for a lot of theory (known lines worked out in advance) in the
+      main lines, and for White to choose from many different setups.
+    strong:
+      - Unbalanced games, with good chances to play for a win.
+      - After ...cxd4 you often have more pawns in the centre than White.
+      - The c-file opens for your rook or queen.
+      - A pawn on e6 stops a white bishop on c4 from bothering your king.
+    weak:
+      - White often gets ahead in development and gets dangerous attacking chances, while you spend moves on pawns.
+      - White has many ways to meet it.
+      - There is a lot of theory.
+      - Developing your kingside and castling can come late.
+    sets_up:
+      - "In the Open Sicilian (2.Nf3 and 3.d4), you trade your c-pawn for White's d-pawn. White often attacks on the kingside while you play on the queenside."
+      - Put a rook or the queen on the c-file to back up that queenside play.
+      - Later, push your d- and e-pawns to take control of central squares.
+    mistakes:
+      - Leaving your kingside undeveloped and your king in the centre while White attacks.
+      - Making more pawn moves than you need before your pieces are out.
+      - Knowing one main line and being surprised when White plays 2.c3 or 2.Nc3 instead.
+    against: >-
+      Black wants an unbalanced game, the c-file and more pawns in the centre after ...cxd4. You
+      can open the game with 2.Nf3 and 3.d4, then use your lead in development to attack. Or
+      play 2.c3 (the Alapin), which prepares d4 to build a strong pawn centre and is regarded as
+      a solid way to avoid the main lines. Either way, develop quickly: your lead in development
+      is what gives you attacking chances.
+principles:
+  - principle: centre
+    why:
+      en-GB: 1...c5 fights for d4, and trading it for White's d-pawn leaves Black more centre pawns.
+  - principle: open_files
+    why:
+      en-GB: Trading the c-pawn opens the c-file for Black's rooks and queen.
+related: [italian]
+sources:
+  - title: Sicilian Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Sicilian_Defence
+    accessed: 2026-12-09
+  - title: Sicilian Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Sicilian-Defense
+    accessed: 2026-12-09
+  - title: Why beginners should (or shouldn't) play the Sicilian defense
+    author: Aleksandar Randjelovic
+    url: https://www.chess.com/blog/mizant/why-beginners-should-or-shouldnt-play-the-sicilian-defense
+    accessed: 2026-12-09
+  - title: Sicilian Defence, Alapin Variation
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Sicilian_Defence,_Alapin_Variation
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - leaving the king in the centre while White attacks, as a common mistake
+    - being surprised by 2.c3 or 2.Nc3 after learning one main line, as a common mistake

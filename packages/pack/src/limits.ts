@@ -33,6 +33,39 @@ export const PACK_LIMITS = {
   exampleMoves: 64,
 } as const;
 
+/**
+ * What an entry of the opening registry may hold (docs/spec/openings.md, Limits): an opening's
+ * page is meant to stay short, so its text is bounded where it is written.
+ */
+export const OPENING_LIMITS = {
+  /** The entry's source, in bytes of UTF-8. */
+  bytes: 32 * 1024,
+  /** Characters in its id. */
+  id: 64,
+  /** Characters in its name, a match prefix, and its title in a locale. */
+  name: 120,
+  /** Prefixes it matches. */
+  match: 8,
+  /** Moves (plies) in its line. */
+  moves: 24,
+  /** Characters in its idea, and in the line on why a principle applies. */
+  line: 160,
+  /** Characters (code points) in one section: a paragraph, or a list's items together. */
+  section: 600,
+  /** Items in a section written as a list. */
+  items: 8,
+  /** Locales of its text. */
+  locales: 16,
+  principles: 8,
+  related: 16,
+  sources: 12,
+  /** Characters in a source's title or author, and in its URL. */
+  sourceField: 300,
+  /** Claims listed as not backed by a source, and characters in each. */
+  unverified: 32,
+  claim: 300,
+} as const;
+
 /** Limits CEL itself enforces when it parses an expression. */
 export const CEL_LIMITS = {
   maxAstNodes: 400,
