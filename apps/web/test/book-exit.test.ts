@@ -37,8 +37,8 @@ describe("BookExitNote", () => {
   });
 
   it("names an opening without a page in plain text", async () => {
-    const html = await note("Ruy Lopez");
-    expect(text(html)).toBe("Left the Ruy Lopez here. Book moves: Bb5, Bc4, d4.");
+    const html = await note("Bishop's Opening");
+    expect(text(html)).toBe("Left the Bishop&#x27;s Opening here. Book moves: Bb5, Bc4, d4.");
     expect(html).not.toContain("<a");
   });
 });

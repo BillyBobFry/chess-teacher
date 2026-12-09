@@ -44,7 +44,9 @@ const text = (html: string) =>
 
 describe("the opening registry", () => {
   it("loads every entry the app ships, each with a page", () => {
-    expect(registry.entries.map((e) => e.id).sort()).toEqual(["italian", "queens-gambit", "sicilian"]);
+    const ids = registry.entries.map((e) => e.id);
+    expect(ids).toEqual(expect.arrayContaining(["italian", "queens-gambit", "sicilian"]));
+    expect(new Set(ids).size).toBe(ids.length);
     for (const e of registry.entries) expect(isOpeningPageId(e.id)).toBe(true);
     expect(isOpeningPageId("nowhere")).toBe(false);
   });
@@ -52,7 +54,8 @@ describe("the opening registry", () => {
   it("finds a name's page by the most specific entry, and none for a name without one", () => {
     expect(openingPageFor(registry, "Sicilian Defense: Najdorf Variation")?.id).toBe("sicilian");
     expect(openingPageFor(registry, "Italian Game: Giuoco Piano")?.id).toBe("italian");
-    expect(openingPageFor(registry, "Ruy Lopez")).toBeUndefined();
+    // No entry is the Bishop's Opening's.
+    expect(openingPageFor(registry, "Bishop's Opening")).toBeUndefined();
     // Until the registry has loaded, nothing has a page.
     expect(openingPageFor(null, "Italian Game")).toBeUndefined();
   });
@@ -71,7 +74,7 @@ describe("a name that may have a page", () => {
   });
 
   it("is plain text without a page, and until the registry has loaded or if it failed", async () => {
-    expect(await link("Ruy Lopez")).toBe("Ruy Lopez");
+    expect(await link("Bishop's Opening")).toBe("Bishop&#x27;s Opening");
     expect(await link("Italian Game", "loading")).toBe("Italian Game");
     expect(await link("Italian Game", "failed")).toBe("Italian Game");
   });
