@@ -117,6 +117,19 @@ export const games = pgTable(
      * list narrowed by outcome is first read (`fillOutcomes` in app.ts).
      */
     outcome: text("outcome").$type<GameOutcome>(),
+    /**
+     * The opening the game played, as the opening table names it (core's `identifyOpening`),
+     * worked out from the moves on every save. Null for a game the table names no opening for,
+     * one set up from a position, or one saved before it was kept: those are left alone.
+     */
+    opening: text("opening"),
+    /**
+     * The opening's family, the part of its name before any ":" ("Sicilian Defense" for
+     * "Sicilian Defense: Najdorf Variation"), so a list narrowed to a family holds its variations.
+     */
+    openingFamily: text("opening_family").generatedAlwaysAs(
+      (): SQL => sql`split_part(${games.opening}, ':', 1)`,
+    ),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     /** When an imported game was played, as its source says; null for a game played here. */
@@ -151,8 +164,11 @@ function gameDateOf(t: { playedAt: AnyPgColumn; updatedAt: AnyPgColumn }): SQL {
 
 export const gameDate = gameDateOf(games);
 
-/** A game as the app reads it: every column but its PGN, which is kept only as an archive. */
-export type GameRow = Omit<typeof games.$inferSelect, "pgn">;
+/**
+ * A game as the app reads it: every column but its PGN, which is kept only as an archive, and its
+ * opening's family, which only narrows lists.
+ */
+export type GameRow = Omit<typeof games.$inferSelect, "pgn" | "openingFamily">;
 
 /**
  * The columns a read of games selects, so none loads a PGN of up to `IMPORTED_PGN_MAX`
@@ -170,6 +186,7 @@ export const gameColumns = {
   reveal: games.reveal,
   finished: games.finished,
   outcome: games.outcome,
+  opening: games.opening,
   createdAt: games.createdAt,
   updatedAt: games.updatedAt,
   playedAt: games.playedAt,
