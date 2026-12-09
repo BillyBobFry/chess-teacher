@@ -27,7 +27,7 @@ text:
       - A big centre is a target, but it can also roll forward and push Black back if Black's pressure comes too slowly.
     sets_up:
       - "The Exchange Variation: 4.cxd5 Nxd5 5.e4 Nxc3 6.bxc3 Bg7. Black follows with ...c5 and ...Nc6, piling pressure on d4."
-      - "Against the Russian System, 4.Nf3 Bg7 5.Qb3, White hits d5. Black usually takes with 5...dxc4 6.Qxc4, and plays for ...a6, ...b5 and ...c5."
+      - "Against the Russian System, 4.Nf3 Bg7 5.Qb3, White hits d5. A main line is 5...dxc4 6.Qxc4 O-O 7.e4, and Black then picks a plan, for example 7...a6 and ...b5 (the Hungarian Variation)."
       - Castle kingside. The bishop on g7 guards the king and aims at the centre.
     mistakes:
       - Never playing ...c5, so White's pawns on d4 and e4 have nothing to fear.
@@ -65,3 +65,4 @@ review:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
     - never playing ...c5 as a mistake in this opening
     - swapping off the bishop on g7 as a mistake (the fianchetto source gives the weakness in general)
+    - ...b5 as the follow-up to 7...a6 in the Hungarian Variation (the source names only 7...a6)
