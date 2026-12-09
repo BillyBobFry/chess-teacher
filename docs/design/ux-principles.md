@@ -82,7 +82,9 @@ only; the server check stays the authorisation boundary.
 
 **UX-17 Empty states lead to the fix.** Say what is missing and why in one sentence, and offer the
 one action that fills it as the view's primary button. Hide controls that only act on content
-(sort, filter, tabs) until there is content for them to act on.
+(sort, filter, tabs) until there is content for them to act on. So too one filter among
+several: one with nothing to choose from (Opening, for a player none of whose games names an
+opening) is left out, unless the page's URL has it on, when it stays so it can be cleared.
 
 ## Forms
 
@@ -421,8 +423,9 @@ drive-by changes in an unrelated PR:
   that the fake LLM writes in development (`FAKE_LLM=1`) is English whatever the locale. When a
   piece is dragged with the pointer, react-chessboard's drag library (dnd-kit) announces it to
   screen readers in its own English; react-chessboard doesn't let us replace that text.
-  Keyboard moves don't use it. Opening names in the review ("Sicilian Defense: Najdorf Variation")
-  are the opening table's, in English (US spelling), whatever the locale. The openings offered on
+  Keyboard moves don't use it. Opening names in the review ("Sicilian Defense: Najdorf Variation"),
+  in the rows of Your games and in its Opening filter (the family, "Sicilian Defense") are the
+  opening table's, in English (US spelling), whatever the locale. The openings offered on
   the new-game screen are named from the catalogue, so in en-GB the review can call the
   "Sicilian Defence" the player chose "Sicilian Defense".
 - UX-41: an AI explanation is written once, in the locale it was first asked for; changing
