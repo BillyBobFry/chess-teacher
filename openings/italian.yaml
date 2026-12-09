@@ -28,7 +28,8 @@ text:
       - "The sharp plan: c3, then d4, putting two pawns in the centre and opening the game."
       - "The Evans Gambit, 4.b4 after 3...Bc5: you give a pawn (a gambit) for quick development and attacking chances."
     mistakes:
-      - Going after f7 too early, moving the same knight twice or bringing the queen out before the other pieces. Black has good defences, and you lose time.
+      - Going after f7 with one or two pieces when Black has already defended it, so you lose time.
+      - Bringing the queen out before the other pieces, where Black can chase it and gain time.
       - Leaving the bishop where a black pawn or knight can attack it and gain time.
     against: >-
       White is aiming at f7 and at castling quickly. Develop your knights and bishops, keep f7
@@ -73,4 +74,4 @@ review:
   status: drafted
   unverified:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
-    - moving the same knight twice as a mistake here (no source says so of this opening)
+    - going after f7 once Black has defended it as a mistake here (no source says so of this opening)
