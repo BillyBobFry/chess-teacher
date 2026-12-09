@@ -32,7 +32,7 @@ text:
     mistakes:
       - "Guarding e5 with 2...f6 (the Damiano Defence): after 3.Nxe5, taking with 3...fxe5 walks into 4.Qh5+ and a deadly attack, and even 3...Qe7 wins the pawn back only at the cost of time and a weaker king."
       - Bringing the queen out with 2...Qf6, where it can be chased and takes the knight's square.
-      - "In the Petrov, 2...Nf6 3.Nxe5 Nxe4 falls short of equality after 4.Qe2. Play 3...d6 first, and take on e4 after 4.Nf3."
+      - "In the Petrov, taking back at once with 2...Nf6 3.Nxe5 Nxe4 loses material to 4.Qe2: 4...Nf6 5.Nc6+ wins your queen, and 4...Qe7 5.Qxe4 d6 6.d4 dxe5 7.dxe5 leaves you a pawn down. Play 3...d6 first, and take on e4 after 4.Nf3."
     against: >-
       Black wants an equal share of the centre and quick development. 2.Nf3 is the most popular
       move: it attacks e5, prepares castling and supports d4. After 2...Nc6 you choose the
@@ -65,3 +65,4 @@ review:
   unverified:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
     - developing the kingside and castling while keeping f7 guarded as Black's plan (general principle only)
+    - the Petrov lines after 3...Nxe4 4.Qe2 (checked move by move on the board, not from a source)
