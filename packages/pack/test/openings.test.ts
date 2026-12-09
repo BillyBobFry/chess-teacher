@@ -50,7 +50,8 @@ const entry = (fields: Record<string, unknown> = {}) =>
     ...fields,
   });
 
-const load = (...entries: string[]) => loadOpeningRegistry(entries, { principles: PRINCIPLE_IDS });
+const load = (...entries: string[]) =>
+  loadOpeningRegistry(entries, { principles: PRINCIPLE_IDS, today: "2026-12-09" });
 
 function errorOf(run: () => unknown): { code: string; message: string } | null {
   try {
@@ -82,12 +83,61 @@ describe("loading the opening registry", () => {
   });
 
   it("refuses two entries that match the same name, which would leave the page to pick ambiguous", () => {
-    refusal(() => load(entry(), entry({ id: "other" })));
+    expect(refusal(() => load(entry(), entry({ id: "other" })))).toBe(
+      'sicilian and other both match "Sicilian Defense"',
+    );
+  });
+
+  it("names the entry it refuses: by its place before its id is known, by its id after", () => {
+    expect(refusal(() => load(entry(), "id: [unclosed"))).toMatch(/^entry 2: not YAML/);
+    expect(refusal(() => load(entry(), entry({ id: "Bad Id" })))).toMatch(/^entry 2: /);
+    const message = refusal(() => load(entry({ colour: "red" })));
+    expect(message).toMatch(/^entry 1 \(sicilian\): /);
+    expect(message).toMatch(/at colour/);
+  });
+
+  it("refuses the same prefix, related entry or source twice in one entry", () => {
+    expect(refusal(() => load(entry({ match: ["Sicilian Defense", "Sicilian Defense"] })))).toBe(
+      'sicilian: match "Sicilian Defense" twice',
+    );
+    const najdorf = entry({ id: "najdorf", match: ["Sicilian Defense: Najdorf Variation"] });
+    expect(refusal(() => load(entry({ related: ["najdorf", "najdorf"] }), najdorf))).toBe(
+      "sicilian: related najdorf twice",
+    );
+    const source = { title: "A book", url: "https://example.org/book", accessed: "2026-12-09" };
+    expect(refusal(() => load(entry({ sources: [source, { ...source, title: "Again" }] })))).toBe(
+      "sicilian: source https://example.org/book twice",
+    );
+  });
+
+  it("refuses a string that is only spaces, and a prefix with spaces round it", () => {
+    refusal(() => load(entry({ text: { "en-GB": { ...SECTIONS, idea: "   " } } })));
+    refusal(() => load(entry({ text: { "en-GB": { ...SECTIONS, weak: ["A weakness.", " "] } } })));
+    refusal(() => load(entry({ match: ["Sicilian Defense "] })));
+    refusal(() => load(entry({ match: [" Sicilian Defense"] })));
   });
 
   it("refuses a principle that isn't one of the host's", () => {
     const principles = [{ principle: "develop_fast", why: { "en-GB": "Why." } }];
     expect(refusal(() => load(entry({ principles })))).toMatch(/develop_fast/);
+  });
+
+  it("refuses the same principle twice", () => {
+    const why = { "en-GB": "Why." };
+    const principles = [
+      { principle: "centre", why },
+      { principle: "centre", why },
+    ];
+    expect(refusal(() => load(entry({ principles })))).toBe("sicilian: principle centre twice");
+  });
+
+  it("refuses a principle's why in other locales than the text's", () => {
+    const text = { "en-GB": SECTIONS, "en-US": SECTIONS };
+    const extra = [{ principle: "centre", why: { "en-GB": "Why.", "en-US": "Why." } }];
+    expect(refusal(() => load(entry({ principles: extra })))).toMatch(/centre/);
+    const missing = [{ principle: "centre", why: { "en-GB": "Why." } }];
+    expect(refusal(() => load(entry({ text, principles: missing })))).toMatch(/centre/);
+    expect(load(entry({ text, principles: extra })).entries).toHaveLength(1);
   });
 
   it("accepts a principle the host has, with a line on why", () => {
@@ -118,6 +168,11 @@ describe("loading the opening registry", () => {
     refusal(() =>
       load(entry({ sources: [{ title: "A page", url: "https://example.org", accessed: "2026-02-30" }] })),
     );
+  });
+
+  it("refuses a source accessed after today", () => {
+    const sources = [{ title: "A page", url: "https://example.org", accessed: "2026-12-10" }];
+    expect(refusal(() => load(entry({ sources })))).toMatch(/2026-12-10/);
   });
 
   it("refuses a move that isn't legal, naming it", () => {
@@ -205,6 +260,9 @@ describe("findOpeningPage", () => {
 
   it("matches a prefix only where the table's name goes on with a new word", () => {
     expect(page("Queen's Gambit Declined: Ragozin Defense")).toBe("queens-gambit");
+    expect(page("Queen's Gambit: Exchange Variation")).toBe("queens-gambit");
+    expect(page("Queen's Gambit, Something")).toBe("queens-gambit");
+    expect(page("Queen's Gambits")).toBeUndefined();
     expect(page("Sicilian Defenses")).toBeUndefined();
   });
 

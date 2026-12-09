@@ -27,6 +27,8 @@ export interface OpeningRegistry {
 export interface OpeningRegistryOptions {
   /** The host's principles: an entry may name only these. */
   principles: readonly string[];
+  /** The day it is, YYYY-MM-DD, after which no source can have been read; today in UTC by default. */
+  today?: string;
 }
 
 const refuse = (message: string): never => {
@@ -44,19 +46,43 @@ function startsName(name: string, prefix: string): boolean {
   return next === "" || next === " " || next === ":" || next === ",";
 }
 
-function parse(yaml: string): OpeningSource {
+/**
+ * Parses the `index`th entry. Until it has parsed, an entry is named by its place among the
+ * sources, and by its id too if that much of it is good.
+ */
+function parse(yaml: string, index: number): OpeningSource {
+  const place = `entry ${index + 1}`;
   const bytes = new TextEncoder().encode(yaml).length;
-  if (bytes > OPENING_LIMITS.bytes) refuse(`${bytes} bytes; an entry may have ${OPENING_LIMITS.bytes}`);
+  if (bytes > OPENING_LIMITS.bytes)
+    refuse(`${place}: ${bytes} bytes; an entry may have ${OPENING_LIMITS.bytes}`);
   let raw: unknown;
   try {
     raw = parseYaml(yaml);
   } catch (err) {
-    return refuse(`not YAML: ${err instanceof Error ? err.message : String(err)}`);
+    return refuse(`${place}: not YAML: ${err instanceof Error ? err.message : String(err)}`);
   }
   const parsed = OpeningSchema.safeParse(raw);
-  if (!parsed.success) return refuse(parsed.error.message);
-  return parsed.data;
+  if (parsed.success) return parsed.data;
+  const id = OpeningSchema.shape.id.safeParse(
+    typeof raw === "object" && raw !== null && "id" in raw ? raw.id : undefined,
+  );
+  const named = id.success ? `${place} (${id.data})` : place;
+  return refuse(`${named}: ${z.prettifyError(parsed.error)}`);
 }
+
+/** Refuses an entry that lists the same thing twice in one of its lists. */
+function once(entry: OpeningSource, what: string, values: readonly string[]): void {
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) refuse(`${entry.id}: ${what} ${value} twice`);
+    seen.add(value);
+  }
+}
+
+const sameLocales = (a: object, b: object): boolean => {
+  const keys = Object.keys(b);
+  return Object.keys(a).length === keys.length && keys.every((k) => k in a);
+};
 
 /** Its moves in UCI, refusing one that isn't legal SAN where it is played. */
 function replay(entry: OpeningSource): string[] {
@@ -82,16 +108,28 @@ function checkText(entry: OpeningSource): void {
 
 export function loadOpeningRegistry(
   sources: readonly string[],
-  { principles }: OpeningRegistryOptions,
+  { principles, today = new Date().toISOString().slice(0, 10) }: OpeningRegistryOptions,
 ): OpeningRegistry {
-  const entries = sources.map((yaml): OpeningPage => {
-    const entry = parse(yaml);
+  const entries = sources.map((yaml, index): OpeningPage => {
+    const entry = parse(yaml, index);
     checkText(entry);
-    const named = new Set<string>();
-    for (const { principle } of entry.principles) {
+    const lists = {
+      match: entry.match.map((prefix) => `"${prefix}"`),
+      related: entry.related,
+      source: entry.sources.map((s) => s.url),
+      principle: entry.principles.map((p) => p.principle),
+    };
+    for (const [what, values] of Object.entries(lists)) once(entry, what, values);
+    for (const { principle, why } of entry.principles) {
       if (!principles.includes(principle)) refuse(`${entry.id}: no principle ${principle}`);
-      if (named.has(principle)) refuse(`${entry.id}: principle ${principle} twice`);
-      named.add(principle);
+      // A host falls back to en-GB for the whole page, so a why must be in the text's locales.
+      if (!sameLocales(why, entry.text))
+        refuse(
+          `${entry.id}: principle ${principle}'s why must be in the text's locales, no more and no fewer`,
+        );
+    }
+    for (const { url, accessed } of entry.sources) {
+      if (accessed > today) refuse(`${entry.id}: source ${url} accessed on ${accessed}, after today`);
     }
     return { ...entry, uci: replay(entry) };
   });

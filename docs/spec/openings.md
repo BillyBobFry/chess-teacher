@@ -60,8 +60,9 @@ A section is a short paragraph or a list of short items, plain text only: the ho
 text, never as markup, as it does a rule's text (`rules.md`, Text). No em dashes and no emoji
 (`docs/design/ux-principles.md`, Copy), and terms are explained where they are first used.
 A locale has every section or is left out: a host shows the player's locale where the entry
-has it and falls back to en-GB, the whole page at once, so a page never mixes two. A
-principle's `why` falls back on its own the same way.
+has it and falls back to en-GB, the whole page at once, so a page never mixes two. So that a
+principle's `why` falls back with the page, it is in exactly the text's locales: every locale
+the text has, and no other. A string may not be only spaces.
 
 The text is not in the app's message catalogue, which is compiled into the app; showing it
 needs UX-32 to allow registry text beside pack text, which is for the change that adds the
@@ -75,11 +76,13 @@ page.
 `principles` links a page to principles of the curriculum it genuinely teaches, each with a
 line on why. It is optional, and a page with none is valid: an opening is not filed under a
 principle. The loader is given the host's principles and refuses any other, and the same one
-twice. `related` names other entries freely; each must exist and not be the entry itself.
+twice. `related` names other entries freely; each must exist, not be the entry itself and be
+named once.
 
 ### Sources and review
 
-Every entry cites at least one source it was written from, with the day it was read. Text a
+Every entry cites at least one source it was written from, with the day it was read, which
+can't be after today (the host may tell the loader which day that is), and no URL twice. Text a
 source doesn't back is listed in `review.unverified` until it is checked or removed. `status`
 is `drafted` until someone has checked the text against its sources, when it is `checked`
 with their name in `checked_by`. The review block is for authors and is never shown.
@@ -92,7 +95,8 @@ starts with, the longest such prefix winning, so a page for "Sicilian Defense: N
 Variation" would win over "Sicilian Defense" for a Najdorf. A prefix starts a name when it is
 all of it, or when the name goes on after it with a space, a colon or a comma: "Queen's Gambit"
 starts "Queen's Gambit Declined", but "Sicilian Defense" doesn't start "Sicilian Defenses".
-Two entries may not match the same prefix. Matching doesn't look at the player's colour: a
+A prefix has no spaces at its start or end, and neither one entry nor two may list the same
+prefix twice. Matching doesn't look at the player's colour: a
 page has a section for when the opponent plays the opening.
 
 The loader doesn't hold the table, which is large and loaded on its own. `checkOpeningNames`
@@ -111,6 +115,10 @@ sources; 32 unverified claims of 300 characters.
 ## Errors
 
 The loader refuses an entry with `invalid_opening` (a `PackError`), naming the entry and what
-is wrong: YAML that doesn't parse, the schema, an illegal move, an em dash or an emoji, an
-unknown principle or related id, two entries with one id or one `match` prefix, or (from
-`checkOpeningNames`) a name the table doesn't have.
+is wrong. Until an entry has passed the schema it is named by its place among the sources the
+host passed (`entry 2`), with its id beside it if the id is good (`entry 2 (sicilian)`); after
+that, by its id. What is wrong: YAML that doesn't parse, the schema (each failing field and
+where it is), an illegal move, an em dash or an emoji, an unknown principle or related id, a
+`why` in other locales than the text's, a source read after today, the same prefix, principle,
+related id or source URL twice in one entry, two entries with one id or one `match` prefix, or
+(from `checkOpeningNames`) a name the table doesn't have.

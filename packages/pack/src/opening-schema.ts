@@ -8,19 +8,25 @@ import { z } from "zod";
 import { OPENING_LIMITS } from "./limits.ts";
 import { Locale } from "./schema.ts";
 
+/** Text that isn't only spaces. */
+const text = () => z.string().regex(/\S/, "not only spaces");
+
 const id = z
   .string()
   .max(OPENING_LIMITS.id)
   .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, "a kebab-case id, such as queens-gambit");
 
-/** A name of the opening table's, or the start of one. */
-const tableName = z.string().min(1).max(OPENING_LIMITS.name);
+/** A name of the opening table's, or the start of one: no spaces round it, as it is matched exactly. */
+const tableName = z
+  .string()
+  .max(OPENING_LIMITS.name)
+  .regex(/^\S(.*\S)?$/, "not empty, and no spaces at the start or end");
 
-const line = z.string().min(1).max(OPENING_LIMITS.line);
+const line = text().max(OPENING_LIMITS.line);
 
 /** A short paragraph, or a list whose items together are no longer than one. */
 const Section = z
-  .union([z.string().min(1), z.array(z.string().min(1)).min(1).max(OPENING_LIMITS.items)])
+  .union([text(), z.array(text()).min(1).max(OPENING_LIMITS.items)])
   .refine((s) => (typeof s === "string" ? s : s.join("")).length <= OPENING_LIMITS.section, {
     message: `a section has at most ${OPENING_LIMITS.section} characters`,
   });
@@ -28,7 +34,7 @@ const Section = z
 /** The page's text in one locale: every section, so a locale is either whole or left out. */
 const Text = z.strictObject({
   /** What the opening is called in this locale. */
-  title: z.string().min(1).max(OPENING_LIMITS.name),
+  title: text().max(OPENING_LIMITS.name),
   /** The idea behind it, in one line. */
   idea: line,
   what: Section,
@@ -59,7 +65,7 @@ const Principle = z.strictObject({
   why: byLocale(line),
 });
 
-const sourceField = z.string().min(1).max(OPENING_LIMITS.sourceField);
+const sourceField = text().max(OPENING_LIMITS.sourceField);
 
 /** A calendar day, YYYY-MM-DD, that exists. */
 const day = z
@@ -69,7 +75,7 @@ const day = z
     message: "a day that exists",
   });
 
-const Source = z.strictObject({
+const Citation = z.strictObject({
   title: sourceField,
   author: sourceField.optional(),
   url: z.url({ protocol: /^https$/ }).max(OPENING_LIMITS.sourceField),
@@ -78,10 +84,7 @@ const Source = z.strictObject({
 });
 
 /** Claims in the text that no source backs, each in a short phrase. */
-const unverified = z
-  .array(z.string().min(1).max(OPENING_LIMITS.claim))
-  .max(OPENING_LIMITS.unverified)
-  .default([]);
+const unverified = z.array(text().max(OPENING_LIMITS.claim)).max(OPENING_LIMITS.unverified).default([]);
 
 /** How far the text has been checked. Internal: never shown to the player. */
 const Review = z.discriminatedUnion("status", [
@@ -89,7 +92,7 @@ const Review = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("checked"),
     /** Who checked the text against its sources. */
-    checked_by: z.string().min(1).max(OPENING_LIMITS.sourceField),
+    checked_by: sourceField,
     unverified,
   }),
 ]);
@@ -112,7 +115,7 @@ export const OpeningSchema = z.strictObject({
   principles: z.array(Principle).max(OPENING_LIMITS.principles).default([]),
   /** Other entries' ids worth reading with it. */
   related: z.array(id).max(OPENING_LIMITS.related).default([]),
-  sources: z.array(Source).min(1).max(OPENING_LIMITS.sources),
+  sources: z.array(Citation).min(1).max(OPENING_LIMITS.sources),
   review: Review,
 });
 
