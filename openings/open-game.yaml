@@ -3,13 +3,26 @@ name: King's Knight Opening
 colour: black
 match: [King's Knight Opening]
 moves: [e4, e5, Nf3]
+lines:
+  ruy-lopez: [e4, e5, Nf3, Nc6, Bb5]
+  italian: [e4, e5, Nf3, Nc6, Bc4]
+  scotch: [e4, e5, Nf3, Nc6, d4]
+  four-knights: [e4, e5, Nf3, Nc6, Nc3]
+  petrov-nc3: [e4, e5, Nf3, Nf6, Nc3]
+  philidor: [e4, e5, Nf3, d6]
+  damiano: [e4, e5, Nf3, f6, Nxe5, fxe5, Qh5+]
+  damiano-qe7: [e4, e5, Nf3, f6, Nxe5, Qe7]
+  queen-f6: [e4, e5, Nf3, Qf6]
+  petrov-nf6: [e4, e5, Nf3, Nf6, Nxe5, Nxe4, Qe2, Nf6, Nc6+]
+  petrov-qe7: [e4, e5, Nf3, Nf6, Nxe5, Nxe4, Qe2, Qe7, Qxe4, d6, d4, dxe5, dxe5]
+  petrov-d6: [e4, e5, Nf3, Nf6, Nxe5, d6, Nf3, Nxe4]
 text:
   en-GB:
     title: Open Game
     idea: Answer 1.e4 with 1...e5, take your share of the centre and develop quickly.
     what: >-
-      Black answers 1.e4 with 1...e5. White's most popular reply, 2.Nf3 (the King's Knight
-      Opening), attacks the pawn on e5, prepares castling and supports the push d4. The name
+      Black answers {1.e4 with 1...e5|main@2}. White's most popular reply, {2.Nf3 (the King's Knight
+      Opening), attacks the pawn on e5, prepares castling and supports the push d4|main}. The name
       comes from the open lines (files and diagonals free of pawns) these games often have, which
       give the pieces room and lead to tactics.
     when: >-
@@ -18,27 +31,27 @@ text:
       beginners, and they are played at every level. Expect open positions and tactics, though
       not always.
     strong:
-      - Your pawn on e5 takes an equal share of the centre and opens lines for your bishop on f8 and your queen.
-      - Natural development. 2...Nc6 guards e5 and brings out a knight.
+      - "{Your pawn on e5 takes an equal share of the centre and opens lines for your bishop on f8 and your queen|main@2}."
+      - Natural development. {2...Nc6 guards e5 and brings out a knight|ruy-lopez@4}.
       - It is sound and well tested.
     weak:
       - "White chooses the opening: after 2...Nc6 you may meet the Ruy Lopez, the Italian, the Scotch or the Four Knights, so there is a lot to know."
-      - Your pawn on e5 is a target from the start. 2.Nf3 attacks it at once.
+      - Your pawn on e5 is a target from the start. {2.Nf3 attacks it at once|main}.
     sets_up:
-      - 2...Nc6 is the usual reply, guarding e5 and developing.
-      - 2...Nf6 (the Petrov Defence) attacks the pawn on e4 instead, and is sound.
-      - 2...d6 (the Philidor Defence) also guards e5, but shuts in the bishop on f8 and tends to give a solid but passive game.
+      - "{2...Nc6|ruy-lopez@4} is the usual reply, guarding e5 and developing."
+      - "{2...Nf6 (the Petrov Defence) attacks the pawn on e4|petrov-nc3@4} instead, and is sound."
+      - "{2...d6 (the Philidor Defence) also guards e5, but shuts in the bishop on f8|philidor} and tends to give a solid but passive game."
       - Bring out the kingside knight and bishop and castle, keeping f7 guarded.
     mistakes:
-      - "Guarding e5 with 2...f6 (the Damiano Defence): after 3.Nxe5, taking with 3...fxe5 walks into 4.Qh5+ and a deadly attack, and even 3...Qe7 wins the pawn back only at the cost of time and a weaker king."
-      - Bringing the queen out with 2...Qf6, where it can be chased and takes the knight's square.
-      - "In the Petrov, taking back at once with 2...Nf6 3.Nxe5 Nxe4 loses material to 4.Qe2: 4...Nf6 5.Nc6+ wins your queen, and 4...Qe7 5.Qxe4 d6 6.d4 dxe5 7.dxe5 leaves you a pawn down. Play 3...d6 first, and take on e4 after 4.Nf3."
+      - "Guarding e5 with {2...f6|damiano@4} (the Damiano Defence): after {3.Nxe5, taking with 3...fxe5 walks into 4.Qh5+|damiano} and a deadly attack, and even {3...Qe7|damiano-qe7} wins the pawn back only at the cost of time and a weaker king."
+      - Bringing the queen out with {2...Qf6|queen-f6}, where it can be chased and takes the knight's square.
+      - "In the Petrov, taking back at once with {2...Nf6 3.Nxe5 Nxe4 loses material to 4.Qe2|petrov-nf6@7}: {4...Nf6 5.Nc6+ wins your queen|petrov-nf6}, and {4...Qe7 5.Qxe4 d6 6.d4 dxe5 7.dxe5 leaves you a pawn down|petrov-qe7}. Play {3...d6|petrov-d6@6} first, and {take on e4 after 4.Nf3|petrov-d6}."
     against: >-
-      Black wants an equal share of the centre and quick development. 2.Nf3 is the most popular
-      move: it attacks e5, prepares castling and supports d4. After 2...Nc6 you choose the
-      opening: 3.Bb5 (the Ruy Lopez), 3.Bc4 (the Italian), 3.d4 (the Scotch) or 3.Nc3 (the Four
-      Knights). Against 2...Nf6 (the Petrov), 3.Nc3 avoids its theory (known lines worked out in
-      advance). Against 2...f6, the most forceful move is 3.Nxe5.
+      Black wants an equal share of the centre and quick development. {2.Nf3 is the most popular
+      move: it attacks e5, prepares castling and supports d4|main}. After 2...Nc6 you choose the
+      opening: {3.Bb5|ruy-lopez} (the Ruy Lopez), {3.Bc4|italian} (the Italian), {3.d4|scotch} (the Scotch) or {3.Nc3|four-knights} (the Four
+      Knights). Against {2...Nf6|petrov-nc3@4} (the Petrov), {3.Nc3|petrov-nc3} avoids its theory (known lines worked out in
+      advance). Against 2...f6, the most forceful move is {3.Nxe5|damiano@5}.
 principles:
   - principle: centre
     why:
