@@ -1,0 +1,61 @@
+id: scandinavian
+name: Scandinavian Defense
+colour: black
+match: [Scandinavian Defense]
+moves: [e4, d5]
+text:
+  en-GB:
+    title: Scandinavian Defence
+    idea: Hit White's e4 pawn at once with ...d5, and open the game from the first move.
+    what: >-
+      Black answers 1.e4 with 1...d5, attacking the e4 pawn straight away. The aim is to stop
+      White from building a centre with pawns, which forces an open game. White nearly always
+      takes, 2.exd5, and Black takes back with the queen (2...Qxd5) or later with the knight
+      (2...Nf6). It used to be called the Centre Counter.
+    when: >-
+      Play it when you want an open game from the start and a clear, simple setup, with both
+      your bishops free to come out. Be ready to spend a move or two on your queen, and for
+      White to get more space in the centre.
+    strong:
+      - The game opens at once, on your terms.
+      - Both your bishops usually have room to come out.
+      - "A clear setup: queen out early, then ...c6, ...e6 and the bishops to f5 or g4, much like a Caro-Kann."
+    weak:
+      - "After 2...Qxd5 3.Nc3, the knight attacks your queen and you lose time (a tempo, one move) moving it again."
+      - White usually gets more space in the centre.
+      - White can attack quickly if you fall behind.
+    sets_up:
+      - "After 2...Qxd5 3.Nc3, the main retreat is 3...Qa5. The main line goes on 4.d4 c6 5.Nf3 Nf6 6.Bc4 Bf5 7.Bd2 e6."
+      - 3...Qd6 has grown in popularity. 3...Qd8 is the oldest, playable but rather passive.
+      - "2...Nf6 (the Modern Variation) takes back on d5 with the knight, so the queen isn't chased, though the knight moves twice."
+    mistakes:
+      - Moving the queen again and again, to squares where a white knight or bishop can attack it while developing.
+      - Leaving the kingside undeveloped while you sort out the queen.
+    against: >-
+      Black wants an open game and quick, free development. Take on d5 (2.exd5): it is by far the
+      most played move and the one that gives you the best chances. After 2...Qxd5, 3.Nc3 hits
+      the queen and gains time. Then develop naturally, with d4, Nf3 and your bishops, and use
+      your extra space. Look for developing moves that also attack the queen.
+principles:
+  - principle: develop
+    why:
+      en-GB: After 2...Qxd5 3.Nc3 the queen has to move again, which shows what an early queen costs in time.
+  - principle: centre
+    why:
+      en-GB: 1...d5 strikes at e4 at once, to stop White from building a centre with pawns.
+related: [caro-kann, sicilian]
+sources:
+  - title: Scandinavian Defense
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Scandinavian_Defense
+    accessed: 2026-12-09
+  - title: Scandinavian Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Scandinavian-Defense
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - moving the queen again and again to squares where it can be attacked, as a mistake
+    - leaving the kingside undeveloped while sorting out the queen, as a mistake

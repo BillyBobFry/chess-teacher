@@ -1,0 +1,65 @@
+id: caro-kann
+name: Caro-Kann Defense
+colour: black
+match: [Caro-Kann Defense]
+moves: [e4, c6]
+text:
+  en-GB:
+    title: Caro-Kann Defence
+    idea: Prepare ...d5 with ...c6, so you challenge the centre without shutting in your bishop.
+    what: >-
+      Black answers 1.e4 with ...c6, to play ...d5 next and challenge White's pawn on e4. Unlike
+      the French Defence (1...e6), it keeps the diagonal open for Black's bishop that moves on
+      light squares, which often comes out to f5 or g4. It is known as a solid, positional
+      defence and is played at every level, up to world champions.
+    when: >-
+      Play it when you want a sound pawn structure and a solid game against 1.e4, and you are
+      happy to give White more space for now. It mostly gives positional games, decided by plans
+      and pawn structure, though some lines get sharp.
+    strong:
+      - A sound pawn structure, with few weaknesses.
+      - Your bishop on c8 isn't shut in behind your pawns, as it is in the French.
+      - It is solid and reliable.
+    weak:
+      - White usually gets more space in the centre.
+      - Development can be slower, and you can fall behind.
+      - "Pushing the c-pawn on to c5 later costs a second move, where the French plays ...c5 in one."
+      - White has many good ways to meet it.
+    sets_up:
+      - "The usual start is 2.d4 d5. In the Classical (3.Nc3 or 3.Nd2, then 3...dxe4 4.Nxe4 Bf5), your bishop comes out before ...e6. After 5.Ng3 it drops back to g6."
+      - "In the Advance (3.e5), after 3...Bf5 Black follows with ...e6 and ...c5 to attack White's pawn on d4, as in 4.Nf3 e6 5.Be2 c5."
+      - "In the Exchange (3.exd5 cxd5), the pawns are symmetrical. 4.c4 (the Panov Attack) often leads to an isolated queen's pawn: a d-pawn with no pawns of its own beside it."
+    mistakes:
+      - In the Classical and the Advance, playing ...e6 before the bishop on c8 has come out, which shuts it in as in the French.
+      - Staying passive with no plan for the pawn break ...c5 against the Advance.
+      - Falling so far behind in development that White's lead turns into an attack.
+    against: >-
+      Black wants a solid position: the bishop out to f5 or g4, then ...e6 and a safe king.
+      Use your extra space. The Advance Variation (3.e5) is regarded as the most testing try:
+      gain space and be ready for Black's ...c5. After 3.e5 Bf5, 4.g4 (the Bayonet Attack)
+      chases the bishop at once. Black's development is often slower, so develop quickly and
+      look to use the lead.
+principles:
+  - principle: develop
+    why:
+      en-GB: The bishop on c8 comes out to f5 or g4 before ...e6, so no piece is shut in behind the pawns.
+  - principle: centre
+    why:
+      en-GB: 1...c6 prepares ...d5, a pawn in the centre that is backed by another pawn.
+related: [scandinavian, sicilian]
+sources:
+  - title: Caro–Kann Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Caro%E2%80%93Kann_Defence
+    accessed: 2026-12-09
+  - title: Caro-Kann Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Caro-Kann-Defense
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - playing ...e6 before the bishop comes out, as a mistake (the shut-in bishop is readable off the board)
+    - staying passive with no plan for ...c5 against the Advance, as a mistake
+    - falling behind in development until White attacks, as a mistake
