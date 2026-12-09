@@ -16,7 +16,9 @@ import {
   type Engine,
   type Engines,
   type OpeningChoice,
+  type SavedSessionState,
   type SessionState,
+  upgradeSession,
 } from "../src/index.ts";
 
 const book = await loadOpeningBook();
@@ -113,5 +115,15 @@ describe("a game started from a chosen opening", () => {
     expect(takeBack(black)?.moves).toEqual(sicilian.moves);
     const white = playedOn(newSession({ userColour: "w", opening: italian }), ["c2c3", "g8f6"]);
     expect(takeBack(white)?.moves).toEqual(italian.moves);
+  });
+
+  it("still can't be taken back into the line once saved and resumed", () => {
+    const played = playedOn(newSession({ userColour: "b", opening: sicilian }), ["d7d6", "d2d4"]);
+    const saved: unknown = JSON.parse(JSON.stringify(played));
+    const resumed = upgradeSession(saved as SavedSessionState);
+    const back = takeBack(resumed);
+    expect(back?.moves).toEqual(sicilian.moves);
+    if (!back) throw new Error("the player's own move was not taken back");
+    expect(canTakeBack(back)).toBe(false);
   });
 });
