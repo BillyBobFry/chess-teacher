@@ -6,7 +6,7 @@ import type { Board } from "../src/components/Board.tsx";
 import { LineSpan } from "../src/components/MoveButton.tsx";
 import { stepOf } from "../src/game/useStepKeys.ts";
 import { lineMoves } from "../src/lib/moves.ts";
-import type * as PopoverModule from "../src/ui/Popover.tsx";
+import type * as SheetModule from "../src/ui/Sheet.tsx";
 
 type BoardProps = Parameters<typeof Board>[0];
 
@@ -21,9 +21,9 @@ vi.mock("../src/components/Board.tsx", async (importOriginal) => ({
 }));
 
 // Shut, as on the page; open, its content rendered in place, to read what it shows.
-vi.mock("../src/ui/Popover.tsx", async (importOriginal) => ({
-  ...(await importOriginal<typeof PopoverModule>()),
-  Popover: ({ children }: { children: unknown }) => (seen.open ? children : null),
+vi.mock("../src/ui/Sheet.tsx", async (importOriginal) => ({
+  ...(await importOriginal<typeof SheetModule>()),
+  Sheet: ({ children }: { children: unknown }) => (seen.open ? children : null),
 }));
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -107,7 +107,7 @@ describe("words in a page bound to a line of moves", () => {
   });
 });
 
-describe("its popover", () => {
+describe("its sheet", () => {
   const html = render(true);
 
   it("opens on the board where the line ends, the position the words describe", () => {
