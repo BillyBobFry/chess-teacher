@@ -1,0 +1,64 @@
+id: nimzo-indian
+name: Nimzo-Indian Defense
+colour: black
+match: [Nimzo-Indian Defense]
+moves: [d4, Nf6, c4, e6, Nc3, Bb4]
+text:
+  en-GB:
+    title: Nimzo-Indian Defence
+    idea: Pin White's knight to stop e4, and give up a bishop for it when that doubles White's pawns.
+    what: >-
+      After 1.d4 Nf6 2.c4 e6 3.Nc3, Black plays 3...Bb4. The bishop pins the knight on c3: it
+      can't move without leaving White's king in check, so White can't easily play e4. Black is
+      often ready to take the knight, giving White the bishop pair (two bishops, which like open
+      positions) in return for doubled pawns (two of White's pawns on one file), a lasting
+      weakness. It is named after Aron Nimzowitsch and played at every level.
+    when: >-
+      Play it against 1.d4 when you want a flexible, strategic game with easy development. It
+      needs White's knight on c3: after 1.d4 Nf6 2.c4 e6 3.Nf3 there is no knight to pin.
+    strong:
+      - Sound, with quick development. Black can castle on move 4.
+      - It fights for e4 and stops White from simply taking the centre.
+      - In return for the bishops, Black often gets the better pawns.
+      - Black scores well with it, whichever fourth move White chooses.
+    weak:
+      - White often gets the two bishops.
+      - White will try to open the centre, where the bishops are strongest.
+      - White has many different fourth moves to know.
+    sets_up:
+      - Castle quickly, then fight for the light squares e4 and d5.
+      - "If you take on c3 and double White's pawns, keep the position closed so the bishops have less room, and aim at the doubled pawns."
+      - "Against 4.e3 (the Rubinstein, the most popular reply), a main line is 4...0-0 5.Bd3 d5 6.Nf3 c5 7.0-0."
+      - "Against 4.a3 (the Sämisch), White invites 4...Bxc3+ 5.bxc3, which doubles the pawns, though the pawn on c4 often falls later."
+    mistakes:
+      - "Taking on c3 when White can take back without doubled pawns, for example with the queen after 4.Qc2, which gives White the two bishops for nothing."
+      - Opening the centre after giving up your bishop, so White's two bishops come alive.
+    against: >-
+      Black wants to stop e4, double your c-pawns and keep the position closed. Your trumps are
+      the two bishops and the centre. 4.e3, the most popular reply, develops calmly. 4.Qc2 lets
+      you take back on c3 with the queen, so you keep the bishops without doubled pawns, though
+      the queen moves twice. If you do get doubled pawns, open the centre for your bishops and
+      look after the pawn on c4.
+principles:
+  - principle: target_weaknesses
+    why:
+      en-GB: Black gives up a bishop for the knight on c3 to leave White with doubled pawns, then aims at them.
+  - principle: centre
+    why:
+      en-GB: The pin on the knight on c3 stops White from playing e4 to take the centre.
+related: [queens-gambit-declined, kings-indian]
+sources:
+  - title: Nimzo-Indian Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Nimzo-Indian_Defence
+    accessed: 2026-12-09
+  - title: Nimzo-Indian Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Nimzo-Indian-Defense
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - taking on c3 when the queen can take back as a mistake (read off the board, not sourced as a mistake)
+    - opening the centre after giving up the bishop as a mistake (the sources say Black wants it closed)
