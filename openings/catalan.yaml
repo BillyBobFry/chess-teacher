@@ -28,7 +28,7 @@ text:
       - "In the Open Catalan, Black takes on c4 (...dxc4). White often lets the pawn go for a while: the long diagonal is now open for the bishop."
       - "After 4.Bg2 dxc4, White can win the pawn back at once with 5.Qa4+, a check that also attacks c4, but more often just develops."
       - "If Black holds the pawn with ...b5, White breaks up the queenside pawns with a4 and b3."
-      - "In the Closed Catalan, Black doesn't take on c4, and the game turns into slow manoeuvring."
+      - "In the Closed Catalan, Black doesn't take on c4, and the game turns slow, with both sides moving pieces to better squares."
     mistakes:
       - Giving up the pawn on c4 without a plan to win it back or to use the open diagonal.
       - Moving the bishop off the long diagonal, or trading it off cheaply, which gives up the point of the opening.
@@ -37,9 +37,9 @@ text:
       White wants the bishop on g2 to press down the long diagonal against your queenside. You
       can take on c4 (the Open Catalan) and either try to hold the pawn with ...b5 or give it
       back to finish developing. Or keep your pawn on d5 (the Closed Catalan): solid, though a
-      little cramped. Either way, block the diagonal with ...c6 or a bishop on c6, and watch the
-      rook on a8: if a white piece moves off the diagonal and uncovers an attack on it, ...Nd5
-      blocks the bishop.
+      little cramped. Either way, block the diagonal with ...c6 or a bishop on c6. Once your
+      b-pawn has left b7, watch the rook on a8: if a white piece moves off the diagonal and
+      uncovers an attack on it, ...Nd5 blocks the bishop.
 principles:
   - principle: activity
     why:
@@ -61,3 +61,4 @@ review:
     - giving up c4 without a plan, as a mistake
     - moving the bishop off the diagonal or trading it cheaply, as a mistake
     - expecting a quick attack, as a mistake
+    - the attack on the rook on a8 coming only once the b-pawn has left b7 (read off the board)
