@@ -20,7 +20,7 @@ text:
       - Sound, with quick development. Black can castle on move 4.
       - It fights for e4 and stops White from simply taking the centre.
       - In return for the bishops, Black often gets the better pawns.
-      - "Whichever of the nine most common fourth moves White picks, White wins only 34 to 37% of games."
+      - "It holds up well against each of White's most common fourth moves."
     weak:
       - White often gets the two bishops.
       - White will try to open the centre, where the bishops are strongest.

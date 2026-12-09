@@ -28,7 +28,7 @@ text:
       - "White chooses at move 3: 3.Nc3 or 3.Nd2 guards e4, 3.e5 pushes past (the Advance Variation), and 3.exd5 swaps pawns (the Exchange Variation), which frees your bishop on c8."
       - Your main pawn break (a pawn move that challenges White's pawns) is ...c5. Once White's pawns stand on d4 and e5, it attacks the base of that chain, d4. Later, ...f6 can add pressure.
       - In the Advance Variation, ...c5, ...Nc6 and ...Qb6 all aim at d4.
-      - Find the bishop on c8 a job early, for example ...Bd7 and ...Ba4 to attack a pawn on c2, or ...b6 and ...Ba6 to trade it.
+      - Find the bishop on c8 a job early, for example ...Bd7 and ...Ba4 to attack a pawn on c2 (when White's pawn is still there), or ...b6 and ...Ba6 to trade it.
     mistakes:
       - Leaving the bishop on c8 shut in for the whole game.
       - Waiting passively instead of playing ...c5 against White's centre.
@@ -57,3 +57,4 @@ review:
   unverified:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
     - waiting passively instead of playing ...c5 as a mistake (sources give ...c5 as Black's usual plan, not this mistake)
+    - that ...Ba4 only attacks a pawn on c2 while White still has one there (read off the board, not taken from a source)
