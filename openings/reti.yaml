@@ -22,7 +22,7 @@ text:
       - "If Black takes on c4 (2...dxc4), White can win the pawn back with 3.e3 or 3.e4, and Black is left a little behind in development."
     weak:
       - The knight on f3 blocks the f-pawn.
-      - "Black can push the pawn on to d4 (2...d4), gaining space; this is regarded as Black's most successful reply."
+      - "Black can push the pawn on to d4 (2...d4), gaining space; this is a common reply."
       - Black has many good ways to answer it.
     sets_up:
       - "White often fianchettoes both bishops (g3 with Bg2, b3 with Bb2, so each bishop sits behind a pawn on a long diagonal), and castles kingside."
