@@ -26,16 +26,17 @@ text:
       - Castle kingside early; the knight and bishop are already out of the way.
       - 'The quiet plan: c3 and d3, keeping the centre closed and building up slowly (the Giuoco Pianissimo, or "very quiet game").'
       - "The sharp plan: c3, then d4, putting two pawns in the centre and opening the game."
-      - "The Evans Gambit, 4.b4: you give a pawn (a gambit) for quick development and attacking chances."
+      - "The Evans Gambit, 4.b4 after 3...Bc5: you give a pawn (a gambit) for quick development and attacking chances."
     mistakes:
       - Going after f7 too early, moving the same knight twice or bringing the queen out before the other pieces. Black has good defences, and you lose time.
-      - Opening the centre with d4 before you have castled.
       - Leaving the bishop where a black pawn or knight can attack it and gain time.
     against: >-
       White is aiming at f7 and at castling quickly. Develop your knights and bishops, keep f7
       defended and castle. The main replies are 3...Bc5 (the Giuoco Piano) and 3...Nf6 (the Two
-      Knights Defence). After 3...Nf6 4.Ng5, which attacks f7, defend with 4...d5. Taking back
-      with 5...Nxd5 is considered risky; 5...Na5, attacking the bishop, is the usual move.
+      Knights Defence). After 3...Nf6 4.Ng5, which attacks f7, defend with 4...d5. After 5.exd5,
+      the usual move is 5...Na5, attacking the bishop: you give up a pawn to get ahead in
+      development. Taking back with 5...Nxd5 allows 6.Nxf7 (the Fried Liver Attack), a knight
+      sacrifice that pulls your king into the open, which is dangerous for Black.
 principles:
   - principle: develop
     why:
@@ -60,6 +61,10 @@ sources:
     author: Wikipedia contributors
     url: https://en.wikipedia.org/wiki/Two_Knights_Defense
     accessed: 2026-12-09
+  - title: Fried Liver Attack
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Fried_Liver_Attack
+    accessed: 2026-12-09
   - title: Chess opening
     author: Wikipedia contributors
     url: https://en.wikipedia.org/wiki/Chess_opening
@@ -68,5 +73,4 @@ review:
   status: drafted
   unverified:
     - that the mistakes listed are common at 600 to 1400 (no source rates players)
-    - opening the centre with d4 before castling as a mistake in this opening (general principle only)
     - moving the same knight twice as a mistake here (no source says so of this opening)
