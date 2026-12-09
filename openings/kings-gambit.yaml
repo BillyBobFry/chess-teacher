@@ -27,7 +27,7 @@ text:
       - After 2...exf4, 3.Nf3 (the King's Knight's Gambit) is the most popular move. It develops and stops 3...Qh4+.
       - Black then either holds the extra pawn with ...g5 or gives it back with an early ...d5 to develop quickly.
       - "3.Bc4 (the Bishop's Gambit) allows 3...Qh4+ 4.Kf1: White loses the right to castle, but gains time when Nf3 chases the queen."
-      - If Black declines with 2...Bc5, the bishop stops White castling kingside, so White often spends two moves trading it, with Nc3 and Na4.
+      - If Black declines with 2...Bc5, the bishop stops White castling kingside. White can later trade it off with a knight on a4 (Nc3, then Na4).
     mistakes:
       - "After 2...Bc5, taking with 3.fxe5 loses: 3...Qh4+ wins the rook after 4.g3 Qxe4+, and 4.Ke2 Qxe4 is checkmate."
       - "After 2...d5, the same check works: 3.fxe5 Qh4+ 4.g3 Qxe4+ wins the rook. The usual move is 3.exd5."
