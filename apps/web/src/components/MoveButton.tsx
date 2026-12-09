@@ -10,6 +10,7 @@ import { InlineButton } from "../ui/InlineButton.tsx";
 import { MoveList, plainReplay } from "./MoveList.tsx";
 import { Figurines, Notation, notated } from "./Notation.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { Stepper } from "./Stepper.tsx";
 
 /**
@@ -120,7 +121,7 @@ export function LineButton({
 /**
  * Words in a page's text bound to a line of moves (an opening's), as one button: the words as
  * they are, then a small board after them as the cue, as touch has no hover (UX-23). Its
- * popover opens on the board where the line ends, the position the words describe, with the
+ * sheet opens on the board where the line ends, the position the words describe, with the
  * line's moves under it to step back through how it got there. `moves` is the line from its
  * start; `children` is the words.
  */
@@ -151,15 +152,17 @@ export function LineSpan({
         </span>
         <span className="sr-only select-none"> {m.moves_show_on_board()}</span>
       </InlineButton>
-      <Popover label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })} size="large">
+      {/* A sheet, not a popover: the board, its stepper and the moves under it need more room
+          than a popover gets on one side of the words. */}
+      <Sheet label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })}>
         <LineSteps moves={moves} orientation={orientation} openAt={moves.length} listed />
-      </Popover>
+      </Sheet>
     </PopoverTrigger>
   );
 }
 
 /**
- * Inside the popover, so each opening starts again on `openAt` (0 is before the first move).
+ * Inside the popover or sheet, so each opening starts again on `openAt` (0 is before the first move).
  * `listed` lists the line's moves under the board, each a step to go to.
  */
 function LineSteps({
@@ -184,21 +187,27 @@ function LineSteps({
   const title = moveTitle(lastMove ?? first);
   const uci = useMemo(() => moves.map((mv) => mv.lan), [moves]);
   return (
-    <div ref={inside}>
-      <p className="m-0 mb-2 font-semibold">
+    // A column, so in a `Sheet` the board gives up room to what's under it: the stepper and the
+    // list stay whole, and the board shrinks to fit, down to a size still worth reading.
+    <div ref={inside} className="flex min-h-0 flex-col">
+      <p className="m-0 mb-2 shrink-0 font-semibold">
         <Notation text={title} />
       </p>
-      <Board
-        id={boardId}
-        label={step === 0 ? m.moves_board_before({ move: title }) : m.moves_board_after({ move: title })}
-        fen={fen}
-        orientation={orientation}
-        focusable={false}
-        lastMove={lastMove}
-        arrows={arrow ? [{ from: arrow.from, to: arrow.to, kind: "move" }] : []}
-        showNotation={false}
-      />
-      <div className="mt-2">
+      <div className="aspect-square max-h-84 min-h-50 [container-type:size]">
+        <div className="mx-auto w-[100cqmin]">
+          <Board
+            id={boardId}
+            label={step === 0 ? m.moves_board_before({ move: title }) : m.moves_board_after({ move: title })}
+            fen={fen}
+            orientation={orientation}
+            focusable={false}
+            lastMove={lastMove}
+            arrows={arrow ? [{ from: arrow.from, to: arrow.to, kind: "move" }] : []}
+            showNotation={false}
+          />
+        </div>
+      </div>
+      <div className="mt-2 shrink-0">
         <Stepper
           label={m.moves_line_stepper()}
           step={step}
@@ -208,8 +217,9 @@ function LineSteps({
           shortcuts
         />
       </div>
+      {/* A long line scrolls its list, short enough to leave the board its room. */}
       {listed && (
-        <div className="mt-2">
+        <div className="mt-2 shrink-0 [&_.moves]:max-h-64">
           <MoveList
             startFen={first.before}
             moves={uci}
