@@ -218,6 +218,27 @@ every save has them, and the contract doesn't change.
   chunk didn't load, or a caller such as `tools/sim` doesn't pass it) every move is judged as
   before. A game set up from a position has no book.
 
+### 5.2 Starting from a chosen opening
+
+The new-game screen offers an opening to start from, none by default: about a dozen for each
+colour (`OPENING_CHOICES` in `packages/core/src/opening-choices.ts`), each a line of 2 to 8
+moves from the standard position that ends with the player to move. A random colour offers
+none, since the opening depends on the colour drawn. Each opening's name and its one-line idea
+are the web app's, from the message catalogue; the core keeps the start of the opening book's
+name for it, and a test holds the book to naming the line that way.
+
+- **How it starts.** `newSession` takes the chosen opening and puts its line in `moves`, from
+  the standard position, so the saved game, the move list, the review's name (`identifyOpening`)
+  and where it left the book (`bookExit`) see ordinary moves. Nothing played them: no bot is
+  asked for the opponent's moves in the line (`modes` are null), no lesson comes of them, and
+  the first analysis is the player's first turn. The opponent then plays as Maia at the game's
+  rating, as in any game; it doesn't follow the book.
+- **What the state keeps.** `SessionState.opening` (`{ id, plies }`), optional, so the version
+  stays the same and older saves need nothing. The line is the first `plies` moves of every
+  line of play: undo (`takeBack`) stops there, a rewind can't reach it (no lesson is made
+  before it), and finding a lesson's cause offers only the player's own moves after it. The
+  game screen names the opening and its idea above the move list from `id`.
+
 ## 6. The engine on the device
 
 - **Build:** Stockfish 19 WASM _lite, single-threaded_ (1.7 MB). Single-threaded avoids
