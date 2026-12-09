@@ -1,0 +1,63 @@
+id: colle
+name: "Queen's Pawn Game: Colle System"
+colour: white
+match:
+  - "Queen's Pawn Game: Colle System"
+  - "Indian Defense: Colle System"
+  - Colle System
+moves: [d4, d5, Nf3, Nf6, e3]
+text:
+  en-GB:
+    title: Colle System
+    idea: Build a quiet, solid setup, then push e4 when your pieces are ready to support it.
+    what: >-
+      White sets up pawns on d4 and e3, a knight on f3 and a bishop on d3, usually with c3, the
+      other knight on d2 and castling kingside. It is a system rather than a fixed line: White
+      can play these moves in different orders. It is named after the Belgian master Edgard
+      Colle.
+    when: >-
+      Play it when you want to keep the opening simple, with little theory (known lines worked
+      out in advance) to learn and solid development. Expect a slow start: the opening doesn't
+      test Black much early on, and the fight comes later.
+    strong:
+      - It is simple to play, with not much theory.
+      - Solid development, with an easy plan.
+      - "Clear plans: e4 in the centre, an attack on the kingside or, less often, play on the queenside."
+    weak:
+      - The pawn on e3 shuts in the bishop that moves on dark squares, on c1.
+      - It doesn't test Black much, and Black can choose a quiet or a sharp game.
+      - "Black can bring the bishop out to f5 before you play Bd3 (3...Bf5, the Anti-Colle)."
+    sets_up:
+      - Pawns on c3, d4 and e3, bishop on d3, knights on f3 and d2, then castle.
+      - "The main pawn break (a pawn move that opens the position): e3-e4, backed by the bishop on d3, the knight on d2 and often a rook on e1."
+      - "The Colle-Zukertort: b3 and Bb2 instead of c3, which gives the bishop on c1 a diagonal of its own."
+    mistakes:
+      - Pushing e4 before the bishop, the knight on d2 and the rook are ready to back it up.
+      - Forgetting the bishop on c1, which can stay shut in all game.
+      - Playing the setup the same way when Black has put the bishop on f5 first.
+    against: >-
+      White wants to push e4 and then attack your king with pieces that already point at it.
+      Develop and castle, and keep an eye on the e4 square. You can play ...Bf5 early, before
+      White plays Bd3, so your bishop is outside your pawns (the Anti-Colle). Or you can set up
+      as in the Queen's Indian Defence (...b6 and ...Bb7), so that White's e4 push hits empty
+      squares while your pieces press on the centre and the queenside.
+principles:
+  - principle: centre
+    why:
+      en-GB: The whole setup prepares one central pawn break, e3-e4, timed for when the pieces back it up.
+related: [london, queens-gambit]
+sources:
+  - title: Colle System
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Colle_System
+    accessed: 2026-12-09
+  - title: Colle System - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Colle-System
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - pushing e4 before it is supported, as a mistake (sources say only that e4 is supported by Bd3, Nd2 and Re1)
+    - playing the same setup after 3...Bf5 as a mistake
