@@ -1,12 +1,16 @@
 import type { Move } from "chess.js";
-import { useId, useState, type ReactNode } from "react";
+import { Grid3x3 } from "lucide-react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDialogStepKeys } from "../game/useStepKeys.ts";
 import { boardAtStep, moveTitle, spokenNumberedMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
 import { Board, type Orientation } from "./Board.tsx";
 import { Button } from "../ui/Button.tsx";
 import { InlineButton } from "../ui/InlineButton.tsx";
+import { MoveList, plainReplay } from "./MoveList.tsx";
 import { Figurines, Notation, notated } from "./Notation.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { Stepper } from "./Stepper.tsx";
 
 /**
@@ -29,7 +33,7 @@ export function MoveButton({
   return (
     <PopoverTrigger>
       {/* Not a `Button`, so the text after it stays on its line, as with `LineButton`. */}
-      <InlineButton>
+      <InlineButton look="move">
         <span className="move">{notated(children)}</span>
         <span className="sr-only select-none"> {spoken}</span>
       </InlineButton>
@@ -103,52 +107,128 @@ export function LineButton({
       {/* Not a `Button`, so a long line wraps with the sentence around it. The space before the
           spoken line is inside it: outside, it would be a place to break before the full stop.
           Copying the sentence copies what is on screen. */}
-      <InlineButton>
+      <InlineButton look="move">
         {notated(children)}
         <span className="sr-only select-none"> {spoken}</span>
       </InlineButton>
       <Popover label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })} size="large">
-        <LineSteps moves={moves} orientation={orientation} />
+        <LineSteps moves={moves} orientation={orientation} openAt={0} listed={false} />
       </Popover>
     </PopoverTrigger>
   );
 }
 
-/** Inside the popover, so each opening starts again from before the first move. */
-function LineSteps({ moves, orientation }: { moves: [Move, ...Move[]]; orientation: Orientation }) {
+/**
+ * Words in a page's text bound to a line of moves (an opening's), as one button: the words as
+ * they are, then a small board after them as the cue, as touch has no hover (UX-23). Its
+ * sheet opens on the board where the line ends, the position the words describe, with the
+ * line's moves under it to step back through how it got there. `moves` is the line from its
+ * start; `children` is the words.
+ */
+export function LineSpan({
+  moves,
+  orientation,
+  children,
+}: {
+  moves: [Move, ...Move[]];
+  orientation: Orientation;
+  children: string;
+}) {
+  const first = moves[0];
+  const last = moves.at(-1) ?? first;
+  // The icon goes with the last word, so it never wraps onto a line alone.
+  const space = children.search(/\s\S*$/) + 1;
+  return (
+    <PopoverTrigger>
+      <InlineButton look="words">
+        {children.slice(0, space)}
+        <span className="whitespace-nowrap">
+          {children.slice(space)}
+          {/* On a touch screen its target grows to 44px around it, past the line's height
+              without stretching it (UX-23): the words before it are the rest of the target. */}
+          <span className="relative ms-1 inline-block align-[-0.125em] pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2 pointer-coarse:after:content-['']">
+            <Grid3x3 aria-hidden data-cue="board" className="block size-[1em] text-fg-muted" />
+          </span>
+        </span>
+        <span className="sr-only select-none"> {m.moves_show_on_board()}</span>
+      </InlineButton>
+      {/* A sheet, not a popover: the board, its stepper and the moves under it need more room
+          than a popover gets on one side of the words. */}
+      <Sheet label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })}>
+        <LineSteps moves={moves} orientation={orientation} openAt={moves.length} listed />
+      </Sheet>
+    </PopoverTrigger>
+  );
+}
+
+/**
+ * Inside the popover or sheet, so each opening starts again on `openAt` (0 is before the first move).
+ * `listed` lists the line's moves under the board, each a step to go to.
+ */
+function LineSteps({
+  moves,
+  orientation,
+  openAt,
+  listed,
+}: {
+  moves: [Move, ...Move[]];
+  orientation: Orientation;
+  openAt: number;
+  listed: boolean;
+}) {
   const id = useId();
   const boardId = id.replace(/[^\w-]/g, "");
   // 0 is before the first move; n is after the nth.
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(openAt);
+  const inside = useRef<HTMLDivElement>(null);
+  useDialogStepKeys(inside, step, moves.length, setStep);
   const first = moves[0];
   const { fen, lastMove, arrow } = boardAtStep(first.before, moves, step);
   const title = moveTitle(lastMove ?? first);
+  const uci = useMemo(() => moves.map((mv) => mv.lan), [moves]);
   return (
-    <>
-      <p className="m-0 mb-2 font-semibold">
+    // A column, so in a `Sheet` the board gives up room to what's under it: the stepper and the
+    // list stay whole, and the board shrinks to fit, down to a size still worth reading.
+    <div ref={inside} className="flex min-h-0 flex-col">
+      <p className="m-0 mb-2 shrink-0 font-semibold">
         <Notation text={title} />
       </p>
-      <Board
-        id={boardId}
-        label={step === 0 ? m.moves_board_before({ move: title }) : m.moves_board_after({ move: title })}
-        fen={fen}
-        orientation={orientation}
-        focusable={false}
-        lastMove={lastMove}
-        arrows={arrow ? [{ from: arrow.from, to: arrow.to, kind: "move" }] : []}
-        showNotation={false}
-      />
-      <div className="mt-2">
+      <div className="aspect-square max-h-84 min-h-50 [container-type:size]">
+        <div className="mx-auto w-[100cqmin]">
+          <Board
+            id={boardId}
+            label={step === 0 ? m.moves_board_before({ move: title }) : m.moves_board_after({ move: title })}
+            fen={fen}
+            orientation={orientation}
+            focusable={false}
+            lastMove={lastMove}
+            arrows={arrow ? [{ from: arrow.from, to: arrow.to, kind: "move" }] : []}
+            showNotation={false}
+          />
+        </div>
+      </div>
+      <div className="mt-2 shrink-0">
         <Stepper
           label={m.moves_line_stepper()}
           step={step}
           total={moves.length}
           position={step === 0 ? m.stepper_before() : m.stepper_step({ step, total: moves.length })}
           onStep={setStep}
-          shortcuts={false}
+          shortcuts
         />
       </div>
-    </>
+      {/* A long line scrolls its list, short enough to leave the board its room. */}
+      {listed && (
+        <div className="mt-2 shrink-0 [&_.moves]:max-h-64">
+          <MoveList
+            startFen={first.before}
+            moves={uci}
+            orientation={orientation}
+            replay={plainReplay(step, setStep)}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

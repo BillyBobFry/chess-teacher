@@ -34,7 +34,8 @@ git log --oneline 8a29877..origin/main -- packages/pack/src packages/core/src/ru
 Then read `userMove`, `opponentMove` and `startUserTurn` in `session.ts`: whatever they call to
 create, reveal, expire or supersede a lesson is frozen. If a frozen symbol has gone, or a new
 path creates or reveals lessons, stop and ask William which parts are frozen before tending
-anything near it. Record the re-derived list in the ledger entry when it differs from this one.
+anything near it. Record the re-derived list in the run result's `ledger.frozen_list` when it
+differs from this one.
 
 **Decided** (William, in session, 2026-12-07): `playedAlready` and `PLAYED_ALREADY`, the
 imported game's stand-in opponent, are frozen with `analyseGame` (section 6): answering instead

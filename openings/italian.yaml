@@ -3,13 +3,15 @@ name: Italian Game
 colour: white
 match: [Italian Game]
 moves: [e4, e5, Nf3, Nc6, Bc4]
+lines:
+  two-knights: [e4, e5, Nf3, Nc6, Bc4, Nf6, Ng5, d5, exd5]
 text:
   en-GB:
     title: Italian Game
     idea: Develop quickly, fight for the centre and castle early.
     what: >-
-      White brings out the king's knight and bishop first. The bishop on c4 looks at f7, a pawn
-      that only Black's king defends. It is one of the oldest openings in chess and is often
+      White brings out the king's knight and bishop first. {The bishop on c4 looks at f7, a pawn
+      that only Black's king defends|main}. It is one of the oldest openings in chess and is often
       taught to beginners.
     when: >-
       Play it when you want an opening built on the basic rules: develop your pieces (bring them
@@ -34,7 +36,7 @@ text:
     against: >-
       White is aiming at f7 and at castling quickly. Develop your knights and bishops, keep f7
       defended and castle. The main replies are 3...Bc5 (the Giuoco Piano) and 3...Nf6 (the Two
-      Knights Defence). After 3...Nf6 4.Ng5, which attacks f7, defend with 4...d5. After 5.exd5,
+      Knights Defence). After {3...Nf6 4.Ng5|two-knights@7}, which attacks f7, defend with 4...d5. After {5.exd5|two-knights},
       the usual move is 5...Na5, attacking the bishop: you give up a pawn to get ahead in
       development. Taking back with 5...Nxd5 allows 6.Nxf7 (the Fried Liver Attack), a knight
       sacrifice that pulls your king into the open, which is dangerous for Black.

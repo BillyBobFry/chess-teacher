@@ -32,34 +32,56 @@ Auth, the explanation allowance and usage ledger, quotas and the database schema
   `SESSION_STATE_VERSION` bump and an `upgradeSession` step (`packages/core/src/session.ts`):
   T1, with a test that an old save still loads.
 
-## Areas, as of `origin/main` `0c2a6da`
+## Finding what pins an area
 
-Re-check against the tests before relying on a row: tests get added.
+Tests get added and moved, so derive what pins a file each time instead of trusting a list.
+For each exported name in the file, this prints the tests (and the smoke script) that use it;
+run it from the run's worktree (`SKILL.md`):
 
-| Area                                                                                                            | Tier         | Pinned by                                                                                                                                                                     |
-| :-------------------------------------------------------------------------------------------------------------- | :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core detection, classical check, triggers, opponent policy (`frozen-code.md`)                                   | FROZEN       | Fixtures and replays; content of diagnosed lessons only by the declaration proof                                                                                              |
-| `packages/core/src/session.ts` and `going-back.ts` (rewind, take back), the rest (new game, branches, upgrades) | T0           | `tools/sim/test/{resume,rewind,takeback,scores}.test.ts`, `packages/core/test/core.test.ts` (rewind, resign, `gameOutcome`, `upgradeSession`, one lesson at a time)           |
-| `packages/core/src/review.ts`                                                                                   | T0           | `reviewTree` tests in `core.test.ts`                                                                                                                                          |
-| `packages/core/src/board.ts`, `game.ts` (moves and renames)                                                     | T0           | `features.test.ts`, `core.test.ts` (`Game`, `variationSan`); their logic is frozen (section 5 of `frozen-code.md`)                                                            |
-| `packages/core/src/text.ts`, `principles.ts`, `engine.ts` (types)                                               | T0           | Typecheck; a rename goes through lesson-text, API, web and the catalogue keys                                                                                                 |
-| `packages/core/src/explain.ts` (code around the facts)                                                          | T1           | One `diagnosisFacts` test in `core.test.ts`, and the "AI prompt facts" tests in `apps/api/test/api.test.ts`; what the facts say is frozen                                     |
-| `packages/engine/src/uci.ts`, `eval-trace.ts`, `maia.ts` (encoding)                                             | T0           | `packages/engine/test/uci.test.ts`, `maia.test.ts` against `packages/engine/test/fixtures/maia-encoding.json`                                                                 |
-| `packages/engine/src/recorded.ts`                                                                               | T0           | Every recorded-game replay                                                                                                                                                    |
-| `packages/engine/src/uci-engine.ts`, `node.ts`                                                                  | T1           | `node.test.ts` only where Stockfish is installed (skipped locally without it, required in CI)                                                                                 |
-| `packages/contract/src/index.ts`                                                                                | T0           | Typecheck in API and web; `api.test.ts` sends real and malformed bodies. Schema changes also carry the trust-boundary guard                                                   |
-| `packages/lesson-text/src/index.ts`                                                                             | T1           | No tests of its own; `api.test.ts` checks en-GB wording of facts, `apps/web/test/messages.test.ts` checks keys. Wording is content: never reworded                            |
-| `apps/api/src/app.ts` (routes, progress, saving, allowance)                                                     | T0           | `apps/api/test/api.test.ts` (auth, games, explanations, allowance, feedback, progress, errors)                                                                                |
-| `apps/api/src/explain.ts`                                                                                       | T0 / content | `api.test.ts` (guardrail, structured parts, locale, prompt facts); `SYSTEM_PROMPT`, `DIAGNOSIS_PROMPT` and `MISTAKE_DESCRIPTION` are content: never reworded                  |
-| `apps/api/src/env.ts`, `auth.ts`, `server.ts`, `db/client.ts`                                                   | T1           | Indirectly through `api.test.ts` (trusted origins, sign-in); extra guards apply                                                                                               |
-| `apps/api/src/db/schema.ts`, `apps/api/drizzle/`                                                                | T1 + guard   | `db:check` in CI; Drizzle only                                                                                                                                                |
-| `apps/web/src/lib/moves.ts`, `lib/router.ts`                                                                    | T0           | `apps/web/test/moves.test.ts`, `router.test.ts`                                                                                                                               |
-| Message catalogues (`apps/web/messages/*.json`), keys and structure                                             | T0           | `apps/web/test/messages.test.ts` (keys, placeholders, no em dashes or emoji)                                                                                                  |
-| `apps/web/src/ui/`, `components/`, `game/`, `engine/`, `App.tsx`                                                | T1           | Only the smoke test (`apps/web/scripts/smoke.ts`), outside `pnpm check`. Tests first means plain-TS tests of logic lifted into `lib/` or `game/`, or extending the smoke test |
-| `tools/sim/test/` helpers                                                                                       | T0           | They are the tests                                                                                                                                                            |
-| `tools/sim/src/` scripts (`simulate`, `near-miss`, `audit-real-games`, `validate-lessons`, `bench/`)            | T1           | Typecheck only; their output is reports and benchmarks. `prototype-text.ts` is pinned by `features.test.ts` and `resume.test.ts` and must keep the prototype's wording        |
-| `tools/sim/src/record-games.ts`, `tools/sim/fixtures/`, `tools/sim/games/`                                      | Guarded      | Re-record only as `AGENTS.md` allows, never in a gardener PR; fixtures are never edited                                                                                       |
-| `eslint/`, `eslint.config.js`, `scripts/`                                                                       | T1           | `pnpm lint` and `pnpm build` exercise them; the platform rule for `packages/core` is never disabled                                                                           |
+```sh
+f=packages/core/src/review.ts   # the file the item touches
+for name in $(grep -oE '^export (async )?(function|const|class|interface|type) [A-Za-z_][A-Za-z0-9_]*' "$f" | awk '{print $NF}'); do
+  echo "$name: $(git grep -lw "$name" -- '*.test.ts' apps/web/scripts/smoke.ts | tr '\n' ' ')"
+done
+```
+
+A hit is only a lead, not proof of coverage: `git grep -lw` matches common names (`facts`,
+`Game`) in tests that never exercise this file. Read those tests: a name a test only imports,
+or whose result it never asserts, is not pinned. A name that only typecheck and the smoke test
+reach is T1 for anything but a mechanical change.
+
+Standing rules that the command does not show:
+
+- The frozen areas (`frozen-code.md`) are FROZEN whatever their tests: fixtures and replays pin
+  them, and what diagnosed lessons say only the declaration proof covers.
+- `apps/web/src/ui/`, `components/`, `game/`, `engine/` and `App.tsx` are reached only by the
+  smoke test, outside `pnpm check`. Tests first there means plain-TS tests of logic lifted into
+  `lib/` or `game/`, or extending the smoke test.
+- `packages/engine/test/node.test.ts` runs only where Stockfish is installed (skipped locally
+  without it, required in CI): code it alone covers is T1.
+- Wording is content whatever pins it: lesson text, the catalogue's text and the LLM prompts
+  (`SYSTEM_PROMPT`, `DIAGNOSIS_PROMPT`, `MISTAKE_DESCRIPTION` in `apps/api/src/explain.ts`) are
+  never reworded. `tools/sim/src/prototype-text.ts` keeps the prototype's wording.
+- Message catalogues (`apps/web/messages/*.json`), their keys and structure, are T0, pinned by
+  `apps/web/test/messages.test.ts` (keys, placeholders, no em dashes or emoji); the command
+  scans `.ts` exports only and cannot see them.
+- `packages/lesson-text` is T1: it has no tests of its own (`api.test.ts` checks the en-GB
+  wording of facts, `apps/web/test/messages.test.ts` checks keys).
+- `packages/core/src/explain.ts` is T1 for the code around the facts; what the facts say is
+  frozen.
+- `apps/api/src/env.ts`, `auth.ts`, `server.ts` and `db/client.ts` are T1, reached only
+  indirectly through `api.test.ts`, and the extra guards above apply.
+- A schema change in `packages/contract` carries the trust-boundary guard above, whatever its
+  tier.
+- `tools/sim/src` scripts (`simulate`, `near-miss`, `audit-real-games`, `validate-lessons`,
+  `bench/`) are T1: typecheck pins them, nothing else; their output is reports and benchmarks.
+- `packages/engine/src/recorded.ts` is pinned by every recorded-game replay, through
+  `enginesFor` in `tools/sim/test/games.ts`: an indirect use the command does not see.
+- `apps/api/src/db/schema.ts` and `apps/api/drizzle/` are T1 plus the guard above.
+- `tools/sim/src/record-games.ts`, `tools/sim/fixtures/` and `tools/sim/games/` are guarded:
+  re-record only as `AGENTS.md` allows, never in a gardener PR; fixtures are never edited.
+- `eslint/`, `eslint.config.js` and `scripts/` are exercised by `pnpm lint` and `pnpm build`
+  only; the platform rule for `packages/core` is never disabled.
 
 A pinning test the frozen code lacks (for example, the lessons each recorded game produces,
 asserted as observable outcomes) is a `tests-first` item William may approve. It adds new
@@ -70,11 +92,11 @@ expected values; it never edits a recording.
 The limit is about 300 changed non-test lines per PR. Count them with
 
 ```sh
-git diff --numstat -M origin/main...HEAD -- . ':(exclude)**/test/**' ':(exclude)**/*.test.ts' ':(exclude)docs/gardener/**'
+git diff --numstat -M origin/main...HEAD -- . ':(exclude)**/test/**' ':(exclude)**/*.test.ts'
 ```
 
 and report pure file moves and renames apart: a rename with no edits shows as `0 0` in
 `--numstat -M`, and blocks moved inside or between files show as moved in
 `git diff --color-moved`. Say in the PR, for example, "62 lines changed, plus 210 moved
-unchanged from `session.ts` to `triggers.ts`". If an item will not fit, split it into several
-items in the backlog before starting.
+unchanged from `session.ts` to `triggers.ts`". If an item will not fit, stop and propose
+splitting it into several items in the run result before starting.

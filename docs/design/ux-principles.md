@@ -411,13 +411,14 @@ so it works on touch and needs no hover (UX-23, UX-36); screen readers hear the 
 background and change nothing else: no weight, size, padding, border or underline, so the words
 never move or rewrap, and the tint follows each line a span wraps onto. Keyboard focus shows the
 focus ring (UX-22). On a touch screen its target is the line it sits on, like a move in a
-sentence, and the icon's grows to 44px without stretching the line. Pressed, it opens a sheet (`Sheet`) on the position the words describe, with the line's moves for
-both sides, numbered, under the board, to step back through how it got there (buttons, the
-arrow keys, Home and End, as in a replay); Esc closes it and returns focus to the words. A
-sheet, not a popover, because a popover only gets the room on one side of the words, and the
-board, the stepper and the moves must all be in view without scrolling: below 40rem it is a
-bottom sheet the full width, from there up a panel in the middle, and the board shrinks to
-leave the stepper and the moves their room. Only the author binds words, and
+sentence, and the icon's grows to 44px without stretching the line. Pressed, it opens a sheet
+(`Sheet`) on the position the words describe, with the line's moves for both sides, numbered,
+under the board, to step back through how it got there (buttons, the arrow keys, Home and End,
+as in a replay); Esc closes it and returns focus to the words. A sheet, not a popover, because a
+popover only gets the room on one side of the words, and the board, the stepper and the moves
+must all be in view without scrolling: below 40rem it is a bottom sheet the full width, from
+there up a panel in the middle, and the board shrinks to leave the stepper and the moves their
+room. Only the author binds words, and
 each binding must show exactly what its words say; nothing is bound by guessing, and unmarked
 text stays plain. A span never holds another span or a link.
 
