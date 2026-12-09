@@ -48,9 +48,18 @@ export const OPENING_LIMITS = {
   match: 8,
   /** Moves (plies) in its line. */
   moves: 24,
-  /** Characters in its idea, and in the line on why a principle applies. */
+  /** Lines its text may be bound to, besides its own moves, and moves (plies) in each. */
+  lines: 12,
+  linePlies: 30,
+  /**
+   * Characters in its idea, and in the line on why a principle applies. Text bound to a line
+   * counts what a reader sees, not its markup.
+   */
   line: 160,
-  /** Characters (code points) in one section: a paragraph, or a list's items together. */
+  /**
+   * Characters (code points) in one section: a paragraph, or a list's items together, counting
+   * what a reader sees, not its markup.
+   */
   section: 600,
   /** Items in a section written as a list. */
   items: 8,

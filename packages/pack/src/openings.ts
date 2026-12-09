@@ -8,12 +8,38 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { PackError } from "./errors.ts";
 import { OPENING_LIMITS } from "./limits.ts";
-import { Day, OpeningSchema, type OpeningSource } from "./opening-schema.ts";
+import { Day, OpeningSchema, type OpeningSource, type OpeningText } from "./opening-schema.ts";
+import { MarkupError, parseMarkup, plainText, type OpeningSegment } from "./opening-text.ts";
 import { FORBIDDEN_IN_TEXT } from "./rule.ts";
 
-export interface OpeningPage extends OpeningSource {
+/** The sections of a page's text. */
+type SectionKey = Exclude<keyof OpeningText, "title" | "idea">;
+
+/** A line of moves from the standard start, as written and as the core keeps a game's. */
+export interface OpeningLine {
+  san: string[];
+  uci: string[];
+}
+
+/** A section in segments: a paragraph, or a list whose items are each in segments. */
+export type OpeningSection =
+  { kind: "paragraph"; segments: OpeningSegment[] } | { kind: "list"; items: OpeningSegment[][] };
+
+/** A locale's idea and sections in segments, plain text and the spans bound to a line. */
+export type OpeningSegments = { idea: OpeningSegment[] } & Record<SectionKey, OpeningSection>;
+
+export interface OpeningPage extends Omit<OpeningSource, "lines"> {
   /** Its moves in UCI, as the core keeps a game's. */
   uci: string[];
+  /**
+   * By locale, its text as plain text: what a reader sees, without the markup that binds words
+   * to a line, for wherever it is shown without the board.
+   */
+  text: Record<string, OpeningText>;
+  /** By locale, its idea and sections with the words bound to a line marked out. */
+  segments: Record<string, OpeningSegments>;
+  /** The lines its text is bound to, by name: its own moves as `main`, and its `lines`. */
+  lines: Record<string, OpeningLine>;
 }
 
 export interface OpeningRegistry {
@@ -82,26 +108,96 @@ const sameLocales = (a: object, b: object): boolean => {
   return Object.keys(a).length === keys.length && keys.every((k) => k in a);
 };
 
-/** Its moves in UCI, refusing one that isn't legal SAN where it is played. */
-function replay(entry: OpeningSource): string[] {
+/**
+ * A line's moves in UCI, refusing one that isn't legal SAN where it is played. `name` is the
+ * line's, or null for the entry's own moves.
+ */
+function replay(entry: OpeningSource, name: string | null, moves: readonly string[]): OpeningLine {
   const chess = new Chess();
-  return entry.moves.map((san, i) => {
+  const uci = moves.map((san, i) => {
     try {
       const move = chess.move(san, { strict: true });
       return move.lan;
     } catch {
-      return refuse(`${entry.id}: move ${i + 1}, ${san}, is not a legal move in SAN there`);
+      const line = name === null ? "" : `line ${name}, `;
+      return refuse(`${entry.id}: ${line}move ${i + 1}, ${san}, is not a legal move in SAN there`);
     }
+  });
+  return { san: [...moves], uci };
+}
+
+/** A string's segments, each span bound to a line the entry has and a ply on it. */
+function segmentsOf(place: string, source: string, lines: Record<string, OpeningLine>): OpeningSegment[] {
+  let parsed;
+  try {
+    parsed = parseMarkup(source);
+  } catch (err) {
+    if (err instanceof MarkupError) return refuse(`${place}: ${err.message}`);
+    throw err;
+  }
+  return parsed.map((segment) => {
+    if (!("span" in segment)) return segment;
+    const named = `${place}: span "${segment.span}"`;
+    const plies = (Object.hasOwn(lines, segment.line) ? lines[segment.line] : undefined)?.san.length;
+    if (plies === undefined) return refuse(`${named}: no line ${segment.line}`);
+    const ply = segment.ply ?? plies;
+    if (ply < 1 || ply > plies)
+      refuse(`${named}: ${segment.line} has ${plies} moves, so its ply is 1 to ${plies}, not ${ply}`);
+    return { ...segment, ply };
   });
 }
 
-function checkText(entry: OpeningSource): void {
+/**
+ * Its text by locale in segments, and as the plain text a reader sees, refusing markup that
+ * doesn't read or names a line the entry hasn't, text over its limits, and an em dash or emoji.
+ */
+function readText(
+  entry: OpeningSource,
+  lines: Record<string, OpeningLine>,
+): Pick<OpeningPage, "text" | "segments"> {
+  const text: OpeningPage["text"] = {};
+  const segments: OpeningPage["segments"] = {};
+  for (const [locale, written] of Object.entries(entry.text)) {
+    const where = (key: string) => `${entry.id}: ${locale} ${key}`;
+    const idea = segmentsOf(where("idea"), written.idea, lines);
+    const plain: OpeningText = { ...written, idea: plainText(idea) };
+    if (plain.idea.length > OPENING_LIMITS.line)
+      refuse(`${where("idea")}: ${plain.idea.length} characters; an idea may have ${OPENING_LIMITS.line}`);
+    const section = (key: SectionKey): OpeningSection => {
+      const source = written[key];
+      const read: OpeningSection =
+        typeof source === "string"
+          ? { kind: "paragraph", segments: segmentsOf(where(key), source, lines) }
+          : {
+              kind: "list",
+              items: source.map((item, i) => segmentsOf(`${where(key)} item ${i + 1}`, item, lines)),
+            };
+      plain[key] = read.kind === "paragraph" ? plainText(read.segments) : read.items.map(plainText);
+      // Spread counts code points, so a letter outside the BMP is one character, as a reader sees it.
+      const length = [...[plain[key]].flat().join("")].length;
+      if (length > OPENING_LIMITS.section)
+        refuse(`${where(key)}: ${length} characters; a section may have ${OPENING_LIMITS.section}`);
+      return read;
+    };
+    segments[locale] = {
+      idea,
+      what: section("what"),
+      when: section("when"),
+      strong: section("strong"),
+      weak: section("weak"),
+      sets_up: section("sets_up"),
+      mistakes: section("mistakes"),
+      against: section("against"),
+    };
+    text[locale] = plain;
+  }
   const strings = [
-    ...Object.values(entry.text).flatMap((t) => Object.values(t).flat()),
+    ...Object.values(text).flatMap((t) => Object.values(t).flat()),
     ...entry.principles.flatMap((p) => Object.values(p.why)),
   ];
   if (strings.some((s) => FORBIDDEN_IN_TEXT.test(s)))
     refuse(`${entry.id}: no em dashes or emoji in its text`);
+  return { text, segments };
 }
 
 export function loadOpeningRegistry(
@@ -110,7 +206,10 @@ export function loadOpeningRegistry(
 ): OpeningRegistry {
   const entries = sources.map((yaml, index): OpeningPage => {
     const entry = parse(yaml, index);
-    checkText(entry);
+    const main = replay(entry, null, entry.moves);
+    const lines: Record<string, OpeningLine> = { main };
+    for (const [name, moves] of Object.entries(entry.lines)) lines[name] = replay(entry, name, moves);
+    const { text, segments } = readText(entry, lines);
     const lists = {
       match: entry.match.map((prefix) => `"${prefix}"`),
       related: entry.related,
@@ -126,7 +225,7 @@ export function loadOpeningRegistry(
           `${entry.id}: principle ${principle}'s why must be in the text's locales, no more and no fewer`,
         );
     }
-    return { ...entry, uci: replay(entry) };
+    return { ...entry, uci: main.uci, text, segments, lines };
   });
 
   const byId = new Map<string, OpeningPage>();
