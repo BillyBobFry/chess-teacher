@@ -23,6 +23,13 @@ const enGB = (e: Entry) => {
   return found;
 };
 
+/** An entry's en-GB text in segments, which every entry has. */
+const gbSegments = (e: Entry) => {
+  const found = e.segments["en-GB"];
+  if (!found) throw new Error(`${e.id} has no en-GB text`);
+  return found;
+};
+
 /** An entry's first principle, with its title in en-GB. */
 const firstPrinciple = (e: Entry) => {
   const first = e.principles[0];
@@ -85,6 +92,10 @@ describe("an opening page's text", () => {
   const withUs: Entry = {
     ...italian,
     text: { ...italian.text, "en-US": { ...enGB(italian), title: "Italian Game (en-US)" } },
+    segments: {
+      ...italian.segments,
+      "en-US": { ...gbSegments(italian), idea: [{ text: "An idea (en-US)" }] },
+    },
     principles: italian.principles.map((p) => ({
       ...p,
       why: { ...p.why, "en-US": `${p.principle} (en-US)` },
@@ -94,6 +105,7 @@ describe("an opening page's text", () => {
   it("is the player's locale where the entry has it, the whole page at once", () => {
     const shown = openingPageText(withUs, "en-US");
     expect(shown.text.title).toBe("Italian Game (en-US)");
+    expect(shown.segments.idea).toEqual([{ text: "An idea (en-US)" }]);
     const first = firstPrinciple(withUs);
     expect(shown.why(first)).toBe(`${first.principle} (en-US)`);
   });

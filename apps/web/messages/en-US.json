@@ -107,6 +107,7 @@
   "moves_line": "Moves {first} to {last}",
   "moves_line_more": "{line} …",
   "moves_line_stepper": "Step through the moves",
+  "moves_show_on_board": "(show on the board)",
   "error_conflict": "This game was changed on another device.",
   "toast_fixed": "Nice! {move} had left a weakness, and you fixed it before it cost you.",
   "toast_found_chance": "Nice! You found the better idea you missed with {move}.",

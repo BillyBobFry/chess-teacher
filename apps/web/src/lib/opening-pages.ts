@@ -1,6 +1,6 @@
 import { PRINCIPLE_IDS } from "@chess-teacher/core";
 import { baseLocale, type Locale } from "@chess-teacher/lesson-text";
-import type { OpeningPage, OpeningRegistry, OpeningText } from "@chess-teacher/pack";
+import type { OpeningPage, OpeningRegistry, OpeningSegments, OpeningText } from "@chess-teacher/pack";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 /**
@@ -55,7 +55,8 @@ export const openingPageFor = (
 /**
  * A page's text in the player's locale where the entry has it, otherwise in en-GB: the whole
  * page at once, principles' lines included, so a page never mixes two locales. `shown` is the
- * locale it is in, for the rest of the page's words that come from elsewhere.
+ * locale it is in, for the rest of the page's words that come from elsewhere. `text` is plain
+ * text; `segments` has the words bound to a line marked out, for the page itself.
  */
 export function openingPageText(
   page: OpeningPage,
@@ -63,11 +64,13 @@ export function openingPageText(
 ): {
   shown: Locale;
   text: OpeningText;
+  segments: OpeningSegments;
   why: (principle: OpeningPage["principles"][number]) => string;
 } {
   const shown = page.text[locale] ? locale : baseLocale;
   const text = page.text[shown];
-  // The loader refuses an entry without en-GB.
-  if (!text) throw new Error(`opening ${page.id} has no ${baseLocale} text`);
-  return { shown, text, why: (principle) => principle.why[shown] ?? "" };
+  const segments = page.segments[shown];
+  // The loader refuses an entry without en-GB, and reads each locale's text into segments.
+  if (!text || !segments) throw new Error(`opening ${page.id} has no ${baseLocale} text`);
+  return { shown, text, segments, why: (principle) => principle.why[shown] ?? "" };
 }
