@@ -28,7 +28,7 @@ function span(body: string): Parsed {
   if (!LINE_NAME.test(line) || rest.length > 0)
     throw new MarkupError(`${named}: "${body.slice(bar + 1)}" is not a line, or a line@ply`);
   if (ply === undefined) return { span: words, line, ply: null };
-  if (!/^[1-9]\d*$/.test(ply)) throw new MarkupError(`${named}: "${ply}" is not a number of moves`);
+  if (!/^(0|[1-9]\d*)$/.test(ply)) throw new MarkupError(`${named}: "${ply}" is not a number of moves`);
   return { span: words, line, ply: Number(ply) };
 }
 

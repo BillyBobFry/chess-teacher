@@ -1501,14 +1501,21 @@ try {
       const sentence = page.getByRole("button", { name: RUY_SENTENCE });
       await sentence.waitFor({ timeout: 30_000 });
       const paragraph = sentence.locator("xpath=ancestor::p[1]");
+      // Hovering scrolls the page to the words, so a box on the screen would move for that reason
+      // alone: measure the words by their place and size in the paragraph, and the paragraph's size.
+      const measure = async () => {
+        const [words, box] = [await sentence.boundingBox(), await paragraph.boundingBox()];
+        if (!words || !box) throw new Error("the sentence or its paragraph isn't on the page");
+        return [words.x - box.x, words.y - box.y, words.width, words.height, box.width, box.height];
+      };
       await page.mouse.move(0, 0);
-      const before = [await sentence.boundingBox(), await paragraph.boundingBox()];
+      const before = await measure();
       const tint = () => sentence.evaluate((el) => getComputedStyle(el).backgroundColor);
       const rest = await tint();
       await sentence.hover();
       // Colours fade (UX-25): let the tint settle before measuring.
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-      const after = [await sentence.boundingBox(), await paragraph.boundingBox()];
+      const after = await measure();
       if (JSON.stringify(after) !== JSON.stringify(before))
         throw new Error(`hover moved the words: ${JSON.stringify(before)} then ${JSON.stringify(after)}`);
       if ((await tint()) === rest) throw new Error("hover doesn't tint the sentence");
