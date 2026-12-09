@@ -6,13 +6,18 @@ match:
   - "Indian Defense: Colle System"
   - Colle System
 moves: [d4, d5, Nf3, Nf6, e3]
+lines:
+  setup: [d4, d5, Nf3, Nf6, e3, e6, Bd3, c5, c3, Nc6, Nbd2, Bd6, O-O, O-O, Re1, Qc7, e4]
+  zukertort: [d4, d5, Nf3, Nf6, e3, e6, Bd3, c5, b3, Nc6, Bb2]
+  anti-colle: [d4, d5, Nf3, Nf6, e3, Bf5]
+  queens-indian: [d4, Nf6, Nf3, e6, e3, b6, Bd3, Bb7]
 text:
   en-GB:
     title: Colle System
     idea: Build a quiet, solid setup, then push e4 when your pieces are ready to support it.
     what: >-
-      White sets up pawns on d4 and e3, a knight on f3 and a bishop on d3, usually with c3, the
-      other knight on d2 and castling kingside. It is a system rather than a fixed line: White
+      {White sets up pawns on d4 and e3, a knight on f3 and a bishop on d3, usually with c3, the
+      other knight on d2 and castling kingside|setup@13}. It is a system rather than a fixed line: White
       can play these moves in different orders. It is named after the Belgian master Edgard
       Colle.
     when: >-
@@ -24,23 +29,23 @@ text:
       - Solid development, with an easy plan.
       - "Clear plans: e4 in the centre, an attack on the kingside or, less often, play on the queenside."
     weak:
-      - The pawn on e3 shuts in the bishop that moves on dark squares, on c1.
+      - "{The pawn on e3 shuts in the bishop that moves on dark squares, on c1|main}."
       - It doesn't test Black much, and Black can choose a quiet or a sharp game.
-      - "Black can bring the bishop out to f5 before you play Bd3 (3...Bf5, the Anti-Colle)."
+      - "{Black can bring the bishop out to f5 before you play Bd3 (3...Bf5, the Anti-Colle)|anti-colle}."
     sets_up:
-      - Pawns on c3, d4 and e3, bishop on d3, knights on f3 and d2, then castle.
-      - "The main pawn break (a pawn move that opens the position): e3-e4, backed by the bishop on d3, the knight on d2 and often a rook on e1."
-      - "The Colle-Zukertort: b3 and Bb2 instead of c3, which gives the bishop on c1 a diagonal of its own."
+      - "{Pawns on c3, d4 and e3, bishop on d3, knights on f3 and d2, then castle|setup@13}."
+      - "The main pawn break (a pawn move that opens the position): {e3-e4, backed by the bishop on d3, the knight on d2 and often a rook on e1|setup}."
+      - "The Colle-Zukertort: {b3 and Bb2 instead of c3|zukertort}, which gives the bishop on c1 a diagonal of its own."
     mistakes:
       - Pushing e4 before the bishop, the knight on d2 and the rook are ready to back it up.
       - Forgetting the bishop on c1, which can stay shut in all game.
       - Playing the setup the same way when Black has put the bishop on f5 first.
     against: >-
       White wants to push e4 and then attack your king with pieces that already point at it.
-      Develop and castle, and keep an eye on the e4 square. You can play ...Bf5 early, before
-      White plays Bd3, so your bishop is outside your pawns (the Anti-Colle). If your d-pawn is
-      not on d5, you can set up as in the Queen's Indian Defence (...b6 and ...Bb7). Then your
-      bishop on b7 helps watch e4, White's e4 push has no pawn to hit, and your pieces press on
+      Develop and castle, and keep an eye on the e4 square. {You can play ...Bf5 early, before
+      White plays Bd3, so your bishop is outside your pawns|anti-colle} (the Anti-Colle). If your d-pawn is
+      not on d5, you can set up as in the Queen's Indian Defence (...b6 and ...Bb7). {Then your
+      bishop on b7 helps watch e4, White's e4 push has no pawn to hit|queens-indian}, and your pieces press on
       the centre and the queenside.
 principles:
   - principle: centre
