@@ -390,7 +390,9 @@ drive-by changes in an unrelated PR:
   piece is dragged with the pointer, react-chessboard's drag library (dnd-kit) announces it to
   screen readers in its own English; react-chessboard doesn't let us replace that text.
   Keyboard moves don't use it. Opening names in the review ("Sicilian Defense: Najdorf Variation")
-  are the opening table's, in English (US spelling), whatever the locale.
+  are the opening table's, in English (US spelling), whatever the locale. The openings offered on
+  the new-game screen are named from the catalogue, so in en-GB the review can call the
+  "Sicilian Defence" the player chose "Sicilian Defense".
 - UX-41: an AI explanation is written once, in the locale it was first asked for; changing
   locale later doesn't rewrite it. Lessons in games saved before lesson text moved to the
   catalogue keep their trigger sentence in English when the game was rewound past it.
