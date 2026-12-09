@@ -14,6 +14,7 @@ import {
   IMPORTED_SOURCES,
   isImportedGame,
   isImportedSource,
+  LISTED_OPENING_FAMILIES,
   PlayerNameBody,
   PracticeResultBody,
   SaveGameBody,
@@ -31,6 +32,7 @@ import type {
   GameSummary,
   MeResponse,
   OkResponse,
+  OpeningFamiliesResponse,
   PlayerNamesResponse,
   PracticeResponse,
   PracticeResultResponse,
@@ -43,7 +45,9 @@ import {
   Game,
   diagnosisFacts,
   facts,
+  identifyOpening,
   isGameFen,
+  loadOpeningBook,
   PLAYED_AHEAD_MS,
   playedLine,
   practiceBatch,
@@ -52,11 +56,27 @@ import {
   upgradeSession,
   variationSan,
   type Lesson,
+  type OpeningBook,
   type SavedSessionState,
 } from "@chess-teacher/core";
 import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { zValidator as validator } from "@hono/zod-validator";
-import { and, count, desc, eq, gte, inArray, isNull, lt, notExists, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notExists,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
@@ -98,6 +118,8 @@ export interface AppDeps {
   now?: () => Date;
   /** How long fetching games from a site may take; tests shorten it. */
   fetchLimits?: FetchLimits;
+  /** Where the opening table comes from; tests make it fail. */
+  openingBook?: () => Promise<OpeningBook>;
 }
 
 type Vars = { Variables: { userId: string; user: { id: string; name: string; email: string } } };
@@ -131,6 +153,7 @@ export function createApp(deps: AppDeps) {
   const { db, auth, env, llm } = deps;
   const now = deps.now ?? (() => new Date());
   const fetchLimits = deps.fetchLimits ?? FETCH_LIMITS;
+  const openingBook = deps.openingBook ?? loadOpeningBook;
   /** The month a time counts in, for the coached games allowance: "2026-11". */
   const periodOf = (at: Date) => at.toISOString().slice(0, 7);
   const period = () => periodOf(now());
@@ -406,7 +429,7 @@ export function createApp(deps: AppDeps) {
    * `?status=active` for unfinished ones, `?status=finished` for done.
    */
   app.get("/games", zValidator("query", GamesQuery), async (c) => {
-    const { status, source, outcome, colour } = c.req.valid("query");
+    const { status, source, outcome, colour, opening } = c.req.valid("query");
     const userId = c.get("userId");
     if (outcome) await fillOutcomes(userId);
     const rows = await db
@@ -420,12 +443,41 @@ export function createApp(deps: AppDeps) {
             (source === "played" ? eq(games.source, "played") : inArray(games.source, [...IMPORTED_SOURCES])),
           outcome && eq(games.outcome, outcome),
           colour && sql`${games.state}->>'userColour' = ${colour}`,
+          opening === undefined ? undefined : eq(games.openingFamily, opening),
         ),
       )
       .orderBy(desc(gameDate))
       .limit(20);
     return c.json<GameSummary[]>(rows.map(summaryOf));
   });
+
+  /** The opening families of the user's finished games, so a list can be narrowed to one. */
+  app.get("/games/openings", async (c) => {
+    const games_ = count();
+    const rows = await db
+      .select({ family: games.openingFamily, games: games_ })
+      .from(games)
+      .where(and(eq(games.userId, c.get("userId")), eq(games.finished, true), isNotNull(games.openingFamily)))
+      .groupBy(games.openingFamily)
+      .orderBy(desc(games_), asc(games.openingFamily))
+      .limit(LISTED_OPENING_FAMILIES);
+    return c.json<OpeningFamiliesResponse>({
+      openings: rows.flatMap(({ family, games }) => (family === null ? [] : [{ family, games }])),
+    });
+  });
+
+  /**
+   * The opening a game's moves played, by the opening table's name, or null: the table names
+   * none, or didn't load. Never a reason to refuse a save: the next one names it again.
+   */
+  async function openingOf(s: { startFen: string; moves: readonly string[] }): Promise<string | null> {
+    try {
+      return identifyOpening(await openingBook(), s.startFen, s.moves)?.name ?? null;
+    } catch (error) {
+      console.warn(`Naming a game's opening: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  }
 
   /** Games whose outcome one statement of `fillOutcomes` keeps: well within Postgres's limit of parameters. */
   const FILL_OUTCOMES_CHUNK = 1000;
@@ -469,6 +521,7 @@ export function createApp(deps: AppDeps) {
     const at = isImportedGame(body) && body.playedAt !== null ? new Date(body.playedAt) : null;
     // The player's clock checked it, and may be ahead of ours: the game still imports, undated.
     const playedAt = at && at.getTime() <= now().getTime() + PLAYED_AHEAD_MS ? at : null;
+    const opening = await openingOf(body.state);
     const [row] = await db
       .insert(games)
       .values({
@@ -483,6 +536,7 @@ export function createApp(deps: AppDeps) {
               reveal: null,
               finished: true,
               outcome: outcomeOf(body.state, true),
+              opening,
               playedAt,
               // A time can't be known of a date there isn't.
               playedTimeKnown: playedAt !== null && body.playedTimeKnown,
@@ -493,6 +547,7 @@ export function createApp(deps: AppDeps) {
               reveal: body.reveal,
               finished: body.finished,
               outcome: outcomeOf(body.state, body.finished),
+              opening,
             }),
       })
       // The one conflict a new game can have: an import of a game this player already imported,
@@ -564,6 +619,7 @@ export function createApp(deps: AppDeps) {
     const problem = checkGame(body.state, "played");
     if (problem) return c.json(failure(problem), 400);
     if (!isUuid(id)) return c.json(failure("not_found"), 404);
+    const opening = await openingOf(body.state);
     // Only saves based on the latest version succeed, so two devices can't overwrite each other.
     const [row] = await db
       .update(games)
@@ -572,6 +628,7 @@ export function createApp(deps: AppDeps) {
         reveal: body.reveal,
         finished: body.finished,
         outcome: outcomeOf(body.state, body.finished),
+        opening,
         opponentRating: body.opponentRating,
         stateVersion: sql`${games.stateVersion} + 1`,
         updatedAt: now(),

@@ -17,6 +17,7 @@ import {
   IMPORTED_PGN_MAX,
   MeResponseSchema,
   OkResponseSchema,
+  OpeningFamiliesResponseSchema,
   OPPONENT_RATING,
   PlayerNamesResponseSchema,
   PracticeResponseSchema,
@@ -38,6 +39,7 @@ import {
   detectMistake,
   diagnosisFacts,
   isPractisable,
+  loadOpeningBook,
   newSession,
   opponentMove,
   playedLine,
@@ -51,6 +53,7 @@ import {
   type RuleJudge,
   type FeatureLesson,
   type Lesson,
+  type OpeningBook,
   type SessionState,
 } from "@chess-teacher/core";
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
@@ -180,6 +183,7 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
   ["GET", /^\/api\/me\/practice\/next$/, PracticeResponseSchema],
   ["POST", /^\/api\/me\/practice\/[^/]+\/result$/, PracticeResultResponseSchema],
   ["GET", /^\/api\/games$/, z.array(GameSummarySchema)],
+  ["GET", /^\/api\/games\/openings$/, OpeningFamiliesResponseSchema],
   ["POST", /^\/api\/games$/, GameRecordSchema],
   ["POST", /^\/api\/games\/imported\/check$/, CheckImportedResponseSchema],
   ["POST", /^\/api\/import\/fetch$/, FetchGamesResponseSchema],
@@ -252,6 +256,7 @@ async function setup(
     /** More environment variables, e.g. where the sites games are fetched from are. */
     vars?: Record<string, string>;
     fetchLimits?: { requestMs: number; totalMs: number };
+    openingBook?: () => Promise<OpeningBook>;
   } = {},
 ) {
   const env = {
@@ -265,6 +270,7 @@ async function setup(
     migrate: true,
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
+    ...(opts.openingBook ? { openingBook: opts.openingBook } : {}),
   });
   const call = async (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers(init.headers);
@@ -627,8 +633,160 @@ describe("games", () => {
   it("refuses a filter it doesn't know", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("unk@example.com");
-    for (const query of ["status=all", "source=pgn", "outcome=ended", "colour=white"])
+    for (const query of ["status=all", "source=pgn", "outcome=ended", "colour=white", "opening="])
       expect((await call(`/api/games?${query}`, { cookie })).status).toBe(400);
+  });
+
+  it("keeps the opening a game played, worked out again from its moves on every save", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("ita@example.com");
+    const italian = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"] };
+    const { id } = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(italian) })
+    ).json();
+    const opening = async () =>
+      (
+        (await (await call("/api/games", { cookie })).json()) as { id: string; opening: string | null }[]
+      ).find((g) => g.id === id)?.opening;
+    expect(await opening()).toBe("Italian Game");
+
+    const save = (moves: string[], expectedVersion: number) =>
+      call(`/api/games/${id}`, {
+        method: "PUT",
+        cookie,
+        json: { ...newGameBody({ ...italian, moves }), expectedVersion },
+      });
+    await save([...italian.moves, "f8c5"], 1);
+    expect(await opening()).toBe("Italian Game: Giuoco Piano");
+    // Rewound to before the opening was reached, the game names what it played up to there.
+    await save(["e2e4", "e7e5"], 2);
+    expect(await opening()).toBe("King's Pawn Game");
+  });
+
+  it("keeps no opening for a game the table names none for, or set up from a position", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("non@example.com");
+    // White to play with a king and rook against a king: no opening ever starts here.
+    const setUp = {
+      ...newSession({ userColour: "w", startFen: "4k3/8/8/8/8/8/8/R3K3 w - - 0 1" }),
+      moves: ["a1a8"],
+    };
+    await call("/api/games", { method: "POST", cookie, json: newGameBody(setUp) });
+    await call("/api/games", { method: "POST", cookie, json: newGameBody() });
+    const list = (await (await call("/api/games", { cookie })).json()) as { opening: string | null }[];
+    expect(list.map((g) => g.opening)).toEqual([null, null]);
+  });
+
+  it("keeps an imported game's opening, from the moves it was sent with", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("imo@example.com");
+    await call("/api/games", { method: "POST", cookie, json: importBody() });
+    expect(await (await call("/api/games?status=finished", { cookie })).json()).toMatchObject([
+      { opening: "Bishop's Opening" },
+    ]);
+  });
+
+  it("still keeps a game when the opening table doesn't load, with no opening, and names it on the next save", async () => {
+    let loads = 0;
+    const { call, signUp } = await setup({
+      openingBook: () => {
+        loads += 1;
+        return loads === 1 ? Promise.reject(new Error("the table didn't load")) : loadOpeningBook();
+      },
+    });
+    const cookie = await signUp("nob@example.com");
+    const sicilian = { ...newSession({ userColour: "b" }), moves: ["e2e4", "c7c5"] };
+    const created = await call("/api/games", { method: "POST", cookie, json: newGameBody(sicilian) });
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    expect(await (await call("/api/games", { cookie })).json()).toMatchObject([{ id, opening: null }]);
+
+    const saved = await call(`/api/games/${id}`, {
+      method: "PUT",
+      cookie,
+      json: { ...newGameBody(sicilian), expectedVersion: 1 },
+    });
+    expect(saved.status).toBe(200);
+    expect(await (await call("/api/games", { cookie })).json()).toMatchObject([
+      { id, opening: "Sicilian Defense" },
+    ]);
+  });
+
+  it("lists only an opening family's games, in any of its variations", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("fam@example.com");
+    const post = async (moves: string[]): Promise<string> =>
+      (
+        await (
+          await call("/api/games", {
+            method: "POST",
+            cookie,
+            json: {
+              ...newGameBody({ ...newSession({ userColour: "b" }), moves, resigned: true }),
+              finished: true,
+            },
+          })
+        ).json()
+      ).id;
+    const sicilian = await post(["e2e4", "c7c5"]);
+    const najdorf = await post([
+      "e2e4",
+      "c7c5",
+      "g1f3",
+      "d7d6",
+      "d2d4",
+      "c5d4",
+      "f3d4",
+      "g8f6",
+      "b1c3",
+      "a7a6",
+    ]);
+    await post(["e2e4", "e7e6"]);
+
+    const listed = async (family: string) =>
+      (
+        (await (await call(`/api/games?${new URLSearchParams({ opening: family })}`, { cookie })).json()) as {
+          id: string;
+        }[]
+      )
+        .map((g) => g.id)
+        .sort();
+    expect(await listed("Sicilian Defense")).toEqual([sicilian, najdorf].sort());
+    // A family is matched whole: neither part of its name nor a variation's name is one.
+    expect(await listed("Sicilian")).toEqual([]);
+    expect(await listed("Sicilian Defense: Najdorf Variation")).toEqual([]);
+    expect(await listed("Sicilian%")).toEqual([]);
+    expect(await listed("Queen's Gambit Declined")).toEqual([]);
+  });
+
+  it("says which opening families the player's finished games played, most played first", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("opn@example.com");
+    const other = await signUp("oth@example.com");
+    const post = (moves: string[], finished: boolean, as = cookie) =>
+      call("/api/games", {
+        method: "POST",
+        cookie: as,
+        json: { ...newGameBody({ ...newSession({ userColour: "w" }), moves, resigned: finished }), finished },
+      });
+    await post(["e2e4", "c7c5"], true);
+    await post(["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6"], true);
+    await post(["e2e4", "e7e6"], true);
+    await post(["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"], true);
+    // Not counted: a game still being played, one with no opening, and another player's.
+    await post(["d2d4", "d7d5"], false);
+    await post([], true);
+    await post(["d2d4", "d7d5"], true, other);
+
+    const res = await call("/api/games/openings", { cookie });
+    expect(await res.json()).toEqual({
+      openings: [
+        { family: "Sicilian Defense", games: 2 },
+        { family: "French Defense", games: 1 },
+        { family: "Italian Game", games: 1 },
+      ],
+    });
+    expect((await call("/api/games/openings")).status).toBe(401);
   });
 
   it("counts each line a version 9 save left behind as a rewind, in the list", async () => {

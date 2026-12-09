@@ -90,6 +90,7 @@ export function summaryOf(row: GameRow): GameSummary {
     updatedAt: row.updatedAt.toISOString(),
     playedAt: row.playedAt?.toISOString() ?? null,
     playedTimeKnown: row.playedTimeKnown,
+    opening: row.opening,
   };
 }
 

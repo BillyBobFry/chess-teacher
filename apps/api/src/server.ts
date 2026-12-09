@@ -1,5 +1,6 @@
 /** Wires the API together from the environment: database, auth, LLM client. */
 
+import type { OpeningBook } from "@chess-teacher/core";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { connect, MIGRATIONS } from "./db/client.ts";
@@ -15,6 +16,7 @@ export async function createServer(
     migrationsFolder?: string;
     now?: () => Date;
     fetchLimits?: FetchLimits;
+    openingBook?: () => Promise<OpeningBook>;
   } = {},
 ) {
   const env = opts.env ?? readEnv();
@@ -40,6 +42,7 @@ export async function createServer(
     llm,
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
+    ...(opts.openingBook ? { openingBook: opts.openingBook } : {}),
   });
   return { app, env, db: handle.db, databaseKind: handle.kind, close: () => handle.close() };
 }
