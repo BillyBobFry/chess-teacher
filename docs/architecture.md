@@ -268,6 +268,11 @@ Wherever the app shows an opening's name (the review, the game in progress, wher
 the book, the opening picker), the name links to its page once the registry has loaded and
 only if it has one (`OpeningPageLink`); the review block is never read.
 
+An author can bind words in an entry's text to a line of moves (`openings.md`, Text bound to a
+line). The loader reads that markup and checks each line with chess.js, so a host gets the text
+in segments and as plain text and never parses it; the page shows bound words as a button that
+opens the line's board (`LineSpan` in `MoveButton.tsx`, the line popover `LineButton` uses).
+
 ## 6. The engine on the device
 
 - **Build:** Stockfish 19 WASM _lite, single-threaded_ (1.7 MB). Single-threaded avoids
