@@ -1391,6 +1391,10 @@ try {
       try {
         const v = await visitor.newPage();
         v.on("pageerror", (e) => errors.push(e.message));
+        v.on(
+          "console",
+          (msg) => msg.type() === "error" && errors.push(`${msg.text()} ${msg.location().url}`),
+        );
         await v.goto(`${BASE}/app/openings/italian`);
         await v.getByRole("heading", { level: 1, name: "Italian Game" }).waitFor({ timeout: 30_000 });
         const board = v.getByRole("grid", { name: "Opening board" });

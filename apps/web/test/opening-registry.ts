@@ -1,4 +1,3 @@
-import type { OpeningRegistry } from "@chess-teacher/pack";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,10 +13,9 @@ export type Registry = "loaded" | "loading" | "failed";
 export async function withRegistry(
   element: ReturnType<typeof createElement>,
   state: Registry = "loaded",
-  loaded: OpeningRegistry = registry,
 ): Promise<string> {
   const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
-  if (state === "loaded") client.setQueryData(openingRegistryQuery.queryKey, loaded);
+  if (state === "loaded") client.setQueryData(openingRegistryQuery.queryKey, registry);
   // Failed while shown: mounting again would try again, which shows as loading.
   if (state === "failed") client.setQueryDefaults(openingRegistryQuery.queryKey, { retryOnMount: false });
   if (state === "failed")

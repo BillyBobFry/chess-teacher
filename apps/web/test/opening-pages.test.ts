@@ -153,10 +153,8 @@ describe("an opening's page", () => {
   it("steps through the entry's moves on a board shown from its side", async () => {
     for (const id of ["italian", "sicilian"]) {
       const html = await page(id, false);
-      // A move's letters, beside the figurines shown for it.
-      const moves = [...html.matchAll(/<span class="move">(.*?)<\/span> <span class="sr-only">/g)].map((mv) =>
-        (mv[1] ?? "").replace(/<span aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, ""),
-      );
+      // Each move as a screen reader hears it: its letters, then whose move it is.
+      const moves = [...text(html).matchAll(/(\S+) \(\w+'s move \d+: /g)].map((mv) => mv[1]);
       expect(moves).toEqual(entry(id).moves);
       expect(html).toContain('aria-label="Step through the opening"');
     }
