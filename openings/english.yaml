@@ -1,0 +1,62 @@
+id: english
+name: English Opening
+colour: white
+match: [English Opening]
+moves: [c4]
+text:
+  en-GB:
+    title: English Opening
+    idea: Fight for the centre from the side with the c-pawn, and stay flexible.
+    what: >-
+      White starts with the c-pawn instead of the d- or e-pawn. The pawn on c4 claims the d5
+      square from the side. This is the hypermodern idea: control the centre from a distance with
+      pieces and side pawns, rather than filling it with pawns at once. It is a flank opening (one
+      that starts on the side of the board) and is often used to move into other openings later.
+    when: >-
+      Play it when you want a flexible, positional game, decided by plans more than by early
+      tactics. It often takes the opponent out of the openings they know. It asks you to
+      understand the positions, not just remember moves.
+    strong:
+      - It fights for the centre with a pawn from the side.
+      - It can lead to pressure on the queenside.
+      - It is flexible and can turn into other openings, such as the Queen's Gambit Declined.
+      - It often takes Black out of familiar territory.
+    weak:
+      - Development is slower than after 1.e4 or 1.d4.
+      - There are fewer direct chances to attack the king.
+      - Black can put a strong pawn on e5.
+    sets_up:
+      - "A common setup: Nc3, then g3 and Bg2, a fianchetto, where the bishop sits on g2 behind the g3 pawn and looks down the long diagonal."
+      - "After 1...e5, White has Black's position from the Sicilian Defence with one extra move."
+      - "The Botvinnik System: c4, Nc3, d3, e4, g3, Bg2 and Ne2, which holds the d5 square with pawns and pieces."
+      - "After 1...c5 (the Symmetrical Variation), both sides start on the side of the board."
+    mistakes:
+      - Making slow pawn moves while Black takes the centre with ...e5 and ...d5.
+      - Forgetting to develop the knights and bishops because the opening feels quiet.
+      - Not knowing what you want if Black's moves turn the game into another opening.
+    against: >-
+      White wants to control d5 from the side and keep the choice of which opening the game turns
+      into. You can claim the centre with ...e5, which gives you the Sicilian with colours
+      reversed, or answer with ...c5 or ...Nf6, the most common reply. Develop your pieces and
+      castle.
+principles:
+  - principle: centre
+    why:
+      en-GB: 1.c4 controls d5 from the side instead of putting a pawn in the centre straight away.
+related: [reti, catalan, sicilian]
+sources:
+  - title: English Opening
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/English_Opening
+    accessed: 2026-12-09
+  - title: English Opening - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/English-Opening
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - making slow pawn moves while Black takes the centre, as a mistake
+    - forgetting to develop because the opening feels quiet, as a mistake
+    - not having a plan after a transposition, as a mistake

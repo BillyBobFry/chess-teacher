@@ -1,0 +1,58 @@
+id: four-knights
+name: Four Knights Game
+colour: white
+match: [Four Knights Game]
+moves: [e4, e5, Nf3, Nc6, Nc3, Nf6]
+text:
+  en-GB:
+    title: Four Knights Game
+    idea: Bring out both knights first, for a sound and balanced game.
+    what: >-
+      Both sides bring out both knights: 1.e4 e5 2.Nf3 Nc6 3.Nc3 Nf6. The position is
+      symmetrical (each side mirrors the other). It often leads to quiet positional play, where
+      slow manoeuvres matter more than tactics, and it has a reputation for draws, though some
+      lines are sharp.
+    when: >-
+      Play it when you want natural, sound moves and a calm game. It is also a way to avoid the
+      theory (known lines worked out in advance) of the Petrov Defence, 1.e4 e5 2.Nf3 Nf6, since
+      3.Nc3 there can reach the same position.
+    strong:
+      - Natural, sound development that follows the rule "knights before bishops".
+      - It avoids the theory of the Petrov Defence.
+    weak:
+      - Games are often drawn.
+      - The position can become closed (the pawns block each other), with few chances to attack.
+      - It can feel simple, and Black can often copy your moves.
+    sets_up:
+      - The most common fourth moves are 4.Bb5 (the Spanish Four Knights) and 4.d4 (the Scotch Four Knights).
+      - After 4.Bb5, Black's most common reply is 4...Bb4, copying you. Play often goes 5.O-O O-O 6.d3 d6, a closed position, and 7.Bg5 is the most aggressive try, pinning Black's knight (it can't move without exposing the queen).
+      - After 4.d4 exd4 5.Nxd4, the main line goes 5...Bb4 6.Nxc6 bxc6 7.Bd3.
+    mistakes:
+      - "Playing 4.Bc4, which looks natural: 4...Nxe4 5.Nxe4 d5 attacks the bishop and the knight with one pawn (a fork, called here the fork trick), and Black wins the piece back. Sources call 4.Bc4 inferior."
+      - "Playing 4.Nxe5 (the Halloween Gambit): White gives a knight for a pawn, hoping to chase Black's knights with d4 and e5. It is regarded as dubious."
+    against: >-
+      White wants a sound, quiet game. Develop naturally and keep the balance. After 4.Bb5,
+      4...Bb4 copies White, and 4...Nd4 (the Rubinstein Variation) is a sharper try that
+      unbalances the game. After 4.Bc4, 4...Nxe4 5.Nxe4 d5 wins the piece back with a pawn fork.
+      After 4.Nxe5 (the Halloween Gambit), you are a knight up for a pawn: keep your knights safe
+      and develop the rest.
+principles:
+  - principle: develop
+    why:
+      en-GB: Each side's first moves bring out both knights, towards the centre.
+related: [italian, ruy-lopez, scotch, open-game]
+sources:
+  - title: Four Knights Game
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Four_Knights_Game
+    accessed: 2026-12-09
+  - title: Four Knights Game - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Four-Knights-Game
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - that Black can often copy White's moves (only the 4...Bb4 line is sourced)
+    - keeping the knights safe as the answer to the Halloween Gambit (general advice only)

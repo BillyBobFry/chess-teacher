@@ -1,0 +1,60 @@
+id: reti
+name: Réti Opening
+colour: white
+match: [Réti Opening]
+moves: [Nf3, d5, c4]
+text:
+  en-GB:
+    title: Réti Opening
+    idea: Develop the knight, then hit Black's d5 pawn from the side with c4.
+    what: >-
+      White opens with the knight to f3 and, after 1...d5, attacks the d5 pawn from the side
+      with 2.c4. It is a hypermodern opening: White controls the centre from a distance with
+      pieces and side pawns instead of filling it with pawns. It is named after Richard Réti, who
+      championed this way of playing.
+    when: >-
+      Play it when you want a flexible, positional game and are happy for it to turn into the
+      English Opening or a Queen's Gambit, depending on Black's replies. White keeps the choice of
+      when, and whether, to put pawns in the centre.
+    strong:
+      - The first move develops a piece, controls e5 and prepares castling.
+      - It is flexible, and White decides later what to do with the centre pawns.
+      - "If Black takes on c4 (2...dxc4), White can win the pawn back with 3.e3 or 3.e4, and Black is left a little behind in development."
+    weak:
+      - The knight on f3 blocks the f-pawn.
+      - "Black can push the pawn on to d4 (2...d4), gaining space; this is a common reply."
+      - Black has many good ways to answer it.
+    sets_up:
+      - "White often fianchettoes both bishops (g3 with Bg2, b3 with Bb2, so each bishop sits behind a pawn on a long diagonal), and castles kingside."
+      - In this setup White often leaves the d- and e-pawns back and expands on the queenside, often with b4.
+      - "Against 2...c6 or 2...e6, the game often turns into the English Opening; after 2...c6 3.d4 it is the Slav Defence."
+    mistakes:
+      - Playing slow moves while Black builds a big centre that cramps your pieces.
+      - "After 2...d4, carrying on as if nothing has changed, and letting Black's pawn cramp your position."
+      - Not knowing which opening you are heading for when the game turns into another one.
+    against: >-
+      White wants to work on the centre from the side, with the knight on f3, c4 and often
+      bishops on long diagonals, and decide later about the centre pawns. Hold the d5 pawn with
+      ...c6 or ...e6, or push it to d4 to gain space. Taking on c4 is less good: White wins the
+      pawn back and you are left behind in development. Develop your pieces and castle.
+principles:
+  - principle: centre
+    why:
+      en-GB: The knight on f3 and the pawn on c4 fight for the centre from the side, not by filling it with pawns.
+related: [english, catalan, queens-gambit]
+sources:
+  - title: Réti Opening
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/R%C3%A9ti_Opening
+    accessed: 2026-12-09
+  - title: Reti Opening - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Reti-Opening
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - playing slow moves while Black builds a big centre, as a mistake
+    - carrying on after 2...d4 as if nothing has changed, as a mistake
+    - not knowing which opening you are heading for, as a mistake

@@ -1,0 +1,60 @@
+id: french
+name: French Defense
+colour: black
+match: [French Defense]
+moves: [e4, e6]
+text:
+  en-GB:
+    title: French Defence
+    idea: Build a solid pawn chain (pawns in a diagonal line, each guarding the next), then hit back at White's centre with ...c5.
+    what: >-
+      Black answers 1.e4 with 1...e6, usually followed by 2.d4 d5, attacking White's pawn on e4.
+      The French has a name for being solid and hard to break, though some lines get sharp.
+      Black's position is often cramped (short of room) early on, and the pawn on e6 can shut in
+      the bishop on c8, often called the French bishop.
+    when: >-
+      Play it when you want a solid game, decided by plans and pawn breaks more than by early
+      tactics, with chances to counterattack. It has long been one of the most popular answers
+      to 1.e4.
+    strong:
+      - A solid, sound pawn structure.
+      - Chances to counterattack, above all against White's centre with ...c5.
+      - You often have more space on the queenside and can play there.
+    weak:
+      - White usually has more space.
+      - Your bishop on c8 is shut in behind the pawn on e6 and can stay passive.
+      - You can drift into passive defence.
+    sets_up:
+      - "White chooses at move 3: 3.Nc3 or 3.Nd2 guards e4, 3.e5 pushes past (the Advance Variation), and 3.exd5 swaps pawns (the Exchange Variation), which frees your bishop on c8."
+      - Your main pawn break (a pawn move that challenges White's pawns) is ...c5. Once White's pawns stand on d4 and e5, it attacks the base of that chain, d4. Later, ...f6 can add pressure.
+      - In the Advance Variation, ...c5, ...Nc6 and ...Qb6 all aim at d4.
+      - Find the bishop on c8 a job early, for example ...Bd7 and ...Ba4 to attack a pawn on c2 (when White's pawn is still there), or ...b6 and ...Ba6 to trade it.
+    mistakes:
+      - Leaving the bishop on c8 shut in for the whole game.
+      - Waiting passively instead of playing ...c5 against White's centre.
+      - Not watching the kingside, where White's extra space often turns into an attack on your king.
+    against: >-
+      Black wants a solid position and to attack your centre with ...c5, and sometimes ...f6.
+      Keep the pawn on d4 well supported and use your extra space on the kingside to attack.
+      Black's bishop on c8 is often the problem piece. In the Advance Variation, Black piles up on
+      d4 with ...c5, ...Nc6 and ...Qb6, so keep it guarded with c3 and Nf3.
+principles:
+  - principle: centre
+    why:
+      en-GB: 2...d5 challenges White's pawn on e4 at once, and ...c5 attacks White's centre from the side.
+related: [sicilian, open-game]
+sources:
+  - title: French Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/French_Defence
+    accessed: 2026-12-09
+  - title: French Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/French-Defense
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - waiting passively instead of playing ...c5 as a mistake (sources give ...c5 as Black's usual plan, not this mistake)
+    - that ...Ba4 only attacks a pawn on c2 while White still has one there (read off the board, not taken from a source)

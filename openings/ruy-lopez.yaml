@@ -1,0 +1,64 @@
+id: ruy-lopez
+name: Ruy Lopez
+colour: white
+match: [Ruy Lopez]
+moves: [e4, e5, Nf3, Nc6, Bb5]
+text:
+  en-GB:
+    title: Ruy Lopez
+    idea: Press on the knight that guards e5, castle early and build up slowly in the centre.
+    what: >-
+      White brings out the king's knight, then puts the bishop on b5, where it attacks the
+      knight on c6: the piece that defends Black's pawn on e5. It is one of the oldest openings
+      and one of the most deeply studied, and is played at every level.
+    when: >-
+      Play it when you want a long, strategic game: the fight is usually for the centre first,
+      and spreads to attacks on the wings later. Be ready for a lot of theory (known lines worked
+      out in advance), since few openings have been analysed as deeply.
+    strong:
+      - Quick development. With the knight and bishop out, you can castle on your next move.
+      - Pressure on Black that can last a long time.
+      - Black has to keep watching the pawn on e5.
+    weak:
+      - There is a lot of theory.
+      - Black has many good defences, such as 3...a6 (the Morphy Defence) and 3...Nf6 (the Berlin Defence, known as very solid).
+      - The pressure is slow. The pawn on e5 is not really in danger yet.
+    sets_up:
+      - "The main line goes 3...a6 4.Ba4 Nf6 5.O-O: you keep the bishop and castle."
+      - In the closed main lines, c3 prepares the pawn break d4 (a pawn move that challenges Black's pawns), and the queen's knight goes round by d2 and f1 to g3, aiming both knights at Black's kingside.
+      - "The Exchange Variation, 4.Bxc6 after 3...a6: Black gets doubled pawns (two pawns on one file) but keeps both bishops."
+    mistakes:
+      - "Trying to win the pawn at once: after 3...a6 4.Bxc6 dxc6 5.Nxe5, 5...Qd4 attacks the knight and the pawn on e4, and Black wins the pawn back."
+      - Leaving the bishop where Black's pawns can trap it with ...a6, ...b5 and ...c4 (the Noah's Ark Trap).
+    against: >-
+      White wants to press on e5 by attacking the knight that guards it, then build up slowly.
+      The pawn on e5 is not in danger yet: after 3...a6 4.Bxc6 dxc6 5.Nxe5, 5...Qd4 wins it
+      back. The most popular reply is 3...a6 (the Morphy Defence), which asks the bishop at once
+      to retreat or take; 3...Nf6 (the Berlin Defence) is one of the most solid. Develop, castle,
+      and look for play in the centre and on the queenside with ...b5.
+principles:
+  - principle: centre
+    why:
+      en-GB: 3.Bb5 attacks the knight that guards e5, and c3 prepares d4 to take more of the centre.
+  - principle: king_safety
+    why:
+      en-GB: With the knight and bishop out after three moves, White is ready to castle early.
+related: [italian, scotch, four-knights, open-game]
+sources:
+  - title: Ruy Lopez
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Ruy_Lopez
+    accessed: 2026-12-09
+  - title: Ruy Lopez - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Ruy-Lopez-Opening
+    accessed: 2026-12-09
+  - title: Open Game
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Open_Game
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - that Black has to keep watching e5 and that the pressure is slow (inferred from the 5...Qd4 line)

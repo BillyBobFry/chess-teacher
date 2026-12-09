@@ -1,0 +1,60 @@
+id: scotch
+name: Scotch Game
+colour: white
+match: [Scotch Game]
+moves: [e4, e5, Nf3, Nc6, d4]
+text:
+  en-GB:
+    title: Scotch Game
+    idea: Open the centre at once with d4, for more space and free play for your pieces.
+    what: >-
+      After 1.e4 e5 2.Nf3 Nc6, White pushes the d-pawn two squares and strikes at e5 at once.
+      Black almost always takes, 3...exd4, as there is no good way to keep a pawn on e5, and
+      White usually takes back with the knight, 4.Nxd4. White has swapped the d-pawn for Black's
+      e-pawn and keeps a pawn on e4.
+    when: >-
+      Play it when you want an open game with more space and clear plans, and would rather avoid
+      the long theory (known lines worked out in advance) of the Ruy Lopez. It has less theory
+      than many other 1.e4 openings.
+    strong:
+      - More space, with your pawn on e4 and no black pawn on e5.
+      - Black can't keep a pawn on e5.
+      - Less theory than the Ruy Lopez.
+    weak:
+      - It ends the tension in the centre early (the pawns stop facing each other), and was once thought to let Black level the game without difficulty.
+      - Taking back on d4 moves the same knight a second time.
+      - Your pawn on e4 can come under pressure later.
+    sets_up:
+      - A common pattern is Nxc6, and after ...bxc6 Black has doubled pawns (two pawns on one file).
+      - After 4...Nf6 5.Nxc6 bxc6, the most common move is 6.e5 (the Mieses Variation), driving the knight away.
+      - After 4...Bc5, which attacks the knight on d4, the traditional answer is 5.Be3, guarding it.
+      - "Two gambits: after 3...exd4, 4.Bc4 (the Scotch Gambit) or 4.c3 (the Göring Gambit) leaves the pawn on d4, giving a pawn (a gambit) for quick development."
+    mistakes:
+      - "Guarding the knight on d4 with 5.c3 after 4...Bc5 is weak: after 5...Qh4, 6.Bd3 lets Black win material, for example 6...Nxd4 7.cxd4 Bxd4, a pawn up."
+      - Leaving the knight on d4 short of defenders when Black adds attackers such as ...Bc5 and ...Qf6.
+    against: >-
+      White wants an open centre and more space. Take on d4 (3...exd4): there is no good way to
+      keep a pawn on e5. After 4.Nxd4, the two best-regarded replies are 4...Bc5, attacking the
+      knight, and 4...Nf6, attacking the pawn on e4; both give good chances of an equal game. If
+      White plays 4.Bc4 or 4.c3 instead, White is giving a pawn for quick development, so
+      develop your own pieces and castle.
+principles:
+  - principle: centre
+    why:
+      en-GB: 3.d4 swaps White's d-pawn for Black's e-pawn, leaving White the only pawn in the centre.
+related: [italian, ruy-lopez, four-knights, open-game]
+sources:
+  - title: Scotch Game
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Scotch_Game
+    accessed: 2026-12-09
+  - title: Scotch Game - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Scotch-Game
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - leaving the knight on d4 short of defenders as a mistake (inferred from the 5.Be3 Qf6 6.c3 line)
+    - developing and castling as the answer to the Scotch and Göring Gambits (general principle only)

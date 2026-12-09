@@ -1,0 +1,69 @@
+id: london
+name: "Queen's Pawn Game: London System"
+colour: white
+match:
+  - "Queen's Pawn Game: London System"
+  - "Queen's Pawn Game: Accelerated London System"
+  - "Indian Defense: London System"
+  - "Indian Defense: Accelerated London System"
+  - London System
+moves: [d4, d5, Nf3, Nf6, Bf4]
+text:
+  en-GB:
+    title: London System
+    idea: Bring the bishop out to f4 first, then build the same solid setup against almost anything.
+    what: >-
+      White plays d4 and brings the bishop that moves on dark squares out to f4 before playing
+      e3, so the pawns don't shut it in. Then come e3 and c3, a triangle of pawns that holds d4,
+      with the other bishop on d3 and the knights on f3 and d2. It is called a system because
+      White can use the same setup against almost every reply.
+    when: >-
+      Play it when you want a solid game with clear plans and not much theory (known lines
+      worked out in advance) to learn. Expect a quiet game for a long time: the opening is
+      known for slow, closed positions rather than early fights.
+    strong:
+      - The same setup works against most of Black's replies.
+      - It is solid, and Black finds it hard to get active play.
+      - The bishop on f4 is out before e3, so it isn't shut in.
+    weak:
+      - It puts little pressure on Black early on.
+      - It has fewer attacking chances than many other openings.
+      - With the bishop gone from c1, nothing defends the pawn on b2 at first.
+    sets_up:
+      - Pawns on c3, d4 and e3, bishops on f4 and d3, knights on f3 and d2, then castle kingside.
+      - Play h3 at some point, so that if the bishop on f4 is attacked it can drop back to h2 and stay on the same diagonal.
+      - A common plan is a knight on e5, backed by the d4 pawn and the bishop on f4, often followed by an attack on the kingside.
+    mistakes:
+      - "Playing the setup moves without looking at Black's: after ...c5 and ...Qb6, the queen attacks b2, which nothing defends."
+      - Leaving the bishop on f4 with nowhere to go when a black piece attacks it.
+      - Expecting the setup to win by itself, and drifting without a plan once it is complete.
+    against: >-
+      White wants a solid centre, a knight on e5 and, later, an attack on your king. Strike back
+      early with ...c5, then ...Qb6 to hit b2, which the bishop on c1 used to defend: this is
+      regarded as one of the most testing replies. Develop all your pieces and castle. Keep an
+      eye on the bishop on d3 and the knight on e5, which both point at your king: if White
+      sacrifices a bishop on h7, it is to open your king to attack.
+principles:
+  - principle: develop
+    why:
+      en-GB: The bishop comes out to f4 before e3, so no piece is left shut in behind the pawns.
+  - principle: centre
+    why:
+      en-GB: The pawns on c3 and e3 both support d4, so White's centre is hard to break.
+related: [colle, queens-gambit]
+sources:
+  - title: London System
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/London_System
+    accessed: 2026-12-09
+  - title: London System - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/London-System
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - leaving the f4 bishop without a retreat as a mistake (source only says h3 gives it h2)
+    - drifting without a plan once the setup is complete, as a mistake
+    - that a bishop sacrifice on h7 is a typical danger (source gives one game, Kamsky against Shankland)

@@ -1,0 +1,58 @@
+id: slav
+name: Slav Defense
+colour: black
+match: [Slav Defense]
+moves: [d4, d5, c4, c6]
+text:
+  en-GB:
+    title: Slav Defence
+    idea: Hold d5 with the c-pawn, so the bishop on c8 can still come out.
+    what: >-
+      After 1.d4 d5 2.c4, Black backs up the pawn on d5 with 2...c6. Unlike 2...e6 (the Queen's
+      Gambit Declined), this keeps the way open for Black's bishop on c8, and the pawns stay
+      balanced. It is a solid opening that many world champions have played.
+    when: >-
+      Play it against the Queen's Gambit when you want a solid game and an active bishop on c8.
+      If White swaps pawns on d5 early (the Exchange Variation), the position is symmetrical (the
+      same for both sides) and often ends in a draw.
+    strong:
+      - The bishop on c8 can come out, often to f5.
+      - A solid pawn on d5, backed by the pawn on c6.
+      - After ...dxc4, the pawn on c6 supports ...b5, which can threaten to keep the extra pawn.
+    weak:
+      - The pawn on c6 takes the square the queen's knight would like.
+      - In several main lines the bishop comes out only after Black gives up the centre with ...dxc4, as an early ...Bf5 can let White's queen attack b7.
+      - If Black later wants ...c5, the c-pawn has moved twice, which costs a tempo (a move).
+    sets_up:
+      - "The main line is 3.Nf3 Nf6 4.Nc3 dxc4 5.a4 Bf5. White's a4 stops ...b5, so Black doesn't keep the pawn: the bishop comes out to f5, and ...e6 follows."
+      - White usually wins the pawn back by taking on c4 with the bishop.
+      - With 4...e6 instead you reach the Semi-Slav, a different opening with pawns on c6, d5 and e6.
+    mistakes:
+      - Trying to keep the extra pawn on c4 after White has played a4 to stop ...b5, instead of developing.
+      - "Forgetting that once the bishop leaves c8, at first nothing defends the pawn on b7, which a white queen on b3 can attack."
+    against: >-
+      Black wants a solid pawn on d5 and a free bishop on c8. The main line is 3.Nf3 Nf6 4.Nc3; if
+      Black takes on c4, 5.a4 stops ...b5 and you win the pawn back, usually with the bishop. A
+      quieter way is 4.e3, simple development with less theory (known lines worked out in
+      advance) to learn. Once Black's bishop has left c8, look at b7: your queen on b3 may attack
+      it. The Exchange Variation, 3.cxd5 cxd5, is symmetrical and gives White only a small edge.
+principles:
+  - principle: develop
+    why:
+      en-GB: 2...c6 holds d5 without blocking the bishop on c8, so Black can develop it before ...e6.
+related: [queens-gambit, queens-gambit-declined]
+sources:
+  - title: Slav Defense
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Slav_Defense
+    accessed: 2026-12-09
+  - title: Slav Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Slav-Defense
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - trying to keep the pawn on c4 after a4 as a mistake
+    - the pawn on b7 losing its defender once the bishop leaves c8, as a general rule (the source shows Qb3 only against an early ...Bf5)

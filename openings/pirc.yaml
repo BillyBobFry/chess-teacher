@@ -1,0 +1,74 @@
+id: pirc
+name: Pirc Defense
+colour: black
+match: [Pirc Defense]
+moves: [e4, d6, d4, Nf6, Nc3, g6]
+text:
+  en-GB:
+    title: Pirc Defence
+    idea: Let White build a pawn centre, then hit it from the side with the bishop on g7 and a pawn break.
+    what: >-
+      After 1.e4 d6 2.d4 Nf6 3.Nc3 g6, Black puts the bishop on g7. This is a fianchetto: the
+      knight's pawn moves up and the bishop goes behind it, on the long diagonal from h8 to a1.
+      Black lets White put pawns on d4 and e4, then works against that centre from the sides.
+      Controlling the centre with pieces from a distance, instead of filling it with pawns, is
+      called hypermodern play.
+    when: >-
+      Play it against 1.e4 when you want a flexible game with many ways to set up your pieces.
+      Be ready for White to take a lot of space: if Black is unprepared, White can use the centre
+      and the extra space to push Black back.
+    strong:
+      - Black has many ways to play, so it is flexible.
+      - The bishop on g7 works with a later ...e5 or ...c5 to press on the dark squares in the centre.
+      - Strong players use it to play for a win, not only to defend.
+    weak:
+      - White gets more space and a big pawn centre.
+      - White has many ways to meet it, including sharp attacks such as the Austrian Attack, 4.f4.
+      - Kasparov thought it hardly worth playing in the strongest events, as it gives White too many chances.
+    sets_up:
+      - Castle kingside early, behind the bishop on g7.
+      - "Hit White's centre with a pawn break (a pawn move that attacks the opponent's pawns to open the game): ...e5 or ...c5, both helped by the bishop on g7."
+      - Or gain space on the queenside with ...a6 or ...c6, then ...b5.
+      - "Against the Austrian Attack, 4.f4, White wants to push e4 to e5 with the f-pawn's help. Black usually castles and answers with ...c5."
+    mistakes:
+      - Waiting too long for a pawn break, so White's centre pawns push forward and drive your pieces back.
+      - "Letting White swap off your bishop on g7 (the plan behind White's Be3 and Qd2, the 150 Attack). Without it, the squares round your castled king are weak."
+      - Setting up your pieces and then shuffling them with no plan while White builds an attack.
+    against: >-
+      Black wants you to overextend, then to hit your centre with ...e5 or ...c5 and the bishop on
+      g7. Use your space, but develop and keep your centre pawns protected. A calm choice is the
+      Classical system, 4.Nf3 with Be2 and castling, which keeps pawns on d4 and e4. A sharper one
+      is the Austrian Attack, 4.f4, using the f-pawn to support e4 to e5. Or play Be3, Qd2 and f3
+      (the 150 Attack), aiming to swap off Black's bishop on g7 and attack the king.
+principles:
+  - principle: centre
+    why:
+      en-GB: Black fights for the centre from a distance, with the bishop on g7 and a pawn break, not with pawns on it.
+  - principle: king_safety
+    why:
+      en-GB: The bishop on g7 guards Black's castled king; once it is swapped off, the squares round the king are weak.
+related: [kings-indian, sicilian]
+sources:
+  - title: Pirc Defence
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Pirc_Defence
+    accessed: 2026-12-09
+  - title: Pirc Defense - Chess Openings
+    author: Chess.com
+    url: https://www.chess.com/openings/Pirc-Defense
+    accessed: 2026-12-09
+  - title: Fianchetto
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Fianchetto
+    accessed: 2026-12-09
+  - title: Hypermodernism (chess)
+    author: Wikipedia contributors
+    url: https://en.wikipedia.org/wiki/Hypermodernism_(chess)
+    accessed: 2026-12-09
+review:
+  status: drafted
+  unverified:
+    - that the mistakes listed are common at 600 to 1400 (no source rates players)
+    - waiting too long for a pawn break as a mistake in this opening
+    - letting White swap off the bishop on g7 as a mistake (the sources give White's plan, not this mistake)
+    - shuffling pieces with no plan as a mistake in this opening

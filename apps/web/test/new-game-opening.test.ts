@@ -16,7 +16,7 @@ const text = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const newGame = (initial: Partial<NewGameSettings>, registry: Registry = "loaded") =>
+const newGame = (initial: Partial<NewGameSettings>, registry: Registry = "loaded", without?: string) =>
   withRegistry(
     createElement(NewGame, {
       onStart: () => {},
@@ -24,6 +24,7 @@ const newGame = (initial: Partial<NewGameSettings>, registry: Registry = "loaded
       initial: { ...DEFAULT_NEW_GAME_SETTINGS, ...initial },
     }),
     registry,
+    { without },
   );
 
 describe("choosing an opening for a new game", () => {
@@ -75,7 +76,10 @@ describe("choosing an opening for a new game", () => {
   });
 
   it("offers nothing more to read for an opening without a page, or until the pages load", async () => {
-    expect(await newGame({ colour: "w", opening: "ruy-lopez" })).not.toContain("Read more");
+    // Every opening offered has a page, so the Ruy Lopez's is left out of the registry here.
+    const ruy = await newGame({ colour: "w", opening: "ruy-lopez" }, "loaded", "ruy-lopez");
+    expect(text(ruy)).toContain("Ruy Lopez");
+    expect(ruy).not.toContain("Read more");
     expect(await newGame({ colour: "w", opening: null })).not.toContain("Read more");
     expect(await newGame({ colour: "w", opening: "italian" }, "loading")).not.toContain("Read more");
   });
@@ -97,7 +101,7 @@ describe("a new game's start", () => {
 });
 
 describe("the moves beside the board", () => {
-  const panel = (opening: Parameters<typeof MovesPanel>[0]["opening"]) =>
+  const panel = (opening: Parameters<typeof MovesPanel>[0]["opening"], without?: string) =>
     withRegistry(
       createElement(MovesPanel, {
         startFen: STANDARD_START,
@@ -109,6 +113,8 @@ describe("the moves beside the board", () => {
         canRedo: false,
         opening,
       }),
+      "loaded",
+      { without },
     );
 
   it("say which opening the game started from, and its idea", async () => {
@@ -122,7 +128,8 @@ describe("the moves beside the board", () => {
         `Playing the <a [^>]*href="${hrefOf({ page: "opening", id: "italian" })}"[^>]*>Italian Game</a>\\.`,
       ),
     );
-    const ruy = await panel("ruy-lopez");
+    // Every opening offered has a page, so the Ruy Lopez's is left out of the registry here.
+    const ruy = await panel("ruy-lopez", "ruy-lopez");
     expect(text(ruy)).toMatch(/Playing the Ruy Lopez ?\. \S/);
     expect(ruy).not.toContain("<a");
   });
