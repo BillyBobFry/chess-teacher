@@ -72,9 +72,10 @@ Standing rules that the command does not show:
 - `apps/api/src/env.ts` and `db/client.ts` are T0 (`env.test.ts`, `db-client.test.ts`) and
   `node-server.ts` is T0 (`node-server.test.ts`); the extra guards above apply to all three.
   `auth.ts` and `server.ts` stay T1, reached indirectly through `api.test.ts` and
-  `openapi-routes.test.ts`, and the extra guards apply.
-- `apps/api/src/node.ts`, `vercel.ts` and `scripts/build-*.mjs` are T1: typecheck and lint
-  pin them; `pnpm build` and the smoke run only the Vercel build, and nothing in CI runs
+  `openapi-routes.test.ts`.
+- `apps/api/src/node.ts`, `apps/api/src/vercel.ts` and the root `scripts/build-node.mjs` and
+  `scripts/build-vercel.mjs` are T1: typecheck pins the two `.ts` files, lint pins all of
+  them. `pnpm build` and the smoke run only the Vercel build, and nothing in CI runs
   `build-node.mjs` or starts `node.ts` (the Dockerfile does).
 - `packages/contract/src/openapi.ts` is T0 (`openapi.test.ts`, `openapi-file.test.ts` and
   `apps/api/test/openapi-routes.test.ts`).

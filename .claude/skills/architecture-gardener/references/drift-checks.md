@@ -111,8 +111,8 @@ legality). Small predicates over the contract's own types and strings, which Wil
 (2026-12-06): `isRuleId`, `isImportedSource`, `isImportedGame` and `isUsername`. Also the OpenAPI
 generator in `packages/contract/src/openapi.ts` (`buildOpenApi` and its table of routes, D9,
 ARCH-067), which turns the contract's own schemas into `docs/spec/openapi.json`. Any other
-function that decides what a lesson teaches, or that is not a predicate over the contract's own types, is
-drift.
+function that decides what a lesson teaches, or that is not a predicate over the contract's
+own types, is drift.
 
 ## 8. Duplicated helpers and types across packages and `tools/sim`
 
