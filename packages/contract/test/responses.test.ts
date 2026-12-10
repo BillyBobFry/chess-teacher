@@ -114,10 +114,10 @@ describe("response schemas", () => {
 
 describe("a list of games' query", () => {
   it("takes an opening family by name, but not an empty or overlong one", () => {
-    expect(GamesQuery.safeParse({ opening: "Sicilian Defense" }).data).toEqual({
-      opening: "Sicilian Defense",
+    expect(GamesQuery.safeParse({ family: "Sicilian Defense" }).data).toEqual({
+      family: "Sicilian Defense",
     });
-    expect(GamesQuery.safeParse({ opening: "" }).success).toBe(false);
-    expect(GamesQuery.safeParse({ opening: "x".repeat(201) }).success).toBe(false);
+    expect(GamesQuery.safeParse({ family: "" }).success).toBe(false);
+    expect(GamesQuery.safeParse({ family: "x".repeat(201) }).success).toBe(false);
   });
 });

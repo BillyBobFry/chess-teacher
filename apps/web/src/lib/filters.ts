@@ -24,14 +24,14 @@ export function filtersOf(search: string): GameFilters {
   const outcome = oneOf(LISTED_OUTCOMES, params.get("outcome"));
   const colour = oneOf(COLOURS, params.get("colour"));
   // Any family the API takes: one the player has no games of lists none, as the API says.
-  const family = params.get("opening");
-  const opening = family && family.length <= OPENING_FAMILY_MAX ? family : undefined;
+  const named = params.get("family");
+  const family = named && named.length <= OPENING_FAMILY_MAX ? named : undefined;
   return {
     ...(source && { source }),
     ...(mode && { mode }),
     ...(outcome && { outcome }),
     ...(colour && { colour }),
-    ...(opening && { opening }),
+    ...(family && { family }),
   };
 }
 
@@ -42,7 +42,7 @@ const FIELDS = [
   "mode",
   "outcome",
   "colour",
-  "opening",
+  "family",
 ] as const satisfies readonly (keyof GamesQuery)[];
 
 /** A query string of these filters, and the status if given, leaving out those not set. */
