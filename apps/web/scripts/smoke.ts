@@ -25,7 +25,8 @@
  *   paste, one new with the side chosen), import it, see it listed as from Lichess, fetch again
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
- *   the list → phone layout.
+ *   the list → a think time: the first move plays at once, the next waits with a count and Cancel
+ *   move, then plays, and the choice is remembered → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -2083,6 +2084,94 @@ try {
       });
     await shot("9c-test-games", true);
   });
+
+  await step(
+    "think time: the first move plays at once, a later one waits with a count and Cancel move, then plays",
+    async () => {
+      await page.goto(`${BASE}/app/`);
+      const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
+      const newGame = page.getByRole("button", { name: "New game" }).first();
+      await form.or(newGame).first().waitFor({ timeout: 30_000 });
+      if (!(await form.isVisible())) {
+        await newGame.click();
+        const confirm = page.getByRole("alertdialog", { name: "Start a new game?" });
+        await form.or(confirm).first().waitFor();
+        if (await confirm.isVisible())
+          await confirm.getByRole("button", { name: "Start a new game" }).click();
+        await form.waitFor();
+      }
+      const thinkTime = page.getByRole("radiogroup", { name: "Think time before a move plays" });
+      if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
+        throw new Error("think time doesn't start off");
+      await page.getByText("Your first move plays at once.").waitFor();
+      await thinkTime.getByRole("radio", { name: "5s" }).check({ force: true });
+      // As Black, whatever the opponent opens with, 1... Nf6 and 2... Nc6 are legal.
+      await page
+        .getByRole("radiogroup", { name: "Play as" })
+        .getByRole("radio", { name: "Black" })
+        .check({ force: true });
+      await page.getByRole("button", { name: "Start game" }).click();
+      const yourMove = page.getByRole("status").filter({ hasText: YOUR_MOVE });
+      const moves = page.locator(".moves").getByRole("button", { name: /\(\w+'s move \d+: / });
+      const countdown = page.getByText(/^Move plays in \d+s$/);
+      const cancel = page.getByRole("button", { name: "Cancel move", exact: true });
+      const carryOn = page.getByRole("button", { name: "Carry on" });
+      await yourMove.waitFor({ timeout: 60_000 });
+
+      // The player's first move is never held.
+      await page.locator("#main-square-g8").click();
+      await page.locator("#main-square-f6").click();
+      if (await cancel.isVisible()) throw new Error("the first move was held");
+      await moves.nth(2).waitFor({ timeout: 60_000 });
+      await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
+      if (await carryOn.isVisible()) {
+        await carryOn.click();
+        await yourMove.waitFor({ timeout: 30_000 });
+      }
+
+      // The next, made within 5 seconds of the reply, waits on the board, not yet played.
+      await page.locator("#main-square-b8").click();
+      await page.locator("#main-square-c6").click();
+      await cancel.waitFor({ timeout: 2_000 }).catch(() => {
+        throw new Error("the move wasn't held: getting ready for it may have taken all 5 seconds");
+      });
+      await countdown.waitFor();
+      await page
+        .getByRole("status")
+        .filter({
+          hasText: /^Your move plays in \d seconds?\. To change it, play another move or cancel it\.$/,
+        })
+        .waitFor();
+      await page.getByRole("gridcell", { name: /^c6, black knight/ }).waitFor();
+      if ((await moves.count()) !== 3) throw new Error("the held move was played before its time");
+      if (await page.getByRole("button", { name: "Undo", exact: true }).isEnabled())
+        throw new Error("Undo is on while a move is held");
+      await shot("9d-think-time-held");
+
+      // Then it plays, and the opponent replies.
+      await cancel.waitFor({ state: "detached", timeout: 10_000 });
+      await page
+        .locator(".moves")
+        .getByRole("button", { name: /^Nc6 \(Black's move 2: knight to c6\)$/ })
+        .waitFor({ timeout: 30_000 });
+      await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
+
+      // Remembered for the next game; set back to off, so the steps after play as before.
+      await page.getByRole("button", { name: "New game" }).first().click();
+      await page
+        .getByRole("alertdialog", { name: "Start a new game?" })
+        .getByRole("button", { name: "Start a new game" })
+        .click();
+      await form.waitFor();
+      if (!(await thinkTime.getByRole("radio", { name: "5s" }).isChecked()))
+        throw new Error("the think time chosen isn't remembered");
+      await thinkTime.getByRole("radio", { name: "Off" }).check({ force: true });
+      await page.getByRole("button", { name: "Start game" }).click();
+      await page.getByRole("button", { name: "Resign" }).click();
+      await page.getByRole("button", { name: "Resign game" }).click();
+      await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+    },
+  );
 
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
   // outage its 503s, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
