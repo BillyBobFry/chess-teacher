@@ -85,12 +85,12 @@ export function NewGame({
   // Not among the choices remembered (`initial`): every new game punishes until it's turned off.
   const [punish, setPunish] = useState(true);
   // Kept while the colour changes, so going back to that colour finds it chosen again.
-  const [chosenOpening, setOpening] = useState<OpeningId | null>(initial.opening);
-  const opening =
+  const [chosenOpening, setOpening] = useState<OpeningId | null>(initial.openingChoice);
+  const choiceId =
     chosenOpening !== null && openingChoice(chosenOpening)?.colour === colour ? chosenOpening : null;
   const options = openingOptions(colour);
-  const idea = options.find((o) => o.value === (opening ?? NO_OPENING))?.description ?? "";
-  const choice = opening === null ? undefined : openingChoice(opening);
+  const idea = options.find((o) => o.value === (choiceId ?? NO_OPENING))?.description ?? "";
+  const choice = choiceId === null ? undefined : openingChoice(choiceId);
   const registry = useOpeningRegistry();
   const page = choice && openingPageFor(registry, choice.name);
 
@@ -115,7 +115,7 @@ export function NewGame({
       <Select
         className="my-6"
         label={m.new_game_opening()}
-        value={opening ?? NO_OPENING}
+        value={choiceId ?? NO_OPENING}
         onChange={(id) => setOpening(id === NO_OPENING ? null : id)}
         options={options}
         isDisabled={colour === "random"}
@@ -176,7 +176,9 @@ export function NewGame({
         variant="primary"
         size="large"
         isDisabled={busy}
-        onPress={() => onStart(newGameStart({ colour, opponentRating: rating, easy, opening, punish }))}
+        onPress={() =>
+          onStart(newGameStart({ colour, opponentRating: rating, easy, openingChoice: choiceId, punish }))
+        }
       >
         {busy ? m.busy_engine() : m.new_game_start()}
       </Button>

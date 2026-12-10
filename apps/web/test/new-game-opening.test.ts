@@ -34,7 +34,7 @@ const newGame = (initial: Partial<NewGameSettings>, registry: Registry = "loaded
 
 describe("choosing an opening for a new game", () => {
   it("starts from no opening, as a game always did", async () => {
-    expect(DEFAULT_NEW_GAME_SETTINGS.opening).toBeNull();
+    expect(DEFAULT_NEW_GAME_SETTINGS.openingChoice).toBeNull();
     expect(text(await newGame({}))).toContain("Opening No opening");
   });
 
@@ -59,13 +59,13 @@ describe("choosing an opening for a new game", () => {
   });
 
   it("shows the opening chosen last time, with its idea, when it is for the same colour", async () => {
-    const shown = text(await newGame({ colour: "b", opening: "sicilian" }));
+    const shown = text(await newGame({ colour: "b", openingChoice: "sicilian" }));
     expect(shown).toContain("Sicilian Defence");
     expect(shown).toContain(openingOptions("b").find((o) => o.value === "sicilian")?.description);
   });
 
   it("offers to read more about the chosen opening, in a new tab, when it has a page", async () => {
-    const html = await newGame({ colour: "w", opening: "italian" });
+    const html = await newGame({ colour: "w", openingChoice: "italian" });
     const link = html.match(/<a [^>]*>.*?<\/a>/)?.[0] ?? "";
     expect(link).toContain(`href="${hrefOf({ page: "opening", id: "italian" })}"`);
     expect(link).toContain('target="_blank"');
@@ -74,19 +74,21 @@ describe("choosing an opening for a new game", () => {
   });
 
   it("keeps a line for Read more while the pages load, so nothing under it moves when it comes", async () => {
-    const loaded = await newGame({ colour: "w", opening: "italian" });
+    const loaded = await newGame({ colour: "w", openingChoice: "italian" });
     const link = loaded.match(/<a [^>]*>.*?<\/a>/)?.[0] ?? "";
     expect(link).not.toBe("");
-    expect(await newGame({ colour: "w", opening: "italian" }, "loading")).toBe(loaded.replace(link, ""));
+    expect(await newGame({ colour: "w", openingChoice: "italian" }, "loading")).toBe(
+      loaded.replace(link, ""),
+    );
   });
 
   it("offers nothing more to read for an opening without a page, or until the pages load", async () => {
     // Every opening offered has a page, so the Ruy Lopez's is left out of the registry here.
-    const ruy = await newGame({ colour: "w", opening: "ruy-lopez" }, "loaded", "ruy-lopez");
+    const ruy = await newGame({ colour: "w", openingChoice: "ruy-lopez" }, "loaded", "ruy-lopez");
     expect(text(ruy)).toContain("Ruy Lopez");
     expect(ruy).not.toContain("Read more");
-    expect(await newGame({ colour: "w", opening: null })).not.toContain("Read more");
-    expect(await newGame({ colour: "w", opening: "italian" }, "loading")).not.toContain("Read more");
+    expect(await newGame({ colour: "w", openingChoice: null })).not.toContain("Read more");
+    expect(await newGame({ colour: "w", openingChoice: "italian" }, "loading")).not.toContain("Read more");
   });
 });
 
@@ -95,7 +97,7 @@ const book = await loadOpeningBook();
 describe("a new game's start", () => {
   it("has the chosen opening's moves played, and the review names it", () => {
     const s = newGameSession(
-      { ...DEFAULT_NEW_GAME_SETTINGS, colour: "w", opening: "italian", mode: "standard" },
+      { ...DEFAULT_NEW_GAME_SETTINGS, colour: "w", openingChoice: "italian", mode: "standard" },
       "w",
       10,
     );
@@ -112,7 +114,7 @@ describe("a new game's start", () => {
     const options = {
       ...DEFAULT_NEW_GAME_SETTINGS,
       colour: "random",
-      opening: "italian",
+      openingChoice: "italian",
       mode: "standard",
     } as const;
     expect(newGameSession(options, "b", 10).moves).toEqual([]);
@@ -124,11 +126,11 @@ describe("a new game's start", () => {
     const start = newGameStart({
       ...DEFAULT_NEW_GAME_SETTINGS,
       colour: "b",
-      opening: "sicilian",
+      openingChoice: "sicilian",
       punish: true,
     });
     saveNewGameSettings(storage, start.remembered);
-    expect(loadNewGameSettings(storage)).toMatchObject({ colour: "b", opening: "sicilian" });
+    expect(loadNewGameSettings(storage)).toMatchObject({ colour: "b", openingChoice: "sicilian" });
     expect(newGameSession(start.game, "b", 10).moves).toEqual(
       OPENING_CHOICES.find((c) => c.id === "sicilian")?.moves,
     );

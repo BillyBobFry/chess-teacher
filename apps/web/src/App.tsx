@@ -351,8 +351,8 @@ function GameApp({
             busy={g.busy === "engine"}
             initial={loadNewGameSettings(browserStorage())}
             onStart={async ({ game, remembered }) => {
-              // A random colour stores `opening: null`, on purpose: an opening is for one colour, so
-              // none is remembered.
+              // A random colour stores `openingChoice: null`, on purpose: an opening is for one colour,
+              // so none is remembered.
               saveNewGameSettings(browserStorage(), remembered);
               await g.newGame(game);
               setChoosing(false);
