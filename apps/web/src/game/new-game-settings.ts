@@ -18,7 +18,7 @@ export const DEFAULT_NEW_GAME_SETTINGS: NewGameSettings = {
   colour: "w",
   opponentRating: OPPONENT_RATING.default,
   easy: true,
-  opening: null,
+  openingChoice: null,
 };
 
 /** The part of `Storage` this needs, so tests can pass a stand-in. */
@@ -35,11 +35,12 @@ const StoredSettings = z.object({
     .multipleOf(OPPONENT_RATING.step)
     .catch(DEFAULT_NEW_GAME_SETTINGS.opponentRating),
   easy: z.boolean().catch(DEFAULT_NEW_GAME_SETTINGS.easy),
-  // Absent from choices saved before openings could be chosen.
+  // Stored as `opening`, the name it was saved under, so saved choices keep loading. Absent from
+  // choices saved before openings could be chosen: the next game starts from no opening.
   opening: z
     .custom<OpeningId>((id) => typeof id === "string" && openingChoice(id) !== undefined)
     .nullable()
-    .catch(DEFAULT_NEW_GAME_SETTINGS.opening),
+    .catch(DEFAULT_NEW_GAME_SETTINGS.openingChoice),
 });
 
 export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSettings {
@@ -48,10 +49,10 @@ export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSet
     if (raw == null) return DEFAULT_NEW_GAME_SETTINGS;
     const parsed = StoredSettings.safeParse(JSON.parse(raw));
     if (!parsed.success) return DEFAULT_NEW_GAME_SETTINGS;
-    const { opening, ...settings } = parsed.data;
+    const { opening: id, ...settings } = parsed.data;
     // An opening is for one colour: with another, or a random one, there's none to start from.
-    const fits = opening !== null && openingChoice(opening)?.colour === settings.colour;
-    return { ...settings, opening: fits ? opening : null };
+    const fits = id !== null && openingChoice(id)?.colour === settings.colour;
+    return { ...settings, openingChoice: fits ? id : null };
   } catch {
     return DEFAULT_NEW_GAME_SETTINGS;
   }
@@ -59,9 +60,9 @@ export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSet
 
 export function saveNewGameSettings(storage: SettingsStorage | null, settings: NewGameSettings): void {
   // The settings' own fields, whatever else the object passed has (a game's mode, say).
-  const { colour, opponentRating, easy, opening } = settings;
+  const { colour, opponentRating, easy, openingChoice: id } = settings;
   try {
-    storage?.setItem(NEW_GAME_SETTINGS_KEY, JSON.stringify({ colour, opponentRating, easy, opening }));
+    storage?.setItem(NEW_GAME_SETTINGS_KEY, JSON.stringify({ colour, opponentRating, easy, opening: id }));
   } catch {
     // Private browsing or a full quota: the next game starts from the defaults instead.
   }

@@ -49,8 +49,8 @@ export interface NewGameOptions {
   colour: Colour | "random";
   opponentRating: number;
   easy: boolean;
-  /** The opening to start from, for the colour chosen; none with a random colour. */
-  opening: OpeningId | null;
+  /** The opening choice to start from, for the colour chosen; none with a random colour. */
+  openingChoice: OpeningId | null;
   /** A test game, when the player turned off being punished for their mistakes. */
   mode: GameMode;
 }
@@ -61,9 +61,9 @@ export interface NewGameOptions {
  */
 export function newGameSession(o: NewGameOptions, colour: Colour, analysisDepth: number): SessionState {
   const config = { analysisDepth, easy: o.easy };
-  const opening = o.opening === null ? undefined : openingChoice(o.opening);
-  return opening?.colour === colour
-    ? newSession({ userColour: colour, config, mode: o.mode, openingChoice: opening })
+  const choice = o.openingChoice === null ? undefined : openingChoice(o.openingChoice);
+  return choice?.colour === colour
+    ? newSession({ userColour: colour, config, mode: o.mode, openingChoice: choice })
     : newSession({ userColour: colour, config, mode: o.mode });
 }
 

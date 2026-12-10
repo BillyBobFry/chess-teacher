@@ -242,7 +242,7 @@ describe("the redo stack", () => {
       colour: "w",
       opponentRating: 1500,
       easy: false,
-      opening: null,
+      openingChoice: null,
       mode: "standard",
     });
     await settle();

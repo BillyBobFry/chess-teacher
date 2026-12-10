@@ -34,7 +34,12 @@ describe("new-game settings", () => {
 
   it("comes back as it was saved", () => {
     const storage = memoryStorage();
-    const settings: NewGameSettings = { colour: "b", opponentRating: 1400, easy: false, opening: "sicilian" };
+    const settings: NewGameSettings = {
+      colour: "b",
+      opponentRating: 1400,
+      easy: false,
+      openingChoice: "sicilian",
+    };
     saveNewGameSettings(storage, settings);
     expect(loadNewGameSettings(storage)).toEqual(settings);
   });
@@ -79,13 +84,15 @@ describe("new-game settings", () => {
   });
 
   it("forgets an opening it does not know, or one for another colour", () => {
-    for (const [colour, opening] of [
+    for (const [colour, openingChoice] of [
       ["w", "no-such-opening"],
       ["w", "sicilian"],
       ["random", "italian"],
     ]) {
-      const stored = JSON.stringify({ colour, opponentRating: 1200, easy: true, opening });
-      expect(loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored })).opening).toBeNull();
+      const stored = JSON.stringify({ colour, opponentRating: 1200, easy: true, opening: openingChoice });
+      expect(
+        loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored })).openingChoice,
+      ).toBeNull();
     }
   });
 
@@ -95,7 +102,21 @@ describe("new-game settings", () => {
       colour: "b",
       opponentRating: 1200,
       easy: false,
-      opening: null,
+      openingChoice: null,
+    });
+  });
+
+  it("loads an opening saved under the stored name `opening`, and saves it under that name", () => {
+    const stored = JSON.stringify({ colour: "b", opponentRating: 1200, easy: false, opening: "sicilian" });
+    const storage = memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored });
+    const loaded = loadNewGameSettings(storage);
+    expect(loaded.openingChoice).toBe("sicilian");
+    saveNewGameSettings(storage, loaded);
+    expect(JSON.parse(storage.getItem(NEW_GAME_SETTINGS_KEY) ?? "{}")).toEqual({
+      colour: "b",
+      opponentRating: 1200,
+      easy: false,
+      opening: "sicilian",
     });
   });
 
