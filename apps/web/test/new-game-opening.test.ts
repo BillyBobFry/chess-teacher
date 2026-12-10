@@ -2,8 +2,13 @@ import { OPENING_CHOICES, STANDARD_START, identifyOpening, loadOpeningBook } fro
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { MovesPanel } from "../src/components/MovesPanel.tsx";
-import { NewGame, openingOptions } from "../src/components/NewGame.tsx";
-import { DEFAULT_NEW_GAME_SETTINGS, type NewGameSettings } from "../src/game/new-game-settings.ts";
+import { NewGame, newGameStart, openingOptions } from "../src/components/NewGame.tsx";
+import {
+  DEFAULT_NEW_GAME_SETTINGS,
+  loadNewGameSettings,
+  saveNewGameSettings,
+  type NewGameSettings,
+} from "../src/game/new-game-settings.ts";
 import { newGameSession } from "../src/game/useGame.ts";
 import { hrefOf } from "../src/lib/router.ts";
 import { withRegistry, type Registry } from "./opening-registry.ts";
@@ -101,6 +106,32 @@ describe("a new game's start", () => {
 
   it("has no moves without an opening", () => {
     expect(newGameSession({ ...DEFAULT_NEW_GAME_SETTINGS, mode: "standard" }, "b", 10).moves).toEqual([]);
+  });
+
+  it("has no moves when the colour drawn is not the opening's", () => {
+    const options = {
+      ...DEFAULT_NEW_GAME_SETTINGS,
+      colour: "random",
+      opening: "italian",
+      mode: "standard",
+    } as const;
+    expect(newGameSession(options, "b", 10).moves).toEqual([]);
+  });
+
+  it("remembers the opening it started from, so the next game offers it again", () => {
+    const items = new Map<string, string>();
+    const storage = { getItem: (key: string) => items.get(key) ?? null, setItem: items.set.bind(items) };
+    const start = newGameStart({
+      ...DEFAULT_NEW_GAME_SETTINGS,
+      colour: "b",
+      opening: "sicilian",
+      punish: true,
+    });
+    saveNewGameSettings(storage, start.remembered);
+    expect(loadNewGameSettings(storage)).toMatchObject({ colour: "b", opening: "sicilian" });
+    expect(newGameSession(start.game, "b", 10).moves).toEqual(
+      OPENING_CHOICES.find((c) => c.id === "sicilian")?.moves,
+    );
   });
 });
 
