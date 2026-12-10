@@ -10,7 +10,8 @@ helping you work out which move caused it.
 each mistake, and the lesson says only what the engine and code verified
 (`docs/concept.md` §5.1). Every lesson can be rated 👍/👎, and there's a per-principle
 progress page. Earlier: accounts, server-saved games, AI explanations, a
-landing page, and a production build for Vercel + Neon. Next: open-source readiness, then
+landing page, a production build for Vercel + Neon, and a self-hosted Node server and Docker
+image on any Postgres. Next: open-source readiness, then
 coached-game bundles (see `docs/concept.md` §9).
 
 ## Layout
@@ -18,7 +19,7 @@ coached-game bundles (see `docs/concept.md` §9).
 | Path                | What                                                                                                                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`          | The web app: Vite + React SPA served under `/app/`, Stockfish WASM in Web Workers; the static landing page in `apps/web/landing`.                                                                                     |
-| `apps/api`          | The API: Hono, Better Auth, Drizzle (Neon in production, embedded PGlite locally), LLM explanations.                                                                                                                  |
+| `apps/api`          | The API: Hono, Better Auth, Drizzle (Neon or any Postgres in production, embedded PGlite locally), LLM explanations.                                                                                                  |
 | `packages/contract` | API request/response schemas (Zod), shared by the API and its clients.                                                                                                                                                |
 | `packages/core`     | The teaching logic, in pure TypeScript (runs in the browser, Node and React Native): strategic features, lesson detection, triggers, the teaching opponent, explanations, and the game session as serialisable state. |
 | `packages/engine`   | Engine adapters: UCI protocol parser, a replay engine for tests, and a Node adapter for a Stockfish process (`@chess-teacher/engine/node`).                                                                           |
@@ -49,6 +50,7 @@ Other commands:
 pnpm check        # typecheck + lint + all unit, replay, feature and API tests
 pnpm build        # production build in Vercel's format (.vercel/output)
 pnpm serve        # serve that build locally on :3000, API included
+pnpm build:node   # production build as one Node server (dist-node/), for self-hosting
 pnpm smoke <dir>  # build, then the end-to-end browser test (needs Playwright + Chromium)
 pnpm sim -- --games 12 --compare --out ../../reports   # simulations (needs native Stockfish)
 pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --out ../../reports
@@ -56,30 +58,79 @@ pnpm --filter @chess-teacher/sim exec tsx src/validate-lessons.ts --games 24 --o
                                                        # (empty on games played now: they diagnose)
 ```
 
-## Deploying (Vercel + Neon)
+## Deploying
 
-1. **Vercel:** import the GitHub repository, root directory = repository root, framework
-   preset "Other". `vercel.json` runs `scripts/build-vercel.mjs`, which writes Vercel's
-   Build Output directly (static site + one API function + routing).
+The same build runs on two hosts: Vercel (with Neon or any Postgres), or your own server as
+one Node process, in Docker or not, with any Postgres or an embedded one.
+
+### Environment variables
+
+Both hosts read the same variables:
+
+| Variable                                   | Needed              | Value                                                                                                                                                        |
+| ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                                                                              |
+| `PUBLIC_URL`                               | production          | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted |
+| `BETTER_AUTH_URL`                          | no                  | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                              |
+| `DATABASE_URL`                             | on Vercel           | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                        |
+| `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                  |
+| `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                        |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                    |
+| `LLM_MODEL`                                | no                  | default `claude-opus-5-5`                                                                                                                                    |
+| `FREE_COACHED_GAMES_PER_MONTH`             | no                  | default `30`: games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops                        |
+
+**Google sign-in:** in Google Cloud Console → APIs & Services → Credentials, create an OAuth
+client ID (Web application) with the authorised redirect URI
+`<public URL>/api/auth/callback/google`. Vercel preview URLs change per deployment, so Google
+sign-in is easiest to use on the production domain; email + password works everywhere.
+
+### Vercel
+
+1. Import the GitHub repository, root directory = repository root, framework preset "Other".
+   `vercel.json` runs `scripts/build-vercel.mjs`, which writes Vercel's Build Output
+   directly (static site + one API function + routing).
 2. **Database:** add Neon from the Vercel Marketplace (it sets `DATABASE_URL`, and can give
-   each preview deployment its own database branch), or set `DATABASE_URL` yourself.
-   Migrations run automatically during the build whenever `DATABASE_URL` is set.
-3. **Environment variables** (Project → Settings → Environment Variables):
+   each preview deployment its own database branch), or set `DATABASE_URL` yourself to any
+   Postgres; on serverless, use the provider's pooler URL, since every warm instance holds its
+   own small pool. Migrations run automatically during the build whenever `DATABASE_URL` is
+   set.
+3. **Environment variables:** in Project → Settings → Environment Variables, as above. Set
+   `PUBLIC_URL` for Production only, so that previews use their own URL.
 
-   | Variable                                   | Needed              | Value                                                                                                     |
-   | ------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------- |
-   | `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                           |
-   | `BETTER_AUTH_URL`                          | production          | your public URL, e.g. `https://chess.example.com` (previews use their own URL automatically)              |
-   | `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                     |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                 |
-   | `LLM_MODEL`                                | no                  | default `claude-opus-5-5`                                                                                 |
-   | `FREE_COACHED_GAMES_PER_MONTH`             | no                  | default `30`: games a player can have AI explanations in each month; a whole number, else the build fails |
+### Self-hosting
 
-4. **Google sign-in:** in Google Cloud Console → APIs & Services → Credentials, create an
-   OAuth client ID (Web application) with the authorised redirect URI
-   `<BETTER_AUTH_URL>/api/auth/callback/google`. Preview URLs change per deployment, so
-   Google sign-in is easiest to use on the production domain; email + password works
-   everywhere.
+One Node process serves the landing page at `/`, the app under `/app/` and the API under
+`/api`. It runs as production unless `NODE_ENV` says otherwise, and applies the database
+migrations when it starts.
+
+**With Docker:**
+
+```bash
+docker build -t chess-teacher .
+docker run -p 8787:8787 -v chess-teacher-data:/data \
+  -e BETTER_AUTH_SECRET=... -e PUBLIC_URL=https://chess.example.com chess-teacher
+```
+
+The build downloads the Maia model the opponent plays with from this repository's GitHub
+releases, so it needs network access. With no `DATABASE_URL` the games are kept in an
+embedded Postgres in the `/data` volume. A bind mount (`-v /host/path:/data`) must be
+writable by uid 1000, the user the server runs as. The image checks `/api/health` every 30
+seconds.
+
+**Without Docker** (Node 22+): `pnpm build:node` writes `dist-node/`, which needs nothing
+else, not pnpm nor the repository; run it with `node dist-node/server.mjs`.
+
+The self-hosted server also reads:
+
+| Variable     | Default                                  | Value                                                              |
+| ------------ | ---------------------------------------- | ------------------------------------------------------------------ |
+| `PORT`       | `8787`                                   | the port to listen on; `0` takes any free port                     |
+| `PGLITE_DIR` | `/data/pglite` in Docker, else in memory | where the embedded Postgres keeps its data, without `DATABASE_URL` |
+| `MIGRATE`    | on                                       | `0` skips the migrations on start; any other value migrates        |
+| `STATIC_DIR` | `static/` beside `server.mjs`            | the built site to serve                                            |
+
+Without Docker, set `PGLITE_DIR` or `DATABASE_URL`: otherwise the games are kept in memory
+and lost when the server stops.
 
 ## Tests
 

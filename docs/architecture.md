@@ -16,7 +16,7 @@ the measurements behind several decisions are in [`benchmarks.md`](benchmarks.md
 | Offline      | Not needed now, but the design must not rule it out                                                                                                     |
 | Accounts     | Sign-in from day one (LLM explanations cost money; no anonymous play)                                                                                   |
 | Self-hosting | One server process plus Postgres (or the embedded database), no Vercel required                                                                         |
-| Hosting      | Vercel (web + functions) and Neon (Postgres), already in use                                                                                            |
+| Hosting      | Vercel (web + functions) and Neon (Postgres), already in use; or self-hosted, as above (the Docker image, or `node dist-node/server.mjs`)               |
 | Cost         | Server cost per game should be close to zero; LLM cost bounded per user                                                                                 |
 
 ## 2. Decisions
@@ -54,13 +54,13 @@ the measurements behind several decisions are in [`benchmarks.md`](benchmarks.md
  └─────────────────────────────────────┼───────────────────────────────────────────────────┘
                                        │ HTTPS (typed client, schemas from packages/contract)
                                        ▼
- ┌──────────────────────────── Vercel ─────────────────────────────┐      ┌──────────────┐
- │  Hono API on Vercel Functions                                   │      │  Claude API  │
+ ┌──────────── Vercel, or one self-hosted Node process ────────────┐      ┌──────────────┐
+ │  Hono API on Vercel Functions, or in the self-hosted server     │      │  Claude API  │
  │   auth · save game state · write explanations · quotas          │ ───► │              │
  │   validates games with the same core package (no engine)        │      └──────────────┘
  └────────────────────────────────┬────────────────────────────────┘
                                   ▼
-                          Neon Postgres
+                Neon, any Postgres, or embedded PGlite
         Better Auth's tables · games (lessons in their state) ·
         explanations · coached_games · practice_items · ...
 ```
@@ -97,7 +97,8 @@ tools/
 apps/
   web/       Vite + React SPA: the game UI, and the Stockfish WASM and Maia-3 Web
              Workers (src/engine/).
-  api/       Hono API: a Vercel Function in production, a Node server locally.
+  api/       Hono API: a Vercel Function, or one Node server that also serves the
+             site (self-hosted, src/node.ts); a Node server locally.
   site/      Marketing site (Astro), if and when marketing outgrows one page. [later]
   mobile/    Expo app.                                                   [later]
 ```
@@ -300,7 +301,9 @@ opens the line's board (`LineSpan` in `MoveButton.tsx`, the line popover `LineBu
 
 ## 7. The server
 
-A Hono API on Vercel Functions, Neon Postgres via Drizzle. Endpoints (`apps/api/src/app.ts`),
+A Hono API on Vercel Functions or in one self-hosted Node process, on Postgres via Drizzle
+(Neon's HTTP driver for a Neon host, a standard connection pool for any other, embedded PGlite
+without `DATABASE_URL`; `apps/api/src/db/client.ts`). Endpoints (`apps/api/src/app.ts`),
 all but the first three for a signed-in player only:
 
 ```
@@ -505,8 +508,9 @@ password, and Google when it is configured (`apps/api/src/auth.ts`). A session l
 
 ### 7.1 Hosting layout
 
-One Vercel project, one domain, so sign-in uses a first-party session cookie with no
-cross-origin setup:
+One domain, so sign-in uses a first-party session cookie with no cross-origin setup. On
+Vercel that is one project; self-hosted, one Node process (`apps/api/src/node-server.ts`)
+serves the same layout:
 
 ```
 example.com/          static landing / pricing pages (prerendered HTML, search-friendly)  [MS3+]
@@ -716,8 +720,8 @@ which diagnosis has replaced: see `lesson-core-design.md`):
 
 ## 16. Next milestones
 
-5. **Open-source ready.** Licence and CLA, contributor guide, Docker image and
-   self-hosting docs, hosted/self-hosted mode (D12), bring-your-own API key.
+5. **Open-source ready.** Licence and CLA, contributor guide, hosted/self-hosted mode (D12),
+   bring-your-own API key. The Docker image and the self-hosting docs (README) are done.
 6. **Coached games and payments.** Ledger (D13), monthly free coached games, Stripe
    Checkout for bundles, per-game cap on AI explanations, "ask the coach".
 7. **Mobile app.** Expo, sharing the core and API client; native Stockfish; in-app
