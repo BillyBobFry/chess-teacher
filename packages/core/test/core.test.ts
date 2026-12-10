@@ -310,6 +310,34 @@ describe("upgradeSession", () => {
     expect(upgradeSession(saved).rewinds).toBe(0);
   });
 
+  it("loads a version 10 save started from an opening: undo still stops at the end of its line", () => {
+    const italian = OPENING_CHOICES.find((c) => c.id === "italian");
+    if (!italian) throw new Error("expected the Italian Game");
+    // As version 10 saved it: the opening chosen, as `opening`.
+    const v10: unknown = JSON.parse(`{
+      "version": 10,
+      "startFen": "${STANDARD_START}",
+      "moves": ${JSON.stringify(italian.moves)},
+      "userColour": "w",
+      "config": ${JSON.stringify(DEFAULT_CONFIG)},
+      "lessons": [],
+      "modes": [],
+      "analysis": null,
+      "scores": [],
+      "mateLines": [],
+      "resigned": false,
+      "line": 0,
+      "branches": [],
+      "rewinds": 0,
+      "opening": { "id": "italian", "plies": ${italian.moves.length} }
+    }`);
+    const upgraded = upgradeSession(v10 as SavedSessionState);
+    expect(upgraded.version).toBe(SESSION_STATE_VERSION);
+    expect(canTakeBack(upgraded)).toBe(false);
+    const playedOn = { ...upgraded, moves: [...upgraded.moves, "c2c3", "g8f6"] };
+    expect(takeBack(playedOn)?.moves).toEqual(italian.moves);
+  });
+
   it("forgets the classical check's setting and count, which nothing reads", () => {
     // As earlier saves have them: every config said whether to run the check, and older
     // games counted the lessons it turned down.
