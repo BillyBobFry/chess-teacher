@@ -2145,7 +2145,8 @@ try {
         .filter({
           hasText: /^Your move plays in \d+ seconds?\. To change it, play another move or cancel it\.$/,
         })
-        .waitFor();
+        // Screen-reader-only text has no box, so it is attached but never "visible".
+        .waitFor({ state: "attached" });
       await page.getByRole("gridcell", { name: "c6, black knight, held move", exact: true }).waitFor();
       if ((await moves.count()) !== 3) throw new Error("the held move was played before its time");
       if (await page.getByRole("button", { name: "Undo", exact: true }).isEnabled())
