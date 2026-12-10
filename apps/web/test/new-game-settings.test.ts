@@ -89,7 +89,7 @@ describe("new-game settings", () => {
       ["w", "sicilian"],
       ["random", "italian"],
     ]) {
-      const stored = JSON.stringify({ colour, opponentRating: 1200, easy: true, openingChoice });
+      const stored = JSON.stringify({ colour, opponentRating: 1200, easy: true, opening: openingChoice });
       expect(
         loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored })).openingChoice,
       ).toBeNull();
@@ -106,13 +106,17 @@ describe("new-game settings", () => {
     });
   });
 
-  it("keeps the choices saved when the opening choice was called `opening`, with no opening", () => {
+  it("loads an opening saved under the stored name `opening`, and saves it under that name", () => {
     const stored = JSON.stringify({ colour: "b", opponentRating: 1200, easy: false, opening: "sicilian" });
-    expect(loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored }))).toEqual({
+    const storage = memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored });
+    const loaded = loadNewGameSettings(storage);
+    expect(loaded.openingChoice).toBe("sicilian");
+    saveNewGameSettings(storage, loaded);
+    expect(JSON.parse(storage.getItem(NEW_GAME_SETTINGS_KEY) ?? "{}")).toEqual({
       colour: "b",
       opponentRating: 1200,
       easy: false,
-      openingChoice: null,
+      opening: "sicilian",
     });
   });
 
