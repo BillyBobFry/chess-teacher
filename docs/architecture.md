@@ -225,7 +225,7 @@ Only the name is also stored, so the list of games can show it and be narrowed b
   memoises it); when it doesn't load, or names nothing, the game keeps null and the save goes
   ahead, and the next save tries again. Games saved before the column are left with null: no
   backfill. `games.opening_family` is a Postgres generated column, the name's part before any
-  ":" ("Sicilian Defense"), so `GET /games?opening=` matches a family with all its variations by
+  ":" ("Sicilian Defense"), so `GET /games?family=` matches a family with all its variations by
   equality and `GET /games/openings` counts the families of the player's finished games. The
   table (about 750 KB of source) is part of the API's function in production, as
   `scripts/build-vercel.mjs` bundles the API whole, without splitting.
@@ -329,7 +329,7 @@ POST /api/me/practice/:id/result                  how one went; says when it com
 GET  /api/games?status=active                     recent unfinished games, newest first by game date
 GET  /api/games?status=finished                   recent finished games by game date, with source, outcome, opponent rating, lesson count, rewind count, when played and opening
 GET  /api/games?mode=                             narrowed to test games or standard ones
-GET  /api/games?source=&outcome=&colour=&opening= narrowed to games played here or imported, won,
+GET  /api/games?source=&outcome=&colour=&family= narrowed to games played here or imported, won,
                                                   lost or drawn, the player's colour, and an opening
                                                   family (with its variations; one with no games
                                                   matches none); outcome
