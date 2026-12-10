@@ -136,8 +136,8 @@ export function Games({
               // An imported game's source may not say how its opponent was rated.
               ...(g.opponentRating === null ? [] : [m.games_opponent_rating({ rating: g.opponentRating })]),
               m.games_lessons({ count: g.lessons }),
-              // A game played elsewhere was never rewound here: it has no rewinds to count.
-              ...(isImportedGame(g) ? [] : [m.games_rewinds({ count: g.rewinds })]),
+              // A game played elsewhere was never rewound here, nor a test game: no rewinds to count.
+              ...(isImportedGame(g) || g.mode === "test" ? [] : [m.games_rewinds({ count: g.rewinds })]),
             ];
             return (
               <ActionListItem
@@ -230,6 +230,17 @@ function Filters({
               { value: "imported", label: m.games_filter_imported() },
             ]}
             onChange={(v) => onChange({ ...filters, source: on(v) })}
+          />
+          <RadioGroup
+            variant="segmented"
+            label={m.games_filter_test()}
+            value={filters.mode ?? ANY}
+            options={[
+              { value: ANY, label: m.games_filter_test_shown() },
+              { value: "standard", label: m.games_filter_test_hidden() },
+              { value: "test", label: m.games_filter_test_only() },
+            ]}
+            onChange={(v) => onChange({ ...filters, mode: on(v) })}
           />
           <RadioGroup
             variant="segmented"

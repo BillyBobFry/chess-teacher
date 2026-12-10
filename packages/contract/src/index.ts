@@ -43,6 +43,14 @@ const RuleLessonFields = z.looseObject({
 export const COLOURS = ["w", "b"] as const;
 
 /**
+ * How a game is played (core's `GameMode`): standard, teaching as it goes, or a test game, the
+ * player on their own, which counts towards neither progress nor practice. Only a game played
+ * here can be a test game.
+ */
+export const GAME_MODES = ["standard", "test"] as const;
+export type GameMode = (typeof GAME_MODES)[number];
+
+/**
  * A saved game session (core's SessionState). The server checks its shape and that
  * every move is legal; lessons are kept as opaque objects with a size cap, because
  * their contents are the client's analysis, which the server can't verify anyway.
@@ -100,6 +108,9 @@ export const SessionStateSchema = z.looseObject({
   // The opening the player chose to start from, whose moves are the game's first `plies`. Only a
   // game started from one has it.
   opening: z.object({ id: z.string().max(40), plies: z.number().int().min(1).max(8) }).optional(),
+  // Absent for a standard game, and in saves from before test games. A game keeps the mode it
+  // was created with: the server refuses a save that changes it.
+  mode: z.enum(GAME_MODES).optional(),
 });
 
 export const RevealSchema = z.object({
@@ -313,6 +324,8 @@ export type GameOutcome = z.infer<typeof GameOutcomeSchema>;
 export const GameSummarySchema = z.object({
   id: z.uuid(),
   source: z.enum(GAME_SOURCES),
+  /** How it is played, as it was created: an imported game, or one saved before test games, is standard. */
+  mode: z.enum(GAME_MODES),
   userColour: z.enum(COLOURS),
   moves: count,
   finished: z.boolean(),
@@ -357,6 +370,8 @@ export const GamesQuery = z.object({
   /** Only unfinished games (active) or finished ones. */
   status: z.enum(["active", "finished"]).optional(),
   source: z.enum(GAME_ORIGINS).optional(),
+  /** Only test games, or only standard ones. */
+  mode: z.enum(GAME_MODES).optional(),
   /** Only finished games: an unfinished one has no outcome yet. */
   outcome: z.enum(LISTED_OUTCOMES).optional(),
   /** The colour the player had. */

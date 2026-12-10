@@ -89,14 +89,18 @@ const book = await loadOpeningBook();
 
 describe("a new game's start", () => {
   it("has the chosen opening's moves played, and the review names it", () => {
-    const s = newGameSession({ ...DEFAULT_NEW_GAME_SETTINGS, colour: "w", opening: "italian" }, "w", 10);
+    const s = newGameSession(
+      { ...DEFAULT_NEW_GAME_SETTINGS, colour: "w", opening: "italian", mode: "standard" },
+      "w",
+      10,
+    );
     expect(s.startFen).toBe(STANDARD_START);
     expect(s.moves).toEqual(OPENING_CHOICES.find((c) => c.id === "italian")?.moves);
     expect(identifyOpening(book, s.startFen, s.moves)?.name).toMatch(/^Italian Game/);
   });
 
   it("has no moves without an opening", () => {
-    expect(newGameSession(DEFAULT_NEW_GAME_SETTINGS, "b", 10).moves).toEqual([]);
+    expect(newGameSession({ ...DEFAULT_NEW_GAME_SETTINGS, mode: "standard" }, "b", 10).moves).toEqual([]);
   });
 });
 
@@ -112,6 +116,7 @@ describe("the moves beside the board", () => {
         canUndo: false,
         canRedo: false,
         opening,
+        mode: "standard",
       }),
       "loaded",
       { without },

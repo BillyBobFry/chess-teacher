@@ -1,11 +1,12 @@
 /**
  * Going back: rewinding to before a lesson's mistake, and taking back the player's latest move.
- * Going back past a revealed lesson keeps the line left behind as a branch.
+ * Going back past a revealed lesson keeps the line left behind as a branch. A test game never
+ * goes back: it is the player's moves as they played them.
  */
 
 import { plyOf, turnOf } from "./game.ts";
 import type { Lesson } from "./lessons.ts";
-import type { Branch, SessionState } from "./session.ts";
+import { isTestGame, type Branch, type SessionState } from "./session.ts";
 import { clone, currentLine } from "./session-copy.ts";
 
 /**
@@ -49,6 +50,7 @@ function firstMoves(line: LineRecords, moves: number): LineRecords {
 
 /** Go back to the position before a lesson's mistake. */
 export function rewind(state: SessionState, lessonId: number): SessionState {
+  if (isTestGame(state)) throw new Error("A test game can't be rewound.");
   const s = clone(state);
   const target = s.lessons.find((l) => l.id === lessonId);
   if (!target) throw new Error(`No lesson ${lessonId}`);
@@ -78,7 +80,7 @@ function lastUserMoveIndex(s: SessionState): number {
   return index < (s.opening?.plies ?? 0) ? -1 : index;
 }
 
-export const canTakeBack = (s: SessionState): boolean => lastUserMoveIndex(s) >= 0;
+export const canTakeBack = (s: SessionState): boolean => !isTestGame(s) && lastUserMoveIndex(s) >= 0;
 
 /**
  * Take back the user's latest move, and the opponent's reply if it was played, so it's the
@@ -86,11 +88,11 @@ export const canTakeBack = (s: SessionState): boolean => lastUserMoveIndex(s) >=
  * count ("rewound") but stay, so lesson ids stay unique (the server keys explanations by
  * them); lessons those moves fixed, superseded or expired are pending again.
  * Lessons already revealed stay revealed: the player has seen them. Null if the user
- * hasn't moved yet.
+ * hasn't moved yet, or in a test game.
  */
 export function takeBack(state: SessionState): SessionState | null {
+  if (!canTakeBack(state)) return null;
   const index = lastUserMoveIndex(state);
-  if (index < 0) return null;
   const s = clone(state);
   const ply = plyOf(s.startFen) + index;
   for (const l of s.lessons) {

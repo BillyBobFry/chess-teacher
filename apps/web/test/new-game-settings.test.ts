@@ -7,6 +7,7 @@ import {
   saveNewGameSettings,
   type NewGameSettings,
 } from "../src/game/new-game-settings.ts";
+import type { NewGameOptions } from "../src/game/useGame.ts";
 
 /** An in-memory stand-in for localStorage. */
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -96,6 +97,18 @@ describe("new-game settings", () => {
       easy: false,
       opening: null,
     });
+  });
+
+  it("never keeps whether the game punishes mistakes: each new game does, until it's turned off", () => {
+    const storage = memoryStorage();
+    // The new game's options, as the form starts it with, are saved as its settings.
+    const options: NewGameOptions = { ...DEFAULT_NEW_GAME_SETTINGS, mode: "test" };
+    saveNewGameSettings(storage, options);
+    expect(JSON.parse(storage.getItem(NEW_GAME_SETTINGS_KEY) ?? "{}")).not.toHaveProperty("mode");
+    const stored = JSON.stringify({ ...DEFAULT_NEW_GAME_SETTINGS, mode: "test" });
+    expect(loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored }))).not.toHaveProperty(
+      "mode",
+    );
   });
 
   it("defaults, and saves nothing, when storage throws", () => {

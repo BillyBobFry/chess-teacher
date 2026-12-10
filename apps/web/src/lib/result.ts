@@ -42,13 +42,16 @@ const IMPORTED: Record<ImportedSource, () => string> = {
 
 /**
  * The facts a list of games gives about each one: the player's colour, how it ended and, for an
- * imported game, where it came from ("As White", "Won", "Lichess"). Said in words, not by
- * colour (UX-36).
+ * imported game, where it came from, and for a test game that it was one ("As White", "Won",
+ * "Lichess", "Test game"). Said in words, not by colour (UX-36).
  */
-export const gameFacts = (game: Pick<GameSummary, "userColour" | "outcome" | "source">): string[] => [
+export const gameFacts = (
+  game: Pick<GameSummary, "userColour" | "outcome" | "source" | "mode">,
+): string[] => [
   game.userColour === "w" ? m.games_as_white() : m.games_as_black(),
   ...(game.outcome ? [OUTCOME[game.outcome]()] : []),
   ...(isImportedSource(game.source) ? [IMPORTED[game.source]()] : []),
+  ...(game.mode === "test" ? [m.games_test()] : []),
 ];
 
 /**

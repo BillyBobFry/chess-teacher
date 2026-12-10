@@ -3,6 +3,7 @@ import {
   CONSEQUENCE,
   lessonMove,
   MISSED_CHANCE,
+  type GameMode,
   type Lesson,
   type LevelledStretch,
 } from "@chess-teacher/core";
@@ -26,11 +27,13 @@ const SUMMARY_GRID = "grid grid-cols-[6rem_1fr] gap-x-3 gap-y-0.5";
  * What became of a lesson; `tick` marks the outcomes the player can be pleased with. An
  * imported game's opponent was a real player, not ours, and nothing was shown during it, so
  * its lessons say only what happened in the game. One that expired wasn't punished before it
- * expired or the game ended (ADR 0003): "didn't lead to a quick punishment".
+ * expired or the game ended (ADR 0003): "didn't lead to a quick punishment". A test game's are
+ * worded alike: its opponent never got better to punish a mistake, and there were no lessons or
+ * warnings while it was played either.
  */
-function outcome(l: Lesson, source: GameSource): { text: string; tick: boolean } {
+function outcome(l: Lesson, source: GameSource, mode: GameMode): { text: string; tick: boolean } {
   const plain = (text: string) => ({ text, tick: false });
-  const imported = isImportedSource(source);
+  const imported = isImportedSource(source) || mode === "test";
   if (l.status === "fixed") return { text: m.outcome_fixed(), tick: true };
   if (l.status === "triggered" && l.deferred) return plain(m.outcome_deferred());
   if (l.status === "triggered" && l.foundCause === true) return { text: m.outcome_found(), tick: true };
@@ -52,6 +55,7 @@ export function LessonRow({
   id,
   lesson,
   source,
+  mode,
   played,
   gameId,
   open,
@@ -62,6 +66,8 @@ export function LessonRow({
   lesson: Lesson;
   /** Where its game came from: an imported game's lessons are worded for a real opponent. */
   source: GameSource;
+  /** How its game was played: a test game's lessons are worded as an imported game's. */
+  mode: GameMode;
   /** The moves really played from the mistake on (`playedLine`). */
   played: string[];
   gameId: string;
@@ -72,7 +78,7 @@ export function LessonRow({
   fullStrength: LevelledStretch | null;
 }) {
   const locale = getLocale();
-  const o = outcome(lesson, source);
+  const o = outcome(lesson, source, mode);
   return (
     <Disclosure
       id={id}

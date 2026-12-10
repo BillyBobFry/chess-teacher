@@ -870,6 +870,104 @@ describe("games", () => {
   });
 });
 
+describe("test games", () => {
+  const finishedTest = () => ({
+    ...newGameBody({ ...recorded, resigned: true, mode: "test" }),
+    finished: true,
+  });
+  const finishedStandard = () => ({ ...newGameBody({ ...recorded, resigned: true }), finished: true });
+
+  it("lists a game with how it was played, a test game or a standard one, and narrows a list to either", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("tes@example.com");
+    const post = async (json: object): Promise<string> =>
+      (await (await call("/api/games", { method: "POST", cookie, json })).json()).id;
+    const test = await post(finishedTest());
+    const standard = await post(finishedStandard());
+    // A save from before test games says nothing of how it is played: a standard game.
+    const active = await post(newGameBody());
+
+    const list = (await (await call("/api/games", { cookie })).json()) as { id: string; mode: string }[];
+    expect(Object.fromEntries(list.map((g) => [g.id, g.mode]))).toEqual({
+      [test]: "test",
+      [standard]: "standard",
+      [active]: "standard",
+    });
+    const listed = async (query: string) =>
+      ((await (await call(`/api/games?${query}`, { cookie })).json()) as { id: string }[])
+        .map((g) => g.id)
+        .sort();
+    expect(await listed("mode=test")).toEqual([test]);
+    expect(await listed("mode=standard")).toEqual([standard, active].sort());
+    expect(await listed("mode=test&status=active")).toEqual([]);
+    expect((await call("/api/games?mode=casual", { cookie })).status).toBe(400);
+  });
+
+  it("counts towards neither progress nor practice, whatever the player's other games", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("tep@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedTest() });
+    expect((await (await call("/api/me", { cookie })).json()).hasLessons).toBe(false);
+    expect(await (await call("/api/me/progress", { cookie })).json()).toMatchObject({ games: 0, lessons: 0 });
+    expect(await (await call("/api/me/practice/next", { cookie })).json()).toMatchObject({
+      items: [],
+      positions: 0,
+    });
+
+    // A standard game with the same lessons counts as ever, beside it, and alone.
+    const standard = await (
+      await call("/api/games", { method: "POST", cookie, json: finishedStandard() })
+    ).json();
+    expect((await (await call("/api/me", { cookie })).json()).hasLessons).toBe(true);
+    const progress = await (await call("/api/me/progress", { cookie })).json();
+    expect(progress.games).toBe(1);
+    const [principle] = progress.principles;
+    if (!principle) throw new Error("expected a principle");
+    const detail = await (
+      await call(`/api/me/progress/${principle.source}/${principle.id}`, { cookie })
+    ).json();
+    expect(detail.games).toBe(1);
+    expect(detail.occurrences.map((o: { game: { id: string } }) => o.game.id)).toEqual([standard.id]);
+    const session = await (await call("/api/me/practice/next", { cookie })).json();
+    expect(session.items.every((i: { gameId: string }) => i.gameId === standard.id)).toBe(true);
+    expect(session.positions).toBeGreaterThan(0);
+  });
+
+  it("stays as it started: a save can't make a test game standard, nor a standard game a test", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("tem@example.com");
+    const save = async (from: object, to: SessionState) => {
+      const game = await (await call("/api/games", { method: "POST", cookie, json: from })).json();
+      const res = await call(`/api/games/${game.id}`, {
+        method: "PUT",
+        cookie,
+        json: { ...newGameBody(to), expectedVersion: game.stateVersion },
+      });
+      const after = await (await call(`/api/games/${game.id}`, { cookie })).json();
+      return { status: res.status, mode: after.state.mode, version: after.stateVersion };
+    };
+    const testGame = newSession({ userColour: "w", mode: "test" });
+    expect(await save(newGameBody(testGame), newSession({ userColour: "w" }))).toEqual({
+      status: 400,
+      mode: "test",
+      version: 1,
+    });
+    expect(await save(newGameBody(), testGame)).toEqual({ status: 400, mode: undefined, version: 1 });
+    expect((await save(newGameBody(testGame), { ...testGame, moves: ["e2e4"] })).status).toBe(200);
+  });
+
+  it("is only ever a game played here: an import can't be one", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("tei@example.com");
+    const res = await call("/api/games", {
+      method: "POST",
+      cookie,
+      json: importBody({ state: { ...imported, mode: "test" } }),
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("imported games", () => {
   async function importing(email: string) {
     const { call, signUp } = await setup({ llm: null });

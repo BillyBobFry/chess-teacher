@@ -29,6 +29,7 @@ import {
   userMove,
   type Colour,
   type GameEvent,
+  type GameMode,
   type OpeningId,
   type SessionState,
 } from "@chess-teacher/core";
@@ -50,6 +51,8 @@ export interface NewGameOptions {
   easy: boolean;
   /** The opening to start from, for the colour chosen; none with a random colour. */
   opening: OpeningId | null;
+  /** A test game, when the player turned off being punished for their mistakes. */
+  mode: GameMode;
 }
 
 /**
@@ -60,8 +63,8 @@ export function newGameSession(o: NewGameOptions, colour: Colour, analysisDepth:
   const config = { analysisDepth, easy: o.easy };
   const opening = o.opening === null ? undefined : openingChoice(o.opening);
   return opening?.colour === colour
-    ? newSession({ userColour: colour, config, opening })
-    : newSession({ userColour: colour, config });
+    ? newSession({ userColour: colour, config, mode: o.mode, opening })
+    : newSession({ userColour: colour, config, mode: o.mode });
 }
 
 /** Undo and redo wait while a lesson is open, after the game, and while a move is checked. */

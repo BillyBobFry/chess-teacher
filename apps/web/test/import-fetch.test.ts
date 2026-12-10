@@ -166,7 +166,7 @@ describe("fetched games all imported before", () => {
 
 describe("a list's fact about where an imported game came from", () => {
   const facts = (source: "played" | "pgn" | "lichess" | "chesscom") =>
-    gameFacts({ userColour: "b", outcome: "lost", source });
+    gameFacts({ userColour: "b", outcome: "lost", source, mode: "standard" });
 
   it("names the site it came from, or PGN for one from no site", () => {
     expect(facts("lichess")).toEqual(["As Black", "Lost", "Lichess"]);

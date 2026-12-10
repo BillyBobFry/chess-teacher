@@ -24,7 +24,8 @@
  *   choose the side → fetch games from a fake Lichess by username (one imported before by the
  *   paste, one new with the side chosen), import it, see it listed as from Lichess, fetch again
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
- *   a fake Chess.com → phone layout.
+ *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
+ *   the list → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -2007,6 +2008,81 @@ try {
         throw new Error("the Chess.com username didn't choose the side");
     },
   );
+
+  await step("a test game: punishing turned off, nothing to take back, tagged in the list", async () => {
+    await page.goto(`${BASE}/app/`);
+    const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
+    const newGame = page.getByRole("button", { name: "New game" }).first();
+    await form.or(newGame).first().waitFor({ timeout: 30_000 });
+    if (!(await form.isVisible())) {
+      await newGame.click();
+      // A game in progress asks first.
+      const confirm = page.getByRole("alertdialog", { name: "Start a new game?" });
+      await form.or(confirm).first().waitFor();
+      if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Start a new game" }).click();
+      await form.waitFor();
+    }
+    // Punishing starts ticked, whatever the last game was, and says what turning it off does.
+    const punishText = "Punish me for my mistakes";
+    const punish = page.getByRole("checkbox", { name: punishText });
+    if (!(await punish.isChecked())) throw new Error("Punish me for my mistakes doesn't start ticked");
+    const help = /^Turn off to play a test game: the opponent never gets better to punish a mistake/;
+    const described = await page.evaluate(
+      (ids) => ids.map((id) => document.getElementById(id)?.textContent ?? ""),
+      ((await punish.getAttribute("aria-describedby")) ?? "").split(" "),
+    );
+    if (!described.some((t) => help.test(t)))
+      throw new Error("the punish checkbox isn't described by its help");
+    await page.getByText(punishText).click();
+    if (await punish.isChecked()) throw new Error("the punish checkbox didn't untick");
+    // A test game warns of nothing, so the warning can't be ticked.
+    const warn = page.getByRole("checkbox", { name: "Warn me when my opponent spots a weakness" });
+    if (await warn.isEnabled()) throw new Error("the warning can be chosen for a test game");
+    if (await page.getByText(/becomes much better for a few moves to punish a mistake/).count())
+      throw new Error("the rating still says the opponent levels up in a test game");
+    await shot("9-test-game-settings");
+
+    await page.getByRole("button", { name: "Start game" }).click();
+    await page
+      .getByText(/^Test game: the opponent never gets better to punish a mistake/)
+      .waitFor({ timeout: 30_000 });
+    await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+    if (await page.getByRole("button", { name: /^(Undo|Redo)$/ }).count())
+      throw new Error("a test game offers Undo or Redo");
+    await shot("9b-test-game");
+
+    await page.getByRole("button", { name: "Resign" }).click();
+    await page.getByRole("button", { name: "Resign game" }).click();
+    await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Your games" }).click();
+    const rows = page.getByRole("grid", { name: "Finished games" }).getByRole("row");
+    await rows.first().waitFor();
+    // Newest first: the test game, tagged in words.
+    if (!/Test game/.test((await rows.first().textContent()) ?? ""))
+      throw new Error("the test game isn't tagged Test game in the list");
+    await page.getByRole("button", { name: "Filter", exact: true }).click();
+    await page
+      .getByRole("radiogroup", { name: "Test games" })
+      .getByRole("radio", { name: "Only" })
+      .check({ force: true });
+    await page.waitForURL(/[?&]mode=test/);
+    await page.keyboard.press("Escape");
+    // The list before the filter stays while the filtered one loads: wait for it to give way.
+    await page
+      .waitForFunction(
+        () => {
+          const rows = [...document.querySelectorAll('[role="grid"] [role="row"]')];
+          return rows.length > 0 && rows.every((r) => r.textContent?.includes("Test game"));
+        },
+        null,
+        { timeout: 10_000 },
+      )
+      .catch(() => {
+        throw new Error("a game that isn't a test game is listed with test games only");
+      });
+    await shot("9c-test-games", true);
+  });
 
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
   // outage its 503s, and the fetch by a name the fake Lichess doesn't know its 404; nothing else

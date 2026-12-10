@@ -1,5 +1,6 @@
 import {
   COLOURS,
+  GAME_MODES,
   GAME_ORIGINS,
   LISTED_OUTCOMES,
   OPENING_FAMILY_MAX,
@@ -19,6 +20,7 @@ const oneOf = <T extends string>(options: readonly T[], value: string | null): T
 export function filtersOf(search: string): GameFilters {
   const params = new URLSearchParams(search);
   const source = oneOf(GAME_ORIGINS, params.get("source"));
+  const mode = oneOf(GAME_MODES, params.get("mode"));
   const outcome = oneOf(LISTED_OUTCOMES, params.get("outcome"));
   const colour = oneOf(COLOURS, params.get("colour"));
   // Any family the API takes: one the player has no games of lists none, as the API says.
@@ -26,6 +28,7 @@ export function filtersOf(search: string): GameFilters {
   const opening = family && family.length <= OPENING_FAMILY_MAX ? family : undefined;
   return {
     ...(source && { source }),
+    ...(mode && { mode }),
     ...(outcome && { outcome }),
     ...(colour && { colour }),
     ...(opening && { opening }),
@@ -36,6 +39,7 @@ export function filtersOf(search: string): GameFilters {
 const FIELDS = [
   "status",
   "source",
+  "mode",
   "outcome",
   "colour",
   "opening",
