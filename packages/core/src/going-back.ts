@@ -77,7 +77,7 @@ function lastUserMoveIndex(s: SessionState): number {
   const first = turnOf(s.startFen) === s.userColour ? 0 : 1;
   if (s.moves.length <= first) return -1;
   const index = first + 2 * Math.floor((s.moves.length - 1 - first) / 2);
-  return index < (s.opening?.plies ?? 0) ? -1 : index;
+  return index < (s.openingChoice?.plies ?? 0) ? -1 : index;
 }
 
 export const canTakeBack = (s: SessionState): boolean => !isTestGame(s) && lastUserMoveIndex(s) >= 0;

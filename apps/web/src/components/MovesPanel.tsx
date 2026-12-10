@@ -29,7 +29,7 @@ export function MovesPanel({
   onRedo,
   canUndo,
   canRedo,
-  opening,
+  openingChoiceId,
   mode,
 }: {
   startFen: string;
@@ -39,12 +39,12 @@ export function MovesPanel({
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  /** The id of the opening the game started from (`SessionState.opening`), or null. */
-  opening: string | null;
+  /** The id of the opening the game started from (`SessionState.openingChoice`), or null. */
+  openingChoiceId: string | null;
   mode: GameMode;
 }) {
-  const started = opening === null ? null : openingText(opening);
-  const choice = opening === null ? undefined : openingChoice(opening);
+  const started = openingChoiceId === null ? null : openingText(openingChoiceId);
+  const choice = openingChoiceId === null ? undefined : openingChoice(openingChoiceId);
   return (
     // The list scrolls and the rest stays put, so Undo and Redo are always in reach.
     <div className={PANEL}>

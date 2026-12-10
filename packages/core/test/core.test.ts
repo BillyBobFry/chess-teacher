@@ -285,7 +285,7 @@ describe("upgradeSession", () => {
   });
 
   it("counts each line a version 9 save left behind as a rewind", () => {
-    expect(SESSION_STATE_VERSION).toBe(10);
+    expect(SESSION_STATE_VERSION).toBe(11);
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
       version: 9,
@@ -336,6 +336,17 @@ describe("upgradeSession", () => {
     expect(canTakeBack(upgraded)).toBe(false);
     const playedOn = { ...upgraded, moves: [...upgraded.moves, "c2c3", "g8f6"] };
     expect(takeBack(playedOn)?.moves).toEqual(italian.moves);
+  });
+
+  it("keeps the opening a version 10 save chose as its opening choice", () => {
+    const choice = { id: "italian", plies: 6 };
+    const saved: SavedSessionState = { ...newSession({ userColour: "w" }), version: 10, opening: choice };
+    const upgraded = upgradeSession(saved);
+    expect(upgraded.openingChoice).toEqual(choice);
+    expect(upgraded).not.toHaveProperty("opening");
+    expect(upgradeSession({ ...newSession({ userColour: "w" }), version: 10 })).not.toHaveProperty(
+      "openingChoice",
+    );
   });
 
   it("forgets the classical check's setting and count, which nothing reads", () => {
@@ -967,7 +978,7 @@ describe("rewind", () => {
   it("goes back no further than the end of an opening the game started from", () => {
     const italian = OPENING_CHOICES.find((c) => c.id === "italian");
     if (!italian) throw new Error("expected the Italian Game");
-    const start = newSession({ userColour: "w", opening: italian });
+    const start = newSession({ userColour: "w", openingChoice: italian });
     const state = {
       ...start,
       moves: [...start.moves, "c2c3", "g8f6", "d2d3", "d7d6"],

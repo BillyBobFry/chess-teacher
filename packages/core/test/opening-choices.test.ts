@@ -72,26 +72,26 @@ describe("a game started from a chosen opening", () => {
   const sicilian = choice("sicilian");
 
   it("starts from the standard position with the line already played, the player to move", () => {
-    const s = newSession({ userColour: "w", opening: italian });
+    const s = newSession({ userColour: "w", openingChoice: italian });
     expect(s.startFen).toBe(STANDARD_START);
     expect(s.moves).toEqual(italian.moves);
-    expect(s.opening).toEqual({ id: "italian", plies: italian.moves.length });
+    expect(s.openingChoice).toEqual({ id: "italian", plies: italian.moves.length });
     expect(s.lessons).toEqual([]);
     expect(isUserTurn(s)).toBe(true);
     expect(identifyOpening(book, s.startFen, s.moves)?.name).toMatch(/^Italian Game/);
   });
 
   it("has nothing of an opening when none was chosen", () => {
-    expect(newSession({ userColour: "w" }).opening).toBeUndefined();
+    expect(newSession({ userColour: "w" }).openingChoice).toBeUndefined();
     expect(newSession({ userColour: "w" }).moves).toEqual([]);
   });
 
   it("refuses an opening for the other colour", () => {
-    expect(() => newSession({ userColour: "b", opening: italian })).toThrow();
+    expect(() => newSession({ userColour: "b", openingChoice: italian })).toThrow();
   });
 
   it("goes on with the player's move, without asking the opponent for the line's moves", async () => {
-    let s = newSession({ userColour: "b", opening: sicilian });
+    let s = newSession({ userColour: "b", openingChoice: sicilian });
     s = (await startUserTurn(s, engines)).state;
     s = (await userMove(s, "d7d6", engines)).state;
     expect(s.moves).toEqual([...sicilian.moves, "d7d6"]);
@@ -106,19 +106,19 @@ describe("a game started from a chosen opening", () => {
 
   it("can't be taken back into the line: undo stops at the game's start", () => {
     for (const c of [italian, sicilian]) {
-      const start = newSession({ userColour: c.colour, opening: c });
+      const start = newSession({ userColour: c.colour, openingChoice: c });
       expect(canTakeBack(start)).toBe(false);
       expect(takeBack(start)).toBeNull();
     }
-    const black = playedOn(newSession({ userColour: "b", opening: sicilian }), ["d7d6", "d2d4"]);
+    const black = playedOn(newSession({ userColour: "b", openingChoice: sicilian }), ["d7d6", "d2d4"]);
     expect(canTakeBack(black)).toBe(true);
     expect(takeBack(black)?.moves).toEqual(sicilian.moves);
-    const white = playedOn(newSession({ userColour: "w", opening: italian }), ["c2c3", "g8f6"]);
+    const white = playedOn(newSession({ userColour: "w", openingChoice: italian }), ["c2c3", "g8f6"]);
     expect(takeBack(white)?.moves).toEqual(italian.moves);
   });
 
   it("still can't be taken back into the line once saved and resumed", () => {
-    const played = playedOn(newSession({ userColour: "b", opening: sicilian }), ["d7d6", "d2d4"]);
+    const played = playedOn(newSession({ userColour: "b", openingChoice: sicilian }), ["d7d6", "d2d4"]);
     const saved: unknown = JSON.parse(JSON.stringify(played));
     const resumed = upgradeSession(saved as SavedSessionState);
     const back = takeBack(resumed);

@@ -8,7 +8,7 @@
 import type { Colour } from "./board.ts";
 
 interface OpeningLine {
-  /** Stable: a saved game keeps it (`SessionState.opening`), and the app keys its text by it. */
+  /** Stable: a saved game keeps it (`SessionState.openingChoice`), and the app keys its text by it. */
   id: string;
   /** The side the player plays. */
   colour: Colour;
