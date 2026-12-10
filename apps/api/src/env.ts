@@ -30,7 +30,7 @@ export interface Env {
   google?: { clientId: string; clientSecret: string };
   /** Anthropic API key. Unset → AI explanations are off and the app uses templates. */
   anthropicApiKey?: string;
-  /** FAKE_LLM=1: canned explanations with no key; the server uses them only when `local`. */
+  /** FAKE_LLM=1 and `local`: canned explanations with no key. Never on a hosted site. */
   fakeLlm: boolean;
   llmModel: string;
   /** Coached games (games with an AI explanation, D13) per user per calendar month. */
@@ -161,7 +161,7 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
     anthropicApiKey: v.ANTHROPIC_API_KEY,
-    fakeLlm: v.FAKE_LLM === "1",
+    fakeLlm: v.FAKE_LLM === "1" && local,
     llmModel: v.LLM_MODEL,
     coachedGamesPerMonth: v.FREE_COACHED_GAMES_PER_MONTH,
     lichessApiUrl: v.LICHESS_API_URL,

@@ -96,6 +96,18 @@ describe("readEnv", () => {
     );
   });
 
+  it("uses the fake LLM for FAKE_LLM=1 only when local", () => {
+    expect(readEnv({ FAKE_LLM: "1" }).fakeLlm).toBe(true);
+    expect(readEnv({}).fakeLlm).toBe(false);
+    expect(readEnv({ FAKE_LLM: "1", NODE_ENV: "production", BETTER_AUTH_SECRET: SECRET }).fakeLlm).toBe(
+      false,
+    );
+    expect(
+      readEnv({ FAKE_LLM: "1", PUBLIC_URL: "https://chess.example.com", BETTER_AUTH_SECRET: SECRET }).fakeLlm,
+    ).toBe(false);
+    expect(readEnv({ FAKE_LLM: "1", VERCEL: "1", VERCEL_ENV: "preview" }).fakeLlm).toBe(false);
+  });
+
   it("takes the site from PUBLIC_URL anywhere, trusting it, before Vercel's URL and after BETTER_AUTH_URL", () => {
     const hosted = readEnv({ PUBLIC_URL: "https://chess.example.com/", BETTER_AUTH_SECRET: SECRET });
     expect(hosted.publicUrl).toBe("https://chess.example.com");
