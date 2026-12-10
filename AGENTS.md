@@ -44,7 +44,8 @@ it as mandatory; don't load everything up front.
 - **Never spend real LLM tokens** unless Will asks. Use `FAKE_LLM=1` locally and in tests; never set or read a
   real `ANTHROPIC_API_KEY`.
 - **Migrations:** generate them with Drizzle from `apps/api/src/db/schema.ts`. Never run a
-  migration against a production `DATABASE_URL`; production migrates during the Vercel build.
+  migration against a production `DATABASE_URL`; production migrates during the Vercel build,
+  and a self-hosted server when it starts (unless `MIGRATE=0`).
 - **One change per PR.** Work on a branch. Guidance (this file, `CLAUDE.md`, `docs/design/**`,
   `.claude/skills/**`) changes in its own PR, never mixed with code.
 - **Every PR targets `main`**, the trunk. Branch from `origin/main` and merge back into it; never
