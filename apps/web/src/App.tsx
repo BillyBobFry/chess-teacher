@@ -465,7 +465,7 @@ function GameApp({
               onRedo={redo}
               canUndo={g.canUndo}
               canRedo={g.canRedo}
-              opening={state.opening?.id ?? null}
+              openingChoiceId={state.openingChoice?.id ?? null}
               mode={state.mode ?? "standard"}
             />
           )

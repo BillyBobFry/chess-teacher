@@ -17,7 +17,7 @@ describe("the session state sent to the API", () => {
     );
     expect(analysed.lessons.length).toBeGreaterThan(0);
     const italian = OPENING_CHOICES.find((c) => c.id === "italian");
-    const opened = italian ? [newSession({ userColour: "w", opening: italian })] : [];
+    const opened = italian ? [newSession({ userColour: "w", openingChoice: italian })] : [];
     expect(opened).toHaveLength(1);
     for (const state of [
       newSession({ userColour: "w" }),

@@ -50,6 +50,9 @@ export const COLOURS = ["w", "b"] as const;
 export const GAME_MODES = ["standard", "test"] as const;
 export type GameMode = (typeof GAME_MODES)[number];
 
+/** The opening a game started from: a line of at most 8 plies (`OPENING_CHOICES`). */
+const openingChoice = z.object({ id: z.string().max(40), plies: z.number().int().min(1).max(8) });
+
 /**
  * A saved game session (core's SessionState). The server checks its shape and that
  * every move is legal; lessons are kept as opaque objects with a size cap, because
@@ -106,8 +109,9 @@ export const SessionStateSchema = z.looseObject({
   // Optional: saves from version 9 and earlier didn't count rewinds.
   rewinds: z.number().int().min(0).max(400).optional(),
   // The opening the player chose to start from, whose moves are the game's first `plies`. Only a
-  // game started from one has it.
-  opening: z.object({ id: z.string().max(40), plies: z.number().int().min(1).max(8) }).optional(),
+  // game started from one has it. Saves from version 10 and earlier call it `opening`.
+  openingChoice: openingChoice.optional(),
+  opening: openingChoice.optional(),
   // Absent for a standard game, and in saves from before test games. A game keeps the mode it
   // was created with: the server refuses a save that changes it.
   mode: z.enum(GAME_MODES).optional(),

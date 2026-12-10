@@ -53,8 +53,10 @@ import type { MoveRef, Trigger } from "./text.ts";
  * 9: how the opponent chose each move, indexed like the moves (`modes`), on every line. It was
  *    one entry per opponent's move (`opponentModes`), on the line being played only.
  * 10: how many times the player rewound (`rewinds`).
+ * 11: the opening the player chose to start from is `openingChoice`. It was `opening`, which
+ *    elsewhere names the opening a game played.
  */
-export const SESSION_STATE_VERSION = 10;
+export const SESSION_STATE_VERSION = 11;
 
 /**
  * A line of play the game left behind: the player went back to before a lesson they had been
@@ -131,7 +133,7 @@ export interface SessionState {
    * back never goes into them. Absent when the game started from its start position. Optional,
    * so saves without it need no upgrade.
    */
-  opening?: { id: string; plies: number };
+  openingChoice?: { id: string; plies: number };
   /** How the game is played. Absent for a standard game, and in saves from before test games. */
   mode?: GameMode;
 }
@@ -150,22 +152,22 @@ export interface StepResult {
 }
 
 /**
- * A game about to start. With an `opening`, from the standard position with the opening's line
+ * A game about to start. With an `openingChoice`, from the standard position with the opening's line
  * already played: its moves are the game's first, as any moves are, but were the line's, not
  * the player's or the opponent's choices, so no lesson comes of them and no bot played them.
  */
 export function newSession(
   opts: { userColour: Colour; config?: Partial<TeachingConfig>; mode?: GameMode } & (
-    { startFen?: string; opening?: undefined } | { startFen?: undefined; opening: OpeningChoice }
+    { startFen?: string; openingChoice?: undefined } | { startFen?: undefined; openingChoice: OpeningChoice }
   ),
 ): SessionState {
-  const { opening } = opts;
-  if (opening && opening.colour !== opts.userColour)
-    throw new Error(`The opening ${opening.id} is for the other colour.`);
+  const { openingChoice } = opts;
+  if (openingChoice && openingChoice.colour !== opts.userColour)
+    throw new Error(`The opening ${openingChoice.id} is for the other colour.`);
   return {
     version: SESSION_STATE_VERSION,
     startFen: opts.startFen ?? STANDARD_START,
-    moves: opening ? [...opening.moves] : [],
+    moves: openingChoice ? [...openingChoice.moves] : [],
     userColour: opts.userColour,
     // A test game's opponent never levels up, so it never warns that it will (`easy`) either.
     config: { ...DEFAULT_CONFIG, ...opts.config, ...(opts.mode === "test" ? { levelUp: false } : {}) },
@@ -178,7 +180,7 @@ export function newSession(
     line: 0,
     branches: [],
     rewinds: 0,
-    ...(opening ? { opening: { id: opening.id, plies: opening.moves.length } } : {}),
+    ...(openingChoice ? { openingChoice: { id: openingChoice.id, plies: openingChoice.moves.length } } : {}),
     ...(opts.mode === "test" ? { mode: "test" } : {}),
   };
 }
@@ -791,7 +793,7 @@ export function recentUserMoves(s: SessionState, lesson: Lesson): [number, MoveR
   const replay = new Game(s.startFen);
   const out: [number, MoveRef][] = [];
   s.moves.forEach((move, i) => {
-    if (replay.turn === s.userColour && i >= (s.opening?.plies ?? 0)) {
+    if (replay.turn === s.userColour && i >= (s.openingChoice?.plies ?? 0)) {
       const fen = replay.fen;
       out.push([
         plyOf(s.startFen) + i,

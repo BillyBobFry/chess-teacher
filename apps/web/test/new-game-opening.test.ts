@@ -105,7 +105,7 @@ describe("a new game's start", () => {
 });
 
 describe("the moves beside the board", () => {
-  const panel = (opening: Parameters<typeof MovesPanel>[0]["opening"], without?: string) =>
+  const panel = (openingChoiceId: Parameters<typeof MovesPanel>[0]["openingChoiceId"], without?: string) =>
     withRegistry(
       createElement(MovesPanel, {
         startFen: STANDARD_START,
@@ -115,7 +115,7 @@ describe("the moves beside the board", () => {
         onRedo: () => {},
         canUndo: false,
         canRedo: false,
-        opening,
+        openingChoiceId,
         mode: "standard",
       }),
       "loaded",

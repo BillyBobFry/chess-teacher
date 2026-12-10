@@ -106,9 +106,9 @@ describe("response schemas", () => {
   });
 
   it("take a saved game's opening only up to the 8 plies a chosen line may have", () => {
-    const opening = SessionStateSchema.shape.opening;
-    expect(opening.safeParse({ id: "nimzo-indian", plies: 8 }).success).toBe(true);
-    expect(opening.safeParse({ id: "nimzo-indian", plies: 9 }).success).toBe(false);
+    const openingChoice = SessionStateSchema.shape.openingChoice;
+    expect(openingChoice.safeParse({ id: "nimzo-indian", plies: 8 }).success).toBe(true);
+    expect(openingChoice.safeParse({ id: "nimzo-indian", plies: 9 }).success).toBe(false);
   });
 });
 

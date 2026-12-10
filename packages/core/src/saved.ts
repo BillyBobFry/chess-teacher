@@ -51,6 +51,8 @@ export type SavedSessionState = Omit<
     modes?: (OpponentMode | null)[];
   })[];
   rewinds?: number;
+  /** Version 10 and earlier: the opening the player chose, now `openingChoice`. */
+  opening?: SessionState["openingChoice"];
   /** Strategic lessons the classical check turned down, which older games counted. */
   unverified?: number;
 };
@@ -67,6 +69,7 @@ export type SavedSessionState = Omit<
  * Version 7 and earlier had no lessons from rules, so the game takes the app's number of
  * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
  * saying which moves, so none is known. Version 9 and earlier didn't count rewinds (`rewindsOf`).
+ * Version 10 and earlier kept the opening the player chose as `opening`.
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
@@ -104,8 +107,21 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
       modes: (b.modes ?? []).slice(0, b.moves.length),
     })),
     rewinds: rewindsOf(saved),
+    ...openingChoiceOf(saved),
   };
 }
+
+/**
+ * The opening the player chose, as any version saved it. An older version that loaded a newer
+ * save kept its `openingChoice` beside its own `opening`: both name the same line.
+ */
+const openingChoiceOf = ({
+  openingChoice,
+  opening,
+}: SavedSessionState): Pick<SessionState, "openingChoice"> => {
+  const choice = openingChoice ?? opening;
+  return choice ? { openingChoice: choice } : {};
+};
 
 /**
  * How many times the player rewound, as any version saved it. Version 9 and earlier didn't
@@ -118,10 +134,14 @@ export const rewindsOf = (saved: Pick<SavedSessionState, "version" | "branches" 
 
 /**
  * Version 8's modes were one per opponent's move, not per move: kept, they'd be misread. The
- * classical check's count is no longer read.
+ * classical check's count is no longer read. Version 10's `opening` is `openingChoice` now.
  */
-const withoutRetired = ({ opponentModes: _perReply, unverified: _rejected, ...rest }: SavedSessionState) =>
-  rest;
+const withoutRetired = ({
+  opponentModes: _perReply,
+  unverified: _rejected,
+  opening: _renamed,
+  ...rest
+}: SavedSessionState) => rest;
 
 const configOf = ({ config: { verifyStrategic: _check, ...config } }: SavedSessionState) => config;
 

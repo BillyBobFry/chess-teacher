@@ -63,7 +63,7 @@ export function newGameSession(o: NewGameOptions, colour: Colour, analysisDepth:
   const config = { analysisDepth, easy: o.easy };
   const opening = o.opening === null ? undefined : openingChoice(o.opening);
   return opening?.colour === colour
-    ? newSession({ userColour: colour, config, mode: o.mode, opening })
+    ? newSession({ userColour: colour, config, mode: o.mode, openingChoice: opening })
     : newSession({ userColour: colour, config, mode: o.mode });
 }
 
