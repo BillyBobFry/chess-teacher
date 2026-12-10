@@ -69,8 +69,15 @@ Standing rules that the command does not show:
   wording of facts, `apps/web/test/messages.test.ts` checks keys).
 - `packages/core/src/explain.ts` is T1 for the code around the facts; what the facts say is
   frozen.
-- `apps/api/src/env.ts`, `auth.ts`, `server.ts` and `db/client.ts` are T1, reached only
-  indirectly through `api.test.ts`, and the extra guards above apply.
+- `apps/api/src/env.ts` and `db/client.ts` are T0 (`env.test.ts`, `db-client.test.ts`) and
+  `node-server.ts` is T0 (`node-server.test.ts`); the extra guards above apply to all three.
+  `auth.ts` and `server.ts` stay T1, reached indirectly through `api.test.ts` and
+  `openapi-routes.test.ts`, and the extra guards apply.
+- `apps/api/src/node.ts`, `vercel.ts` and `scripts/build-*.mjs` are T1: typecheck and lint
+  pin them; `pnpm build` and the smoke run only the Vercel build, and nothing in CI runs
+  `build-node.mjs` or starts `node.ts` (the Dockerfile does).
+- `packages/contract/src/openapi.ts` is T0 (`openapi.test.ts`, `openapi-file.test.ts` and
+  `apps/api/test/openapi-routes.test.ts`).
 - A schema change in `packages/contract` carries the trust-boundary guard above, whatever its
   tier.
 - `tools/sim/src` scripts (`simulate`, `near-miss`, `audit-real-games`, `validate-lessons`,
