@@ -41,6 +41,12 @@ const NodeEnvSchema = z.object({
         .transform(Number)
         .refine((n) => n <= 65535, PORT_MESSAGE),
     ),
+  STATIC_DIR: z.string().optional(),
+  // Only "0" turns migration off: any other value, "false" included, migrates.
+  MIGRATE: z
+    .string()
+    .optional()
+    .transform((v) => v !== "0"),
 });
 
 export interface NodeServerOptions {
@@ -81,9 +87,9 @@ export function nodeServerOptions(
     ok: true,
     options: {
       env,
-      staticDir: e.STATIC_DIR || join(dir, "static"),
+      staticDir: node.data.STATIC_DIR || join(dir, "static"),
       port: node.data.PORT,
-      migrate: e.MIGRATE !== "0",
+      migrate: node.data.MIGRATE,
       migrationsFolder: join(dir, "drizzle"),
     },
   };

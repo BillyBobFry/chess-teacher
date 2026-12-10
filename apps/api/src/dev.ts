@@ -24,7 +24,7 @@ serve({ fetch: app.fetch, port }, () => {
     `  AI explanations: ${
       env.anthropicApiKey
         ? env.llmModel
-        : process.env.FAKE_LLM === "1"
+        : env.fakeLlm
           ? "fake (FAKE_LLM=1)"
           : "off (no ANTHROPIC_API_KEY), using templates"
     }`,

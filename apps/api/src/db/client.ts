@@ -10,7 +10,7 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { migrate as migrateNeon } from "drizzle-orm/neon-http/migrator";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { DATABASE_DRIVERS, type DatabaseDriver } from "../env.ts";
+import type { DatabaseDriver } from "../env.ts";
 import * as schema from "./schema.ts";
 
 /** Here, not in server.ts, so the migrate CLI loads only database code: the Vercel build migrates before generating i18n. */
@@ -34,32 +34,26 @@ export interface DbHandle {
 }
 
 /**
- * The driver for `databaseUrl`: `override` (DATABASE_DRIVER) when set; otherwise Neon's HTTP
- * driver for a Neon host, so a Vercel and Neon deploy needs no new setting, and a standard
- * Postgres connection for any other (RDS, Supabase, a Postgres in Docker). A Neon database
- * reached through an alias or a proxy has no *.neon.tech host: DATABASE_DRIVER=neon is the way
- * to keep it on the HTTP driver.
+ * The driver for `databaseUrl`: `override` (DATABASE_DRIVER, checked by the env schema) when
+ * set; otherwise Neon's HTTP driver for a Neon host, so a Vercel and Neon deploy needs no new
+ * setting, and a standard Postgres connection for any other (RDS, Supabase, a Postgres in
+ * Docker). A Neon database reached through an alias or a proxy has no *.neon.tech host:
+ * DATABASE_DRIVER=neon is the way to keep it on the HTTP driver.
  */
-export function pickDriver(databaseUrl: string, override: string | undefined): DatabaseDriver {
-  if (override) {
-    const driver = DATABASE_DRIVERS.find((d) => d === override);
-    if (!driver) throw new Error(`DATABASE_DRIVER must be one of ${DATABASE_DRIVERS.join(", ")}.`);
-    return driver;
-  }
+export function pickDriver(databaseUrl: string, override: DatabaseDriver | undefined): DatabaseDriver {
+  if (override) return override;
   return URL.canParse(databaseUrl) && new URL(databaseUrl).hostname.toLowerCase().endsWith(".neon.tech")
     ? "neon"
     : "postgres";
 }
 
 /**
- * `databaseDriver`: DATABASE_DRIVER, unchecked when it comes straight from the environment
- * (the migrate CLI); `pickDriver` rejects a bad one.
  * `pgliteDir`: a folder to persist to; omit for an in-memory database (tests).
  * node-postgres and PGlite are imported lazily so a Neon deploy never loads them.
  */
 export async function connect(opts: {
   databaseUrl?: string;
-  databaseDriver: string | undefined;
+  databaseDriver: DatabaseDriver | undefined;
   pgliteDir?: string;
 }): Promise<DbHandle> {
   if (opts.databaseUrl && pickDriver(opts.databaseUrl, opts.databaseDriver) === "neon") {

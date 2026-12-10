@@ -30,6 +30,8 @@ export interface Env {
   google?: { clientId: string; clientSecret: string };
   /** Anthropic API key. Unset → AI explanations are off and the app uses templates. */
   anthropicApiKey?: string;
+  /** FAKE_LLM=1: canned explanations with no key; the server uses them only when `local`. */
+  fakeLlm: boolean;
   llmModel: string;
   /** Coached games (games with an AI explanation, D13) per user per calendar month. */
   coachedGamesPerMonth: number;
@@ -93,6 +95,7 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_ID: nonEmpty,
   GOOGLE_CLIENT_SECRET: nonEmpty,
   ANTHROPIC_API_KEY: nonEmpty,
+  FAKE_LLM: z.string().optional(),
   LLM_MODEL: nonEmpty.transform((v) => v ?? "claude-opus-5-5"),
   FREE_COACHED_GAMES_PER_MONTH: coachedGames,
   LICHESS_API_URL: siteUrl("https://lichess.org"),
@@ -107,6 +110,19 @@ const EnvSchema = z.object({
 const RuntimeEnvSchema = EnvSchema.extend({
   FREE_COACHED_GAMES_PER_MONTH: coachedGames.catch(DEFAULT_COACHED_GAMES),
 });
+
+/**
+ * The database settings alone, for the migrate CLI: it runs during the Vercel build, where
+ * `readEnv` would ask for BETTER_AUTH_SECRET.
+ */
+export function readDatabaseEnv(e: Record<string, string | undefined>): {
+  databaseUrl?: string;
+  databaseDriver: DatabaseDriver | undefined;
+  pgliteDir?: string;
+} {
+  const v = EnvSchema.pick({ DATABASE_URL: true, DATABASE_DRIVER: true, PGLITE_DIR: true }).parse(e);
+  return { databaseUrl: v.DATABASE_URL, databaseDriver: v.DATABASE_DRIVER, pgliteDir: v.PGLITE_DIR };
+}
 
 /** What is wrong with the environment, one line per variable; empty when nothing is. */
 export function validateEnv(e: Record<string, string | undefined>): string[] {
@@ -145,6 +161,7 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
     anthropicApiKey: v.ANTHROPIC_API_KEY,
+    fakeLlm: v.FAKE_LLM === "1",
     llmModel: v.LLM_MODEL,
     coachedGamesPerMonth: v.FREE_COACHED_GAMES_PER_MONTH,
     lichessApiUrl: v.LICHESS_API_URL,

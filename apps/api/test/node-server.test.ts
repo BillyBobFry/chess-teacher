@@ -213,6 +213,13 @@ describe("nodeServerOptions", () => {
     expect(result.options.migrate).toBe(false);
   });
 
+  it("migrates for any MIGRATE but 0", () => {
+    for (const MIGRATE of ["", "1", "false", "no"]) {
+      const result = nodeServerOptions({ BETTER_AUTH_SECRET: SECRET, MIGRATE }, "/srv");
+      expect(result.ok && result.options.migrate, MIGRATE).toBe(true);
+    }
+  });
+
   it("reports a port that is not a whole number from 0 to 65535, naming the variable", () => {
     for (const PORT of ["http", "-1", "65536", "80.5", " 80"]) {
       const result = nodeServerOptions({ BETTER_AUTH_SECRET: SECRET, PORT }, "/srv");

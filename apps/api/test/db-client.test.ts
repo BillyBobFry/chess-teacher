@@ -29,16 +29,6 @@ describe("pickDriver", () => {
     expect(pickDriver(NEON, "postgres")).toBe("postgres");
     expect(pickDriver(LOCAL, "neon")).toBe("neon");
   });
-
-  it("treats an empty DATABASE_DRIVER as unset", () => {
-    expect(pickDriver(NEON, "")).toBe("neon");
-    expect(pickDriver(LOCAL, "")).toBe("postgres");
-  });
-
-  it("refuses a DATABASE_DRIVER other than neon or postgres, naming the variable", () => {
-    for (const value of ["mysql", "Neon", "pglite"])
-      expect(() => pickDriver(LOCAL, value)).toThrow("DATABASE_DRIVER");
-  });
 });
 
 describe("connect", () => {

@@ -1,7 +1,7 @@
 /** What the server makes of its environment variables, from fake environments only. */
 
 import { describe, expect, it } from "vitest";
-import { readEnv, validateEnv } from "../src/env.ts";
+import { readDatabaseEnv, readEnv, validateEnv } from "../src/env.ts";
 
 const SECRET = "a-long-production-secret-for-tests-0123456789";
 
@@ -204,5 +204,33 @@ describe("validateEnv", () => {
         expect.stringContaining("FREE_COACHED_GAMES_PER_MONTH"),
       ]);
     }
+  });
+});
+
+describe("readDatabaseEnv", () => {
+  it("reads the database settings in production without asking for BETTER_AUTH_SECRET", () => {
+    expect(
+      readDatabaseEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://user@db.invalid/chess",
+        DATABASE_DRIVER: "neon",
+        PGLITE_DIR: ".pglite",
+      }),
+    ).toEqual({
+      databaseUrl: "postgres://user@db.invalid/chess",
+      databaseDriver: "neon",
+      pgliteDir: ".pglite",
+    });
+  });
+
+  it("treats an empty DATABASE_DRIVER as unset", () => {
+    expect(readDatabaseEnv({ DATABASE_DRIVER: "" }).databaseDriver).toBeUndefined();
+  });
+
+  it("refuses a DATABASE_DRIVER other than neon or postgres, naming the variable", () => {
+    for (const value of ["mysql", "Neon", "pglite"])
+      expect(() =>
+        readDatabaseEnv({ DATABASE_URL: "postgres://user@db.invalid/chess", DATABASE_DRIVER: value }),
+      ).toThrow("DATABASE_DRIVER");
   });
 });
