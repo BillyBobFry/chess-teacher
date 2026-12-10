@@ -83,6 +83,11 @@ interface Props {
   focusable: boolean;
   /** When set, the user can move pieces of the side to move (click, drag or keyboard). */
   onMove?: (uci: string) => boolean;
+  /**
+   * The position moves are made from, when it isn't `fen`: a move held before it plays is shown
+   * made, and another can still be made in its place.
+   */
+  movesFrom?: string;
   /** The move that led to `fen`, marked on the board and read out to screen readers. */
   lastMove?: Move | null;
   arrows?: BoardArrow[];
@@ -129,12 +134,14 @@ export function Board({
   orientation,
   focusable,
   onMove,
+  movesFrom,
   lastMove,
   arrows,
   showNotation = true,
   animate = true,
 }: Props) {
   const chess = useMemo(() => new Chess(fen), [fen]);
+  const mover = useMemo(() => (movesFrom === undefined ? chess : new Chess(movesFrom)), [chess, movesFrom]);
   const interactive = !!onMove;
   // Selection and announcements belong to one position; a new position clears them.
   const [selection, setSelection] = useState<{ fen: string; square: string } | null>(null);
@@ -158,8 +165,8 @@ export function Board({
   );
 
   const targets = useMemo(
-    () => (selected ? chess.moves({ square: selected as Square, verbose: true }) : []),
-    [chess, selected],
+    () => (selected ? mover.moves({ square: selected as Square, verbose: true }) : []),
+    [mover, selected],
   );
 
   // react-chessboard makes every piece a focusable "draggable" button with its own English
@@ -189,15 +196,15 @@ export function Board({
 
   const tryMove = (from: string, to: string): boolean => {
     setSelection(null);
-    const candidates = chess.moves({ square: from as Square, verbose: true }).filter((mv) => mv.to === to);
+    const candidates = mover.moves({ square: from as Square, verbose: true }).filter((mv) => mv.to === to);
     const move = candidates.find((mv) => !mv.promotion || mv.promotion === "q"); // promotions: always a queen for now
     if (!move || !onMove) return false;
     return onMove(move.lan);
   };
 
   const ownPiece = (square: string) => {
-    const piece = chess.get(square as Square);
-    return piece?.color === chess.turn() ? piece : undefined;
+    const piece = mover.get(square as Square);
+    return piece?.color === mover.turn() ? piece : undefined;
   };
 
   const activate = (square: string) => {
@@ -213,7 +220,7 @@ export function Board({
       return;
     }
     setSelection({ fen, square });
-    const moves = chess.moves({ square: square as Square, verbose: true }).map((mv) => mv.to);
+    const moves = mover.moves({ square: square as Square, verbose: true }).map((mv) => mv.to);
     const name = pieceName(piece);
     say(
       moves.length

@@ -129,7 +129,7 @@ function triggeredLesson(): Lesson {
 
 function render() {
   react.next = 0;
-  const game = useGame({ llmEnabled: false });
+  const game = useGame({ llmEnabled: false, resumedThinkTime: 0 });
   if (!react.mounted) {
     react.mounted = true;
     for (const effect of react.effects.splice(0)) effect();
@@ -243,6 +243,7 @@ describe("the redo stack", () => {
       opponentRating: 1500,
       easy: false,
       openingChoice: null,
+      thinkTime: 0,
       mode: "standard",
     });
     await settle();

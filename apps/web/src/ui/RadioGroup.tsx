@@ -1,4 +1,4 @@
-import { FieldError, Label, Radio, RadioGroup as AriaRadioGroup } from "react-aria-components";
+import { FieldError, Label, Radio, RadioGroup as AriaRadioGroup, Text } from "react-aria-components";
 import { tv } from "tailwind-variants";
 import type { ReactNode } from "react";
 
@@ -53,6 +53,7 @@ export function RadioGroup<T extends string>({
   onChange,
   options,
   variant,
+  description,
   errorMessage,
   isDisabled,
   className,
@@ -63,6 +64,8 @@ export function RadioGroup<T extends string>({
   /** `isDisabled` rules an option out, e.g. a wrong guess. */
   options: readonly { value: T; label: ReactNode; description?: string; isDisabled?: boolean }[];
   variant: "segmented" | "cards";
+  /** A hint for the whole choice, between its label and the options (UX-20). */
+  description?: string;
   /** Shown, and the group marked invalid, after a submit found nothing chosen (UX-20). */
   errorMessage?: string;
   /** Nothing can be chosen right now, e.g. while what was chosen is in use. */
@@ -83,6 +86,11 @@ export function RadioGroup<T extends string>({
       className={className}
     >
       <Label className="mb-2 block font-semibold">{label}</Label>
+      {description && (
+        <Text slot="description" className="-mt-1 mb-2 block text-sm text-fg-muted">
+          {description}
+        </Text>
+      )}
       <FieldError className="mb-2 block text-sm text-warning">{errorMessage}</FieldError>
       <div className={s.options()}>
         {options.map((o) => (

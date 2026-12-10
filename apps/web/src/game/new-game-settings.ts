@@ -7,6 +7,7 @@
 import { OPPONENT_RATING } from "@chess-teacher/contract";
 import { openingChoice, type OpeningId } from "@chess-teacher/core";
 import { z } from "zod";
+import { isThinkTime, type ThinkTime } from "./think-time.ts";
 import type { NewGameOptions } from "./useGame.ts";
 
 export type NewGameSettings = Omit<NewGameOptions, "mode">;
@@ -19,6 +20,7 @@ export const DEFAULT_NEW_GAME_SETTINGS: NewGameSettings = {
   opponentRating: OPPONENT_RATING.default,
   easy: true,
   openingChoice: null,
+  thinkTime: 0,
 };
 
 /** The part of `Storage` this needs, so tests can pass a stand-in. */
@@ -41,6 +43,8 @@ const StoredSettings = z.object({
     .custom<OpeningId>((id) => typeof id === "string" && openingChoice(id) !== undefined)
     .nullable()
     .catch(DEFAULT_NEW_GAME_SETTINGS.openingChoice),
+  // Absent from choices saved before think time could be chosen: the next game has none.
+  thinkTime: z.custom<ThinkTime>(isThinkTime).catch(DEFAULT_NEW_GAME_SETTINGS.thinkTime),
 });
 
 export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSettings {
@@ -60,9 +64,12 @@ export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSet
 
 export function saveNewGameSettings(storage: SettingsStorage | null, settings: NewGameSettings): void {
   // The settings' own fields, whatever else the object passed has (a game's mode, say).
-  const { colour, opponentRating, easy, openingChoice: id } = settings;
+  const { colour, opponentRating, easy, openingChoice: id, thinkTime } = settings;
   try {
-    storage?.setItem(NEW_GAME_SETTINGS_KEY, JSON.stringify({ colour, opponentRating, easy, opening: id }));
+    storage?.setItem(
+      NEW_GAME_SETTINGS_KEY,
+      JSON.stringify({ colour, opponentRating, easy, opening: id, thinkTime }),
+    );
   } catch {
     // Private browsing or a full quota: the next game starts from the defaults instead.
   }

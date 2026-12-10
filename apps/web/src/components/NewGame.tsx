@@ -2,9 +2,11 @@ import { OPPONENT_RATING } from "@chess-teacher/contract";
 import { openingChoice, openingChoices, type Colour, type OpeningId } from "@chess-teacher/core";
 import { useState } from "react";
 import type { NewGameSettings } from "../game/new-game-settings.ts";
+import { THINK_TIMES, type ThinkTime } from "../game/think-time.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
 import { openingPageFor, useOpeningRegistry } from "../lib/opening-pages.ts";
 import { openingText } from "../lib/openings.ts";
+import { secondsText } from "../lib/seconds.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
@@ -27,6 +29,13 @@ function playsLike(rating: number, punish: boolean): string {
 }
 
 const NO_OPENING = "none";
+
+/** The think times, as the options of a choice, whose values are text. */
+const THINK_TIME_OPTIONS = THINK_TIMES.map((t) => ({
+  value: String(t),
+  time: t,
+  label: () => (t === 0 ? m.new_game_think_time_off() : secondsText(t)),
+}));
 
 interface OpeningOption {
   value: OpeningId | typeof NO_OPENING;
@@ -82,6 +91,7 @@ export function NewGame({
   const [colour, setColour] = useState(initial.colour);
   const [rating, setRating] = useState(initial.opponentRating);
   const [easy, setEasy] = useState(initial.easy);
+  const [thinkTime, setThinkTime] = useState<ThinkTime>(initial.thinkTime);
   // Not among the choices remembered (`initial`): every new game punishes until it's turned off.
   const [punish, setPunish] = useState(true);
   // Kept while the colour changes, so going back to that colour finds it chosen again.
@@ -158,6 +168,19 @@ export function NewGame({
         description={playsLike(rating, punish)}
       />
 
+      <RadioGroup
+        className="my-6"
+        variant="segmented"
+        label={m.new_game_think_time()}
+        description={m.new_game_think_time_help()}
+        value={String(thinkTime)}
+        onChange={(value) => {
+          const picked = THINK_TIME_OPTIONS.find((o) => o.value === value);
+          if (picked) setThinkTime(picked.time);
+        }}
+        options={THINK_TIME_OPTIONS.map((o) => ({ value: o.value, label: o.label() }))}
+      />
+
       <Checkbox
         className="mt-4"
         isSelected={punish}
@@ -177,7 +200,16 @@ export function NewGame({
         size="large"
         isDisabled={busy}
         onPress={() =>
-          onStart(newGameStart({ colour, opponentRating: rating, easy, openingChoice: choiceId, punish }))
+          onStart(
+            newGameStart({
+              colour,
+              opponentRating: rating,
+              easy,
+              openingChoice: choiceId,
+              thinkTime,
+              punish,
+            }),
+          )
         }
       >
         {busy ? m.busy_engine() : m.new_game_start()}

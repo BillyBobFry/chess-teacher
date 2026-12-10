@@ -72,6 +72,22 @@
   "game_back_to_current": "Back to the current game",
   "status_paused": "Game paused",
   "status_your_move": "Your move",
+  "status_move_held": [
+    {
+      "declarations": [
+        "input seconds",
+        "local secondsPlural = seconds: plural",
+        "local secondsCount = seconds: number"
+      ],
+      "selectors": ["secondsPlural"],
+      "match": {
+        "secondsPlural=one": "Your move plays in {secondsCount} second. To change it, play another move or cancel it.",
+        "secondsPlural=other": "Your move plays in {secondsCount} seconds. To change it, play another move or cancel it."
+      }
+    }
+  ],
+  "game_move_held_countdown": "Move plays in {time}",
+  "game_cancel_move": "Cancel move",
   "panel_moves": "Moves",
   "panel_lesson": "Lesson",
   "panel_play_hint": "Play normally. If a mistake comes back to bite you, the game will pause so you can find out why.",
@@ -138,6 +154,9 @@
   "new_game_opening_none_idea": "Start from the first move.",
   "new_game_opening_random": "Play as White or Black to choose an opening.",
   "new_game_opening_read_more": "Read more",
+  "new_game_think_time": "Think time before a move plays",
+  "new_game_think_time_off": "Off",
+  "new_game_think_time_help": "Each move waits until this long after your turn starts, so you take a moment to look. Your first move plays at once.",
   "game_opening": "Playing the {#opening}{name}{/opening}. {idea}",
   "opening_italian": "Italian Game",
   "opening_italian_idea": "Develop quickly, fight for the center and castle early.",
