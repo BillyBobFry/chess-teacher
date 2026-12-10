@@ -625,6 +625,7 @@
   "board_keyboard_hint": "With a keyboard: {#kbd}Tab{/kbd} to the board, the {#kbd}arrow keys{/kbd} to move between squares, and {#kbd}Enter{/kbd} to pick up a piece and put it down.",
   "board_empty": "empty",
   "board_mark_last_move": "last move",
+  "board_mark_held_move": "held move",
   "board_mark_target": "you can move here",
   "board_mark_capture": "you can capture here",
   "board_last_move_white": "White's last move: {move}",

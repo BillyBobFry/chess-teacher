@@ -2105,10 +2105,8 @@ try {
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
         throw new Error("think time doesn't start off");
       await page.getByText("Your first move plays at once.").waitFor();
-      // Named in words, shown short.
-      await thinkTime.getByRole("radio", { name: "10 seconds" }).check({ force: true });
-      if (!(await thinkTime.getByText("10s", { exact: true }).isVisible()))
-        throw new Error("the think time isn't shown short");
+      // Shown short, and named as shown (WCAG 2.5.3).
+      await thinkTime.getByRole("radio", { name: "10s", exact: true }).check({ force: true });
       // As Black, whatever the opponent opens with, 1... Nf6 and 2... Nc6 are legal.
       await page
         .getByRole("radiogroup", { name: "Play as" })
@@ -2145,10 +2143,10 @@ try {
       await page
         .getByRole("status")
         .filter({
-          hasText: /^Your move plays in \d seconds?\. To change it, play another move or cancel it\.$/,
+          hasText: /^Your move plays in \d+ seconds?\. To change it, play another move or cancel it\.$/,
         })
         .waitFor();
-      await page.getByRole("gridcell", { name: /^c6, black knight/ }).waitFor();
+      await page.getByRole("gridcell", { name: "c6, black knight, held move", exact: true }).waitFor();
       if ((await moves.count()) !== 3) throw new Error("the held move was played before its time");
       if (await page.getByRole("button", { name: "Undo", exact: true }).isEnabled())
         throw new Error("Undo is on while a move is held");
@@ -2186,7 +2184,7 @@ try {
         .getByRole("button", { name: "Start a new game" })
         .click();
       await form.waitFor();
-      if (!(await thinkTime.getByRole("radio", { name: "10 seconds" }).isChecked()))
+      if (!(await thinkTime.getByRole("radio", { name: "10s", exact: true }).isChecked()))
         throw new Error("the think time chosen isn't remembered");
       await thinkTime.getByRole("radio", { name: "Off" }).check({ force: true });
       await page.getByRole("button", { name: "Start game" }).click();

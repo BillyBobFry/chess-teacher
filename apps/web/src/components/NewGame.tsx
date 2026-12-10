@@ -6,7 +6,7 @@ import { THINK_TIMES, type ThinkTime } from "../game/think-time.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
 import { openingPageFor, useOpeningRegistry } from "../lib/opening-pages.ts";
 import { openingText } from "../lib/openings.ts";
-import { secondsSpoken, secondsText } from "../lib/seconds.ts";
+import { secondsText } from "../lib/seconds.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
@@ -32,20 +32,13 @@ const NO_OPENING = "none";
 
 /**
  * The think times, as the options of a choice, whose values are text. Shown short to fit in a row,
- * named in words, as "5s" may be read out as "5 S".
+ * and named as shown (WCAG 2.5.3, label in name), so voice control finds the option by what it
+ * says: a screen reader may read "5s" as "5 S", but the choice's label says what the number is.
  */
 const THINK_TIME_OPTIONS = THINK_TIMES.map((t) => ({
   value: String(t),
   time: t,
-  label: () =>
-    t === 0 ? (
-      m.new_game_think_time_off()
-    ) : (
-      <>
-        <span aria-hidden="true">{secondsText(t)}</span>
-        <span className="sr-only">{secondsSpoken(t)}</span>
-      </>
-    ),
+  label: () => (t === 0 ? m.new_game_think_time_off() : secondsText(t)),
 }));
 
 interface OpeningOption {

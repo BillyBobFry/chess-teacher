@@ -96,10 +96,11 @@ interface Props {
   animate?: boolean;
 }
 
-type Mark = "last" | "selected" | "target" | "capture";
+type Mark = "last" | "held" | "selected" | "target" | "capture";
 
 const MARK_TEXT: Partial<Record<Mark, () => string>> = {
   last: m.board_mark_last_move,
+  held: m.board_mark_held_move,
   target: m.board_mark_target,
   capture: m.board_mark_capture,
 };
@@ -122,30 +123,40 @@ interface Movable {
   movesFrom(square: string): Move[];
 }
 
+/** The rook that castled with `king`, from where it stood to where it is drawn. */
+function castledRook(king: Move): { from: string; to: string } | null {
+  const rank = king.from[1] ?? "";
+  if (king.isKingsideCastle()) return { from: `h${rank}`, to: `f${rank}` };
+  if (king.isQueensideCastle()) return { from: `a${rank}`, to: `d${rank}` };
+  return null;
+}
+
 /**
- * What the player can move on `drawn`. A held move is drawn made, but its piece still moves from
- * the square it left: picked up where it is drawn, and the square it left reads as empty. No move
- * lands on a square drawn with the player's own piece, as the held piece now is.
+ * What the player can move on `drawn`. A held move is drawn made, but its pieces (a castling king's
+ * rook too) still move from the squares they left: picked up where they are drawn, and the squares
+ * they left read as empty. Which moves are legal is the game's to say, so a held piece's drawn
+ * square is a target for another piece; only a piece's own drawn square is not, as moving there is
+ * the held move or, for the castling rook, a move to make after Cancel move.
  */
 export function movable(drawn: Chess, held: Move | null): Movable {
   const mover = held ? new Chess(held.before) : drawn;
   const own = mover.turn();
+  const rook = held && castledRook(held);
   /** Where the piece drawn on `square` stands in the game, if it is the player's. */
   const origin = (square: string): Square | undefined => {
-    if (held && square === held.from) return undefined;
-    const from = (held && square === held.to ? held.from : square) as Square;
-    // Drawn there too: a castling rook moved with the held king is in neither place.
-    return mover.get(from)?.color === own && drawn.get(square as Square)?.color === own ? from : undefined;
+    if (held && (square === held.from || square === rook?.from)) return undefined;
+    const from = (
+      held && square === held.to ? held.from : rook && square === rook.to ? rook.from : square
+    ) as Square;
+    return mover.get(from)?.color === own ? from : undefined;
   };
   return {
-    pieceAt: (square) => {
-      const from = origin(square);
-      return from ? mover.get(from) : undefined;
-    },
+    // As drawn: a held promotion is the piece it became.
+    pieceAt: (square) => (origin(square) ? drawn.get(square as Square) : undefined),
     movesFrom: (square) => {
       const from = origin(square);
       if (!from) return [];
-      return mover.moves({ square: from, verbose: true }).filter((mv) => drawn.get(mv.to)?.color !== own);
+      return mover.moves({ square: from, verbose: true }).filter((mv) => mv.to !== square);
     },
   };
 }
@@ -259,8 +270,9 @@ export function Board({
 
   const marks = new Map<string, Mark[]>();
   const mark = (square: string, kind: Mark) => marks.set(square, [...(marks.get(square) ?? []), kind]);
+  // One move is marked: the held one, drawn as made, else the last played.
   const shownMove = heldMove ?? lastMove;
-  if (shownMove) for (const s of [shownMove.from, shownMove.to]) mark(s, "last");
+  if (shownMove) for (const s of [shownMove.from, shownMove.to]) mark(s, heldMove ? "held" : "last");
   if (selected) mark(selected, "selected");
   // A promotion is four moves to the same square: mark it once.
   for (const to of new Set(targets.map((mv) => mv.to))) {
