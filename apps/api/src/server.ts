@@ -32,7 +32,7 @@ export async function createServer(
       ? opts.llm
       : env.anthropicApiKey
         ? createLlmClient(env.anthropicApiKey)
-        : env.fakeLlm && env.local
+        : env.fakeLlm
           ? createFakeLlmClient()
           : null;
   const app = createApp({
