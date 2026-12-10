@@ -2527,11 +2527,7 @@ describe("trusted origins", () => {
 
 describe("the fake LLM (FAKE_LLM=1)", () => {
   const llmEnabledIn = async (vars: Record<string, string>) => {
-    vi.stubEnv("FAKE_LLM", "1");
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    const server = await createServer({ env: readEnv(vars), migrate: true });
+    const server = await createServer({ env: readEnv({ FAKE_LLM: "1", ...vars }), migrate: true });
     onTestFinished(() => server.close());
     return (await server.app.request("http://localhost/api/config")).json();
   };
