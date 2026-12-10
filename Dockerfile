@@ -1,7 +1,7 @@
 # The self-hosted Chess Teacher (D12): one Node process serving the landing page, the app and
 # the API. Build: docker build -t chess-teacher .
 # Run:   docker run -p 8787:8787 -v chess-teacher-data:/data \
-#          -e BETTER_AUTH_SECRET=... -e BETTER_AUTH_URL=http://localhost:8787 chess-teacher
+#          -e BETTER_AUTH_SECRET=... -e PUBLIC_URL=http://localhost:8787 chess-teacher
 # With no DATABASE_URL the games are kept in an embedded Postgres in the /data volume.
 
 # Node 22: the version CI and the Vercel function run.
