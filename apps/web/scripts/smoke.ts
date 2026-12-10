@@ -1888,7 +1888,7 @@ try {
       await field.click();
       await shot("6c4-games-opening-select");
       const listed = page.waitForResponse(
-        (r) => r.url().endsWith("/api/games?status=finished&opening=Bishop%27s+Opening") && r.ok(),
+        (r) => r.url().endsWith("/api/games?status=finished&family=Bishop%27s+Opening") && r.ok(),
       );
       await page.getByRole("option", { name: /^Bishop's Opening/ }).click();
       await listed;
@@ -1902,14 +1902,14 @@ try {
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
       await shot("6c4-games-opening-filtered-dark");
       await page.emulateMedia({ colorScheme: null });
-      if (new URL(page.url()).search !== "?opening=Bishop%27s+Opening")
+      if (new URL(page.url()).search !== "?family=Bishop%27s+Opening")
         throw new Error(`the URL doesn't name the opening: ${page.url()}`);
 
       // A family the player has no games of, from a hand-edited URL, matches none, and is offered
       // in the filter so it can be cleared.
       await page.keyboard.press("Escape");
       await filters.waitFor({ state: "detached" });
-      await page.goto(`${BASE}/app/games?opening=Grob+Opening`);
+      await page.goto(`${BASE}/app/games?family=Grob+Opening`);
       await page.getByText("No games match these filters.").waitFor();
       await page.getByRole("button", { name: "Filter (1 on)" }).click();
       await filters.getByRole("button", { name: /^Grob Opening/ }).waitFor();

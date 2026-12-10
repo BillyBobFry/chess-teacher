@@ -377,7 +377,7 @@ export function createApp(deps: AppDeps) {
    * `?status=active` for unfinished ones, `?status=finished` for done.
    */
   app.get("/games", zValidator("query", GamesQuery), async (c) => {
-    const { status, source, mode, outcome, colour, opening } = c.req.valid("query");
+    const { status, source, mode, outcome, colour, family } = c.req.valid("query");
     const userId = c.get("userId");
     if (outcome) await fillOutcomes(userId);
     const rows = await db
@@ -392,7 +392,7 @@ export function createApp(deps: AppDeps) {
           mode && eq(games.mode, mode),
           outcome && eq(games.outcome, outcome),
           colour && sql`${games.state}->>'userColour' = ${colour}`,
-          opening === undefined ? undefined : eq(games.openingFamily, opening),
+          family === undefined ? undefined : eq(games.openingFamily, family),
         ),
       )
       .orderBy(desc(gameDate))

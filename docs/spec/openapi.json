@@ -529,7 +529,7 @@
       "get": {
         "operationId": "listGames",
         "summary": "The user's latest 20 games that match every filter given, newest first by their date",
-        "description": "`status` active lists unfinished games, finished the finished ones. `mode` test lists test games only, standard the others. `source` imported matches a game from any imported source. `outcome` matches finished games only. `colour` is the colour the user had. `opening` is an opening family: it matches the family's games in any of its variations, and a family no game has matches none.",
+        "description": "`status` active lists unfinished games, finished the finished ones. `mode` test lists test games only, standard the others. `source` imported matches a game from any imported source. `outcome` matches finished games only. `colour` is the colour the user had. `family` is an opening family: it matches the family's games in any of its variations, and a family no game has matches none.",
         "security": [
           {
             "session": []
@@ -582,7 +582,7 @@
             }
           },
           {
-            "name": "opening",
+            "name": "family",
             "in": "query",
             "required": false,
             "schema": {
@@ -2263,7 +2263,7 @@
             "type": "string",
             "enum": ["w", "b"]
           },
-          "opening": {
+          "family": {
             "type": "string",
             "minLength": 1,
             "maxLength": 200

@@ -262,9 +262,9 @@ function Filters({
             onChange={(v) => onChange({ ...filters, colour: on(v) })}
           />
           <OpeningFilter
-            value={filters.opening}
+            value={filters.family}
             families={families}
-            onChange={(opening) => onChange({ ...filters, opening })}
+            onChange={(family) => onChange({ ...filters, family })}
           />
           {/* Always there, so pressing it never takes away the control focus is on (UX-22). */}
           <div className="flex items-center justify-between gap-4">

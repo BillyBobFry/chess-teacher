@@ -384,7 +384,7 @@ export const GamesQuery = z.object({
    * An opening family, the part of an opening's name before any ":" ("Sicilian Defense"): its
    * games, in any of its variations. A family no game has matches none.
    */
-  opening: z.string().min(1).max(OPENING_FAMILY_MAX).optional(),
+  family: z.string().min(1).max(OPENING_FAMILY_MAX).optional(),
 });
 export type GamesQuery = z.infer<typeof GamesQuery>;
 

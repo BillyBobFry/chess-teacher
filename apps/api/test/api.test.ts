@@ -633,7 +633,7 @@ describe("games", () => {
   it("refuses a filter it doesn't know", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("unk@example.com");
-    for (const query of ["status=all", "source=pgn", "outcome=ended", "colour=white", "opening="])
+    for (const query of ["status=all", "source=pgn", "outcome=ended", "colour=white", "family="])
       expect((await call(`/api/games?${query}`, { cookie })).status).toBe(400);
   });
 
@@ -745,7 +745,7 @@ describe("games", () => {
 
     const listed = async (family: string) =>
       (
-        (await (await call(`/api/games?${new URLSearchParams({ opening: family })}`, { cookie })).json()) as {
+        (await (await call(`/api/games?${new URLSearchParams({ family })}`, { cookie })).json()) as {
           id: string;
         }[]
       )

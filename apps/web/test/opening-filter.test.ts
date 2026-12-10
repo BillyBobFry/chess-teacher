@@ -47,12 +47,12 @@ describe("the games list's Opening filter", () => {
   });
 
   it("asks for the family's games, by name, in the list's URL and its query", () => {
-    expect(searchOf({ status: "finished", opening: "Sicilian Defense" }).toString()).toBe(
-      "status=finished&opening=Sicilian+Defense",
+    expect(searchOf({ status: "finished", family: "Sicilian Defense" }).toString()).toBe(
+      "status=finished&family=Sicilian+Defense",
     );
-    expect(finishedGamesQuery({ opening: "Sicilian Defense" }).queryKey).toEqual([
+    expect(finishedGamesQuery({ family: "Sicilian Defense" }).queryKey).toEqual([
       "games",
-      { status: "finished", opening: "Sicilian Defense" },
+      { status: "finished", family: "Sicilian Defense" },
     ]);
   });
 });
