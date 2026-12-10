@@ -178,7 +178,8 @@ export function useGame(opts: {
       saver.current = new Saver(g.stateVersion, onSaved, (err) => {
         setError(err instanceof ConflictError ? err.message : errorText(err));
         if (err instanceof ConflictError) {
-          // Another device moved on: load the latest version instead of overwriting it.
+          // Another device moved on: load the latest version instead of overwriting it. It keeps
+          // this tab's think time, as the other device's isn't saved with the game.
           void loadActiveGame().then((latest) => {
             setRedoStates([]);
             show(latest);
@@ -353,6 +354,8 @@ export function useGame(opts: {
         }
         setCandidate(null);
         const latest = gameRef.current;
+        // If it can't be played now (a lesson opened, the game ended elsewhere), it is dropped, by
+        // design: playing it later would play a move made for another moment.
         if (!running.current && playable(latest, held.uci)) play(latest, held.uci);
       };
       candidateTimer.current = setTimeout(due, at - now);
@@ -413,6 +416,7 @@ export function useGame(opts: {
   const closeReveal = useCallback(() => {
     const g = gameRef.current;
     if (!g) return;
+    // The position is the same, so the turn's think time runs on: time spent in the lesson counts.
     commit({ ...g, reveal: null });
     void advance();
   }, [advance, commit]);

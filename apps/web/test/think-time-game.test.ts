@@ -252,6 +252,23 @@ describe("think time before a move plays", () => {
     expect(render(10).candidate?.uci).toBe("d2d4");
   });
 
+  it("drops a held move when a new game starts", async () => {
+    await loaded();
+    render(10).move("d2d4");
+    await render(10).newGame({
+      colour: "w",
+      opponentRating: 1500,
+      easy: false,
+      openingChoice: null,
+      thinkTime: 10,
+      mode: "standard",
+    });
+    expect(render(10).candidate).toBeNull();
+    await wait(20_000);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+    expect(render(10).candidate).toBeNull();
+  });
+
   it("drops a held move when the game is resigned", async () => {
     await loaded();
     render(10).move("d2d4");

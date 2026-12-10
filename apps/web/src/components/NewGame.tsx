@@ -6,7 +6,7 @@ import { THINK_TIMES, type ThinkTime } from "../game/think-time.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
 import { openingPageFor, useOpeningRegistry } from "../lib/opening-pages.ts";
 import { openingText } from "../lib/openings.ts";
-import { secondsText } from "../lib/seconds.ts";
+import { secondsSpoken, secondsText } from "../lib/seconds.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
@@ -30,11 +30,22 @@ function playsLike(rating: number, punish: boolean): string {
 
 const NO_OPENING = "none";
 
-/** The think times, as the options of a choice, whose values are text. */
+/**
+ * The think times, as the options of a choice, whose values are text. Shown short to fit in a row,
+ * named in words, as "5s" may be read out as "5 S".
+ */
 const THINK_TIME_OPTIONS = THINK_TIMES.map((t) => ({
   value: String(t),
   time: t,
-  label: () => (t === 0 ? m.new_game_think_time_off() : secondsText(t)),
+  label: () =>
+    t === 0 ? (
+      m.new_game_think_time_off()
+    ) : (
+      <>
+        <span aria-hidden="true">{secondsText(t)}</span>
+        <span className="sr-only">{secondsSpoken(t)}</span>
+      </>
+    ),
 }));
 
 interface OpeningOption {

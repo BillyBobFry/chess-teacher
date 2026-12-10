@@ -1,10 +1,23 @@
 import { newSession, openingChoice, type SessionState } from "@chess-teacher/core";
-import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { Fragment, createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { NewGame, newGameStart } from "../src/components/NewGame.tsx";
 import { DEFAULT_NEW_GAME_SETTINGS } from "../src/game/new-game-settings.ts";
 import { hasUserMoved, playsAt, secondsLeft, type ThinkTime } from "../src/game/think-time.ts";
+import type { RadioGroup } from "../src/ui/RadioGroup.tsx";
 import { withRegistry } from "./opening-registry.ts";
+
+type RadioGroupProps = Parameters<typeof RadioGroup<string>>[0];
+
+/** The choices the form offers, as it passes them to the radio group. */
+const seen = vi.hoisted(() => ({ groups: [] as RadioGroupProps[] }));
+vi.mock("../src/ui/RadioGroup.tsx", () => ({
+  RadioGroup: (props: RadioGroupProps) => {
+    seen.groups.push(props);
+    return null;
+  },
+}));
 
 const after = (moves: string[], userColour: "w" | "b" = "w"): SessionState => ({
   ...newSession({ userColour }),
@@ -45,8 +58,9 @@ describe("think time", () => {
 });
 
 describe("choosing a think time for a new game", () => {
-  const form = (thinkTime: ThinkTime) =>
-    withRegistry(
+  const form = async (thinkTime: ThinkTime) => {
+    seen.groups = [];
+    await withRegistry(
       createElement(NewGame, {
         onStart: () => {},
         busy: false,
@@ -54,31 +68,36 @@ describe("choosing a think time for a new game", () => {
       }),
       "loaded",
     );
+    const group = seen.groups.find((g) => g.label === "Think time before a move plays");
+    if (!group) throw new Error("no think time choice");
+    return group;
+  };
 
-  /** The think time options, as the form offers them, and the one chosen. */
-  const offered = (html: string) => {
-    const group =
-      /role="radiogroup"[^>]*>(?:(?!<\/div><\/div>).)*Think time before a move plays.*?<\/div><\/div>/s.exec(
-        html,
-      )?.[0];
-    const options = [
-      ...(group ?? "").matchAll(
-        /<label[^>]*>(?:(?!<\/label>).)*?<input([^>]*)>(?:(?!<\/label>).)*?([^<>]+)<\/span><\/label>/gs,
-      ),
-    ];
+  /** An option's label as shown, and as a screen reader names it. */
+  const label = (node: ReactNode) => {
+    const html = renderToStaticMarkup(createElement(Fragment, null, node));
+    const text = (h: string) => h.replace(/<[^>]*>/g, "");
     return {
-      labels: options.map((o) => o[2]),
-      chosen: options.filter((o) => /\schecked/.test(o[1] ?? "")).map((o) => o[2]),
+      shown: text(html.replace(/<span class="sr-only">[^<]*<\/span>/g, "")),
+      name: text(html.replace(/<span aria-hidden="true">[^<]*<\/span>/g, "")),
     };
   };
 
   it("offers no think time or a few seconds, starting from the last game's", async () => {
-    expect(offered(await form(0))).toEqual({ labels: ["Off", "5s", "10s", "20s", "30s"], chosen: ["Off"] });
-    expect(offered(await form(20)).chosen).toEqual(["20s"]);
+    const group = await form(0);
+    expect(group.options.map((o) => label(o.label))).toEqual([
+      { shown: "Off", name: "Off" },
+      { shown: "5s", name: "5 seconds" },
+      { shown: "10s", name: "10 seconds" },
+      { shown: "20s", name: "20 seconds" },
+      { shown: "30s", name: "30 seconds" },
+    ]);
+    expect(group.value).toBe("0");
+    expect((await form(20)).value).toBe("20");
   });
 
   it("says the first move is not held", async () => {
-    expect(await form(0)).toContain("Your first move plays at once.");
+    expect((await form(0)).description).toContain("Your first move plays at once.");
   });
 
   it("starts the game with the think time chosen, and remembers it", () => {

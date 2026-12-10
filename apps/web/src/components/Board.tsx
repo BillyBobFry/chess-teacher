@@ -1,4 +1,4 @@
-import { Chess, type Color, type Move, type Square } from "chess.js";
+import { Chess, type Color, type Move, type Piece, type Square } from "chess.js";
 import {
   useEffect,
   useId,
@@ -84,11 +84,11 @@ interface Props {
   /** When set, the user can move pieces of the side to move (click, drag or keyboard). */
   onMove?: (uci: string) => boolean;
   /**
-   * The position moves are made from, when it isn't `fen`: a move held before it plays is shown
-   * made, and another can still be made in its place.
+   * The player's move held before it plays: made in `fen` and marked, but not played, so another
+   * can still be made in its place. `lastMove` is then the move before it.
    */
-  movesFrom?: string;
-  /** The move that led to `fen`, marked on the board and read out to screen readers. */
+  heldMove?: Move | null;
+  /** The last move played, read out to screen readers, and marked when no move is held. */
   lastMove?: Move | null;
   arrows?: BoardArrow[];
   showNotation?: boolean;
@@ -114,6 +114,42 @@ const rowsFor = (orientation: Props["orientation"]): string[][] => {
   return ranks.map((rank) => files.map((file) => file + rank));
 };
 
+/** What the player can move on a board, by the squares as drawn. */
+interface Movable {
+  /** The player's piece drawn on `square`, when it can be picked up there. */
+  pieceAt(square: string): Piece | undefined;
+  /** The moves of the piece drawn on `square`, from where it stands in the game. */
+  movesFrom(square: string): Move[];
+}
+
+/**
+ * What the player can move on `drawn`. A held move is drawn made, but its piece still moves from
+ * the square it left: picked up where it is drawn, and the square it left reads as empty. No move
+ * lands on a square drawn with the player's own piece, as the held piece now is.
+ */
+export function movable(drawn: Chess, held: Move | null): Movable {
+  const mover = held ? new Chess(held.before) : drawn;
+  const own = mover.turn();
+  /** Where the piece drawn on `square` stands in the game, if it is the player's. */
+  const origin = (square: string): Square | undefined => {
+    if (held && square === held.from) return undefined;
+    const from = (held && square === held.to ? held.from : square) as Square;
+    // Drawn there too: a castling rook moved with the held king is in neither place.
+    return mover.get(from)?.color === own && drawn.get(square as Square)?.color === own ? from : undefined;
+  };
+  return {
+    pieceAt: (square) => {
+      const from = origin(square);
+      return from ? mover.get(from) : undefined;
+    },
+    movesFrom: (square) => {
+      const from = origin(square);
+      if (!from) return [];
+      return mover.moves({ square: from, verbose: true }).filter((mv) => drawn.get(mv.to)?.color !== own);
+    },
+  };
+}
+
 /** Keyboard step for each key: [row, column], in the board's on-screen layout. */
 const STEPS: Partial<Record<string, [number, number]>> = {
   ArrowUp: [-1, 0],
@@ -134,14 +170,14 @@ export function Board({
   orientation,
   focusable,
   onMove,
-  movesFrom,
+  heldMove = null,
   lastMove,
   arrows,
   showNotation = true,
   animate = true,
 }: Props) {
   const chess = useMemo(() => new Chess(fen), [fen]);
-  const mover = useMemo(() => (movesFrom === undefined ? chess : new Chess(movesFrom)), [chess, movesFrom]);
+  const moves = useMemo(() => movable(chess, heldMove), [chess, heldMove]);
   const interactive = !!onMove;
   // Selection and announcements belong to one position; a new position clears them.
   const [selection, setSelection] = useState<{ fen: string; square: string } | null>(null);
@@ -164,10 +200,7 @@ export function Board({
     [],
   );
 
-  const targets = useMemo(
-    () => (selected ? mover.moves({ square: selected as Square, verbose: true }) : []),
-    [mover, selected],
-  );
+  const targets = useMemo(() => (selected ? moves.movesFrom(selected) : []), [moves, selected]);
 
   // react-chessboard makes every piece a focusable "draggable" button with its own English
   // keyboard drag. The grid replaces that, so take the pieces out of the tab order; the
@@ -196,15 +229,10 @@ export function Board({
 
   const tryMove = (from: string, to: string): boolean => {
     setSelection(null);
-    const candidates = mover.moves({ square: from as Square, verbose: true }).filter((mv) => mv.to === to);
+    const candidates = moves.movesFrom(from).filter((mv) => mv.to === to);
     const move = candidates.find((mv) => !mv.promotion || mv.promotion === "q"); // promotions: always a queen for now
     if (!move || !onMove) return false;
     return onMove(move.lan);
-  };
-
-  const ownPiece = (square: string) => {
-    const piece = mover.get(square as Square);
-    return piece?.color === mover.turn() ? piece : undefined;
   };
 
   const activate = (square: string) => {
@@ -213,25 +241,26 @@ export function Board({
       tryMove(selected, square);
       return;
     }
-    const piece = ownPiece(square);
+    const piece = moves.pieceAt(square);
     if (!piece || square === selected) {
       setSelection(null);
       say(selected ? m.board_put_down() : m.board_pick_own());
       return;
     }
     setSelection({ fen, square });
-    const moves = mover.moves({ square: square as Square, verbose: true }).map((mv) => mv.to);
+    const to = moves.movesFrom(square).map((mv) => mv.to);
     const name = pieceName(piece);
     say(
-      moves.length
-        ? m.board_selected({ piece: name, square, targets: lists.or.format([...new Set(moves)]) })
+      to.length
+        ? m.board_selected({ piece: name, square, targets: lists.or.format([...new Set(to)]) })
         : m.board_selected_stuck({ piece: name, square }),
     );
   };
 
   const marks = new Map<string, Mark[]>();
   const mark = (square: string, kind: Mark) => marks.set(square, [...(marks.get(square) ?? []), kind]);
-  if (lastMove) for (const s of [lastMove.from, lastMove.to]) mark(s, "last");
+  const shownMove = heldMove ?? lastMove;
+  if (shownMove) for (const s of [shownMove.from, shownMove.to]) mark(s, "last");
   if (selected) mark(selected, "selected");
   // A promotion is four moves to the same square: mark it once.
   for (const to of new Set(targets.map((mv) => mv.to))) {
@@ -254,7 +283,7 @@ export function Board({
     : m.moves_empty();
 
   // The one cell in the tab order: where the player last was, else where the action is.
-  const active = focused ?? selected ?? lastMove?.to ?? (orientation === "white" ? "a1" : "h8");
+  const active = focused ?? selected ?? shownMove?.to ?? (orientation === "white" ? "a1" : "h8");
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.altKey || e.metaKey) return;
@@ -320,7 +349,7 @@ export function Board({
                 <div className="sq-piece">{children}</div>
               </div>
             ),
-            canDragPiece: ({ square }) => interactive && !!square && !!ownPiece(square),
+            canDragPiece: ({ square }) => interactive && !!square && !!moves.pieceAt(square),
             onPieceDrop: ({ sourceSquare, targetSquare }) =>
               !!targetSquare && interactive && tryMove(sourceSquare, targetSquare),
             // Fires for clicks on pieces too (they bubble up to the square), so don't also

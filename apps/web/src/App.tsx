@@ -1,14 +1,14 @@
 import type { ConfigResponse } from "@chess-teacher/contract";
 import { gameOf, isUserTurn } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
 import { GameLayout, GameLayoutSkeleton } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
-import { HeldMoveCountdown } from "./components/HeldMove.tsx";
+import { CancelHeldMove, HeldMoveCountdown } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
@@ -160,17 +160,19 @@ function GameApp({
   // Starting a new game resigns one in progress, so that asks first (UX-15).
   const requestNewGame = () => (saved && !saved.finished ? setConfirmingNewGame(true) : chooseNewGame());
 
-  // A held move is shown made, as a move being checked is, though neither is played yet.
-  const shownMove = g.candidate?.uci ?? g.pendingMove;
+  // A move being checked is shown made, and a held move too, though neither is played yet.
+  const heldUci = g.candidate?.uci ?? null;
   const board = useMemo(() => {
     if (!saved) return null;
     const game = gameOf(saved.state);
-    const before = game.fen;
-    const lastMove = shownMove
-      ? game.push(shownMove)
+    const lastMove = g.pendingMove
+      ? game.push(g.pendingMove)
       : (game.chess.history({ verbose: true }).at(-1) ?? null);
-    return { fen: game.fen, before, lastMove, game };
-  }, [saved, shownMove]);
+    // Not the last move: the board marks it, but says the opponent's, as nothing new is played.
+    const heldMove = heldUci ? game.push(heldUci) : null;
+    return { fen: game.fen, lastMove, heldMove, game };
+  }, [saved, g.pendingMove, heldUci]);
+  const boardBox = useRef<HTMLDivElement>(null);
 
   const { undo, redo } = g;
   useUndoShortcuts(undo, redo);
@@ -446,20 +448,30 @@ function GameApp({
         board={
           <>
             {statusLine}
-            <Board
-              id="main"
-              label={m.board_game()}
-              fen={board.fen}
-              movesFrom={g.candidate ? board.before : undefined}
-              orientation={orientation}
-              focusable
-              lastMove={board.lastMove}
-              onMove={canMove ? g.move : undefined}
-            />
+            <div ref={boardBox} className="contents">
+              <Board
+                id="main"
+                label={m.board_game()}
+                fen={board.fen}
+                orientation={orientation}
+                focusable
+                lastMove={board.lastMove}
+                heldMove={board.heldMove}
+                onMove={canMove ? g.move : undefined}
+              />
+            </div>
             {g.thinkTime > 0 && (
               // Under the board it acts on, where it shows on a phone without opening the drawer.
               <div className="flex min-h-11">
-                {g.candidate && <Button onPress={g.cancelCandidate}>{m.game_cancel_move()}</Button>}
+                {g.candidate && (
+                  <CancelHeldMove
+                    onCancel={g.cancelCandidate}
+                    // Cancelled or played, the button goes: focus goes back to the board, not the page.
+                    focusAfter={() =>
+                      boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus()
+                    }
+                  />
+                )}
               </div>
             )}
             {error}

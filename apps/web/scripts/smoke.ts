@@ -25,8 +25,9 @@
  *   paste, one new with the side chosen), import it, see it listed as from Lichess, fetch again
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
- *   the list → a think time: the first move plays at once, the next waits with a count and Cancel
- *   move, then plays, and the choice is remembered → phone layout.
+ *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
+ *   move takes it back to the board (focus too), made again it plays, and the choice is
+ *   remembered → phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -2086,7 +2087,7 @@ try {
   });
 
   await step(
-    "think time: the first move plays at once, a later one waits with a count and Cancel move, then plays",
+    "think time: the first move plays at once, a later one waits with a count, is cancelled, then plays",
     async () => {
       await page.goto(`${BASE}/app/`);
       const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
@@ -2104,7 +2105,10 @@ try {
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
         throw new Error("think time doesn't start off");
       await page.getByText("Your first move plays at once.").waitFor();
-      await thinkTime.getByRole("radio", { name: "5s" }).check({ force: true });
+      // Named in words, shown short.
+      await thinkTime.getByRole("radio", { name: "10 seconds" }).check({ force: true });
+      if (!(await thinkTime.getByText("10s", { exact: true }).isVisible()))
+        throw new Error("the think time isn't shown short");
       // As Black, whatever the opponent opens with, 1... Nf6 and 2... Nc6 are legal.
       await page
         .getByRole("radiogroup", { name: "Play as" })
@@ -2129,12 +2133,14 @@ try {
         await yourMove.waitFor({ timeout: 30_000 });
       }
 
-      // The next, made within 5 seconds of the reply, waits on the board, not yet played.
+      // The next, made at once, waits on the board, not yet played. The turn's 10 seconds start
+      // when the reply is shown, before the engine is ready for the player's move, so a slow
+      // machine eats into them: 10 leaves room for that and for the checks below.
       await page.locator("#main-square-b8").click();
       await page.locator("#main-square-c6").click();
-      await cancel.waitFor({ timeout: 2_000 }).catch(() => {
-        throw new Error("the move wasn't held: getting ready for it may have taken all 5 seconds");
-      });
+      await cancel.or(moves.nth(3)).first().waitFor({ timeout: 10_000 });
+      if (!(await cancel.isVisible()))
+        throw new Error("the move played at once: getting ready for it may have taken all 10 seconds");
       await countdown.waitFor();
       await page
         .getByRole("status")
@@ -2148,8 +2154,25 @@ try {
         throw new Error("Undo is on while a move is held");
       await shot("9d-think-time-held");
 
-      // Then it plays, and the opponent replies.
-      await cancel.waitFor({ state: "detached", timeout: 10_000 });
+      // The board still says the opponent's move was the last: the held one isn't played.
+      const lastMoveSaid = page.locator('[data-board-id="main"] > p[aria-live]').first();
+      if (!/^White's last move: /.test((await lastMoveSaid.textContent()) ?? ""))
+        throw new Error("the board reads the held move as played");
+
+      // Cancelled from the keyboard, the move is gone and focus is back on the board.
+      await cancel.focus({ timeout: 2_000 }).catch(() => {
+        throw new Error("the held move played before Cancel move was pressed: the checks took 10 seconds");
+      });
+      await page.keyboard.press("Enter");
+      await cancel.waitFor({ state: "detached" });
+      if ((await page.evaluate(() => document.activeElement?.getAttribute("role"))) !== "gridcell")
+        throw new Error("focus didn't go back to the board after Cancel move");
+      await page.getByRole("gridcell", { name: /^b8, black knight/ }).waitFor();
+
+      // Made again it plays, at once or when the turn's time is up, and the opponent replies.
+      await page.locator("#main-square-b8").click();
+      await page.locator("#main-square-c6").click();
+      await cancel.waitFor({ state: "detached", timeout: 15_000 });
       await page
         .locator(".moves")
         .getByRole("button", { name: /^Nc6 \(Black's move 2: knight to c6\)$/ })
@@ -2163,7 +2186,7 @@ try {
         .getByRole("button", { name: "Start a new game" })
         .click();
       await form.waitFor();
-      if (!(await thinkTime.getByRole("radio", { name: "5s" }).isChecked()))
+      if (!(await thinkTime.getByRole("radio", { name: "10 seconds" }).isChecked()))
         throw new Error("the think time chosen isn't remembered");
       await thinkTime.getByRole("radio", { name: "Off" }).check({ force: true });
       await page.getByRole("button", { name: "Start game" }).click();
