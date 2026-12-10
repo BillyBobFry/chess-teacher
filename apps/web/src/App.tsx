@@ -1,13 +1,14 @@
 import type { ConfigResponse } from "@chess-teacher/contract";
 import { gameOf, isUserTurn } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
 import { GameLayout, GameLayoutSkeleton } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
+import { CancelHeldMove, HeldMoveCountdown } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
@@ -50,6 +51,12 @@ const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
   checking: m.busy_checking,
   opponent: m.busy_opponent,
 };
+
+/**
+ * The room under the board for the Cancel move button in a game with a think time: the button's
+ * 44px (UX-23) and the column's gap, kept all game so the board never resizes (UX-27).
+ */
+const HELD_MOVE_ROW = "3.25rem";
 
 /** The game (or choosing a new one); every other page leads back to it. */
 const PLAY: Route = { page: "play" };
@@ -131,7 +138,9 @@ function GameApp({
   userName: string;
   llmEnabled: boolean;
 }) {
-  const g = useGame({ llmEnabled });
+  // Read once: a game in progress keeps the think time it started with, whatever is chosen next.
+  const [resumedThinkTime] = useState(() => loadNewGameSettings(browserStorage()).thinkTime);
+  const g = useGame({ llmEnabled, resumedThinkTime });
   const [choosing, setChoosing] = useState(false);
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
   const [confirmingResign, setConfirmingResign] = useState(false);
@@ -151,14 +160,19 @@ function GameApp({
   // Starting a new game resigns one in progress, so that asks first (UX-15).
   const requestNewGame = () => (saved && !saved.finished ? setConfirmingNewGame(true) : chooseNewGame());
 
+  // A move being checked is shown made, and a held move too, though neither is played yet.
+  const heldUci = g.candidate?.uci ?? null;
   const board = useMemo(() => {
     if (!saved) return null;
     const game = gameOf(saved.state);
     const lastMove = g.pendingMove
       ? game.push(g.pendingMove)
       : (game.chess.history({ verbose: true }).at(-1) ?? null);
-    return { fen: game.fen, lastMove, game };
-  }, [saved, g.pendingMove]);
+    // Not the last move: the board marks it, but says the opponent's, as nothing new is played.
+    const heldMove = heldUci ? game.push(heldUci) : null;
+    return { fen: game.fen, lastMove, heldMove, game };
+  }, [saved, g.pendingMove, heldUci]);
+  const boardBox = useRef<HTMLDivElement>(null);
 
   const { undo, redo } = g;
   useUndoShortcuts(undo, redo);
@@ -221,7 +235,7 @@ function GameApp({
           <GameLayoutSkeleton
             label={BUSY_TEXT.loading()}
             statusLine
-            under="0rem"
+            under={resumedThinkTime > 0 ? HELD_MOVE_ROW : "0rem"}
             panelLabel={m.panel_moves()}
             panel={<MovesPanelSkeleton />}
             expanded={drawer.expanded}
@@ -377,12 +391,16 @@ function GameApp({
           : "…";
 
   const statusLine = (
-    <div
-      className={`min-h-[1.5em] font-semibold ${canMove ? "text-primary" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      {status}
+    <div className="flex min-h-[1.5em] justify-between gap-2 font-semibold">
+      <div className={canMove ? "text-primary" : ""} role="status" aria-live="polite">
+        {g.candidate ? (
+          // Said once when the move is held, while the count beside it, shown only, counts down.
+          <span className="sr-only">{m.status_move_held({ seconds: g.candidate.seconds })}</span>
+        ) : (
+          status
+        )}
+      </div>
+      {g.candidate && <HeldMoveCountdown playsAt={g.candidate.playsAt} />}
     </div>
   );
   const error = g.error && (
@@ -426,19 +444,36 @@ function GameApp({
         expanded={drawer.expanded}
         onExpandedChange={drawer.setExpanded}
         panelLabel={panel === "lesson" ? m.panel_lesson() : m.panel_moves()}
-        under="0rem"
+        under={g.thinkTime > 0 ? HELD_MOVE_ROW : "0rem"}
         board={
           <>
             {statusLine}
-            <Board
-              id="main"
-              label={m.board_game()}
-              fen={board.fen}
-              orientation={orientation}
-              focusable
-              lastMove={board.lastMove}
-              onMove={canMove ? g.move : undefined}
-            />
+            <div ref={boardBox} className="contents">
+              <Board
+                id="main"
+                label={m.board_game()}
+                fen={board.fen}
+                orientation={orientation}
+                focusable
+                lastMove={board.lastMove}
+                heldMove={board.heldMove}
+                onMove={canMove ? g.move : undefined}
+              />
+            </div>
+            {g.thinkTime > 0 && (
+              // Under the board it acts on, where it shows on a phone without opening the drawer.
+              <div className="flex min-h-11">
+                {g.candidate && (
+                  <CancelHeldMove
+                    onCancel={g.cancelCandidate}
+                    // Cancelled or played, the button goes: focus goes back to the board, not the page.
+                    focusAfter={() =>
+                      boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus()
+                    }
+                  />
+                )}
+              </div>
+            )}
             {error}
           </>
         }

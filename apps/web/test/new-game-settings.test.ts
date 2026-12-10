@@ -39,6 +39,7 @@ describe("new-game settings", () => {
       opponentRating: 1400,
       easy: false,
       openingChoice: "sicilian",
+      thinkTime: 20,
     };
     saveNewGameSettings(storage, settings);
     expect(loadNewGameSettings(storage)).toEqual(settings);
@@ -103,7 +104,33 @@ describe("new-game settings", () => {
       opponentRating: 1200,
       easy: false,
       openingChoice: null,
+      thinkTime: 0,
     });
+  });
+
+  it("has no think time unless one was chosen", () => {
+    expect(DEFAULT_NEW_GAME_SETTINGS.thinkTime).toBe(0);
+    // Saved before think time could be chosen.
+    const stored = JSON.stringify({ colour: "b", opponentRating: 1200, easy: false, opening: null });
+    expect(loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored })).thinkTime).toBe(0);
+  });
+
+  it("keeps each think time offered, and forgets any other", () => {
+    for (const thinkTime of [0, 5, 10, 20, 30] as const) {
+      const storage = memoryStorage();
+      saveNewGameSettings(storage, { ...DEFAULT_NEW_GAME_SETTINGS, thinkTime });
+      expect(loadNewGameSettings(storage).thinkTime).toBe(thinkTime);
+    }
+    for (const thinkTime of [7, -5, 5.5, "10", null, 3600]) {
+      const stored = JSON.stringify({ colour: "b", opponentRating: 1200, easy: false, thinkTime });
+      expect(loadNewGameSettings(memoryStorage({ [NEW_GAME_SETTINGS_KEY]: stored }))).toEqual({
+        colour: "b",
+        opponentRating: 1200,
+        easy: false,
+        openingChoice: null,
+        thinkTime: 0,
+      });
+    }
   });
 
   it("loads an opening saved under the stored name `opening`, and saves it under that name", () => {
@@ -117,6 +144,7 @@ describe("new-game settings", () => {
       opponentRating: 1200,
       easy: false,
       opening: "sicilian",
+      thinkTime: 0,
     });
   });
 

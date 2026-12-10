@@ -1,0 +1,280 @@
+import {
+  gameOf,
+  newSession,
+  startUserTurn,
+  takeBack,
+  userMove,
+  type SessionState,
+} from "@chess-teacher/core";
+import type * as core from "@chess-teacher/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SavedGame } from "../src/game/storage.ts";
+import type { ThinkTime } from "../src/game/think-time.ts";
+import { useGame } from "../src/game/useGame.ts";
+
+/**
+ * The web tests have no React renderer: each hook call gets its own cell, by the order of the
+ * calls, so a "render" (a call of `useGame`) reads what the last one set. Effects run once,
+ * after the first render, as on mount.
+ */
+const react = vi.hoisted(() => ({
+  cells: [] as unknown[],
+  next: 0,
+  mounted: false,
+  effects: [] as (() => void)[],
+}));
+vi.mock("react", () => {
+  const isUpdate = (v: unknown): v is (previous: unknown) => unknown => typeof v === "function";
+  const cell = (initial: () => unknown) => {
+    const i = react.next++;
+    if (!(i in react.cells)) react.cells[i] = initial();
+    return i;
+  };
+  return {
+    useState: (initial: unknown) => {
+      const i = cell(() => initial);
+      const set = (v: unknown) => {
+        react.cells[i] = isUpdate(v) ? v(react.cells[i]) : v;
+      };
+      return [react.cells[i], set];
+    },
+    useRef: (initial: unknown) => react.cells[cell(() => ({ current: initial }))],
+    useCallback: <F>(fn: F) => fn,
+    useEffect: (effect: () => void) => {
+      if (!react.mounted) react.effects.push(effect);
+    },
+  };
+});
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: null }) }));
+vi.mock("../src/api/queries.ts", () => ({
+  meQuery: {},
+  queryClient: { prefetchQuery: () => Promise.resolve() },
+  revealExplanationQuery: () => ({}),
+}));
+vi.mock("../src/engine/engines.ts", () => ({
+  startEngines: () => {},
+  getEngines: () => Promise.resolve({ engines: {}, depth: 1 }),
+}));
+
+/** The game the server hands back. */
+const server = vi.hoisted(() => ({ active: null as SavedGame | null }));
+vi.mock("../src/game/storage.ts", () => {
+  class ConflictError extends Error {}
+  class Saver {
+    save() {}
+    flush() {
+      return Promise.resolve();
+    }
+  }
+  return {
+    ConflictError,
+    Saver,
+    loadActiveGame: () => Promise.resolve(server.active),
+    createGame: (game: Omit<SavedGame, "id" | "stateVersion" | "version">) =>
+      Promise.resolve({ ...game, id: "created", stateVersion: 0, version: 1 }),
+  };
+});
+
+// The engine work is stubbed: these tests are about when the player's move plays.
+vi.mock("@chess-teacher/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof core>()),
+  startUserTurn: vi.fn(),
+  userMove: vi.fn(),
+  takeBack: vi.fn(),
+}));
+
+/** A position after `moves`, already analysed: the game waits there for the player's move. */
+function ready(moves: string[]): SessionState {
+  const s: SessionState = { ...newSession({ userColour: "w" }), moves };
+  return { ...s, analysis: { fen: gameOf(s).fen, candidates: [] } };
+}
+
+const savedGame = (state: SessionState): SavedGame => ({
+  version: 1,
+  id: "g1",
+  stateVersion: 1,
+  state,
+  opponentRating: 1500,
+  reveal: null,
+  finished: false,
+});
+
+function render(thinkTime: ThinkTime) {
+  react.next = 0;
+  const game = useGame({ llmEnabled: false, resumedThinkTime: thinkTime });
+  if (!react.mounted) {
+    react.mounted = true;
+    for (const effect of react.effects.splice(0)) effect();
+  }
+  return game;
+}
+
+/** Let `ms` pass, and the promises due by then (loading, saving, the engine stubs) run. */
+const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+
+const GAME = ["e2e4", "e7e5", "g1f3", "b8c6"];
+
+/** A game in progress, loaded with the player to move and a think time of 10 seconds. */
+async function loaded(moves = GAME) {
+  server.active = savedGame(ready(moves));
+  render(10);
+  await wait();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  react.cells = [];
+  react.mounted = false;
+  react.effects = [];
+  vi.mocked(userMove).mockClear();
+  vi.mocked(takeBack).mockImplementation((s) => ready(s.moves.slice(0, -2)));
+  vi.mocked(startUserTurn).mockImplementation((s) =>
+    Promise.resolve({ state: { ...s, analysis: { fen: gameOf(s).fen, candidates: [] } }, events: [] }),
+  );
+  // The opponent's reply comes with the player's move.
+  vi.mocked(userMove).mockImplementation((s, uci) =>
+    Promise.resolve({ state: ready([...s.moves, uci, "d7d5"]), events: [] }),
+  );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("think time before a move plays", () => {
+  it("plays a move at once when the game has none", async () => {
+    server.active = savedGame(ready(GAME));
+    render(0);
+    await wait();
+    expect(render(0).move("d2d4")).toBe(true);
+    expect(render(0).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(render(0).game?.state.moves).toEqual([...GAME, "d2d4", "d7d5"]);
+  });
+
+  it("plays the player's first move of a new game at once", async () => {
+    render(10);
+    await wait();
+    await render(10).newGame({
+      colour: "w",
+      opponentRating: 1500,
+      easy: false,
+      openingChoice: null,
+      thinkTime: 10,
+      mode: "standard",
+    });
+    await wait();
+    expect(render(10).thinkTime).toBe(10);
+    expect(render(10).move("e2e4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds a move made early, without playing it, and plays it once the time is up", async () => {
+    await loaded();
+    await wait(3_000);
+    expect(render(10).move("d2d4")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).game?.state.moves).toEqual(GAME);
+    await wait(6_999);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+    await wait(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "d2d4", expect.anything());
+    expect(render(10).candidate).toBeNull();
+    expect(render(10).game?.state.moves).toEqual([...GAME, "d2d4", "d7d5"]);
+  });
+
+  it("plays a move made after the time is up at once", async () => {
+    await loaded();
+    await wait(10_000);
+    expect(render(10).move("d2d4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a held move, and the turn's time keeps running", async () => {
+    await loaded();
+    await wait(2_000);
+    render(10).move("d2d4");
+    await wait(2_000);
+    render(10).cancelCandidate();
+    expect(render(10).candidate).toBeNull();
+    await wait(20_000);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+    // The time ran out while nothing was held, so the next move plays at once.
+    render(10).move("f1c4");
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "f1c4", expect.anything());
+  });
+
+  it("replaces a held move with another, which plays when the first would have", async () => {
+    await loaded();
+    await wait(2_000);
+    render(10).move("d2d4");
+    await wait(5_000);
+    expect(render(10).move("f1c4")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("f1c4");
+    await wait(2_999);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+    await wait(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "f1c4", expect.anything());
+  });
+
+  it("starts the time again when the opponent's reply is on the board", async () => {
+    await loaded();
+    await wait(10_000);
+    render(10).move("d2d4");
+    await wait();
+    await wait(9_000);
+    render(10).move("f1d3");
+    expect(render(10).candidate?.uci).toBe("f1d3");
+  });
+
+  it("starts the time again after an undo, and offers no undo while a move is held", async () => {
+    await loaded();
+    await wait(8_000);
+    render(10).undo();
+    await wait();
+    expect(render(10).game?.state.moves).toEqual(GAME.slice(0, 2));
+    await wait(4_000);
+    render(10).move("d2d4");
+    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).canUndo).toBe(false);
+    render(10).undo();
+    expect(render(10).game?.state.moves).toEqual(GAME.slice(0, 2));
+    expect(render(10).candidate?.uci).toBe("d2d4");
+  });
+
+  it("drops a held move when a new game starts", async () => {
+    await loaded();
+    render(10).move("d2d4");
+    await render(10).newGame({
+      colour: "w",
+      opponentRating: 1500,
+      easy: false,
+      openingChoice: null,
+      thinkTime: 10,
+      mode: "standard",
+    });
+    expect(render(10).candidate).toBeNull();
+    await wait(20_000);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+    expect(render(10).candidate).toBeNull();
+  });
+
+  it("drops a held move when the game is resigned", async () => {
+    await loaded();
+    render(10).move("d2d4");
+    render(10).resign();
+    expect(render(10).candidate).toBeNull();
+    await wait(20_000);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+  });
+});

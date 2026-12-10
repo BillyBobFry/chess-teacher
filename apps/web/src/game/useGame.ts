@@ -1,7 +1,8 @@
 /**
  * The game loop: drives the core's session state machine with the browser engines, turns
  * events into UI state (reveals, toasts), saves to the server after every step, and asks
- * for a lesson's AI explanation as soon as it is revealed, once the moves since are saved.
+ * for a lesson's AI explanation as soon as it is revealed, once the moves since are saved. With a
+ * think time, a move made too soon after the turn started is held, and plays once it's up.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -40,6 +41,7 @@ import { getEngines, startEngines } from "../engine/engines.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ConflictError, Saver, createGame, loadActiveGame, type SavedGame } from "./storage.ts";
+import { playsAt, secondsLeft, type ThinkTime } from "./think-time.ts";
 import { useRedoStack } from "./useRedoStack.ts";
 import { useToasts } from "./useToasts.ts";
 
@@ -53,6 +55,17 @@ export interface NewGameOptions {
   openingChoice: OpeningId | null;
   /** A test game, when the player turned off being punished for their mistakes. */
   mode: GameMode;
+  /** The seconds each of the player's moves after their first waits, from their turn's start. */
+  thinkTime: ThinkTime;
+}
+
+/** A move the player made before their think time was up: on the board, not yet played. */
+export interface Candidate {
+  uci: string;
+  /** When it plays, on `performance.now()`'s clock. */
+  playsAt: number;
+  /** The seconds left when the turn's first move was held, said once: one put in its place keeps it. */
+  seconds: number;
 }
 
 /**
@@ -67,11 +80,28 @@ export function newGameSession(o: NewGameOptions, colour: Colour, analysisDepth:
     : newSession({ userColour: colour, config, mode: o.mode });
 }
 
-/** Undo and redo wait while a lesson is open, after the game, and while a move is checked. */
-const canStep = (g: SavedGame | null, checking: boolean): g is SavedGame =>
-  !!g && !g.reveal && !g.finished && !checking;
+/**
+ * Undo and redo wait while a lesson is open, after the game, and while a move is checked or held:
+ * a held move has its own way back, which goes to the same place.
+ */
+const canStep = (g: SavedGame | null, moving: boolean): g is SavedGame =>
+  !!g && !g.reveal && !g.finished && !moving;
 
-export function useGame(opts: { llmEnabled: boolean }) {
+/** Whether the user can play `uci` in the game, once nothing else is running. */
+const playable = (g: SavedGame | null, uci: string): g is SavedGame =>
+  !!g && !g.reveal && !g.finished && isUserTurn(g.state) && isLegal(gameOf(g.state).chess, uci);
+
+/** Which position a turn is in: a new one starts the turn's think time again. */
+const turnKey = (g: SavedGame | null) => (g ? `${g.id} ${g.state.moves.join(" ")}` : "");
+
+export function useGame(opts: {
+  llmEnabled: boolean;
+  /**
+   * The think time of a game in progress the app loads: not saved with the game, so the one this
+   * device last started a game with.
+   */
+  resumedThinkTime: ThinkTime;
+}) {
   const [game, setGame] = useState<SavedGame | null>(null);
   const gameRef = useRef<SavedGame | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -88,6 +118,13 @@ export function useGame(opts: { llmEnabled: boolean }) {
   /** The user's move is being checked: too late to undo the move before it. */
   const checking = useRef(false);
   const { redoStates, redoRef, setRedoStates } = useRedoStack();
+  const [thinkTime, setThinkTime] = useState(opts.resumedThinkTime);
+  const thinkTimeRef = useRef(opts.resumedThinkTime);
+  /** When the position now on the board came, for the think time of the player's turn in it. */
+  const turn = useRef({ key: "", start: 0 });
+  const [candidate, setCandidateState] = useState<Candidate | null>(null);
+  const candidateRef = useRef<Candidate | null>(null);
+  const candidateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const me = useQuery(meQuery).data ?? null;
 
@@ -98,6 +135,25 @@ export function useGame(opts: { llmEnabled: boolean }) {
         await saver.current?.flush();
       }),
     [],
+  );
+
+  const setCandidate = useCallback((next: Candidate | null) => {
+    clearTimeout(candidateTimer.current);
+    candidateRef.current = next;
+    setCandidateState(next);
+  }, []);
+
+  /** Put a game on the board. A new position starts a new turn, and drops a move held in the last. */
+  const show = useCallback(
+    (g: SavedGame | null) => {
+      gameRef.current = g;
+      setGame(g);
+      const key = turnKey(g);
+      const newTurn = key !== turn.current.key;
+      if (newTurn) turn.current = { key, start: performance.now() };
+      if (candidateRef.current && (newTurn || !g || g.finished)) setCandidate(null);
+    },
+    [setCandidate],
   );
 
   const onSaved = useCallback(
@@ -122,24 +178,26 @@ export function useGame(opts: { llmEnabled: boolean }) {
       saver.current = new Saver(g.stateVersion, onSaved, (err) => {
         setError(err instanceof ConflictError ? err.message : errorText(err));
         if (err instanceof ConflictError) {
-          // Another device moved on: load the latest version instead of overwriting it.
+          // Another device moved on: load the latest version instead of overwriting it. It keeps
+          // this tab's think time, as the other device's isn't saved with the game.
           void loadActiveGame().then((latest) => {
             setRedoStates([]);
-            gameRef.current = latest;
-            setGame(latest);
+            show(latest);
             if (latest) attachSaver(latest);
           });
         }
       });
     },
-    [onSaved, setRedoStates],
+    [onSaved, setRedoStates, show],
   );
 
-  const commit = useCallback((next: SavedGame) => {
-    gameRef.current = next;
-    setGame(next);
-    saver.current?.save(next);
-  }, []);
+  const commit = useCallback(
+    (next: SavedGame) => {
+      show(next);
+      saver.current?.save(next);
+    },
+    [show],
+  );
 
   const engines = useCallback(async (opponentRating: number) => {
     if (!enginesReady.current) setBusy("engine");
@@ -220,8 +278,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
     loadActiveGame()
       .then((g) => {
         if (cancelled) return;
-        gameRef.current = g;
-        setGame(g);
+        show(g);
         if (g) attachSaver(g);
         setLoaded(true);
         setBusy(null);
@@ -236,14 +293,14 @@ export function useGame(opts: { llmEnabled: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [advance, attachSaver]);
+  }, [advance, attachSaver, show]);
 
-  /** The user plays a move (UCI). Returns false if it can't be played now. */
-  const move = useCallback(
-    (uci: string): boolean => {
-      const g = gameRef.current;
-      if (!g || running.current || g.reveal || g.finished || !isUserTurn(g.state)) return false;
-      if (!isLegal(gameOf(g.state).chess, uci)) return false;
+  // A held move is gone with the page, as nothing of it was saved.
+  useEffect(() => () => clearTimeout(candidateTimer.current), []);
+
+  /** Play the user's move (UCI), then the game on to their next turn. */
+  const play = useCallback(
+    (g: SavedGame, uci: string) => {
       running.current = true;
       checking.current = true;
       setRedoStates([]);
@@ -266,10 +323,49 @@ export function useGame(opts: { llmEnabled: boolean }) {
           void advance();
         }
       })();
-      return true;
     },
     [advance, commit, engines, handle, setRedoStates],
   );
+
+  /**
+   * The user moves (UCI). Returns false if it can't be played now. Before the think time is up,
+   * the move is held in place of any held already, and plays when the first would have.
+   */
+  const move = useCallback(
+    (uci: string): boolean => {
+      const g = gameRef.current;
+      if (running.current || !playable(g, uci)) return false;
+      const at = playsAt(g.state, thinkTimeRef.current, turn.current.start);
+      const now = performance.now();
+      if (at === null || now >= at) {
+        setCandidate(null);
+        play(g, uci);
+        return true;
+      }
+      setCandidate({ uci, playsAt: at, seconds: candidateRef.current?.seconds ?? secondsLeft(at, now) });
+      const due = () => {
+        const held = candidateRef.current;
+        if (!held) return;
+        // A timer can fire early or late; the clock decides, so wait on for any time left.
+        const rest = held.playsAt - performance.now();
+        if (rest > 0) {
+          candidateTimer.current = setTimeout(due, rest);
+          return;
+        }
+        setCandidate(null);
+        const latest = gameRef.current;
+        // If it can't be played now (a lesson opened, the game ended elsewhere), it is dropped, by
+        // design: playing it later would play a move made for another moment.
+        if (!running.current && playable(latest, held.uci)) play(latest, held.uci);
+      };
+      candidateTimer.current = setTimeout(due, at - now);
+      return true;
+    },
+    [play, setCandidate],
+  );
+
+  /** Cancel a held move: the turn goes on, and its think time with it. */
+  const cancelCandidate = useCallback(() => setCandidate(null), [setCandidate]);
 
   const newGame = useCallback(
     async (o: NewGameOptions) => {
@@ -290,12 +386,13 @@ export function useGame(opts: { llmEnabled: boolean }) {
       });
       wantExplanation.current.clear();
       setRedoStates([]);
-      gameRef.current = created;
-      setGame(created);
+      thinkTimeRef.current = o.thinkTime;
+      setThinkTime(o.thinkTime);
+      show(created);
       attachSaver(created);
       void advance();
     },
-    [advance, attachSaver, commit, engines, setRedoStates],
+    [advance, attachSaver, commit, engines, setRedoStates, show],
   );
 
   // ---- the reveal: find the cause, then the explanation
@@ -319,6 +416,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
   const closeReveal = useCallback(() => {
     const g = gameRef.current;
     if (!g) return;
+    // The position is the same, so the turn's think time runs on: time spent in the lesson counts.
     commit({ ...g, reveal: null });
     void advance();
   }, [advance, commit]);
@@ -338,7 +436,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
 
   const undo = useCallback(() => {
     const g = gameRef.current;
-    if (!canStep(g, checking.current)) return;
+    if (!canStep(g, checking.current || !!candidateRef.current)) return;
     const back = takeBack(g.state);
     if (!back) return;
     setRedoStates([...redoRef.current, g.state]);
@@ -350,7 +448,7 @@ export function useGame(opts: { llmEnabled: boolean }) {
   const redo = useCallback(() => {
     const g = gameRef.current;
     const next = redoRef.current.at(-1);
-    if (!canStep(g, checking.current) || !next) return;
+    if (!canStep(g, checking.current || !!candidateRef.current) || !next) return;
     setRedoStates(redoRef.current.slice(0, -1));
     commit({ ...g, state: next });
     void advance();
@@ -375,6 +473,9 @@ export function useGame(opts: { llmEnabled: boolean }) {
     loaded,
     busy,
     pendingMove,
+    thinkTime,
+    candidate,
+    cancelCandidate,
     toasts,
     error,
     me,
@@ -387,8 +488,8 @@ export function useGame(opts: { llmEnabled: boolean }) {
     rewindTo,
     undo,
     redo,
-    canUndo: canStep(game, !!pendingMove) && canTakeBack(game.state),
-    canRedo: canStep(game, !!pendingMove) && redoStates.length > 0,
+    canUndo: canStep(game, !!pendingMove || !!candidate) && canTakeBack(game.state),
+    canRedo: canStep(game, !!pendingMove || !!candidate) && redoStates.length > 0,
     resign,
     explanationQuery,
     dismissError: () => setError(null),
