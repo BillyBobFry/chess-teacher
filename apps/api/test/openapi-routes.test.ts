@@ -61,9 +61,11 @@ describe("the OpenAPI document's table of routes", () => {
   });
 
   // The app keeps no name for a route's validator (Hono's `app.routes` holds anonymous
-  // middleware), so which schema validates what is read from app.ts's source.
+  // middleware), so which schema validates what is read from the source of the files that add routes.
   it("names the schema each route validates its body and query with", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "src", "app.ts"), "utf8");
+    const source = ["app.ts", "explanations.ts"]
+      .map((file) => readFileSync(join(import.meta.dirname, "..", "src", file), "utf8"))
+      .join("\n");
     const declared = [...source.matchAll(/app\.(get|post|put|delete)\("([^"]+)"([^\n]*)/g)];
     expect(declared).toHaveLength(API_ROUTES.length);
     const validated = (target: string, rest: string | undefined) =>
