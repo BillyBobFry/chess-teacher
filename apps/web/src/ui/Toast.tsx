@@ -3,14 +3,19 @@ import { tv } from "tailwind-variants";
 const toast = tv({
   base: "max-w-120 rounded-control border px-4 py-3 shadow-panel",
   variants: {
-    tone: { info: "border-border bg-surface text-fg", success: "border-success bg-success-subtle text-fg" },
+    tone: {
+      info: "border-border bg-surface text-fg",
+      success: "border-success bg-success-subtle text-fg",
+      /** Something the player asked for failed. Said in words, not by colour alone (UX-36). */
+      critical: "border-2 border-critical bg-surface text-fg",
+    },
   },
 });
 
 export interface ToastMessage {
   id: number;
   text: string;
-  tone: "info" | "success";
+  tone: "info" | "success" | "critical";
 }
 
 /**

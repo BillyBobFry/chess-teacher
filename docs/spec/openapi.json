@@ -1194,6 +1194,72 @@
             "$ref": "#/components/responses/Error"
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteGame",
+        "summary": "Delete one of the user's games, finished or not, played here or imported",
+        "description": "Its lessons' explanations, its explanation, its practice items and its lesson ratings go with it. A month it was coached in stays counted against the allowance.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The game's id. One that isn't a UUID, or isn't one of the player's games, is not found.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fails with `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_found"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/games/{id}/lessons/{lessonId}/explanation": {
@@ -2114,6 +2180,9 @@
           },
           "playedTimeKnown": {
             "type": "boolean"
+          },
+          "opening": {
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -2128,7 +2197,8 @@
           "createdAt",
           "updatedAt",
           "playedAt",
-          "playedTimeKnown"
+          "playedTimeKnown",
+          "opening"
         ],
         "additionalProperties": false
       },

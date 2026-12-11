@@ -1031,6 +1031,17 @@ try {
     await rows.first().waitFor();
     if ((await rows.count()) < 3) throw new Error(`expected 3 finished games, got ${await rows.count()}`);
     await shot("6c-games", true);
+    // Each row has its game's actions at its end, shown on hover: its PGN, then deleting it.
+    await rows.first().hover();
+    await rows
+      .first()
+      .getByRole("button", { name: /^Actions for the game on / })
+      .click();
+    const actions = page.getByRole("menu", { name: /^Actions for the game on / });
+    for (const name of ["Download PGN", "Copy PGN", "Delete game"])
+      await actions.getByRole("menuitem", { name }).waitFor();
+    await page.keyboard.press("Escape");
+    await actions.waitFor({ state: "hidden" });
     // The newest: the game resigned with lessons.
     await rows.first().click();
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });

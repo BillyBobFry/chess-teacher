@@ -195,6 +195,7 @@ function GameApp({
           body={m.confirm_resign_body({ moveNumber: board.game.chess.moveNumber() })}
           confirmLabel={m.confirm_resign_confirm()}
           cancelLabel={m.confirm_resign_cancel()}
+          pending={false}
           onClose={(confirmed) => {
             setConfirmingResign(false);
             if (confirmed) g.resign();
@@ -208,6 +209,7 @@ function GameApp({
           body={m.confirm_new_game_body({ moveNumber: board.game.chess.moveNumber() })}
           confirmLabel={m.confirm_new_game_confirm()}
           cancelLabel={m.confirm_new_game_cancel()}
+          pending={false}
           onClose={(confirmed) => {
             setConfirmingNewGame(false);
             // Keep playing means play: from a past game or another page, that's back to the board.
@@ -329,8 +331,10 @@ function GameApp({
             onNewGame={requestNewGame}
             onBackToGame={inProgress ? backToGame : null}
             onBack={() => goBack(PLAY)}
+            toast={g.toast}
           />
         </main>
+        <Toasts toasts={g.toasts} />
       </Shell>
     );
   }
@@ -346,7 +350,9 @@ function GameApp({
           onNewGame={requestNewGame}
           onBackToGame={inProgress ? backToGame : null}
           onProgress={() => navigate({ page: "progress" })}
+          toast={g.toast}
         />
+        <Toasts toasts={g.toasts} />
       </Shell>
     );
   }

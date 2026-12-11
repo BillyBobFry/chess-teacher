@@ -1,15 +1,17 @@
 import { gameOf } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { configQuery, principleQuery, savedGameQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { resultText } from "../lib/result.ts";
-import { goBackTo, usePreviousRoute, type Route } from "../lib/router.ts";
+import type { Toast } from "../lib/game-actions.ts";
+import { goBackTo, navigate, usePreviousRoute, type Route } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
-import { SkeletonText } from "../ui/Skeleton.tsx";
+import { SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+import { GameActions } from "./GameActions.tsx";
 import { GameExplanationSkeleton } from "./GameExplanation.tsx";
 import { GameLayoutSkeleton } from "./GameLayout.tsx";
 import { GameReview, REPLAY_CONTROLS } from "./GameReview.tsx";
@@ -35,13 +37,19 @@ function useBack(): { route: Route; label: string } {
     : { route: { page: "games" }, label: m.games_back() };
 }
 
-/** Back to where the game was opened from, above its review. */
-function BackLink() {
+/**
+ * Above the review: back to where the game was opened from, and at the other end the game's
+ * actions, shown, as a game's page has one game and room for its button (UX-44).
+ */
+function TopRow({ actions }: { actions: ReactNode }) {
   const back = useBack();
   return (
-    <Button variant="link" className="mb-3 self-start" onPress={() => goBackTo(back.route)}>
-      {back.label}
-    </Button>
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <Button variant="link" onPress={() => goBackTo(back.route)}>
+        {back.label}
+      </Button>
+      {actions}
+    </div>
   );
 }
 
@@ -70,7 +78,8 @@ export function PastGameSkeleton({
       onExpandedChange={onExpandedChange}
       panel={
         <>
-          <BackLink />
+          {/* The actions' button's place is kept (UX-27). */}
+          <TopRow actions={<SkeletonBlock className="size-11 rounded-control" />} />
           {/* The review's heading and result, as `.review` sets them, the coach's section, then its lessons. */}
           <div aria-hidden>
             <SkeletonText className="mb-[0.83em] w-1/3 text-[1.5em]" />
@@ -96,6 +105,7 @@ export function PastGame({
   onNewGame,
   onBackToGame,
   onProgress,
+  toast,
 }: {
   id: string;
   /** A lesson to start open in the review, or null. */
@@ -104,6 +114,7 @@ export function PastGame({
   /** Returns to the game in progress; null when there isn't one. */
   onBackToGame: (() => void) | null;
   onProgress: () => void;
+  toast: Toast;
 }) {
   const { data: game, isError, isFetching, refetch } = useQuery(savedGameQuery(id));
   const back = useBack();
@@ -143,7 +154,20 @@ export function PastGame({
       onExpandedChange={setExpanded}
       aboveBoard={null}
       belowBoard={null}
-      aboveReview={<BackLink />}
+      aboveReview={
+        <TopRow
+          actions={
+            <GameActions
+              gameId={game.id}
+              finished={game.finished}
+              label={m.game_actions()}
+              toast={toast}
+              // Its page is gone: back to the list, in place of it in history.
+              onDeleted={() => navigate({ page: "games" }, { replace: true })}
+            />
+          }
+        />
+      }
       onNewGame={onNewGame}
       onBackToGame={onBackToGame}
       onProgress={onProgress}

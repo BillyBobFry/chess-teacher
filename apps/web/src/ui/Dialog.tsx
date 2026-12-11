@@ -50,6 +50,7 @@ export function ConfirmDialog({
   body,
   confirmLabel,
   cancelLabel,
+  pending,
   onClose,
 }: {
   open: boolean;
@@ -59,6 +60,11 @@ export function ConfirmDialog({
   confirmLabel: string;
   /** The safe way out ("Keep playing"); focused when the dialog opens. */
   cancelLabel: string;
+  /**
+   * The confirmed action is under way: the confirm button can't be pressed again (UX-12), and the
+   * dialog stays until its caller closes it, so a failure can be tried again from it.
+   */
+  pending: boolean;
   /** Esc counts as cancelling. */
   onClose: (confirmed: boolean) => void;
 }) {
@@ -75,7 +81,7 @@ export function ConfirmDialog({
         <Button autoFocus onPress={() => onClose(false)}>
           {cancelLabel}
         </Button>
-        <Button variant="critical" onPress={() => onClose(true)}>
+        <Button variant="critical" isPending={pending} onPress={() => onClose(true)}>
           {confirmLabel}
         </Button>
       </div>

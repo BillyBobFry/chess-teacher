@@ -12,7 +12,6 @@ import type {
   PrincipleSource,
   SaveGameBody,
 } from "@chess-teacher/contract";
-import { upgradeSession, type SavedSessionState } from "@chess-teacher/core";
 import {
   MutationObserver,
   QueryClient,
@@ -22,7 +21,7 @@ import {
 import type { LoadedGame, NewGame, SavedGame } from "../game/storage.ts";
 import type { GameFilters } from "../lib/filters.ts";
 import { getLocale } from "../paraglide/runtime.js";
-import { api, contractState, HttpError } from "./client.ts";
+import { api, contractState, HttpError, sessionState } from "./client.ts";
 
 /** A failed request is tried twice more, after 1s and then 2s (TanStack's backoff doubles). */
 const MAX_RETRIES = 2;
@@ -141,8 +140,7 @@ export const savedGameQuery = (id: string) =>
         id: g.id,
         source: g.source,
         stateVersion: g.stateVersion,
-        // Games saved by an older version are brought up to date here, once, on load.
-        state: upgradeSession(g.state as unknown as SavedSessionState),
+        state: sessionState(g),
         opponentRating: g.opponentRating,
         reveal: g.reveal,
         finished: g.finished,
@@ -180,6 +178,27 @@ export const saveGame = {
   // A finished game's lessons can be practised: the account menu offers practice once there are some.
   onSuccess: (_: unknown, { body }: { body: SaveGameBody }) => {
     if (body.finished) void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+  },
+};
+
+/**
+ * Deletes one of the player's games. Everything it counted towards is read again: the lists of
+ * games and the openings played, progress, practice and whether there is anything to practise.
+ * The game's own queries go once nothing shows them, so its page isn't asked for it again.
+ */
+export const deleteGameMutation = {
+  mutationFn: (id: string) => api.deleteGame(id),
+  onSuccess: (_: unknown, id: string) => {
+    for (const queryKey of [
+      finishedGamesQuery({}).queryKey,
+      activeGamesQuery.queryKey,
+      openingFamiliesQuery.queryKey,
+      progressQuery.queryKey,
+      practiceQuery.queryKey,
+      meQuery.queryKey,
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+    queryClient.removeQueries({ queryKey: savedGameQuery(id).queryKey, type: "inactive" });
   },
 };
 

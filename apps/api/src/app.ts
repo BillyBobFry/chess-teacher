@@ -203,6 +203,7 @@ export function createApp(deps: AppDeps) {
     updatedAt: row.updatedAt.toISOString(),
     playedAt: row.playedAt?.toISOString() ?? null,
     playedTimeKnown: row.playedTimeKnown,
+    opening: row.opening,
   });
 
   // Postgres refuses to compare a uuid column with a string that isn't one, so check first.
@@ -604,6 +605,21 @@ export function createApp(deps: AppDeps) {
     if (isImportedSource(existing.source) || existing.mode !== (body.state.mode ?? "standard"))
       return c.json(failure("invalid_request"), 400);
     return c.json(failure("conflict", { stateVersion: existing.stateVersion }), 409);
+  });
+
+  /**
+   * Deletes one of the user's games, whatever state it is in. Its explanations, practice items and
+   * lesson ratings go with it (their foreign keys cascade); its coached months don't, so deleting
+   * a game doesn't give its allowance back.
+   */
+  app.delete("/games/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!isUuid(id)) return c.json(failure("not_found"), 404);
+    const rows = await db
+      .delete(games)
+      .where(and(eq(games.id, id), eq(games.userId, c.get("userId"))))
+      .returning({ id: games.id });
+    return rows.length > 0 ? c.json<OkResponse>({ ok: true }) : c.json(failure("not_found"), 404);
   });
 
   // ------------------------------------------------------------------ explanations

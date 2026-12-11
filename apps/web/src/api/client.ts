@@ -30,7 +30,7 @@ import type {
   SaveGameBody,
   SaveGameResponse,
 } from "@chess-teacher/contract";
-import type { SessionState } from "@chess-teacher/core";
+import { upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { searchOf, type GameFilters } from "../lib/filters.ts";
 import { createAuthClient } from "better-auth/react";
 
@@ -52,6 +52,14 @@ export class HttpError extends Error {
  */
 export function contractState(state: SessionState): CreateGameBody["state"] {
   return state as unknown as CreateGameBody["state"];
+}
+
+/**
+ * A game's state as the core reads it, from the contract's, brought up to date: a game saved by
+ * an older version is upgraded here, once, on load. `contractState`'s inverse, with its one cast.
+ */
+export function sessionState(game: GameRecord): SessionState {
+  return upgradeSession(game.state as unknown as SavedSessionState);
 }
 
 async function request<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
@@ -97,6 +105,7 @@ export const api = {
     request<CheckImportedResponse>("/games/imported/check", { method: "POST", json: body }),
   saveGame: (id: string, body: SaveGameBody) =>
     request<SaveGameResponse>(`/games/${id}`, { method: "PUT", json: body }),
+  deleteGame: (id: string) => request<OkResponse>(`/games/${id}`, { method: "DELETE" }),
   explanation: (gameId: string, lessonId: number) =>
     request<ExplanationResponse>(`/games/${gameId}/lessons/${lessonId}/explanation`),
   feedback: (gameId: string, lessonId: number, body: FeedbackBody) =>

@@ -477,6 +477,7 @@ export function useGame(opts: {
     candidate,
     cancelCandidate,
     toasts,
+    toast,
     error,
     me,
     currentHint,

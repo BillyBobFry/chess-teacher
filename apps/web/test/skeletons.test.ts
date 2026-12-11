@@ -97,7 +97,8 @@ const GAME: GameSummary = {
 };
 
 describe("Your games while the list loads", () => {
-  const games = () => createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} });
+  const games = () =>
+    createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {}, toast: () => {} });
 
   it("holds the list's place with a skeleton, read out as loading", () => {
     const { statuses, text } = render(games());

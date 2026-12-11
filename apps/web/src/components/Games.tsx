@@ -4,6 +4,7 @@ import { ListFilter } from "lucide-react";
 import { useRef, useState } from "react";
 import { finishedGamesQuery, openingFamiliesQuery } from "../api/queries.ts";
 import { filterCount, filtersOf, searchOf, type GameFilters } from "../lib/filters.ts";
+import type { Toast } from "../lib/game-actions.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { hrefOf, replaceSearch, useSearch } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
@@ -16,20 +17,24 @@ import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { Select } from "../ui/Select.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+import { GameActions } from "./GameActions.tsx";
 
 /**
- * The player's finished games, newest first; each opens its review. Filters narrow the list,
- * and live in the page's URL, so a reload or a shared link keeps them.
+ * The player's finished games, newest first; each opens its review, and has its actions menu at
+ * the row's end. Filters narrow the list, and live in the page's URL, so a reload or a shared
+ * link keeps them.
  */
 export function Games({
   onNewGame,
   onBackToGame,
   onBack,
+  toast,
 }: {
   onNewGame: () => void;
   /** Returns to the game in progress; null when there isn't one. */
   onBackToGame: (() => void) | null;
   onBack: () => void;
+  toast: Toast;
 }) {
   const filters = filtersOf(useSearch());
   const filtered = filterCount(filters) > 0;
@@ -145,6 +150,16 @@ export function Games({
                 id={g.id}
                 href={hrefOf({ page: "pastGame", id: g.id })}
                 textValue={list.format([when, ...facts])}
+                actions={
+                  <GameActions
+                    gameId={g.id}
+                    finished={g.finished}
+                    label={m.game_actions_row({ date: when })}
+                    toast={toast}
+                    // Its row goes when the list is read again.
+                    onDeleted={() => {}}
+                  />
+                }
               >
                 <span className="block font-semibold">{when}</span>
                 <span className="block text-sm text-fg-muted">{facts.join(" · ")}</span>
