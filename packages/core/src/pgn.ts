@@ -342,7 +342,10 @@ export interface PgnExport {
   finished: boolean;
   event: string;
   site: string;
-  /** When it was played, an instant: its day in UTC is the PGN's Date. Null when not known. */
+  /**
+   * The day it was played, `2026-11-02`, as the player's calendar has it: the app, not the
+   * core, knows which calendar that is. Null when not known.
+   */
   date: string | null;
   /** The names written for the player and their opponent, each on their own side. */
   players: { user: string; opponent: string };
@@ -366,9 +369,6 @@ function resultTag(game: PgnExport): string {
   return whiteWon ? "1-0" : "0-1";
 }
 
-/** The day of an instant in UTC: `2026-11-02`. */
-const dayOfInstant = (instant: string) => new Date(instant).toISOString().slice(0, 10);
-
 /**
  * A game as PGN: the seven headers every game has, the opponent's rating and the opening when
  * known, its start position when it isn't the standard one, and its moves, wrapped at 80 columns.
@@ -385,7 +385,7 @@ export function writePgn(game: PgnExport): string {
   const headers: [string, string | null][] = [
     ["Event", game.event],
     ["Site", game.site],
-    ["Date", game.date === null ? "????.??.??" : dayOfInstant(game.date).replaceAll("-", ".")],
+    ["Date", game.date === null ? "????.??.??" : game.date.replaceAll("-", ".")],
     ["Round", "-"],
     ["White", white],
     ["Black", black],
@@ -428,7 +428,7 @@ export function writePgn(game: PgnExport): string {
 
 /**
  * The name to save a game's PGN under: `chess-teacher-2026-11-02-vs-opponent-1500.pgn`, from the
- * day it was played (an instant, or null when not known) and the opponent's name, kept to what
+ * day it was played (`2026-11-02`, or null when not known) and the opponent's name, kept to what
  * any file system takes.
  */
 export function pgnFileName(date: string | null, opponent: string): string {
@@ -437,5 +437,5 @@ export function pgnFileName(date: string | null, opponent: string): string {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, "-")
       .replace(/^-+|-+$/g, "") || "opponent";
-  return ["chess-teacher", ...(date === null ? [] : [dayOfInstant(date)]), "vs", name].join("-") + ".pgn";
+  return ["chess-teacher", ...(date === null ? [] : [date]), "vs", name].join("-") + ".pgn";
 }

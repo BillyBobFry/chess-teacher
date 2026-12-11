@@ -5,21 +5,26 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type * as Rac from "react-aria-components";
 import { describe, expect, it, vi } from "vitest";
-import { contractState } from "../src/api/client.ts";
+import { contractState, sessionState } from "../src/api/client.ts";
 import { deleteGameMutation, queryClient } from "../src/api/queries.ts";
-import { GameActions } from "../src/components/GameActions.tsx";
+import { DeleteGameDialog, GameActions } from "../src/components/GameActions.tsx";
 import { ActionList, ActionListItem } from "../src/ui/ActionList.tsx";
+import { ConfirmDialog } from "../src/ui/Dialog.tsx";
 import { answerDeleteConfirm, copyGamePgn, downloadGamePgn } from "../src/lib/game-actions.ts";
+import { gamePgn, type PgnFile } from "../src/lib/game-pgn.ts";
+import { gameDate } from "../src/lib/result.ts";
 import { SCHOLARS } from "./scholars.ts";
 
-// The web tests have no DOM: a menu renders where it is, open, rather than in an overlay,
-// which the server renderer leaves out.
+// The web tests have no DOM: a menu or a dialog renders where it is, open, rather than in an
+// overlay, which the server renderer leaves out.
 vi.mock("react-aria-components", async (importOriginal) => {
   const rac = await importOriginal<typeof Rac>();
   const Inline = ({ children }: { children?: unknown }) => children;
   return {
     ...rac,
     Popover: Inline,
+    ModalOverlay: Inline,
+    Modal: Inline,
     MenuTrigger: (props: Parameters<typeof rac.MenuTrigger>[0]) =>
       createElement(rac.MenuTrigger, { ...props, defaultOpen: true }),
   };
@@ -44,19 +49,23 @@ const record = (fields: Partial<GameRecord> = {}): GameRecord => ({
   ...fields,
 });
 
+/** The game as its page has it loaded, which its PGN is made from. */
+const loaded = (fields: Partial<GameRecord> = {}) => {
+  const r = record(fields);
+  return { ...r, state: sessionState(r) };
+};
+
+const pgnOf = (fields: Partial<GameRecord> = {}) =>
+  Promise.resolve(gamePgn(loaded(fields), "https://chess.example"));
+
 const actions = (props: Partial<Parameters<typeof GameActions>[0]> = {}) =>
-  createElement(
-    QueryClientProvider,
-    { client: queryClient },
-    createElement(GameActions, {
-      gameId: ID,
-      finished: true,
-      label: "Actions for the game on 2 Nov 2026, 18:30",
-      toast: () => {},
-      onDeleted: () => {},
-      ...props,
-    }),
-  );
+  createElement(GameActions, {
+    label: "Actions for the game on 2 Nov 2026, 18:30",
+    pgn: () => pgnOf(),
+    toast: () => {},
+    onRequestDelete: () => {},
+    ...props,
+  });
 const menu = (props: Partial<Parameters<typeof GameActions>[0]> = {}) => renderToStaticMarkup(actions(props));
 
 const items = (html: string) =>
@@ -72,7 +81,7 @@ describe("a game's actions menu", () => {
   });
 
   it("doesn't offer deleting a game still being played", () => {
-    expect(items(menu({ finished: false }))).toEqual(["Download PGN", "Copy PGN"]);
+    expect(items(menu({ onRequestDelete: null }))).toEqual(["Download PGN", "Copy PGN"]);
   });
 
   it("sits at the end of a list's row, hidden by opacity where there is hover until the row is hovered or focused or the menu is open, and always shown on touch", () => {
@@ -104,41 +113,69 @@ describe("a game's actions menu", () => {
 });
 
 describe("copying a game's PGN", () => {
-  const deps = (writeText: (text: string) => Promise<void>, load = () => Promise.resolve(record())) => ({
-    load: vi.fn(load),
-    site: "https://chess.example",
-    toast: vi.fn(),
-    clipboard: { writeText: vi.fn(writeText) },
-  });
+  /** A clipboard that keeps what it is given, or refuses it. With no `ClipboardItem` if `item` is false. */
+  const deps = ({ refuse = false, item = true } = {}) => {
+    const copied: Promise<string>[] = [];
+    const take = (text: Promise<string>) => {
+      copied.push(text);
+      return text.then(() => (refuse ? Promise.reject(new Error("denied")) : undefined));
+    };
+    class FakeItem {
+      readonly text: Promise<string>;
+      constructor(items: Record<string, string | Blob | PromiseLike<string | Blob>>) {
+        this.text = Promise.resolve(items["text/plain"]).then((b) =>
+          typeof b === "string" ? b : (b?.text() ?? ""),
+        );
+      }
+    }
+    return {
+      copied,
+      toast: vi.fn(),
+      ClipboardItem: item ? (FakeItem as unknown as typeof ClipboardItem) : null,
+      clipboard: {
+        write: vi.fn((written: ClipboardItem[]) => {
+          const [first] = written as unknown as FakeItem[];
+          return take(first?.text ?? Promise.resolve(""));
+        }),
+        writeText: vi.fn((text: string) => take(Promise.resolve(text))),
+      },
+    };
+  };
 
-  it("copies the game, as PGN that reads back as its moves, and says so", async () => {
-    const d = deps(() => Promise.resolve());
-    await copyGamePgn(ID, d);
-    expect(d.load).toHaveBeenCalledWith(ID);
-    const [text] = d.clipboard.writeText.mock.calls[0] ?? [];
-    const parsed = parsePgn(text ?? "");
+  it("writes the clipboard while the press is handled, before the PGN is made, as Safari asks", async () => {
+    const d = deps();
+    let make: (file: PgnFile) => void = () => {};
+    const copying = copyGamePgn(new Promise((resolve) => (make = resolve)), d);
+    expect(d.clipboard.write).toHaveBeenCalledOnce();
+    make(await pgnOf());
+    await copying;
+    const text = (await d.copied[0]) ?? "";
+    const parsed = parsePgn(text);
     expect(parsed.kind === "games" && parsed.games[0]).toMatchObject({ ok: true, moves: SCHOLARS });
     expect(text).toContain('[Opening "Italian Game"]');
     expect(d.toast).toHaveBeenCalledWith("PGN copied.", "success");
   });
 
+  it("writes it as text where the browser has no ClipboardItem", async () => {
+    const d = deps({ item: false });
+    await copyGamePgn(pgnOf(), d);
+    expect(d.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining("4. Qxf7# 1-0"));
+    expect(d.toast).toHaveBeenCalledWith("PGN copied.", "success");
+  });
+
   it("says when the clipboard refuses it", async () => {
-    const d = deps(() => Promise.reject(new Error("denied")));
-    await copyGamePgn(ID, d);
-    expect(d.toast).toHaveBeenCalledWith(
+    const d = deps({ refuse: true });
+    await copyGamePgn(pgnOf(), d);
+    expect(d.toast).toHaveBeenCalledExactlyOnceWith(
       "The PGN couldn't be copied. Try again, or download it instead.",
       "critical",
     );
   });
 
-  it("says when the game doesn't load, and copies nothing", async () => {
-    const d = deps(
-      () => Promise.resolve(),
-      () => Promise.reject(new Error("offline")),
-    );
-    await copyGamePgn(ID, d);
-    expect(d.clipboard.writeText).not.toHaveBeenCalled();
-    expect(d.toast).toHaveBeenCalledWith(
+  it("says, once, when the game doesn't load", async () => {
+    const d = deps();
+    await copyGamePgn(Promise.reject(new Error("offline")), d);
+    expect(d.toast).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(/^The game's PGN couldn't be made/),
       "critical",
     );
@@ -149,12 +186,7 @@ describe("downloading a game's PGN", () => {
   it("saves it in a file named for its day and opponent", async () => {
     const save = vi.fn();
     const toast = vi.fn();
-    await downloadGamePgn(ID, {
-      load: () => Promise.resolve(record()),
-      site: "https://chess.example",
-      toast,
-      save,
-    });
+    await downloadGamePgn(pgnOf(), { toast, save });
     expect(save).toHaveBeenCalledWith({
       name: "chess-teacher-2026-11-02-vs-opponent.pgn",
       text: expect.stringContaining("1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0"),
@@ -164,9 +196,32 @@ describe("downloading a game's PGN", () => {
 
   it("names an imported game's file for the day it was played", async () => {
     const save = vi.fn();
-    const load = () => Promise.resolve(record({ source: "lichess", playedAt: "2025-03-04T00:00:00.000Z" }));
-    await downloadGamePgn(ID, { load, site: "https://chess.example", toast: vi.fn(), save });
+    const file = pgnOf({ source: "lichess", playedAt: "2025-03-04T00:00:00.000Z" });
+    await downloadGamePgn(file, { toast: vi.fn(), save });
     expect(save.mock.calls[0]?.[0].name).toBe("chess-teacher-2025-03-04-vs-opponent.pgn");
+  });
+
+  it("says when the game doesn't load, and saves nothing", async () => {
+    const save = vi.fn();
+    const toast = vi.fn();
+    await downloadGamePgn(Promise.reject(new Error("offline")), { toast, save });
+    expect(save).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^The game's PGN couldn't be made/), "critical");
+  });
+
+  it("dates a game played late in the evening on the player's day, as its row in the list does", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      // 22:30 on 2 November in New York, already the 3rd in UTC.
+      const game = loaded({ updatedAt: "2026-11-03T03:30:00.000Z" });
+      expect(gameDate(game, "en-GB")).toBe("2 Nov 2026, 22:30");
+      const file = gamePgn(game, "https://chess.example");
+      expect(file.text).toContain('[Date "2026.11.02"]');
+      expect(file.name).toBe("chess-teacher-2026-11-02-vs-opponent.pgn");
+    } finally {
+      process.env.TZ = zone;
+    }
   });
 });
 
@@ -175,6 +230,36 @@ describe("confirming a game's deletion", () => {
     remove: vi.fn(remove),
     toast: vi.fn(),
     onDeleted: vi.fn(),
+  });
+  const dialog = (error: string | null) =>
+    renderToStaticMarkup(
+      createElement(ConfirmDialog, {
+        open: true,
+        title: "Delete the game on 2 Nov 2026, 18:30?",
+        body: "Its lessons and practice items are deleted with it.",
+        confirmLabel: "Delete game",
+        cancelLabel: "Keep game",
+        pending: false,
+        error,
+        onClose: () => {},
+      }),
+    );
+
+  it("names the game in its question, by the date its row shows", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(DeleteGameDialog, {
+          game: { id: ID, date: "2 Nov 2026, 18:30" },
+          toast: () => {},
+          onClose: () => {},
+          onDeleted: () => {},
+        }),
+      ),
+    );
+    expect(html).toMatch(/role="alertdialog"/);
+    expect(html).toContain("Delete the game on 2 Nov 2026, 18:30?");
   });
 
   it("deletes nothing when the player keeps the game", async () => {
@@ -191,14 +276,32 @@ describe("confirming a game's deletion", () => {
     expect(d.onDeleted).toHaveBeenCalled();
   });
 
-  it("says when the game couldn't be deleted, and stays, so the player can try again", async () => {
+  it("says in the question, read out above its buttons, when the game couldn't be deleted, so the player can try again", async () => {
     const d = deps(() => Promise.reject(new Error("offline")));
-    expect(await answerDeleteConfirm(true, ID, d)).toBe("failed");
-    expect(d.toast).toHaveBeenCalledWith(
-      "The game couldn't be deleted. Check your connection and try again.",
-      "critical",
-    );
+    const answer = await answerDeleteConfirm(true, ID, d);
+    const error = "The game couldn't be deleted. Check your connection and try again.";
+    expect(answer).toEqual({ error });
+    expect(d.toast).not.toHaveBeenCalled();
     expect(d.onDeleted).not.toHaveBeenCalled();
+
+    const html = dialog(error);
+    expect(html).toMatch(
+      /role="alert"[^>]*>The game couldn&#x27;t be deleted\. Check your connection and try again\.</,
+    );
+    expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf("Keep game"));
+    expect(dialog(null)).not.toMatch(/role="alert"/);
+  });
+
+  it("takes a deleted game's row out of every list of games at once", () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const row = (id: string) => ({ id });
+    queryClient.setQueryData(["games", { status: "finished" }], [row(ID), row("other")]);
+    queryClient.setQueryData(["games", { status: "finished", outcome: "won" }], [row(ID)]);
+    deleteGameMutation.onSuccess(undefined, ID);
+    expect(queryClient.getQueryData(["games", { status: "finished" }])).toEqual([row("other")]);
+    expect(queryClient.getQueryData(["games", { status: "finished", outcome: "won" }])).toEqual([]);
+    queryClient.clear();
+    invalidate.mockRestore();
   });
 
   it("reads again what a deleted game counted towards: the lists of games, the openings, progress, practice and the account", () => {

@@ -1790,7 +1790,7 @@
   "game_pgn_event": "Chess Teacher game",
   "game_pgn_you": "You",
   "game_pgn_opponent": "Opponent",
-  "confirm_delete_title": "Delete this game?",
+  "confirm_delete_title": "Delete the game on {date}?",
   "confirm_delete_body": "Its lessons and practice items are deleted with it. This can't be undone.",
   "confirm_delete_confirm": "Delete game",
   "confirm_delete_cancel": "Keep game",

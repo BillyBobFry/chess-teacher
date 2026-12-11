@@ -8,6 +8,7 @@ import type {
   ExplanationResponse,
   FeedbackBody,
   GameExplanationResponse,
+  GameSummary,
   PlayerName,
   PrincipleSource,
   SaveGameBody,
@@ -144,6 +145,10 @@ export const savedGameQuery = (id: string) =>
         opponentRating: g.opponentRating,
         reveal: g.reveal,
         finished: g.finished,
+        opening: g.opening,
+        updatedAt: g.updatedAt,
+        playedAt: g.playedAt,
+        playedTimeKnown: g.playedTimeKnown,
       };
     },
   });
@@ -182,13 +187,17 @@ export const saveGame = {
 };
 
 /**
- * Deletes one of the player's games. Everything it counted towards is read again: the lists of
- * games and the openings played, progress, practice and whether there is anything to practise.
- * The game's own queries go once nothing shows them, so its page isn't asked for it again.
+ * Deletes one of the player's games. Its row leaves the lists of games at once, and everything
+ * it counted towards is read again: the lists and the openings played, progress, practice and
+ * whether there is anything to practise. The game's own queries go once nothing shows them, so
+ * its page isn't asked for it again; its own page shows it until it has left (`forgetGame`).
  */
 export const deleteGameMutation = {
   mutationFn: (id: string) => api.deleteGame(id),
   onSuccess: (_: unknown, id: string) => {
+    queryClient.setQueriesData<GameSummary[]>({ queryKey: finishedGamesQuery({}).queryKey }, (games) =>
+      games?.filter((g) => g.id !== id),
+    );
     for (const queryKey of [
       finishedGamesQuery({}).queryKey,
       activeGamesQuery.queryKey,
@@ -201,6 +210,15 @@ export const deleteGameMutation = {
     queryClient.removeQueries({ queryKey: savedGameQuery(id).queryKey, type: "inactive" });
   },
 };
+
+/**
+ * Forgets a deleted game its page showed, once the page has been left: a request for it under
+ * way is cancelled, so nothing asks for it again.
+ */
+export function forgetGame(id: string): void {
+  const { queryKey } = savedGameQuery(id);
+  void queryClient.cancelQueries({ queryKey }).then(() => queryClient.removeQueries({ queryKey }));
+}
 
 export const feedbackMutation = (gameId: string, lessonId: number) => ({
   mutationFn: (body: FeedbackBody) => api.feedback(gameId, lessonId, body),

@@ -4,80 +4,85 @@
  * file) and the requests are passed in.
  */
 
-import type { GameRecord } from "@chess-teacher/contract";
 import { m } from "../paraglide/messages.js";
 import type { ToastMessage } from "../ui/Toast.tsx";
-import { gamePgn } from "./game-pgn.ts";
+import type { PgnFile } from "./game-pgn.ts";
 
 export type Toast = (text: string, tone: ToastMessage["tone"]) => void;
 
-interface PgnDeps {
-  /** The game as the server has it, asked for when the player asks for its PGN. */
-  load: (id: string) => Promise<GameRecord>;
-  /** This app's address, the PGN's Site. */
-  site: string;
-  toast: Toast;
-}
-
-/** The game's PGN file, or null, said with a toast, when the game didn't load. */
-async function pgnFile(id: string, { load, site, toast }: PgnDeps) {
+/** Says when the game didn't load, so there is no PGN; true when there is. */
+async function made(file: Promise<PgnFile>, toast: Toast): Promise<boolean> {
   try {
-    return gamePgn(await load(id), site);
+    await file;
+    return true;
   } catch {
     toast(m.game_pgn_load_failed(), "critical");
-    return null;
+    return false;
   }
 }
 
-/** Copies the game's PGN, saying whether it was copied: the clipboard can refuse it. */
+/**
+ * Copies the game's PGN, saying whether it was copied: the clipboard can refuse it. The clipboard
+ * is written at once, with the PGN still on its way: Safari takes a write only while the press
+ * that asked for it is being handled, and a `ClipboardItem` can be given text it waits for.
+ * Where there is no `ClipboardItem`, the text is written once it is made.
+ */
 export async function copyGamePgn(
-  id: string,
-  deps: PgnDeps & { clipboard: Pick<Clipboard, "writeText"> },
+  file: Promise<PgnFile>,
+  deps: {
+    clipboard: Pick<Clipboard, "write" | "writeText">;
+    ClipboardItem: typeof ClipboardItem | null;
+    toast: Toast;
+  },
 ): Promise<void> {
-  const file = await pgnFile(id, deps);
-  if (!file) return;
+  const text = file.then((f) => f.text);
+  const written = deps.ClipboardItem
+    ? deps.clipboard.write([
+        new deps.ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) }),
+      ])
+    : text.then((t) => deps.clipboard.writeText(t));
   try {
-    await deps.clipboard.writeText(file.text);
-    deps.toast(m.game_pgn_copied(), "success");
+    await written;
   } catch {
-    deps.toast(m.game_pgn_copy_failed(), "critical");
+    // Said once: the game not loading, or else the clipboard refusing it.
+    if (await made(file, deps.toast)) deps.toast(m.game_pgn_copy_failed(), "critical");
+    return;
   }
+  deps.toast(m.game_pgn_copied(), "success");
 }
 
 /** Saves the game's PGN as a file. The browser shows the download, so nothing more is said. */
 export async function downloadGamePgn(
-  id: string,
-  deps: PgnDeps & { save: (file: { name: string; text: string }) => void },
+  file: Promise<PgnFile>,
+  deps: { save: (file: PgnFile) => void; toast: Toast },
 ): Promise<void> {
-  const file = await pgnFile(id, deps);
-  if (file) deps.save(file);
+  if (await made(file, deps.toast)) deps.save(await file);
 }
 
 /** Saves text as a file in the browser's downloads. */
-export function saveTextFile({ name, text }: { name: string; text: string }): void {
+export function saveTextFile({ name, text }: PgnFile): void {
   const url = URL.createObjectURL(new Blob([text], { type: "application/x-chess-pgn" }));
   const link = Object.assign(document.createElement("a"), { href: url, download: name });
   link.click();
-  // After the click has started the download, which reads the file first.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Long enough for the download the click started to read the file; some browsers do so late.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**
- * The player's answer to "Delete this game?". Confirmed, the game is deleted, which is said,
- * and `onDeleted` leaves it. When it couldn't be, that is said and the question stays, to be
- * answered again ("failed").
+ * The player's answer to "Delete the game on…?". Confirmed, the game is deleted, which is said,
+ * and `onDeleted` leaves it. When it couldn't be, the message to show in the question, which
+ * stays, to be answered again.
  */
 export async function answerDeleteConfirm(
   confirmed: boolean,
   id: string,
   deps: { remove: (id: string) => Promise<unknown>; toast: Toast; onDeleted: () => void },
-): Promise<"kept" | "deleted" | "failed"> {
+): Promise<"kept" | "deleted" | { error: string }> {
   if (!confirmed) return "kept";
   try {
     await deps.remove(id);
   } catch {
-    deps.toast(m.game_delete_failed(), "critical");
-    return "failed";
+    return { error: m.game_delete_failed() };
   }
   deps.toast(m.game_deleted(), "success");
   deps.onDeleted();

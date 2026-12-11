@@ -1,17 +1,18 @@
 import { gameOf } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
-import { configQuery, principleQuery, savedGameQuery } from "../api/queries.ts";
-import { principleCopy } from "../lib/principles.ts";
-import { resultText } from "../lib/result.ts";
+import { configQuery, forgetGame, principleQuery, savedGameQuery } from "../api/queries.ts";
 import type { Toast } from "../lib/game-actions.ts";
+import { gamePgn } from "../lib/game-pgn.ts";
+import { principleCopy } from "../lib/principles.ts";
+import { gameDate, resultText } from "../lib/result.ts";
 import { goBackTo, navigate, usePreviousRoute, type Route } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
-import { GameActions } from "./GameActions.tsx";
+import { DeleteGameDialog, GameActions } from "./GameActions.tsx";
 import { GameExplanationSkeleton } from "./GameExplanation.tsx";
 import { GameLayoutSkeleton } from "./GameLayout.tsx";
 import { GameReview, REPLAY_CONTROLS } from "./GameReview.tsx";
@@ -123,6 +124,7 @@ export function PastGame({
   const error = isError && !isFetching;
   const retry = () => void refetch();
   const [expanded, setExpanded] = useState(PAST_GAME_EXPANDED);
+  const [deleting, setDeleting] = useState(false);
 
   const board = useMemo(() => (game ? { game: gameOf(game.state) } : null), [game]);
 
@@ -141,36 +143,48 @@ export function PastGame({
     );
   }
 
+  const date = gameDate(game, getLocale());
   return (
-    <GameReview
-      key={game.id}
-      gameId={game.id}
-      source={game.source}
-      state={game.state}
-      result={resultText(board.game, game.state)}
-      boardId="past"
-      openLesson={openLesson}
-      expanded={expanded}
-      onExpandedChange={setExpanded}
-      aboveBoard={null}
-      belowBoard={null}
-      aboveReview={
-        <TopRow
-          actions={
-            <GameActions
-              gameId={game.id}
-              finished={game.finished}
-              label={m.game_actions()}
-              toast={toast}
-              // Its page is gone: back to the list, in place of it in history.
-              onDeleted={() => navigate({ page: "games" }, { replace: true })}
-            />
-          }
-        />
-      }
-      onNewGame={onNewGame}
-      onBackToGame={onBackToGame}
-      onProgress={onProgress}
-    />
+    <>
+      <GameReview
+        key={game.id}
+        gameId={game.id}
+        source={game.source}
+        state={game.state}
+        result={resultText(board.game, game.state)}
+        boardId="past"
+        openLesson={openLesson}
+        expanded={expanded}
+        onExpandedChange={setExpanded}
+        aboveBoard={null}
+        belowBoard={null}
+        aboveReview={
+          <TopRow
+            actions={
+              <GameActions
+                label={m.game_actions()}
+                pgn={async () => gamePgn(game, window.location.origin)}
+                toast={toast}
+                onRequestDelete={game.finished ? () => setDeleting(true) : null}
+              />
+            }
+          />
+        }
+        onNewGame={onNewGame}
+        onBackToGame={onBackToGame}
+        onProgress={onProgress}
+      />
+      <DeleteGameDialog
+        game={deleting ? { id: game.id, date } : null}
+        toast={toast}
+        onClose={() => setDeleting(false)}
+        onDeleted={(deleted) => {
+          // Its page is gone: back where the player came from, in place of it in history. Then it
+          // is forgotten, which, while its page showed, would have asked for it again.
+          navigate(back.route, { replace: true });
+          forgetGame(deleted);
+        }}
+      />
+    </>
   );
 }

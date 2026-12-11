@@ -503,7 +503,7 @@ describe("writing a game as PGN", () => {
   const game = (fields: Partial<PgnExport> & { state?: Partial<PgnExport["state"]> } = {}): PgnExport => ({
     event: "Chess Teacher game",
     site: "https://chess.example",
-    date: "2026-11-02T18:30:00.000Z",
+    date: "2026-11-02",
     players: { user: "You", opponent: "Opponent" },
     opponentRating: 1500,
     opening: null,
@@ -613,12 +613,10 @@ describe("writing a game as PGN", () => {
 
 describe("a PGN file's name", () => {
   it("says the day and the opponent, in lower case, with nothing a file name can't hold", () => {
-    expect(pgnFileName("2026-11-02T18:30:00.000Z", "Opponent (1500)")).toBe(
+    expect(pgnFileName("2026-11-02", "Opponent (1500)")).toBe(
       "chess-teacher-2026-11-02-vs-opponent-1500.pgn",
     );
-    expect(pgnFileName("2026-11-02T00:00:00.000Z", 'Gegner/"Ø" ')).toBe(
-      "chess-teacher-2026-11-02-vs-gegner-ø.pgn",
-    );
+    expect(pgnFileName("2026-11-02", 'Gegner/"Ø" ')).toBe("chess-teacher-2026-11-02-vs-gegner-ø.pgn");
     expect(pgnFileName(null, "...")).toBe("chess-teacher-vs-opponent.pgn");
   });
 });
