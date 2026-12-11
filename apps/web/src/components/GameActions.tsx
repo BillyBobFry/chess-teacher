@@ -22,12 +22,18 @@ import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "../ui/Menu.tsx";
  */
 export function GameActions({
   label,
+  place,
   pgn,
   toast,
   onRequestDelete,
 }: {
   /** The button's and the menu's name, saying which game on a row of a list (UX-24). */
   label: string;
+  /**
+   * `row`: on a row of a list, which opens the game itself, so the button is quiet and has no
+   * tooltip (UX-24). `page`: beside the game's other buttons.
+   */
+  place: "row" | "page";
   /**
    * The game's PGN, asked for when it is wanted: a list of games loads it then, so it doesn't
    * load every game; a game's page has it already.
@@ -48,7 +54,11 @@ export function GameActions({
 
   return (
     <MenuTrigger>
-      <IconButton icon={Ellipsis} label={label} isPending={making} />
+      {place === "row" ? (
+        <IconButton icon={Ellipsis} label={label} variant="quiet" tooltip={false} isPending={making} />
+      ) : (
+        <IconButton icon={Ellipsis} label={label} isPending={making} />
+      )}
       <Menu label={label}>
         <MenuItem onAction={() => make(downloadGamePgn(pgn(), { save: saveTextFile, toast }))}>
           {m.game_action_download()}

@@ -179,6 +179,7 @@ export function Games({
                 actions={
                   <GameActions
                     label={m.game_actions_row({ date: when })}
+                    place="row"
                     pgn={() =>
                       queryClient
                         .fetchQuery(savedGameQuery(g.id))

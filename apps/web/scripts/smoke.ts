@@ -12,6 +12,7 @@
  *   replay it, step by step, along the balance of power and from a lesson, and read what its
  *   move list's marks mean →
  *   a principle's lessons from the progress page, and on into a game's review →
+ *   a past game's row: its "…" shown on hover or keyboard focus, with no box or tooltip →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
  *   back and forward move between pages → sign out and back in → the theme, from the account
  *   menu, on desktop, a phone and the landing page → licences → a forced mate's
@@ -28,7 +29,7 @@
  *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show, and the choice is remembered →
- *   phone layout.
+ *   phone layout, and a game's row showing its "…" with no hover.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -1020,6 +1021,127 @@ try {
     await page.getByRole("heading", { level: 1, name: title }).waitFor();
     await page.getByRole("button", { name: "Back to your progress" }).click();
     await page.getByRole("heading", { name: "Your progress" }).waitFor();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+  });
+
+  await step("a row's actions show on hover or keyboard focus, with no box and no tooltip", async () => {
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Your games" }).click();
+    const rows = page.getByRole("grid", { name: "Finished games" }).getByRole("row");
+    await rows.first().waitFor();
+    const row = rows.first();
+    const trigger = row.getByRole("button", { name: /^Actions for the game on / });
+    // How it looks, read from the page: seen at all (its own opacity and its parents'), its
+    // border and its background, and its row's.
+    const look = () =>
+      trigger.evaluate((b) => {
+        let opacity = 1;
+        for (let e: Element | null = b; e; e = e.parentElement)
+          opacity *= Number(getComputedStyle(e).opacity);
+        const s = getComputedStyle(b);
+        const borders = [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth];
+        return { opacity, borders, background: s.backgroundColor };
+      });
+    // Opacity eases in (UX-25): wait for it to settle where it should.
+    const shows = async (seen: boolean, when: string) => {
+      const want = seen ? 1 : 0;
+      await page
+        .waitForFunction(
+          ({ el, want }) => {
+            let opacity = 1;
+            for (let e: Element | null = el; e; e = e.parentElement)
+              opacity *= Number(getComputedStyle(e).opacity);
+            return opacity === want;
+          },
+          { el: await trigger.elementHandle(), want },
+          { timeout: 2_000 },
+        )
+        .catch(async () => {
+          throw new Error(`the row's "…" has opacity ${(await look()).opacity} ${when}, not ${want}`);
+        });
+    };
+    const focusedIs = async (target: Locator, name: string) => {
+      // Focus is put back a frame after a menu leaves, so it is given a moment to land: a real
+      // miss (on the page's body) still fails once the moment is up.
+      const handle = await target.elementHandle();
+      const landed = await page
+        .waitForFunction((el) => el === document.activeElement, handle, { timeout: 2_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!landed)
+        throw new Error(
+          `expected focus on ${name}, got "${await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName)}"`,
+        );
+    };
+    const noBox = async (when: string) => {
+      const { borders } = await look();
+      if (borders.some((w) => w !== "0px"))
+        throw new Error(`the row's "…" has a border ${when}: ${borders.join(" ")}`);
+    };
+
+    // At rest, with a mouse, it hides until wanted (UX-23), and has no box of its own.
+    await page.mouse.move(0, 0);
+    await shows(false, "at rest");
+    await noBox("at rest");
+    if ((await look()).background !== "rgba(0, 0, 0, 0)")
+      throw new Error(`the row's "…" has a background at rest: ${(await look()).background}`);
+    await shot("6c-games-kebab-rest");
+    await row.hover();
+    await shows(true, "with its row hovered");
+    await shot("6c-games-kebab-row-hover");
+    // Hovered itself, a step on from the row's own hover (UX-8), and no tooltip: its icon says it.
+    await trigger.hover();
+    await page.waitForTimeout(1_000);
+    if (await page.getByRole("tooltip").count()) throw new Error(`the row's "…" shows a tooltip`);
+    const hovered = await look();
+    if (hovered.background === "rgba(0, 0, 0, 0)")
+      throw new Error(`the row's "…" has no hover background of its own: ${hovered.background}`);
+    await noBox("hovered");
+    await shot("6c-games-kebab-hover");
+    // Opened and closed with the mouse, it hides once the pointer leaves: focus from a click
+    // doesn't show it (UX-22), only keyboard focus does.
+    await trigger.click();
+    const menu = page.getByRole("menu", { name: /^Actions for the game on / });
+    await menu.waitFor();
+    await noBox("with its menu open");
+    // Outside the menu, on the heading's place: the menu's underlay takes the click.
+    const heading = await page.getByRole("heading", { name: "Your games" }).boundingBox();
+    if (!heading) throw new Error("no heading to click beside");
+    await page.mouse.click(heading.x + 2, heading.y + 2);
+    await menu.waitFor({ state: "hidden" });
+    await page.mouse.move(0, 0);
+    await shows(false, "after its menu closed by mouse");
+
+    // By keyboard: the row, then a right arrow to its "…", which shows; Esc goes back to the row.
+    await row.focus();
+    // Only switches React Aria to keyboard mode: with one row, focus stays on it.
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
+    await focusedIs(row, "the first row");
+    await shows(true, "with its row focused by keyboard");
+    await page.keyboard.press("ArrowRight");
+    await focusedIs(trigger, `the row's "…"`);
+    await shows(true, "focused by keyboard");
+    await page.keyboard.press("Escape");
+    await focusedIs(row, "the row, after Esc");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await focusedIs(row, "the row, after a left arrow");
+    // Enter on it opens its menu, not the game; closing the menu puts focus back on it.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await menu.waitFor();
+    await shows(true, "with its menu open");
+    await shot("6c-games-kebab-menu-open");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await focusedIs(trigger, `the row's "…", after its menu closed`);
+    // A left arrow from it goes back to the row, so the list is still one tab stop.
+    await page.keyboard.press("ArrowLeft");
+    await focusedIs(row, 'the row, after a left arrow from its "…"');
+    // Back where it started, so the steps after it find the history they expect.
     await page.getByRole("button", { name: "Back", exact: true }).click();
   });
 
@@ -2354,6 +2476,26 @@ try {
     await handle.click();
     if ((await handle.getAttribute("aria-expanded")) !== "false") throw new Error("drawer didn't close");
     await mobile.screenshot({ path: join(outDir, "7b-phone-drawer-closed.png") });
+  });
+
+  await step("phone: a game's row shows its actions, at full size, with no hover", async () => {
+    await mobile.goto(`${BASE}/app/games`);
+    const trigger = mobile
+      .getByRole("grid", { name: "Finished games" })
+      .getByRole("row")
+      .first()
+      .getByRole("button", { name: /^Actions for the game on / });
+    await trigger.waitFor();
+    const opacity = await trigger.evaluate((b) => {
+      let o = 1;
+      for (let e: Element | null = b; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+      return o;
+    });
+    if (opacity !== 1) throw new Error(`a row's "…" has opacity ${opacity} on a phone, not 1`);
+    const box = await trigger.boundingBox();
+    if (!box || box.width < 44 || box.height < 44)
+      throw new Error(`a row's "…" is ${box?.width}x${box?.height} on a phone, under 44px (UX-23)`);
+    await mobile.screenshot({ path: join(outDir, "7c-phone-games.png") });
   });
 
   await step("no unexpected console errors", async () => {

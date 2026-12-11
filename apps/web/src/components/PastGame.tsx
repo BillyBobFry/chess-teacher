@@ -163,6 +163,7 @@ export function PastGame({
             actions={
               <GameActions
                 label={m.game_actions()}
+                place="page"
                 pgn={async () => gamePgn(game, window.location.origin)}
                 toast={toast}
                 onRequestDelete={game.finished ? () => setDeleting(true) : null}

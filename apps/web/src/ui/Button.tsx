@@ -52,6 +52,16 @@ export const button = tv({
         "data-hovered:border-critical-hover data-hovered:bg-critical-hover",
         "data-pressed:border-critical-pressed data-pressed:bg-critical-pressed",
       ],
+      /**
+       * An icon on a row that is itself pressable (a row's "…"): no box of its own, so the row
+       * reads as one surface, and on hover a step on from the row's own hover (UX-8).
+       */
+      quiet: [
+        "rounded-control border-0 bg-transparent text-fg",
+        "data-hovered:bg-fg/10 data-pressed:bg-fg/15",
+        // UX-45: a menu's trigger holds its hover look while the menu is open.
+        "aria-expanded:bg-fg/10",
+      ],
       /** Looks like a link, underlined so it's never colour alone (UX-61). */
       link: [
         "border-0 bg-transparent p-0 text-primary underline underline-offset-2",
