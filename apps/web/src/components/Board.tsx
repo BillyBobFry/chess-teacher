@@ -105,6 +105,25 @@ const MARK_TEXT: Partial<Record<Mark, () => string>> = {
   capture: m.board_mark_capture,
 };
 
+/**
+ * Each mark's look. A held move isn't played yet, so it has a look of its own: a dashed edge
+ * inside its squares, not a played move's corners. The rest are drawn in styles.css.
+ */
+const MARK_CLASS: Record<Mark, string> = {
+  last: "sq-last",
+  held: "bg-(--sq-last) outline-2 -outline-offset-4 outline-(--sq-last-edge) outline-dashed",
+  selected: "sq-selected",
+  target: "sq-target",
+  capture: "sq-capture",
+};
+
+/**
+ * A held piece, where it's drawn, pulses like content on its way: it may yet be taken back. A
+ * pending state, so it may loop (UX-25); under reduced motion it's still, and faded (UX-26).
+ */
+const HELD_PIECE =
+  "data-held:motion-safe:animate-[pulse_1.6s_ease-in-out_infinite] data-held:motion-reduce:opacity-70";
+
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const RANKS = ["8", "7", "6", "5", "4", "3", "2", "1"];
 
@@ -273,6 +292,8 @@ export function Board({
   // One move is marked: the held one, drawn as made, else the last played.
   const shownMove = heldMove ?? lastMove;
   if (shownMove) for (const s of [shownMove.from, shownMove.to]) mark(s, heldMove ? "held" : "last");
+  // The squares the held move's pieces are drawn on: not the ones they left, which are empty.
+  const heldPieces = heldMove ? [heldMove.to, castledRook(heldMove)?.to] : [];
   if (selected) mark(selected, "selected");
   // A promotion is four moves to the same square: mark it once.
   for (const to of new Set(targets.map((mv) => mv.to))) {
@@ -356,9 +377,14 @@ export function Board({
             squareRenderer: ({ square, children }) => (
               <div className="sq">
                 {(marks.get(square) ?? []).map((kind) => (
-                  <span key={kind} className={`sq-mark sq-${kind}`} />
+                  <span key={kind} className={`sq-mark ${MARK_CLASS[kind]}`} />
                 ))}
-                <div className="sq-piece">{children}</div>
+                <div
+                  className={`sq-piece ${HELD_PIECE}`}
+                  data-held={heldPieces.includes(square) || undefined}
+                >
+                  {children}
+                </div>
               </div>
             ),
             canDragPiece: ({ square }) => interactive && !!square && !!moves.pieceAt(square),

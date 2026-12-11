@@ -26,8 +26,9 @@
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
  *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
- *   move takes it back to the board (focus too), made again it plays, and the choice is
- *   remembered → phone layout.
+ *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
+ *   with the drawer open, the count and Cancel move still show, and the choice is remembered →
+ *   phone layout.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -2134,12 +2135,29 @@ try {
       // The next, made at once, waits on the board, not yet played. The turn's 10 seconds start
       // when the reply is shown, before the engine is ready for the player's move, so a slow
       // machine eats into them: 10 leaves room for that and for the checks below.
+      const board = page.locator('[data-board-id="main"]');
+      const boardBefore = await board.boundingBox();
       await page.locator("#main-square-b8").click();
       await page.locator("#main-square-c6").click();
       await cancel.or(moves.nth(3)).first().waitFor({ timeout: 10_000 });
       if (!(await cancel.isVisible()))
         throw new Error("the move played at once: getting ready for it may have taken all 10 seconds");
       await countdown.waitFor();
+      // Beside the count, on its line, and the board stays where it was (UX-27).
+      const [countBox, cancelBox, boardHeld] = await Promise.all([
+        countdown.boundingBox(),
+        cancel.boundingBox(),
+        board.boundingBox(),
+      ]);
+      if (
+        !countBox ||
+        !cancelBox ||
+        cancelBox.x < countBox.x + countBox.width ||
+        Math.abs(cancelBox.y + cancelBox.height / 2 - (countBox.y + countBox.height / 2)) > 4
+      )
+        throw new Error("Cancel move isn't beside the count, on its line");
+      if (boardBefore?.y !== boardHeld?.y || boardBefore?.height !== boardHeld?.height)
+        throw new Error("the board moved when the move was held");
       await page
         .getByRole("status")
         .filter({
@@ -2177,6 +2195,47 @@ try {
         .getByRole("button", { name: /^Nc6 \(Black's move 2: knight to c6\)$/ })
         .waitFor({ timeout: 30_000 });
       await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
+      if (await carryOn.isVisible()) {
+        await carryOn.click();
+        await yourMove.waitFor({ timeout: 30_000 });
+      }
+
+      // On a phone, held on a new turn, the count and Cancel move show without scrolling, even
+      // with the drawer open over the board: they are above it, where the drawer never reaches.
+      const desktop = page.viewportSize();
+      await page.setViewportSize({ width: 375, height: 812 });
+      // The rook can go to b8, left by the knight, whatever White has played.
+      await page.locator("#main-square-a8").click();
+      await page.locator("#main-square-b8").click();
+      await cancel.or(moves.nth(5)).first().waitFor({ timeout: 10_000 });
+      if (!(await cancel.isVisible())) throw new Error("the move played at once on the phone");
+      const handle = page.getByRole("button", { name: "Moves", exact: true });
+      await handle.click();
+      if ((await handle.getAttribute("aria-expanded")) !== "true")
+        throw new Error("the moves drawer didn't open");
+      await shot("9d-think-time-held-phone");
+      for (const [name, el] of [
+        ["the count", countdown],
+        ["Cancel move", cancel],
+      ] as const) {
+        const box = await el.boundingBox();
+        if (!box || box.x < 0 || box.y < 0 || box.x + box.width > 375 || box.y + box.height > 812)
+          throw new Error(`${name} isn't in view on a phone while a move is held`);
+        // Nothing, the drawer included, is drawn over it.
+        const onTop = await el.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return !!top && (node === top || node.contains(top));
+        });
+        if (!onTop) throw new Error(`${name} is covered on a phone while a move is held`);
+      }
+      await cancel.click({ timeout: 2_000 }).catch(() => {
+        throw new Error("the held move played before Cancel move was pressed on the phone");
+      });
+      await cancel.waitFor({ state: "detached" });
+      await page.getByRole("gridcell", { name: /^a8, black rook/ }).waitFor();
+      if ((await moves.count()) !== 5) throw new Error("Cancel move on the phone didn't take the move back");
+      if (desktop) await page.setViewportSize(desktop);
 
       // Remembered for the next game; set back to off, so the steps after play as before.
       await page.getByRole("button", { name: "New game" }).first().click();

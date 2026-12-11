@@ -62,9 +62,8 @@ main.page {
   inset: 0;
   pointer-events: none;
 }
-/* Last move, or a held move, drawn as made: a tint with a triangle in two opposite corners. */
-.sq-last,
-.sq-held {
+/* Last move: a tint with a triangle in two opposite corners. */
+.sq-last {
   background:
     linear-gradient(135deg, var(--sq-last-edge) 0 18%, transparent 18%),
     linear-gradient(315deg, var(--sq-last-edge) 0 18%, transparent 18%), var(--sq-last);
