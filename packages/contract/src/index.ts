@@ -18,6 +18,24 @@ const modes = z
   .max(1200)
   .optional();
 
+// The engine's best move before each of the player's moves, its line (at most 6 plies, from
+// that move) and its score; null for the opponent's moves. Optional: saves from version 11 and
+// earlier have none. Like the scores, it is the client's analysis, which the server can't verify
+// (D4). Size: a best line is about 80 to 100 bytes of JSON, so a 300-ply game adds about 14KB,
+// and every line left behind holds its own full copy (`branches`). The schema alone allows far
+// more (1200 entries of about 105 bytes, in each of up to 400 lines): the 512KB body limit
+// (apps/api/src/app.ts) is the real bound. A long game rewound many times can reach it, and its
+// saves then fail with `game_too_large`.
+const bestLines = z
+  .array(
+    z
+      .object({ move: uci, line: z.array(uci).min(1).max(6), score: z.number().int() })
+      .refine((b) => b.line[0] === b.move, { message: "a best line starts with its move" })
+      .nullable(),
+  )
+  .max(1200)
+  .optional();
+
 /**
  * A pack rule's full id, `pack/id` (`chess-teacher/opening/early_queen`): the principle a rule's
  * lesson teaches (docs/gardener/adr/0002-a-rule-is-its-own-principle.md).
@@ -85,6 +103,7 @@ export const SessionStateSchema = z.looseObject({
   scores: z.array(z.number().int().nullable()).max(1200).optional(),
   mateLines,
   modes,
+  bestLines,
   resigned: z.boolean().optional(),
   // How an imported game ended for the player, as its PGN's Result says, when the board didn't
   // decide it (on time, resigning, a draw agreed). Only an import carries one: the server
@@ -102,6 +121,7 @@ export const SessionStateSchema = z.looseObject({
         scores: z.array(z.number().int().nullable()).max(1200).optional(),
         mateLines,
         modes,
+        bestLines,
       }),
     )
     .max(400)

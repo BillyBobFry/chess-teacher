@@ -74,6 +74,7 @@ describe("takeBack", () => {
           expect(back.modes).toEqual(p.before.modes);
           expect(back.scores).toEqual(p.before.scores);
           expect(back.mateLines).toEqual(p.before.mateLines);
+          expect(back.bestLines).toEqual(p.before.bestLines);
           expect(isUserTurn(back)).toBe(true);
           expect(gameOf(back).fen).toBe(gameOf(p.before).fen);
           for (const { kind, lessonId } of p.events) {
@@ -139,6 +140,7 @@ describe("takeBack", () => {
             scores: after.scores,
             mateLines: after.mateLines,
             modes: after.modes,
+            bestLines: after.bestLines,
           });
           expect(back.line).not.toBe(after.line);
           // The review still shows what really happened after each of those mistakes.

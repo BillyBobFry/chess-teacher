@@ -11,10 +11,10 @@ import { clone, currentLine } from "./session-copy.ts";
 
 /**
  * Moves taken back or rewound take their records (evaluations, mating lines, how the opponent
- * chose them) with them. Call it after updating the lessons' statuses. If a revealed lesson's
- * real moves are among those going, the line is kept as a branch first, so the review can still
- * show what happened, and play goes on as a new line: only the player's going back past a
- * lesson they were shown makes one.
+ * chose them, the engine's best lines) with them. Call it after updating the lessons' statuses.
+ * If a revealed lesson's real moves are among those going, the line is kept as a branch first, so
+ * the review can still show what happened, and play goes on as a new line: only the player's
+ * going back past a lesson they were shown makes one.
  */
 function backTo(s: SessionState, moves: number): void {
   const start = plyOf(s.startFen);
@@ -45,6 +45,7 @@ function firstMoves(line: LineRecords, moves: number): LineRecords {
     scores: line.scores.slice(0, moves),
     mateLines: line.mateLines.slice(0, moves),
     modes: line.modes.slice(0, moves),
+    bestLines: line.bestLines.slice(0, moves),
   };
 }
 

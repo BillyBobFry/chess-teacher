@@ -544,6 +544,10 @@ describe("saving a game with rule lessons", () => {
   it("brings a version 7 save up to date as it was, with the host's number of lessons a rule", () => {
     const saved: SavedSessionState = { ...opening(), version: 7 };
     delete saved.config.lessonsPerRule;
-    expect(upgradeSession(saved)).toEqual({ ...opening(), version: SESSION_STATE_VERSION });
+    expect(upgradeSession(saved)).toEqual({
+      ...opening(),
+      version: SESSION_STATE_VERSION,
+      bestLines: OPENING.map(() => null),
+    });
   });
 });

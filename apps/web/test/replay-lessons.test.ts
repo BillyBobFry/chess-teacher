@@ -88,7 +88,7 @@ describe("replayLessons", () => {
       ...newSession({ userColour: "w" }),
       line: 1,
       moves: ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "d7d6"],
-      branches: [{ id: 0, moves: tried, scores: [], mateLines: [], modes: [] }],
+      branches: [{ id: 0, moves: tried, scores: [], mateLines: [], modes: [], bestLines: [] }],
       lessons: [
         lesson(1, 0, 2, "triggered", 4), // 2. Nf3, punished by 2... Nc6 on both lines
         lesson(2, 0, 4, "triggered", 6), // 3. Bc4, punished by 3... Nf6: only on line 0

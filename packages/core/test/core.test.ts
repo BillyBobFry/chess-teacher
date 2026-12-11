@@ -6,6 +6,7 @@ import {
   Game,
   MATE_SCORE,
   OPENING_CHOICES,
+  analyseGame,
   detectMistake,
   gameOutcome,
   guessCause,
@@ -226,7 +227,7 @@ describe("upgradeSession", () => {
       branches: [{ id: 0, moves: ["e2e4"] }],
     };
     expect(upgradeSession(saved).branches).toEqual([
-      { id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] },
+      { id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [], bestLines: [null] },
     ]);
   });
 
@@ -242,7 +243,9 @@ describe("upgradeSession", () => {
     delete saved.mateLines;
     const upgraded = upgradeSession(saved);
     expect(upgraded.mateLines).toEqual([]);
-    expect(upgraded.branches).toEqual([{ id: 0, moves: ["d2d4"], scores: [10], mateLines: [], modes: [] }]);
+    expect(upgraded.branches).toEqual([
+      { id: 0, moves: ["d2d4"], scores: [10], mateLines: [], modes: [], bestLines: [null] },
+    ]);
   });
 
   it("knows how the opponent chose none of a version 8 save's moves, and plays on from it", async () => {
@@ -285,14 +288,14 @@ describe("upgradeSession", () => {
   });
 
   it("counts each line a version 9 save left behind as a rewind", () => {
-    expect(SESSION_STATE_VERSION).toBe(11);
+    expect(SESSION_STATE_VERSION).toBe(12);
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
       version: 9,
       line: 2,
       branches: [
-        { id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] },
-        { id: 1, moves: ["d2d4"], scores: [], mateLines: [], modes: [] },
+        { id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [], bestLines: [] },
+        { id: 1, moves: ["d2d4"], scores: [], mateLines: [], modes: [], bestLines: [] },
       ],
     };
     delete saved.rewinds;
@@ -305,7 +308,7 @@ describe("upgradeSession", () => {
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
       line: 1,
-      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] }],
+      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [], bestLines: [] }],
     };
     expect(upgradeSession(saved).rewinds).toBe(0);
   });
@@ -347,6 +350,42 @@ describe("upgradeSession", () => {
     expect(upgradeSession({ ...newSession({ userColour: "w" }), version: 10 })).not.toHaveProperty(
       "openingChoice",
     );
+  });
+
+  it("trusts no best lines from a save before version 12, on any line", () => {
+    // An older version that loaded a newer save kept its best lines, but not in step with its moves.
+    const stale = { move: "e2e4", line: ["e2e4"], score: 0 };
+    const saved: SavedSessionState = {
+      ...newSession({ userColour: "w" }),
+      version: 11,
+      moves: ["d2d4", "d7d5"],
+      bestLines: [stale, null, stale],
+      line: 1,
+      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [], bestLines: [null, stale] }],
+    };
+    const upgraded = upgradeSession(saved);
+    expect(upgraded.bestLines).toEqual([null, null]);
+    expect(upgraded.branches.map((b) => b.bestLines)).toEqual([[null]]);
+    delete saved.bestLines;
+    expect(upgradeSession(saved).bestLines).toEqual([null, null]);
+  });
+
+  it("keeps a version 12 save's best lines, as many as it has moves", () => {
+    const best = { move: "d2d4", line: ["d2d4", "d7d5"], score: 25 };
+    const saved: SavedSessionState = {
+      ...newSession({ userColour: "w" }),
+      moves: ["d2d4"],
+      bestLines: [best, null, best],
+      line: 1,
+      branches: [{ id: 0, moves: ["d2d4"], scores: [], mateLines: [], modes: [], bestLines: [best, best] }],
+    };
+    const upgraded = upgradeSession(saved);
+    expect(upgraded.bestLines).toEqual([best]);
+    expect(upgraded.branches.map((b) => b.bestLines)).toEqual([[best]]);
+    expect(upgradeSession({ ...saved, moves: ["d2d4", "d7d5"], bestLines: [best] }).bestLines).toEqual([
+      best,
+      null,
+    ]);
   });
 
   it("forgets the classical check's setting and count, which nothing reads", () => {
@@ -425,6 +464,103 @@ describe("mating lines", () => {
     const r = rewind(state, 1);
     expect(r.mateLines).toEqual([null, null]);
     expect(lineOf(r, 0).mateLines).toEqual(state.mateLines);
+  });
+});
+
+describe("best lines", () => {
+  // 1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7: longer than a best line keeps.
+  const qgd = ["d2d4", "d7d5", "c2c4", "e7e6", "b1c3", "g8f6", "c1g5", "f8e7"];
+  const best: Candidate = { move: "d2d4", score: 30, pv: qgd };
+  const quiet: Candidate = { move: "a2a3", score: 20, pv: ["a2a3"] };
+  /** An engine that sees `best` from the start, a quiet position anywhere else, and replies 1... e5. */
+  const engines = (atStart: Candidate[] = [best]): Engines => {
+    const engine: Engine = {
+      analyse: (fen) => Promise.resolve(fen === STANDARD_START ? atStart : [quiet]),
+      play: () => Promise.resolve("e7e5"),
+    };
+    return { analyst: engine, opponent: engine };
+  };
+  /** 1. e4 e5 2. Nf3, as the player (White) plays it. */
+  const played = async (e = engines()): Promise<SessionState> => {
+    let s = newSession({ userColour: "w" });
+    s = (await userMove(s, "e2e4", e)).state;
+    s = (await opponentMove(s, e)).state;
+    return (await userMove(s, "g1f3", e)).state;
+  };
+  const first = { move: "d2d4", line: qgd.slice(0, 6), score: 30 };
+  const second = { move: "a2a3", line: ["a2a3"], score: 20 };
+
+  it("keeps the engine's best move, its first six plies and its score for each of the player's moves", async () => {
+    const s = await played();
+    expect(s.bestLines).toEqual([first, null, second]);
+    expect(lineOf(s, s.line).bestLines).toEqual(s.bestLines);
+  });
+
+  it("keeps only the legal start of a stale line, and none where the engine saw nothing", async () => {
+    const stale = await played(engines([{ ...best, pv: ["d2d4", "d2d4", "e7e5"] }]));
+    expect(stale.bestLines[0]).toEqual({ move: "d2d4", line: ["d2d4"], score: 30 });
+    const blind = await played(engines([]));
+    expect(blind.bestLines).toEqual([null, null, second]);
+  });
+
+  it("goes with the move taken back, and a move played again gets its own", async () => {
+    const back = takeBack(await played());
+    expect(back?.moves).toEqual(["e2e4", "e7e5"]);
+    expect(back?.bestLines).toEqual([first, null]);
+    if (!back) throw new Error("expected a move to take back");
+    const again = await userMove(back, "b1c3", engines());
+    expect(again.state.bestLines).toEqual([first, null, second]);
+  });
+
+  it("stays with the line left behind by a rewind, and the new line keeps its own in step", async () => {
+    const s = await played();
+    const state = { ...s, lessons: [{ ...lesson(1, 0, 2), resolvedPly: 3 }] };
+    const r = rewind(state, 1);
+    expect(r.moves).toEqual(["e2e4", "e7e5"]);
+    expect(r.bestLines).toEqual([first, null]);
+    expect(lineOf(r, 0).bestLines).toEqual(s.bestLines);
+    const on = await userMove(r, "d2d4", engines());
+    expect(on.state.bestLines).toEqual([first, null, second]);
+    expect(lineOf(on.state, 0).bestLines).toEqual(s.bestLines);
+  });
+
+  /** An analyst that sees `seen` in the positions after those moves, and nothing anywhere else. */
+  const analyst = (seen: [string[], Candidate[]][]): Pick<Engines, "analyst"> => {
+    const fenAfter = (moves: string[]) => {
+      const g = new Game(STANDARD_START);
+      for (const m of moves) g.push(m);
+      return g.fen;
+    };
+    const cands = new Map(seen.map(([moves, c]) => [fenAfter(moves), c]));
+    const engine: Engine = {
+      analyse: (fen) => Promise.resolve(cands.get(fen) ?? []),
+      play: () => Promise.reject(new Error("The analyst doesn't play.")),
+    };
+    return { analyst: engine };
+  };
+
+  it("scores a best line from the player's side when they play Black", async () => {
+    // After 1. e4 c5 White, to move, is 40 up: 40 down for the player, as their best line's 25.
+    const s = await analyseGame(
+      { startFen: STANDARD_START, moves: ["e2e4", "c7c5"], userColour: "b" },
+      analyst([
+        [["e2e4"], [{ move: "e7e5", score: -25, pv: ["e7e5", "g1f3"] }]],
+        [["e2e4", "c7c5"], [{ move: "g1f3", score: 40, pv: ["g1f3"] }]],
+      ]),
+    );
+    expect(s.bestLines).toEqual([null, { move: "e7e5", line: ["e7e5", "g1f3"], score: -25 }]);
+    expect(s.scores[1]).toBe(-40);
+  });
+
+  it("keeps the best line of a move that ends the game", async () => {
+    // 1. f3 e5 2. g4 Qh4#, the player Black.
+    const fools = ["f2f3", "e7e5", "g2g4", "d8h4"];
+    const mate = { move: "d8h4", score: MATE_SCORE - 1, pv: ["d8h4"] };
+    const s = await analyseGame(
+      { startFen: STANDARD_START, moves: fools, userColour: "b" },
+      analyst([[fools.slice(0, 3), [mate]]]),
+    );
+    expect(s.bestLines).toEqual([null, null, null, { move: "d8h4", line: ["d8h4"], score: MATE_SCORE - 1 }]);
   });
 });
 
@@ -634,9 +770,10 @@ describe("reviewTree", () => {
           scores: [],
           mateLines: [],
           modes: [],
+          bestLines: [],
         },
-        { id: 1, moves: ["e2e4", "e7e5", "d2d4"], scores: [], mateLines: [], modes: [] },
-        { id: 2, moves: ["e2e4", "c7c5"], scores: [], mateLines: [], modes: [] },
+        { id: 1, moves: ["e2e4", "e7e5", "d2d4"], scores: [], mateLines: [], modes: [], bestLines: [] },
+        { id: 2, moves: ["e2e4", "c7c5"], scores: [], mateLines: [], modes: [], bestLines: [] },
       ],
       lessons: [
         lesson(1, 0, 0), // on line 0, but on the moves it shares with the game's line
@@ -661,8 +798,8 @@ describe("reviewTree", () => {
       line: 2,
       moves: ["e2e4", "e7e5", "f1c4"],
       branches: [
-        { id: 0, moves: ["e2e4", "e7e5", "f1b5"], scores: [], mateLines: [], modes: [] },
-        { id: 1, moves: ["e2e4", "e7e5", "d1h5"], scores: [], mateLines: [], modes: [] },
+        { id: 0, moves: ["e2e4", "e7e5", "f1b5"], scores: [], mateLines: [], modes: [], bestLines: [] },
+        { id: 1, moves: ["e2e4", "e7e5", "d1h5"], scores: [], mateLines: [], modes: [], bestLines: [] },
       ],
       lessons: [lesson(1, 0, 2), lesson(2, 1, 2)],
     };
@@ -682,7 +819,7 @@ describe("reviewTree", () => {
       ...newSession({ userColour: "w" }),
       line: 1,
       moves: ["e2e4", "e7e5"],
-      branches: [{ id: 0, moves: ["d2d4", "d7d5"], scores: [], mateLines: [], modes: [] }],
+      branches: [{ id: 0, moves: ["d2d4", "d7d5"], scores: [], mateLines: [], modes: [], bestLines: [] }],
       lessons: [lesson(1, 0, 0)],
     };
     expect(shape(reviewTree(state))).toEqual([{ from: 0, move: "d4", items: [1] }]);
@@ -705,7 +842,9 @@ describe("lessonsOnLine", () => {
     ...newSession({ userColour: "w" }),
     line: 1,
     moves: ["e2e4", "e7e5", "f1c4", "g8f6"],
-    branches: [{ id: 0, moves: ["e2e4", "e7e5", "f1b5", "a7a6"], scores: [], mateLines: [], modes: [] }],
+    branches: [
+      { id: 0, moves: ["e2e4", "e7e5", "f1b5", "a7a6"], scores: [], mateLines: [], modes: [], bestLines: [] },
+    ],
     lessons: [
       lesson(1, 0, 0), // on the moves both lines share
       lesson(2, 0, 2), // 2. Bb5: only line 0's
@@ -833,6 +972,7 @@ describe("levelledMoves and levelledStretch", () => {
         scores: [],
         mateLines: [],
         modes: [null, "normal", null, "levelled", null, "levelled"],
+        bestLines: [],
       },
     ],
     lessons: [shared, own],
@@ -947,7 +1087,14 @@ describe("rewind", () => {
     const r = rewind(state, 2);
     const byId = (id: number) => r.lessons.find((l) => l.id === id);
     expect(r.branches).toEqual([
-      { id: 0, moves: state.moves, scores: state.scores, mateLines: state.mateLines, modes: state.modes },
+      {
+        id: 0,
+        moves: state.moves,
+        scores: state.scores,
+        mateLines: state.mateLines,
+        modes: state.modes,
+        bestLines: state.bestLines,
+      },
     ]);
     expect(byId(1)).toMatchObject({ status: "pending", resolvedPly: null, line: r.line });
     expect(byId(2)).toMatchObject({ status: "triggered", line: 0 });

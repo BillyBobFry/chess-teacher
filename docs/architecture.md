@@ -149,11 +149,12 @@ interface SessionState {
   analysis: { fen: string; candidates: Candidate[] } | null; // of the current position, if done
   scores: (number | null)[]; // the engine's evaluation after each move, from the player's side
   mateLines: (string[] | null)[]; // the engine's line where that evaluation is a mate to come
+  bestLines: ({ move: string; line: string[]; score: number } | null)[]; // the engine's best move and line before each of the player's moves
   resigned: boolean;
   result?: RecordedResult; // how an imported game ended, when the board didn't decide it
   line: number; // the id of the line being played; each lesson records its line
   branches: Branch[]; // lines left behind by going back past a revealed lesson, each with
-  // its id, moves, scores, mateLines and modes
+  // its id, moves, scores, mateLines, modes and bestLines
   rewinds: number; // how many times the player rewound; undoing a move doesn't count
 }
 
@@ -167,6 +168,11 @@ function opponentMove(
 ): Promise<StepResult & { move: string; mode: OpponentMode }>;
 // and, with no engine: rewind, takeBack, recordFoundCause, resign, finish
 ```
+
+The best lines come from the analysis `userMove` already runs before the player's move (its
+first candidate), in a live game and an import alike, so they cost no engine time. Like `scores`
+they are the device's analysis, which the server keeps as the client sent it: it checks their
+shape, not their chess (D4). D18's coach's notes still read only `scores` and mating lines.
 
 Every step returns a new state, which the client saves to the server (one queued, coalesced
 save at a time). Resuming is `load state → create engines → continue`. Rewind is a state

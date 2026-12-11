@@ -221,7 +221,7 @@ describe("the moves before a lesson", () => {
       ...state,
       moves: ["d2d4"],
       line: 1,
-      branches: [{ id: 0, moves: state.moves, scores: [], mateLines: [], modes: [] }],
+      branches: [{ id: 0, moves: state.moves, scores: [], mateLines: [], modes: [], bestLines: [] }],
     };
     expect(practiceHistory(branched, lesson)?.moves).toEqual(["e2e4", "e7e5"]);
   });

@@ -439,6 +439,35 @@ describe("games", () => {
     expect((await post(older)).status).toBe(201);
   });
 
+  it("rejects malformed best lines, and accepts a version 11 save that has none", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("bea@example.com");
+    const post = (state: object) =>
+      call("/api/games", { method: "POST", cookie, json: newGameBody(state as SessionState) });
+    const base = { ...newSession({ userColour: "w" }), moves: ["e2e4"] };
+    const best = { move: "d2d4", line: ["d2d4", "d7d5"], score: 20 };
+    expect((await post({ ...base, bestLines: [best] })).status).toBe(201);
+    const mate = { move: "d1h5", line: ["d1h5", "g8f6", "h5f7"], score: MATE_SCORE - 3 };
+    const promotion = { move: "e7e8q", line: ["e7e8q", "h8h7"], score: 900 };
+    for (const ok of [mate, promotion]) expect((await post({ ...base, bestLines: [ok] })).status).toBe(201);
+    const sevenPlies = ["d2d4", "d7d5", "c2c4", "e7e6", "b1c3", "g8f6", "c1g5"];
+    for (const bad of [
+      { ...best, move: "Nf3" },
+      { ...best, line: sevenPlies },
+      { ...best, line: [] },
+      { ...best, line: ["e2e4"] },
+      { ...best, score: 20.5 },
+      "d2d4",
+    ]) {
+      expect((await post({ ...base, bestLines: [bad] })).status).toBe(400);
+    }
+    const branches = [{ id: 0, moves: ["d2d4"], bestLines: [{ ...best, line: sevenPlies }] }];
+    expect((await post({ ...base, line: 1, branches })).status).toBe(400);
+    const older: Partial<SessionState> = { ...base, version: 11 };
+    delete older.bestLines;
+    expect((await post(older)).status).toBe(201);
+  });
+
   it("rejects malformed opponent's modes, and accepts a version 8 save that has none", async () => {
     const { call, signUp } = await setup();
     const cookie = await signUp("mo@example.com");
@@ -800,7 +829,7 @@ describe("games", () => {
       version: 9,
       moves: ["d2d4"],
       line: 1,
-      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [] }],
+      branches: [{ id: 0, moves: ["e2e4"], scores: [], mateLines: [], modes: [], bestLines: [] }],
     };
     delete v9.rewinds;
     await call("/api/games", {
@@ -2738,6 +2767,7 @@ describe("a principle's lessons", () => {
           scores: recorded.scores,
           mateLines: recorded.mateLines,
           modes: recorded.modes,
+          bestLines: recorded.bestLines,
         },
       ],
     };
