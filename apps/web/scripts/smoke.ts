@@ -1061,7 +1061,16 @@ try {
         });
     };
     const focusedIs = async (target: Locator, name: string) => {
-      if (!(await target.evaluate((el) => el === document.activeElement)))
+      // Focus is put back a frame after a menu leaves, so it is given a moment to land: a real
+      // miss (on the page's body) still fails once the moment is up.
+      const handle = await target.elementHandle();
+      const landed = await page
+        .waitForFunction((el) => el === document.activeElement, handle, { timeout: 2_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!landed)
         throw new Error(
           `expected focus on ${name}, got "${await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName)}"`,
         );
