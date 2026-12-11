@@ -8,6 +8,7 @@ import {
   missWording,
   practiceComparison,
   practiceHeadline,
+  practiceVerdict,
   revealedBetter,
   type Attempt,
 } from "../src/lib/practice.ts";
@@ -69,7 +70,7 @@ describe("an answer, as the engine measured it", () => {
       { pass: true },
       { best: 310, move: 20, original: -150, ruleFires: null, reply: null, fired: null },
     );
-    expect(practiceComparison(START, attempt, PLAYED, BEST).rows[0]).toEqual({
+    expect(practiceComparison(START, attempt, PLAYED, BEST).rows.at(-1)).toEqual({
       label: "Best move",
       move: BEST,
       rating: "You're about 3 pawns ahead",
@@ -266,22 +267,22 @@ describe("the comparison at the answer", () => {
   });
   const compare = (a: Attempt) => practiceComparison(START, a, PLAYED, BEST);
 
-  it("shows the best move once, as the player's, when they found it", () => {
+  it("says the player's move is the best in the sentence, not again in its row, when they found it", () => {
     expect(compare(answer(BEST, { pass: true }, { best: 60, move: 40, original: -180 }))).toEqual({
       rows: [
-        { label: "Best move (your move)", move: BEST, rating: "About even" },
+        { label: "Your move", move: BEST, rating: "About even" },
         { label: "In the game", move: PLAYED, rating: "You're about 2 pawns behind" },
       ],
       sentence: "Your move is the best move: about 2 pawns better than the game move.",
     });
   });
 
-  it("shows the best move, the player's and the game's, when they found another good move", () => {
+  it("shows the player's move, then the game's, then the best, when they found another good move", () => {
     expect(compare(answer("b1c3", { pass: true }, { best: 120, move: 90, original: -180 }))).toEqual({
       rows: [
-        { label: "Best move", move: BEST, rating: "You're about a pawn ahead" },
         { label: "Your move", move: "b1c3", rating: "You're about a pawn ahead" },
         { label: "In the game", move: PLAYED, rating: "You're about 2 pawns behind" },
+        { label: "Best move", move: BEST, rating: "You're about a pawn ahead" },
       ],
       sentence: "Your move is about 3 pawns better than the game move, and about as good as the best move.",
     });
@@ -292,9 +293,9 @@ describe("the comparison at the answer", () => {
       compare(answer("a2a3", { pass: false, why: "short" }, { best: 310, move: 90, original: -180 })),
     ).toEqual({
       rows: [
-        { label: "Best move", move: BEST, rating: "You're about 3 pawns ahead" },
         { label: "Your move", move: "a2a3", rating: "You're about a pawn ahead" },
         { label: "In the game", move: PLAYED, rating: "You're about 2 pawns behind" },
+        { label: "Best move", move: BEST, rating: "You're about 3 pawns ahead" },
       ],
       sentence:
         "Your move is about 3 pawns better than the game move, and about 2 pawns short of the best move.",
@@ -310,8 +311,8 @@ describe("the comparison at the answer", () => {
       compare(answer(PLAYED, { pass: false, why: "same_move" }, { best: 110, move: -180, original: -180 })),
     ).toEqual({
       rows: [
+        { label: "Your move", move: PLAYED, rating: "You're about 2 pawns behind" },
         { label: "Best move", move: BEST, rating: "You're about a pawn ahead" },
-        { label: "In the game (your move)", move: PLAYED, rating: "You're about 2 pawns behind" },
       ],
       sentence: "Your move is the one you played in the game, about 3 pawns short of the best move.",
     });
@@ -343,7 +344,7 @@ describe("the comparison at the answer", () => {
         null,
       ),
     ).toEqual({
-      rows: [{ label: "In the game (your move)", move: PLAYED, rating: "You're about 2 pawns behind" }],
+      rows: [{ label: "Your move", move: PLAYED, rating: "You're about 2 pawns behind" }],
       sentence: "Your move is the one you played in the game.",
     });
   });
@@ -384,11 +385,69 @@ describe("the comparison at the answer", () => {
     const c = compare(
       answer("b1c3", { pass: false, why: "short" }, { best: MATE_SCORE - 5, move: 90, original: -180 }),
     );
-    expect(c.rows[0]).toEqual({
+    expect(c.rows.at(-1)).toEqual({
       label: "Best move",
       move: BEST,
       rating: "You can force checkmate in 3 moves",
     });
     expect(c.sentence).toBe("Your move is about 3 pawns better than the game move.");
+  });
+});
+
+describe("the verdict at the answer", () => {
+  it("is the comparison's sentence, over its rows", () => {
+    const step = { kind: "reveal" as const, attempts: [found(BEST)], result: "first_try" as const };
+    expect(practiceVerdict(START, step, PLAYED, BEST)).toEqual({
+      verdict: "Your move is the best move: about 2 pawns better than the game move.",
+      rows: [
+        { label: "Your move", move: BEST, rating: "About even" },
+        { label: "In the game", move: PLAYED, rating: "You're about 2 pawns behind" },
+      ],
+    });
+  });
+
+  it("is none when no comparison reads true, as the headline above the board already says how it went", () => {
+    // A rule's lesson passes a little below the move played, and with no best move to compare
+    // with, no sentence about the ratings is true.
+    const attempt: Attempt = { ...found("b1c3"), scores: { best: 120, move: -150, original: -100 } };
+    const step = { kind: "reveal" as const, attempts: [attempt], result: "first_try" as const };
+    // The status already says how it went, so no verdict repeats it.
+    expect(practiceVerdict(START, step, PLAYED, null)?.verdict).toBeNull();
+  });
+
+  it("is of the second try after a miss", () => {
+    const second: Attempt = { ...found("b1c3"), scores: { best: 120, move: 90, original: -180 } };
+    const step = {
+      kind: "reveal" as const,
+      attempts: [missed("a2a3"), second],
+      result: "second_try" as const,
+    };
+    expect(practiceVerdict(START, step, PLAYED, BEST)?.verdict).toBe(
+      "Your move is about 3 pawns better than the game move, and about as good as the best move.",
+    );
+  });
+
+  it("is of the last try after two misses", () => {
+    const last: Attempt = {
+      ...missed("b1c3"),
+      verdict: { pass: false, why: "short" },
+      scores: { best: 310, move: 90, original: -180 },
+    };
+    const step = { kind: "reveal" as const, attempts: [missed("a2a3"), last], result: "missed" as const };
+    expect(practiceVerdict(START, step, PLAYED, BEST)).toEqual({
+      verdict:
+        "Your move is about 3 pawns better than the game move, and about 2 pawns short of the best move.",
+      rows: [
+        { label: "Your move", move: "b1c3", rating: "You're about a pawn ahead" },
+        { label: "In the game", move: PLAYED, rating: "You're about 2 pawns behind" },
+        { label: "Best move", move: BEST, rating: "You're about 3 pawns ahead" },
+      ],
+    });
+  });
+
+  it("says a found best move is the best, though it is no better than the game move", () => {
+    const attempt: Attempt = { ...found(BEST), scores: { best: 40, move: 40, original: 20 } };
+    const step = { kind: "reveal" as const, attempts: [attempt], result: "first_try" as const };
+    expect(practiceVerdict(START, step, PLAYED, BEST)?.verdict).toBe("Your move is the best move.");
   });
 });

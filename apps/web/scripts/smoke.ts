@@ -165,6 +165,15 @@ const onPage = (text: string) =>
     .map((seg) => (seg.move && figurines(seg.text) !== seg.text ? figurines(seg.text) + seg.text : seg.text))
     .join("");
 
+/**
+ * Practice's verdict at the answer: the text right under the engine's name, before the moves it
+ * rates. None when no comparison reads true, as the headline already says how the answer went.
+ */
+const practiceVerdict = (page: Page) =>
+  page
+    .getByText("What the engine thinks", { exact: true })
+    .locator("xpath=following-sibling::*[1][not(self::dl)]");
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Plays a UCI move on the practice board by clicking its squares. */
@@ -896,17 +905,28 @@ try {
       await playOn(page, bestMove);
       await page.getByText("What this position teaches").waitFor({ timeout: 60_000 });
       // The page decides what the answer presents: a rule's lesson may present no better move, and
-      // the engine's best can be graded a miss. Only a headline naming it as chosen has a best row.
+      // the engine's best can be graded a miss. Only a headline naming it as chosen means the
+      // verdict calls it the best.
       const headline = page.getByRole("status").filter({ hasText: PRACTICE_ANSWERED });
       await headline.waitFor();
       const said = (await headline.textContent()) ?? "";
-      if (said.startsWith("You chose the best move, ")) {
-        // The found move is the best move, so it shows once, as both, above the move played.
-        await page.getByText("Best move (your move)", { exact: true }).waitFor();
-        if (await page.getByText("Your move", { exact: true }).count())
-          throw new Error("the best move, found, shows twice");
-      } else if (await page.getByText(/^Best move/).count())
-        throw new Error(`a best move shows where the answer presents none ("${said}")`);
+      // The verdict comes first, about the player's move, before the moves it rates. With no
+      // comparison that reads true there is none, and the headline alone says how it went.
+      const verdict = (await practiceVerdict(page).count())
+        ? ((await practiceVerdict(page).textContent()) ?? "")
+        : "";
+      if (verdict && !verdict.startsWith("Your move "))
+        throw new Error(`the ratings don't start with a verdict on the player's move ("${verdict}")`);
+      if (!verdict && said.startsWith("You chose the best move, "))
+        throw new Error(`the found best move has no verdict ("${said}")`);
+      if (said.startsWith("You chose the best move, ") && !verdict.startsWith("Your move is the best move"))
+        throw new Error(`the verdict doesn't say the found move is the best ("${verdict}")`);
+      // The best move was played, so the verdict says it is the best, or the answer presents none:
+      // either way it has no row of its own, and the player's move shows once.
+      if (await page.getByText(/^Best move/).count())
+        throw new Error(`the best move shows as a row of its own ("${said}")`);
+      if ((await page.getByText(YOUR_MOVE).count()) !== 1)
+        throw new Error("the player's move doesn't show exactly once");
       await page
         .getByText(/^In the game/)
         .first()
@@ -996,6 +1016,9 @@ try {
       await handle.tap();
       const gameRow = practiceMobile.getByText(/^In the game/).first();
       await gameRow.waitFor();
+      const phoneVerdict = practiceVerdict(practiceMobile);
+      if ((await phoneVerdict.count()) && !(await phoneVerdict.isVisible()))
+        throw new Error("the verdict doesn't show in the open drawer");
       if (!(await gameRow.isVisible()))
         throw new Error(`the ratings don't show in the open drawer (${uciText(fenBefore, played)})`);
       await phoneShot("9d-phone-practice-answer-drawer");

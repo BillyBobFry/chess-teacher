@@ -1291,8 +1291,6 @@
   "practice_row_best": "Best move",
   "practice_row_yours": "Your move",
   "practice_row_game": "In the game",
-  "practice_row_best_yours": "Best move (your move)",
-  "practice_row_game_yours": "In the game (your move)",
   "practice_compare_best_gain": [
     {
       "declarations": [
