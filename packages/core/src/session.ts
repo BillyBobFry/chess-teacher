@@ -55,8 +55,23 @@ import type { MoveRef, Trigger } from "./text.ts";
  * 10: how many times the player rewound (`rewinds`).
  * 11: the opening the player chose to start from is `openingChoice`. It was `opening`, which
  *    elsewhere names the opening a game played.
+ * 12: the engine's best move and line before each of the player's moves (`bestLines`), on every
+ *    line.
  */
-export const SESSION_STATE_VERSION = 11;
+export const SESSION_STATE_VERSION = 12;
+
+/** How many plies of the engine's line a best line keeps. */
+const BEST_LINE_PLIES = 6;
+
+/** The engine's best move in a position the player moved from, and how it goes on. */
+export interface BestLine {
+  /** The engine's best move (UCI). */
+  move: string;
+  /** The engine's line (UCI) from that position: `move`, then at most BEST_LINE_PLIES in all. */
+  line: string[];
+  /** The best move's evaluation, from the player's side, as `SessionState.scores`. */
+  score: number;
+}
 
 /**
  * A line of play the game left behind: the player went back to before a lesson they had been
@@ -73,6 +88,8 @@ export interface Branch {
   mateLines: (string[] | null)[];
   /** How the opponent chose its moves, as `SessionState.modes`; empty before version 9. */
   modes: (OpponentMode | null)[];
+  /** The engine's best lines, as `SessionState.bestLines`; all null before version 12. */
+  bestLines: (BestLine | null)[];
 }
 
 /**
@@ -112,6 +129,13 @@ export interface SessionState {
    * The review shows it to say how the mate goes; the engine may have stopped short of the mate.
    */
   mateLines: (string[] | null)[];
+  /**
+   * The engine's best move and line in the position each of the player's moves was played from,
+   * from the analysis the game does anyway. Indexed like `moves`; null for the opponent's moves,
+   * where the engine saw no move, and for every move of a game saved before version 12. It can be
+   * shorter than `moves`: the moves past its end are null too.
+   */
+  bestLines: (BestLine | null)[];
   /** The player ended the game before it was over by the rules. */
   resigned: boolean;
   /**
@@ -176,6 +200,7 @@ export function newSession(
     analysis: null,
     scores: [],
     mateLines: [],
+    bestLines: [],
     resigned: false,
     line: 0,
     branches: [],
@@ -219,6 +244,18 @@ function recordScore(s: SessionState, score: number, pv: string[]): void {
   while (s.mateLines.length < index) s.mateLines.push(null);
   const balance = balanceOf(score);
   s.mateLines[index] = balance.kind === "mate" && balance.moves > 0 && pv.length ? pv : null;
+}
+
+/**
+ * Record the engine's best move (`best`, from `fen`, the position before the latest move) and the
+ * legal start of its line; null if the engine saw none.
+ */
+function recordBestLine(s: SessionState, fen: string, best: Candidate | undefined): void {
+  const index = s.moves.length - 1;
+  while (s.bestLines.length < index) s.bestLines.push(null);
+  // The line starts with the move it is the line of, whatever a stale line says.
+  const line = best ? cleanLine(fen, best.pv[0] === best.move ? best.pv : [best.move], BEST_LINE_PLIES) : [];
+  s.bestLines[index] = best && line.length ? { move: best.move, line, score: best.score } : null;
 }
 
 /**
@@ -336,6 +373,7 @@ export async function userMove(state: SessionState, move: string, engines: Engin
 
   game.push(move);
   s.moves.push(move);
+  recordBestLine(s, fenBefore, cands[0]);
   const after = game.isGameOver()
     ? []
     : await engines.analyst.analyse(game.fen, { depth: s.config.analysisDepth, multipv: 1 });

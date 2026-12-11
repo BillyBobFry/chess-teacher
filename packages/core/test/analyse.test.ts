@@ -120,6 +120,13 @@ describe("analyseGame", () => {
     expect(asked).toBe(0);
   });
 
+  it("keeps the engine's best line for each of the player's moves, as a game played in the app does", async () => {
+    const s = await scholars(SCHOLARS, engines(blunder()));
+    expect(s.bestLines[5]).toEqual({ move: "g7g6", line: ["g7g6", "h5f3", "g8f6"], score: -30 });
+    expect(s.bestLines[1]).toMatchObject({ score: 0 });
+    for (const opponents of [0, 2, 4, 6]) expect(s.bestLines[opponents] ?? null).toBeNull();
+  });
+
   it("gives a finished game that saves and reads back like one played in the app", async () => {
     const s = await scholars(SCHOLARS, engines(blunder()));
     expect(s).toMatchObject({

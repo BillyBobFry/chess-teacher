@@ -12,7 +12,7 @@ import {
   type TeachingConfig,
 } from "./lessons.ts";
 import type { OpponentMode } from "./opponent.ts";
-import { SESSION_STATE_VERSION, type Branch, type SessionState } from "./session.ts";
+import { SESSION_STATE_VERSION, type BestLine, type Branch, type SessionState } from "./session.ts";
 import type { Detail } from "./text.ts";
 
 /**
@@ -32,7 +32,16 @@ type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | 
 /** A session as any version saved it. */
 export type SavedSessionState = Omit<
   SessionState,
-  "config" | "lessons" | "scores" | "mateLines" | "modes" | "resigned" | "line" | "branches" | "rewinds"
+  | "config"
+  | "lessons"
+  | "scores"
+  | "mateLines"
+  | "modes"
+  | "bestLines"
+  | "resigned"
+  | "line"
+  | "branches"
+  | "rewinds"
 > & {
   // Version 7 and earlier had no rules to count. Saves from before the classical check was
   // retired say whether to run it.
@@ -41,14 +50,16 @@ export type SavedSessionState = Omit<
   scores?: (number | null)[];
   mateLines?: (string[] | null)[];
   modes?: (OpponentMode | null)[];
+  bestLines?: (BestLine | null)[];
   /** Version 8 and earlier: one entry per opponent's move, on the line being played only. */
   opponentModes?: OpponentMode[];
   resigned?: boolean;
   line?: number;
-  branches?: (Omit<Branch, "scores" | "mateLines" | "modes"> & {
+  branches?: (Omit<Branch, "scores" | "mateLines" | "modes" | "bestLines"> & {
     scores?: (number | null)[];
     mateLines?: (string[] | null)[];
     modes?: (OpponentMode | null)[];
+    bestLines?: (BestLine | null)[];
   })[];
   rewinds?: number;
   /** Version 10 and earlier: the opening the player chose, now `openingChoice`. */
@@ -69,7 +80,8 @@ export type SavedSessionState = Omit<
  * Version 7 and earlier had no lessons from rules, so the game takes the app's number of
  * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
  * saying which moves, so none is known. Version 9 and earlier didn't count rewinds (`rewindsOf`).
- * Version 10 and earlier kept the opening the player chose as `opening`.
+ * Version 10 and earlier kept the opening the player chose as `opening`. Version 11 and earlier
+ * kept no best lines (`bestLinesOf`).
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
@@ -98,6 +110,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     // when it took moves back or played on. Lines left behind stay right: it never changed one,
     // and made its own without any.
     modes: saved.version >= 9 ? (saved.modes ?? []).slice(0, saved.moves.length) : [],
+    bestLines: bestLinesOf(saved, saved),
     resigned: saved.resigned ?? false,
     line,
     branches: (saved.branches ?? []).map((b) => ({
@@ -105,11 +118,23 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
       scores: (b.scores ?? []).slice(0, b.moves.length),
       mateLines: (b.mateLines ?? []).slice(0, b.moves.length),
       modes: (b.modes ?? []).slice(0, b.moves.length),
+      bestLines: bestLinesOf(saved, b),
     })),
     rewinds: rewindsOf(saved),
     ...openingChoiceOf(saved),
   };
 }
+
+/**
+ * A line's best lines, as a save of any version kept them. Version 11 and earlier kept none: an
+ * older version that loaded a newer save kept its best lines, on every line, but not in step
+ * with the moves it took back or played, so none is known.
+ */
+const bestLinesOf = (
+  saved: Pick<SavedSessionState, "version">,
+  line: { moves: string[]; bestLines?: (BestLine | null)[] },
+): (BestLine | null)[] =>
+  saved.version >= 12 ? (line.bestLines ?? []).slice(0, line.moves.length) : line.moves.map(() => null);
 
 /**
  * The opening the player chose, as any version saved it. An older version that loaded a newer

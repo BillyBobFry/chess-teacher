@@ -10,5 +10,12 @@ export const clone = (s: SessionState): SessionState => JSON.parse(JSON.stringif
 
 /** The line being played, as a branch holds it. */
 export function currentLine(s: SessionState): Branch {
-  return { id: s.line, moves: s.moves, scores: s.scores, mateLines: s.mateLines, modes: s.modes };
+  return {
+    id: s.line,
+    moves: s.moves,
+    scores: s.scores,
+    mateLines: s.mateLines,
+    modes: s.modes,
+    bestLines: s.bestLines,
+  };
 }
