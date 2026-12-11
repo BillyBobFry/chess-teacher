@@ -95,6 +95,19 @@ describe("think time", () => {
       expect(playsAt(both, "f1b5", 10, 1_000)).toBeNull();
       expect(playsAt(both, "f1c4", 10, 1_000)).toBeNull();
     });
+
+    it("holds it when the lesson waited for the review, never shown during play", () => {
+      expect(playsAt(at([{ ...lesson("f1b5"), deferred: true }]), "f1b5", 10, 1_000)).toBe(11_000);
+    });
+
+    it("plays only the shown lesson's better move at once when another there waited for the review", () => {
+      const both = at([
+        { ...lesson("f1b5"), deferred: true },
+        { ...lesson("f1c4"), id: 2 },
+      ]);
+      expect(playsAt(both, "f1b5", 10, 1_000)).toBe(11_000);
+      expect(playsAt(both, "f1c4", 10, 1_000)).toBeNull();
+    });
   });
 
   it("counts the seconds left up, and none once the time has come", () => {
@@ -138,8 +151,10 @@ describe("choosing a think time for a new game", () => {
     expect((await form(20)).chosen).toBe("20s");
   });
 
-  it("says the first move is not held", async () => {
-    expect((await form(0)).group).toContain("Your first move plays at once.");
+  it("says the first move, and a lesson's better move where the lesson was, are not held", async () => {
+    const { group } = await form(0);
+    expect(group).toContain("Your first move plays at once.");
+    expect(group).toContain("So does a better move a lesson showed you, where the lesson was.");
   });
 
   it("starts the game with the think time chosen, and remembers it", () => {

@@ -30,10 +30,13 @@ export function hasUserMoved(
 /**
  * Whether `uci` is the better move a lesson the player was shown set beside their mistake, played
  * where they made it: they went back to it, or undo or redo brought them there. Any lesson
- * counts, as going back to it more than once leaves one lesson for each time.
+ * counts, as going back to it more than once leaves one lesson for each time, but not a deferred
+ * one, which waits for the review and was never shown during play.
  */
 export function isLessonFix(s: Pick<SessionState, "lessons">, fen: string, uci: string): boolean {
-  return s.lessons.some((l) => l.status === "triggered" && l.fenBefore === fen && betterMoveOf(l) === uci);
+  return s.lessons.some(
+    (l) => l.status === "triggered" && !l.deferred && l.fenBefore === fen && betterMoveOf(l) === uci,
+  );
 }
 
 /**
