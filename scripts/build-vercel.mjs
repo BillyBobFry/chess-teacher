@@ -79,7 +79,11 @@ writeFileSync(
         { handle: "filesystem" },
         // One function serves the whole API; __path carries the original path along.
         { src: "^/api/(.*)$", dest: "/api?__path=$1" },
-        // Client-side routing for the SPA.
+        // A missing file is a 404, as from the Node server: an old asset answered with the page
+        // would fail as a script, not as missing, and be cached for good under the asset's name.
+        { src: "^/app/(assets|stockfish)/", status: 404, headers: { "Cache-Control": "no-cache" } },
+        { src: "^/app/.*\\.[^/]*$", status: 404, headers: { "Cache-Control": "no-cache" } },
+        // Client-side routing for the SPA: every other page of the app.
         { src: "^/app/(.*)$", dest: "/app/index.html" },
       ],
     },

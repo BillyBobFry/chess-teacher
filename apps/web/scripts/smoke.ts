@@ -2,7 +2,7 @@
  * End-to-end smoke test of the production build (.vercel/output), served locally by
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
- *   the build's routes for a page of the app and its script → landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
+ *   the build's routes for a page of the app, its script and a missing file → landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox → choose an opening, with a link to read
  *   more in a new tab → reload and resume →
@@ -367,7 +367,7 @@ try {
   const shot = (name: string, full = false) =>
     page.screenshot({ path: join(outDir, `${name}.png`), fullPage: full });
 
-  await step("the build's routes: a page of the app, and its files", async () => {
+  await step("the build's routes: a page of the app, its files, and a missing file", async () => {
     const app = await fetch(`${BASE}/app/games/some-game`);
     const html = await app.text();
     if (app.status !== 200 || !html.includes('<div id="root">'))
@@ -377,6 +377,18 @@ try {
     const r = await fetch(`${BASE}${asset}`);
     if (r.status !== 200 || !r.headers.get("cache-control")?.includes("immutable"))
       throw new Error(`${asset} answers ${r.status}, cached "${r.headers.get("cache-control")}"`);
+    // An old build's asset, after a deploy, and a file the app doesn't have: not the app's page.
+    for (const path of [
+      "/app/assets/index-old999.js",
+      "/app/stockfish/stockfish-0.wasm",
+      "/app/favicon.ico",
+      "/app/games/1/picture.png",
+    ]) {
+      const missing = await fetch(`${BASE}${path}`);
+      const cache = missing.headers.get("cache-control") ?? "";
+      if (missing.status !== 404 || cache.includes("immutable"))
+        throw new Error(`${path} answers ${missing.status}, cached "${cache}"`);
+    }
   });
 
   await step("landing page", async () => {
