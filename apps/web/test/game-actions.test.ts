@@ -60,6 +60,7 @@ const pgnOf = (fields: Partial<GameRecord> = {}) =>
 const actions = (props: Partial<Parameters<typeof GameActions>[0]> = {}) =>
   createElement(GameActions, {
     label: "Actions for the game on 2 Nov 2026, 18:30",
+    place: "row",
     pgn: () => pgnOf(),
     toast: () => {},
     onRequestDelete: () => {},
