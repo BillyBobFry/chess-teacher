@@ -25,7 +25,6 @@ import { Alert } from "./ui/Alert.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ConfirmDialog } from "./ui/Dialog.tsx";
 import { Skeleton, SkeletonText } from "./ui/Skeleton.tsx";
-import { Toasts } from "./ui/Toast.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
 import { browserStorage } from "./lib/browser-storage.ts";
@@ -79,7 +78,7 @@ export function App() {
 
   if (route.page === "licences") {
     return (
-      <Shell layout="page">
+      <Shell layout="page" toasts={null}>
         <main className="page">
           <Licences onBack={() => goBack(PLAY)} />
         </main>
@@ -89,7 +88,7 @@ export function App() {
   // Public, like the licences; signed in, it's one of the app's pages, with its header.
   if (route.page === "opening" && !session.isPending && !session.data) {
     return (
-      <Shell layout="page">
+      <Shell layout="page" toasts={null}>
         <main className="page">
           <OpeningPage key={route.id} id={route.id} signedIn={false} onBack={() => goBack(PLAY)} />
         </main>
@@ -98,7 +97,7 @@ export function App() {
   }
   if (session.isPending || !config) {
     return (
-      <Shell layout="page">
+      <Shell layout="page" toasts={null}>
         <main className="page muted">{m.loading()}</main>
       </Shell>
     );
@@ -106,7 +105,7 @@ export function App() {
   // Signed out on any page: signing in shows the page the URL names.
   if (!session.data) {
     return (
-      <Shell layout="page">
+      <Shell layout="page" toasts={null}>
         <main className="page">
           <SignIn googleEnabled={config.googleEnabled} />
         </main>
@@ -227,7 +226,7 @@ function GameApp({
   if (!g.loaded) {
     if (route.page === "play") {
       return (
-        <Shell nav={nav} layout="game">
+        <Shell nav={nav} layout="game" toasts={g.toasts}>
           <GameLayoutSkeleton
             label={BUSY_TEXT.loading()}
             // As the game will lay it out: a think time's status line is a tall one.
@@ -246,7 +245,7 @@ function GameApp({
     // the drawer stays as the screen will start it, which is intended.
     if (route.page === "pastGame" || route.page === "practice") {
       return (
-        <Shell nav={nav} layout="game">
+        <Shell nav={nav} layout="game" toasts={g.toasts}>
           {route.page === "pastGame" ? (
             <PastGameSkeleton expanded={PAST_GAME_EXPANDED} onExpandedChange={() => {}} />
           ) : (
@@ -256,7 +255,7 @@ function GameApp({
       );
     }
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <Skeleton label={BUSY_TEXT.loading()}>
             {/* An h1's line and margins, as the browser sets them: an approximation shared by the
@@ -270,7 +269,7 @@ function GameApp({
 
   if (route.page === "progress") {
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <Progress onBack={() => goBack(PLAY)} />
         </main>
@@ -282,7 +281,7 @@ function GameApp({
     return (
       <Practice
         frame={(layout, view) => (
-          <Shell nav={nav} layout={layout}>
+          <Shell nav={nav} layout={layout} toasts={g.toasts}>
             {view}
           </Shell>
         )}
@@ -295,7 +294,7 @@ function GameApp({
 
   if (route.page === "import") {
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <ImportGames userName={userName} />
         </main>
@@ -305,7 +304,7 @@ function GameApp({
 
   if (route.page === "principle") {
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <Principle key={`${route.source}:${route.id}`} source={route.source} id={route.id} />
         </main>
@@ -315,7 +314,7 @@ function GameApp({
 
   if (route.page === "opening") {
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <OpeningPage key={route.id} id={route.id} signedIn onBack={() => goBack(PLAY)} />
         </main>
@@ -325,7 +324,7 @@ function GameApp({
 
   if (route.page === "games") {
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <Games
             onNewGame={requestNewGame}
@@ -334,14 +333,13 @@ function GameApp({
             toast={g.toast}
           />
         </main>
-        <Toasts toasts={g.toasts} />
       </Shell>
     );
   }
 
   if (route.page === "pastGame") {
     return (
-      <Shell nav={nav} layout="game">
+      <Shell nav={nav} layout="game" toasts={g.toasts}>
         <PastGame
           // A new lesson to open is a fresh review, opened on it.
           key={`${route.id}:${route.lesson ?? ""}`}
@@ -352,14 +350,13 @@ function GameApp({
           onProgress={() => navigate({ page: "progress" })}
           toast={g.toast}
         />
-        <Toasts toasts={g.toasts} />
       </Shell>
     );
   }
 
   if (choosing || !saved || !board) {
     return (
-      <Shell nav={nav} layout="page">
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           {g.error && <Alert className="mb-4">{g.error}</Alert>}
           <NewGame
@@ -427,7 +424,7 @@ function GameApp({
 
   if (saved.finished) {
     return (
-      <Shell nav={nav} layout="game">
+      <Shell nav={nav} layout="game" toasts={g.toasts}>
         <GameReview
           key={saved.id}
           gameId={saved.id}
@@ -446,13 +443,12 @@ function GameApp({
           onBackToGame={null}
           onProgress={() => navigate({ page: "progress" })}
         />
-        <Toasts toasts={g.toasts} />
       </Shell>
     );
   }
 
   return (
-    <Shell nav={nav} layout="game">
+    <Shell nav={nav} layout="game" toasts={g.toasts}>
       <GameLayout
         expanded={drawer.expanded}
         onExpandedChange={drawer.setExpanded}
@@ -505,7 +501,6 @@ function GameApp({
           )
         }
       />
-      <Toasts toasts={g.toasts} />
     </Shell>
   );
 }

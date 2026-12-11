@@ -82,8 +82,8 @@ export function Games({
   }, [refocus]);
   /** The deleted game's row goes: focus moves to the row after it, or before it, or the heading. */
   const deleted = (id: string) => {
-    const i = games?.findIndex((g) => g.id === id) ?? -1;
-    const next = i < 0 ? undefined : (games?.[i + 1] ?? games?.[i - 1]);
+    const i = settled?.findIndex((g) => g.id === id) ?? -1;
+    const next = i < 0 ? undefined : (settled?.[i + 1] ?? settled?.[i - 1]);
     setDeleting(null);
     setRefocus({ key: next?.id ?? null });
   };

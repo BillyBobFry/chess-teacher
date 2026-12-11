@@ -30,19 +30,22 @@ async function made(file: Promise<PgnFile>, toast: Toast): Promise<boolean> {
 export async function copyGamePgn(
   file: Promise<PgnFile>,
   deps: {
-    clipboard: Pick<Clipboard, "write" | "writeText">;
+    /** Undefined outside a secure context. */
+    clipboard: Pick<Clipboard, "write" | "writeText"> | undefined;
     ClipboardItem: typeof ClipboardItem | null;
     toast: Toast;
   },
 ): Promise<void> {
-  const text = file.then((f) => f.text);
-  const written = deps.ClipboardItem
-    ? deps.clipboard.write([
-        new deps.ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) }),
-      ])
-    : text.then((t) => deps.clipboard.writeText(t));
+  const { clipboard, ClipboardItem } = deps;
   try {
-    await written;
+    // A write can throw at once, as well as refuse later.
+    if (!clipboard) throw new Error("no clipboard");
+    const text = file.then((f) => f.text);
+    await (ClipboardItem
+      ? clipboard.write([
+          new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) }),
+        ])
+      : text.then((t) => clipboard.writeText(t)));
   } catch {
     // Said once: the game not loading, or else the clipboard refusing it.
     if (await made(file, deps.toast)) deps.toast(m.game_pgn_copy_failed(), "critical");
@@ -69,8 +72,8 @@ export function saveTextFile({ name, text }: PgnFile): void {
 }
 
 /**
- * The player's answer to "Delete the game on…?". Confirmed, the game is deleted, which is said,
- * and `onDeleted` leaves it. When it couldn't be, the message to show in the question, which
+ * The player's answer to "Delete the game on…?". Confirmed, the game is deleted, `onDeleted`
+ * leaves it, and then it is said. When it couldn't be, the message to show in the question, which
  * stays, to be answered again.
  */
 export async function answerDeleteConfirm(
@@ -84,7 +87,8 @@ export async function answerDeleteConfirm(
   } catch {
     return { error: m.game_delete_failed() };
   }
-  deps.toast(m.game_deleted(), "success");
+  // Left first: the news re-renders the page, which mustn't still be the deleted game's.
   deps.onDeleted();
+  deps.toast(m.game_deleted(), "success");
   return "deleted";
 }

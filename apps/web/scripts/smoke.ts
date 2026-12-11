@@ -2113,6 +2113,7 @@ try {
     await confirm.getByRole("button", { name: "Delete game" }).focus();
     await page.keyboard.press("Enter");
     await confirm.waitFor({ state: "hidden", timeout: 10_000 });
+    // Strict: two toast regions would each say it.
     await page.getByText("Game deleted.").waitFor();
     // The key that confirmed doesn't reach the row behind the dialog and open the deleted game.
     if (await page.getByRole("heading", { name: "Game review" }).isVisible())

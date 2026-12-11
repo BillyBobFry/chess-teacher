@@ -354,10 +354,11 @@ export interface PgnExport {
   opening: string | null;
 }
 
-/** The longest line of moves an export writes, as the PGN standard asks. */
-const PGN_LINE = 80;
+/** The longest line of moves an export writes: the PGN standard's export format asks for under 80. */
+const PGN_LINE = 79;
 
-const escapeHeader = (value: string) => value.replace(/[\\"]/g, "\\$&");
+/** A header's value, on one line (a line break would end the header) with its quotes escaped. */
+const escapeHeader = (value: string) => value.replace(/[\r\n]/g, "").replace(/[\\"]/g, "\\$&");
 
 /** `1-0`, `0-1` or `1/2-1/2` as the game ended, or `*` while it is played or when how it ended isn't known. */
 function resultTag(game: PgnExport): string {
@@ -371,7 +372,7 @@ function resultTag(game: PgnExport): string {
 
 /**
  * A game as PGN: the seven headers every game has, the opponent's rating and the opening when
- * known, its start position when it isn't the standard one, and its moves, wrapped at 80 columns.
+ * known, its start position when it isn't the standard one, and its moves, in lines of at most 79 characters.
  */
 export function writePgn(game: PgnExport): string {
   const { state } = game;

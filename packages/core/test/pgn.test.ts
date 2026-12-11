@@ -593,17 +593,33 @@ describe("writing a game as PGN", () => {
     expect(writePgn(game())).not.toMatch(/SetUp|FEN/);
   });
 
-  it("wraps the moves at 80 columns, never splitting a move from its number", () => {
+  it("wraps the moves to lines of at most 79 characters, never splitting a move from its number", () => {
+    // Knights out and back, after pawn moves that make its second line 80 characters if let.
     const shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"];
-    const moves = Array.from({ length: 10 }, () => shuffle).flat();
+    const pawns = ["e2e3", "e7e6", "a2a3", "a7a6", "h2h3", "h7h6", "b2b3", "b7b6"];
+    const moves = [
+      ...pawns,
+      ...Array.from({ length: 6 }, () => shuffle)
+        .flat()
+        .slice(0, 21),
+    ];
     const text = writePgn(game({ state: { moves }, finished: false }));
     const movetext = text.split("\n\n")[1]!.trimEnd().split("\n");
     expect(movetext.length).toBeGreaterThan(1);
     for (const line of movetext) {
-      expect(line.length).toBeLessThanOrEqual(80);
+      expect(line.length).toBeLessThanOrEqual(79);
       expect(line).not.toMatch(/\.$/);
     }
     expect(readBack(text).moves).toEqual(moves);
+  });
+
+  it("keeps each header on its own line when a name holds a line break", () => {
+    const text = writePgn(game({ players: { user: 'You\r\n[Result "0-1"]', opponent: "Opp\nonent" } }));
+    expect(readBack(text).headers).toMatchObject({
+      White: 'You[Result "0-1"]',
+      Black: "Opponent",
+      Result: "1-0",
+    });
   });
 
   it("writes a game with no moves as its result alone", () => {

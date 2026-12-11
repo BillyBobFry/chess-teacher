@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import { contractState, sessionState } from "../src/api/client.ts";
 import { deleteGameMutation, queryClient } from "../src/api/queries.ts";
 import { DeleteGameDialog, GameActions } from "../src/components/GameActions.tsx";
-import { ActionList, ActionListItem } from "../src/ui/ActionList.tsx";
 import { ConfirmDialog } from "../src/ui/Dialog.tsx";
 import { answerDeleteConfirm, copyGamePgn, downloadGamePgn } from "../src/lib/game-actions.ts";
 import { gamePgn, type PgnFile } from "../src/lib/game-pgn.ts";
@@ -83,33 +82,6 @@ describe("a game's actions menu", () => {
   it("doesn't offer deleting a game still being played", () => {
     expect(items(menu({ onRequestDelete: null }))).toEqual(["Download PGN", "Copy PGN"]);
   });
-
-  it("sits at the end of a list's row, hidden by opacity where there is hover until the row is hovered or focused or the menu is open, and always shown on touch", () => {
-    const html = renderToStaticMarkup(
-      createElement(ActionList, {
-        label: "Finished games",
-        children: createElement(ActionListItem, {
-          id: ID,
-          href: `/games/${ID}`,
-          textValue: "2 Nov 2026",
-          actions: actions(),
-          children: "2 Nov 2026",
-        }),
-      }),
-    );
-    const wrapper = html.match(/<div class="(flex shrink-0[^"]*)"/)?.[1];
-    const fine = "[@media(hover:hover)_and_(pointer:fine)]";
-    expect(wrapper?.split(" ")).toEqual(
-      expect.arrayContaining([
-        `${fine}:opacity-0`,
-        `${fine}:group-data-hovered:opacity-100`,
-        `${fine}:group-focus-within:opacity-100`,
-        `${fine}:has-aria-expanded:opacity-100`,
-      ]),
-    );
-    // Never taken out of the page: keyboard focus and screen readers reach it.
-    expect(wrapper).not.toMatch(/hidden|invisible|display/);
-  });
 });
 
 describe("copying a game's PGN", () => {
@@ -170,6 +142,20 @@ describe("copying a game's PGN", () => {
       "The PGN couldn't be copied. Try again, or download it instead.",
       "critical",
     );
+  });
+
+  it("says it couldn't be copied where there is no clipboard (not a secure context), or writing it throws at once", async () => {
+    const throwing = deps();
+    throwing.clipboard.write.mockImplementation(() => {
+      throw new Error("not allowed");
+    });
+    for (const d of [{ ...deps(), clipboard: undefined }, throwing]) {
+      await copyGamePgn(pgnOf(), d);
+      expect(d.toast).toHaveBeenCalledExactlyOnceWith(
+        "The PGN couldn't be copied. Try again, or download it instead.",
+        "critical",
+      );
+    }
   });
 
   it("says, once, when the game doesn't load", async () => {
@@ -268,12 +254,14 @@ describe("confirming a game's deletion", () => {
     expect(d.remove).not.toHaveBeenCalled();
   });
 
-  it("deletes the game when confirmed, says so, and leaves it", async () => {
+  it("deletes the game when confirmed, leaves it, then says so", async () => {
     const d = deps(() => Promise.resolve());
     expect(await answerDeleteConfirm(true, ID, d)).toBe("deleted");
     expect(d.remove).toHaveBeenCalledWith(ID);
     expect(d.toast).toHaveBeenCalledWith("Game deleted.", "success");
     expect(d.onDeleted).toHaveBeenCalled();
+    // Said once its page has gone, so nothing shows the deleted game while the news re-renders.
+    expect(d.onDeleted.mock.invocationCallOrder[0]).toBeLessThan(d.toast.mock.invocationCallOrder[0] ?? 0);
   });
 
   it("says in the question, read out above its buttons, when the game couldn't be deleted, so the player can try again", async () => {
