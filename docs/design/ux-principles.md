@@ -125,12 +125,16 @@ semantic HTML and ARIA where HTML is not enough. Focus styles use keyboard focus
 (`data-focus-visible` on React Aria components, otherwise `:focus-visible`), never `:focus`.
 
 **UX-23 Hit targets.** Interactive targets are at least 44 by 44px, and neighbouring targets at least
-8px apart. Touch has no hover, so nothing may depend on hover to be found or understood.
+8px apart. Touch has no hover, so nothing may depend on hover to be found or understood. The one
+exception: a row kebab may be hidden until row hover, focus or open menu, but is always visible on
+coarse pointers; it must stay reachable by keyboard focus and screen reader at all times (hidden by
+opacity, not `display: none`).
 
 **UX-24 Repeated actions are icons.** When the same action appears on every row, use an icon-only
 button with a specific accessible label ("Show lesson on move 12", not "Show"). A single action
 that appears once keeps its text label. A lone icon is fine only for convention glyphs with one
-plausible reading (close, previous/next, first/last, undo/redo, settings). Its label also shows as
+plausible reading (close, previous/next, first/last, undo/redo, settings, and the "…" kebab that
+opens a row's or a page's menu of actions, widely used on the web). Its label also shows as
 a tooltip on hover and keyboard focus, but touch has no tooltip, so the icon alone must be enough
 (UX-23).
 
