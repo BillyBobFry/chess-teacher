@@ -2,7 +2,7 @@
  * End-to-end smoke test of the production build (.vercel/output), served locally by
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
- *   landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
+ *   the build's routes for a page of the app and its script → landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox → choose an opening, with a link to read
  *   more in a new tab → reload and resume →
@@ -366,6 +366,18 @@ try {
   page.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
   const shot = (name: string, full = false) =>
     page.screenshot({ path: join(outDir, `${name}.png`), fullPage: full });
+
+  await step("the build's routes: a page of the app, and its files", async () => {
+    const app = await fetch(`${BASE}/app/games/some-game`);
+    const html = await app.text();
+    if (app.status !== 200 || !html.includes('<div id="root">'))
+      throw new Error(`a page of the app answers ${app.status}, not the app`);
+    const asset = html.match(/\/app\/assets\/[^"]+\.js/)?.[0];
+    if (!asset) throw new Error("the app's page names no script");
+    const r = await fetch(`${BASE}${asset}`);
+    if (r.status !== 200 || !r.headers.get("cache-control")?.includes("immutable"))
+      throw new Error(`${asset} answers ${r.status}, cached "${r.headers.get("cache-control")}"`);
+  });
 
   await step("landing page", async () => {
     await page.goto(BASE);
