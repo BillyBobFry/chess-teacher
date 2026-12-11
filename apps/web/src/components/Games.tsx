@@ -1,7 +1,7 @@
 import { isImportedGame, type OpeningFamiliesResponse } from "@chess-teacher/contract";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ListFilter } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { finishedGamesQuery, openingFamiliesQuery, queryClient, savedGameQuery } from "../api/queries.ts";
 import { filterCount, filtersOf, searchOf, type GameFilters } from "../lib/filters.ts";
 import type { Toast } from "../lib/game-actions.ts";
@@ -68,9 +68,11 @@ export function Games({
   // Where focus goes once a game is deleted: a row's key, or null for the heading. A new
   // object for each deletion, so the effect below runs once for each.
   const [refocus, setRefocus] = useState<{ key: string | null } | null>(null);
-  // In the commit that closes the dialog, so its own return of focus, to the deleted row's
-  // button, finds focus already placed and leaves it (it only acts on focus lost to the body).
-  useLayoutEffect(() => {
+  // A passive effect, not a layout one: the dialog makes the page inert until its own passive
+  // cleanup, which React runs before this in the commit that closes it, and an inert element
+  // can't take focus. The dialog's own return of focus, to the deleted row's button, comes in
+  // an animation frame and only acts on focus lost to the body; either way this wins.
+  useEffect(() => {
     if (!refocus) return;
     const row =
       refocus.key === null
