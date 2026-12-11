@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedGame } from "../src/game/storage.ts";
 import type { ThinkTime } from "../src/game/think-time.ts";
 import { useGame } from "../src/game/useGame.ts";
+import { shownLesson } from "./lesson-fixture.ts";
 
 /**
  * The web tests have no React renderer: each hook call gets its own cell, by the order of the
@@ -225,6 +226,20 @@ describe("think time before a move plays", () => {
     await wait(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "f1c4", expect.anything());
+  });
+
+  it("plays the better move a lesson showed at once, in place of a held move, after going back to it", async () => {
+    const s = ready(GAME);
+    server.active = savedGame({ ...s, lessons: [shownLesson(gameOf(s).fen, "d2d4", "f1b5")] });
+    render(10);
+    await wait(2_000);
+    render(10).move("d2d4");
+    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).move("f1b5")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait(20_000);
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "f1b5", expect.anything());
   });
 
   it("starts the time again when the opponent's reply is on the board", async () => {

@@ -1,0 +1,31 @@
+import type { DiagnosedLesson } from "@chess-teacher/core";
+
+/** A lesson shown to the player: `userMove` in `fenBefore` lost material where `bestMove` was better. */
+export const shownLesson = (fenBefore: string, userMove: string, bestMove: string): DiagnosedLesson => ({
+  source: "diagnosis",
+  mistake: "loses_material",
+  claims: [],
+  concept: null,
+  secondary: null,
+  awaits: { kind: "reply" },
+  winBefore: 50,
+  winAfter: 20,
+  id: 1,
+  line: 0,
+  ply: 0,
+  userColour: "w",
+  fenBefore,
+  userMove,
+  bestMove,
+  bestScore: 30,
+  userScore: -200,
+  kind: "consequence",
+  userLine: [userMove],
+  bestLine: [bestMove],
+  status: "triggered",
+  resolvedPly: null,
+  trigger: null,
+  deferred: false,
+  foundCause: null,
+  chanceMove: null,
+});

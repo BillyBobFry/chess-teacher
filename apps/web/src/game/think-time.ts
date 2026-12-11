@@ -6,7 +6,8 @@
  * whose timers run late never makes the wait shorter.
  */
 
-import { Game, type SessionState } from "@chess-teacher/core";
+import { Game, gameOf, type SessionState } from "@chess-teacher/core";
+import { betterMoveOf } from "../lib/practice.ts";
 
 /** The think times offered, in seconds; 0 is none. */
 export const THINK_TIMES = [0, 5, 10, 20, 30] as const;
@@ -27,16 +28,30 @@ export function hasUserMoved(
 }
 
 /**
- * When a move made in a turn that started at `turnStart` may play, or null when it plays at once
- * whenever it's made: with no think time, and for the player's first move, which has nothing
- * before it to have missed.
+ * Whether `uci` is the better move a lesson the player was shown set beside their mistake, played
+ * where they made it: they went back to it, or undo or redo brought them there. Any lesson
+ * counts, as going back to it more than once leaves one lesson for each time, but not a deferred
+ * one, which waits for the review and was never shown during play.
+ */
+export function isLessonFix(s: Pick<SessionState, "lessons">, fen: string, uci: string): boolean {
+  return s.lessons.some(
+    (l) => l.status === "triggered" && !l.deferred && l.fenBefore === fen && betterMoveOf(l) === uci,
+  );
+}
+
+/**
+ * When the move `uci`, made in a turn that started at `turnStart`, may play, or null when it plays
+ * at once whenever it's made: with no think time, for the player's first move, which has nothing
+ * before it to have missed, and for a lesson's better move where the lesson was (`isLessonFix`),
+ * which the player has already been shown.
  */
 export function playsAt(
-  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
+  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice" | "lessons">,
+  uci: string,
   thinkTime: ThinkTime,
   turnStart: number,
 ): number | null {
-  if (thinkTime === 0 || !hasUserMoved(s)) return null;
+  if (thinkTime === 0 || !hasUserMoved(s) || isLessonFix(s, gameOf(s).fen, uci)) return null;
   return turnStart + thinkTime * 1000;
 }
 

@@ -156,7 +156,7 @@
   "new_game_opening_read_more": "Read more",
   "new_game_think_time": "Think time before a move plays",
   "new_game_think_time_off": "Off",
-  "new_game_think_time_help": "Each move waits until this long after your turn starts, so you take a moment to look. Your first move plays at once.",
+  "new_game_think_time_help": "Each move waits until this long after your turn starts, so you take a moment to look. Your first move plays at once. So does a better move a lesson showed you, where the lesson was.",
   "game_opening": "Playing the {#opening}{name}{/opening}. {idea}",
   "opening_italian": "Italian Game",
   "opening_italian_idea": "Develop quickly, fight for the centre and castle early.",
