@@ -7,6 +7,7 @@ import {
   MenuSection as AriaMenuSection,
   MenuTrigger as AriaMenuTrigger,
   Popover,
+  Separator,
   type MenuItemProps,
   type MenuTriggerProps,
 } from "react-aria-components";
@@ -30,11 +31,13 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
 
 const sectionHeader = "mb-1 border-b border-border px-2.5 pt-1.5 pb-2.5";
 
-const item = [
-  "flex min-h-11 cursor-pointer items-center rounded-control px-2.5 text-fg outline-none",
+/** An item's box and states; its text colour is its tone's. */
+const itemBox = [
+  "flex min-h-11 cursor-pointer items-center rounded-control px-2.5 outline-none",
   // UX-8 and UX-46: a neutral step on hover or arrow-key focus, one more when pressed.
   "data-focused:bg-surface-muted data-hovered:bg-surface-muted data-pressed:bg-border",
 ].join(" ");
+const item = `${itemBox} text-fg`;
 
 /** A group of items under a heading that screen readers read as the group's name. */
 export function MenuSection({ header, children }: { header: ReactNode; children: ReactNode }) {
@@ -51,8 +54,17 @@ export function MenuSectionTitle({ children }: { children: ReactNode }) {
   return <span className="block text-sm font-semibold text-fg-muted">{children}</span>;
 }
 
-export function MenuItem(props: Omit<MenuItemProps, "className">) {
-  return <AriaMenuItem {...props} className={item} />;
+/** `critical`: an action that can't be undone (deleting), confirmed first (UX-15), last and set apart. */
+export function MenuItem({
+  tone = "normal",
+  ...props
+}: Omit<MenuItemProps, "className"> & { tone?: "normal" | "critical" }) {
+  return <AriaMenuItem {...props} className={tone === "critical" ? `${itemBox} text-critical` : item} />;
+}
+
+/** A rule between groups of items, such as before an item that can't be undone. */
+export function MenuSeparator() {
+  return <Separator className="mx-1 my-1.5 border-t border-border" />;
 }
 
 /**

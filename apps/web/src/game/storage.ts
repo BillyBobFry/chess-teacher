@@ -3,7 +3,7 @@
  * gets saved, one request at a time, each based on the version the previous save returned.
  */
 
-import type { CreateGameBody, GameSource, RevealState } from "@chess-teacher/contract";
+import type { CreateGameBody, GameRecord, GameSource, RevealState } from "@chess-teacher/contract";
 import type { SessionState } from "@chess-teacher/core";
 import { HttpError, api, contractState } from "../api/client.ts";
 import {
@@ -31,12 +31,13 @@ export interface SavedGame {
 
 /**
  * A game from the player's account, played here or imported. An imported game's opponent
- * rating may be unknown.
+ * rating may be unknown. With when it was played and its opening, for its date and its PGN.
  */
-export type LoadedGame = Omit<SavedGame, "opponentRating"> & {
-  source: GameSource;
-  opponentRating: number | null;
-};
+export type LoadedGame = Omit<SavedGame, "opponentRating"> &
+  Pick<GameRecord, "opening" | "updatedAt" | "playedAt" | "playedTimeKnown"> & {
+    source: GameSource;
+    opponentRating: number | null;
+  };
 
 /** The game in progress, as the server has it now. */
 export async function loadActiveGame(): Promise<SavedGame | null> {

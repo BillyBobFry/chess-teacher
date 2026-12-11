@@ -189,6 +189,7 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
   ["POST", /^\/api\/import\/fetch$/, FetchGamesResponseSchema],
   ["GET", /^\/api\/games\/[^/]+$/, GameRecordSchema],
   ["PUT", /^\/api\/games\/[^/]+$/, SaveGameResponseSchema],
+  ["DELETE", /^\/api\/games\/[^/]+$/, OkResponseSchema],
   ["GET", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/explanation$/, ExplanationResponseSchema],
   ["POST", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/explanation$/, ExplanationResponseSchema],
   ["PUT", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/feedback$/, OkResponseSchema],
@@ -649,6 +650,8 @@ describe("games", () => {
         (await (await call("/api/games", { cookie })).json()) as { id: string; opening: string | null }[]
       ).find((g) => g.id === id)?.opening;
     expect(await opening()).toBe("Italian Game");
+    // The game's own record names it too, as a PGN of it does.
+    expect((await (await call(`/api/games/${id}`, { cookie })).json()).opening).toBe("Italian Game");
 
     const save = (moves: string[], expectedVersion: number) =>
       call(`/api/games/${id}`, {
@@ -867,6 +870,62 @@ describe("games", () => {
         })
       ).status,
     ).toBe(404);
+  });
+});
+
+describe("deleting a game", () => {
+  const finished = { ...newGameBody({ ...recorded, resigned: true }), finished: true };
+
+  it("deletes the player's own game with its explanations, practice items and feedback, but not its coached month", async () => {
+    const { server, call, signUp } = await setup();
+    const cookie = await signUp("dora@example.com");
+    const game = await (await call("/api/games", { method: "POST", cookie, json: finished })).json();
+    const lessonId = recorded.lessons[0]!.id;
+    await call(`/api/games/${game.id}/lessons/${lessonId}/explanation`, {
+      method: "POST",
+      cookie,
+      json: EN_GB,
+    });
+    await call(`/api/games/${game.id}/lessons/${lessonId}/feedback`, {
+      method: "PUT",
+      cookie,
+      json: { rating: 1 },
+    });
+    await call("/api/me/practice/next", { cookie });
+    const { games, explanations, practiceItems, lessonFeedback, coachedGames } =
+      await import("../src/db/schema.ts");
+    for (const table of [explanations, practiceItems, lessonFeedback])
+      expect((await server.db.select().from(table)).length).toBeGreaterThan(0);
+
+    const res = await call(`/api/games/${game.id}`, { method: "DELETE", cookie });
+    expect(res.status).toBe(200);
+    expect((await call(`/api/games/${game.id}`, { cookie })).status).toBe(404);
+    for (const table of [games, explanations, practiceItems, lessonFeedback])
+      expect(await server.db.select().from(table)).toEqual([]);
+    // The allowance a game used this month stays used.
+    expect(await server.db.select().from(coachedGames)).toMatchObject([{ gameId: game.id }]);
+    expect((await (await call("/api/me", { cookie })).json()).coachedGames).toMatchObject({ used: 1 });
+  });
+
+  it("deletes a game still being played, and an imported game", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("ian@example.com");
+    for (const json of [newGameBody(), importBody()]) {
+      const game = await (await call("/api/games", { method: "POST", cookie, json })).json();
+      expect((await call(`/api/games/${game.id}`, { method: "DELETE", cookie })).status).toBe(200);
+      expect((await call(`/api/games/${game.id}`, { cookie })).status).toBe(404);
+    }
+  });
+
+  it("finds no game that is another player's, that isn't there, or whose id isn't one, and deletes nothing", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const alice = await signUp("alma@example.com");
+    const eve = await signUp("evan@example.com");
+    const game = await (await call("/api/games", { method: "POST", cookie: alice, json: finished })).json();
+    for (const id of [game.id, "00000000-0000-4000-8000-000000000000", "not-a-uuid"])
+      expect((await call(`/api/games/${id}`, { method: "DELETE", cookie: eve })).status).toBe(404);
+    expect((await call(`/api/games/${game.id}`, { cookie: alice })).status).toBe(200);
+    expect((await call(`/api/games/${game.id}`, { method: "DELETE" })).status).toBe(401);
   });
 });
 

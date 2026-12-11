@@ -5,9 +5,12 @@ import {
   PGN_LIMITS,
   STANDARD_START,
   parsePgn,
+  pgnFileName,
   playedAtOf,
   resultOf,
   serviceOf,
+  writePgn,
+  type PgnExport,
   type PgnGame,
   type PgnHeaders,
 } from "../src/index.ts";
@@ -493,5 +496,143 @@ describe("how a game ended for the player", () => {
 
   it("is unknown when the Result is unknown (*), missing or not a result", () => {
     for (const headers of [{ Result: "*" }, {}, { Result: "1-1" }]) expect(resultOf(headers, "w")).toBeNull();
+  });
+});
+
+describe("writing a game as PGN", () => {
+  const game = (fields: Partial<PgnExport> & { state?: Partial<PgnExport["state"]> } = {}): PgnExport => ({
+    event: "Chess Teacher game",
+    site: "https://chess.example",
+    date: "2026-11-02",
+    players: { user: "You", opponent: "Opponent" },
+    opponentRating: 1500,
+    opening: null,
+    finished: true,
+    ...fields,
+    state: {
+      startFen: STANDARD_START,
+      moves: SCHOLARS_UCI,
+      userColour: "w",
+      resigned: false,
+      ...fields.state,
+    },
+  });
+  /** The one game the text reads as, failing the test if it doesn't read. */
+  const readBack = (text: string) => {
+    const [read] = gamesOf(text);
+    if (!read?.ok) throw new Error(`expected a game that reads, got ${JSON.stringify(read)}`);
+    return read;
+  };
+
+  it("writes the headers and the moves, which read back as the same game", () => {
+    const text = writePgn(game({ opening: 'King\'s Pawn Game: Wayward Queen Attack "Parham"' }));
+    expect(text).toBe(
+      [
+        '[Event "Chess Teacher game"]',
+        '[Site "https://chess.example"]',
+        '[Date "2026.11.02"]',
+        '[Round "-"]',
+        '[White "You"]',
+        '[Black "Opponent"]',
+        '[Result "1-0"]',
+        '[BlackElo "1500"]',
+        '[Opening "King\'s Pawn Game: Wayward Queen Attack \\"Parham\\""]',
+        "",
+        "1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0",
+        "",
+      ].join("\n"),
+    );
+    const read = readBack(text);
+    expect(read).toMatchObject({ startFen: STANDARD_START, moves: SCHOLARS_UCI });
+    expect(read.headers).toMatchObject({ White: "You", Black: "Opponent", Result: "1-0", BlackElo: "1500" });
+  });
+
+  it("puts the player on their side, the opponent's rating with the opponent, and leaves out a rating or date not known", () => {
+    const text = writePgn(game({ state: { userColour: "b" }, opponentRating: null, date: null }));
+    expect(readBack(text).headers).toEqual({
+      Event: "Chess Teacher game",
+      Site: "https://chess.example",
+      Date: "????.??.??",
+      White: "Opponent",
+      Black: "You",
+      Result: "1-0",
+    });
+  });
+
+  it("writes how the game ended for the player as the Result, from White's side", () => {
+    const resigned = ["e2e4", "e7e5"];
+    const cases: [Partial<PgnExport["state"]>, boolean, string][] = [
+      [{ userColour: "w" }, true, "1-0"],
+      [{ userColour: "b" }, true, "1-0"],
+      [{ userColour: "w", moves: resigned, resigned: true }, true, "0-1"],
+      [{ userColour: "b", moves: resigned, resigned: true }, true, "1-0"],
+      [{ userColour: "b", moves: resigned, result: "won" }, true, "0-1"],
+      [{ moves: resigned, result: "drawn" }, true, "1/2-1/2"],
+      // Stopped early, with no record of how it ended.
+      [{ moves: resigned }, true, "*"],
+      // Still being played.
+      [{ moves: resigned }, false, "*"],
+    ];
+    for (const [state, finished, result] of cases) {
+      const text = writePgn(game({ state, finished }));
+      expect({ state, finished, result: readBack(text).headers.Result }).toEqual({ state, finished, result });
+      expect(text.trimEnd().endsWith(` ${result}`)).toBe(true);
+    }
+  });
+
+  it("writes a game set up from a position with its [SetUp] and [FEN], from the side and move number it starts at", () => {
+    const startFen = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 10";
+    const moves = ["e8d7", "e2e4", "d7e6"];
+    const text = writePgn(game({ state: { startFen, moves }, finished: false }));
+    expect(text).toContain(`[SetUp "1"]\n[FEN "${startFen}"]`);
+    expect(text).toContain("10... Kd7 11. e4 Ke6 *");
+    expect(readBack(text)).toMatchObject({ startFen, moves });
+  });
+
+  it("writes no [SetUp] or [FEN] for a game from the standard start", () => {
+    expect(writePgn(game())).not.toMatch(/SetUp|FEN/);
+  });
+
+  it("wraps the moves to lines of at most 79 characters, never splitting a move from its number", () => {
+    // Knights out and back, after pawn moves that make its second line 80 characters if let.
+    const shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+    const pawns = ["e2e3", "e7e6", "a2a3", "a7a6", "h2h3", "h7h6", "b2b3", "b7b6"];
+    const moves = [
+      ...pawns,
+      ...Array.from({ length: 6 }, () => shuffle)
+        .flat()
+        .slice(0, 21),
+    ];
+    const text = writePgn(game({ state: { moves }, finished: false }));
+    const movetext = text.split("\n\n")[1]!.trimEnd().split("\n");
+    expect(movetext.length).toBeGreaterThan(1);
+    for (const line of movetext) {
+      expect(line.length).toBeLessThanOrEqual(79);
+      expect(line).not.toMatch(/\.$/);
+    }
+    expect(readBack(text).moves).toEqual(moves);
+  });
+
+  it("keeps each header on its own line when a name holds a line break", () => {
+    const text = writePgn(game({ players: { user: 'You\r\n[Result "0-1"]', opponent: "Opp\nonent" } }));
+    expect(readBack(text).headers).toMatchObject({
+      White: 'You[Result "0-1"]',
+      Black: "Opponent",
+      Result: "1-0",
+    });
+  });
+
+  it("writes a game with no moves as its result alone", () => {
+    expect(writePgn(game({ state: { moves: [] }, finished: false })).split("\n\n")[1]).toBe("*\n");
+  });
+});
+
+describe("a PGN file's name", () => {
+  it("says the day and the opponent, in lower case, with nothing a file name can't hold", () => {
+    expect(pgnFileName("2026-11-02", "Opponent (1500)")).toBe(
+      "chess-teacher-2026-11-02-vs-opponent-1500.pgn",
+    );
+    expect(pgnFileName("2026-11-02", 'Gegner/"Ø" ')).toBe("chess-teacher-2026-11-02-vs-gegner-ø.pgn");
+    expect(pgnFileName(null, "...")).toBe("chess-teacher-vs-opponent.pgn");
   });
 });

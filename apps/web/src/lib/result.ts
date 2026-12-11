@@ -19,18 +19,41 @@ const OUTCOME: Record<GameOutcome, () => string> = {
  * imported game was played, otherwise when the game was last played here. A day alone when
  * the time isn't known.
  */
-export function gameDate(
-  game: Pick<GameSummary, "updatedAt" | "playedAt" | "playedTimeKnown">,
-  locale: string,
-): string {
-  if (game.playedAt !== null && !game.playedTimeKnown)
-    // Held at midnight UTC: formatted in UTC, so it's never a day out.
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
-      new Date(game.playedAt),
-    );
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(game.playedAt ?? game.updatedAt),
-  );
+export function gameDate(game: GameWhen, locale: string): string {
+  const { instant, dayOnly } = whenPlayed(game);
+  return new Intl.DateTimeFormat(
+    locale,
+    dayOnly ? { dateStyle: "medium", timeZone: "UTC" } : { dateStyle: "medium", timeStyle: "short" },
+  ).format(instant);
+}
+
+/**
+ * The day `gameDate` shows for a game, as `2026-11-15`: a PGN's Date and its file's name, so
+ * they agree with the list's row, late in the evening too.
+ */
+export function gameDay(game: GameWhen): string {
+  const { instant, dayOnly } = whenPlayed(game);
+  const parts = new Intl.DateTimeFormat("en", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    ...(dayOnly && { timeZone: "UTC" }),
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+type GameWhen = Pick<GameSummary, "updatedAt" | "playedAt" | "playedTimeKnown">;
+
+/**
+ * When an imported game was played, otherwise when the game was last played here. A day alone
+ * is held at midnight UTC, so it is read in UTC, never a day out; an instant, on the player's clock.
+ */
+function whenPlayed(game: GameWhen): { instant: Date; dayOnly: boolean } {
+  return {
+    instant: new Date(game.playedAt ?? game.updatedAt),
+    dayOnly: game.playedAt !== null && !game.playedTimeKnown,
+  };
 }
 
 /** An imported game's fact: the site it came from, or PGN for a game from no site we know. */

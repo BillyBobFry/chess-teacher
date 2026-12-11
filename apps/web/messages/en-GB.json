@@ -1778,5 +1778,22 @@
   "error_api_user_not_found": "That player couldn't be found on the site.",
   "error_api_upstream_rate_limited": "The site is busy. Try again in a few minutes.",
   "error_api_upstream_unavailable": "The site didn't answer. Try again in a moment.",
-  "error_api_coach_failed": "Your coach couldn't explain this game again this time, so the explanation above is kept."
+  "error_api_coach_failed": "Your coach couldn't explain this game again this time, so the explanation above is kept.",
+  "game_actions_row": "Actions for the game on {date}",
+  "game_actions": "Actions for this game",
+  "game_action_download": "Download PGN",
+  "game_action_copy": "Copy PGN",
+  "game_action_delete": "Delete game",
+  "game_pgn_copied": "PGN copied.",
+  "game_pgn_copy_failed": "The PGN couldn't be copied. Try again, or download it instead.",
+  "game_pgn_load_failed": "The game's PGN couldn't be made, as the game didn't load. Check your connection and try again.",
+  "game_pgn_event": "Chess Teacher game",
+  "game_pgn_you": "You",
+  "game_pgn_opponent": "Opponent",
+  "confirm_delete_title": "Delete the game on {date}?",
+  "confirm_delete_body": "Its lessons and practice items are deleted with it. This can't be undone.",
+  "confirm_delete_confirm": "Delete game",
+  "confirm_delete_cancel": "Keep game",
+  "game_deleted": "Game deleted.",
+  "game_delete_failed": "The game couldn't be deleted. Check your connection and try again."
 }

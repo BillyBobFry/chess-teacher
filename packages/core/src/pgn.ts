@@ -2,12 +2,13 @@
  * Reading games pasted as PGN, the text chess sites export. Tolerant of what real exports
  * hold (comments and clocks, NAGs, side lines, Windows line endings, missing headers), and of
  * a paste of several games: one that can't be read is reported, and the rest still are.
+ * Writing a game as PGN, for the player to keep or take to another site.
  */
 
 import { Chess } from "chess.js";
 import type { Colour } from "./board.ts";
-import { STANDARD_START, isGameFen } from "./game.ts";
-import type { RecordedResult } from "./session.ts";
+import { STANDARD_START, isGameFen, uciParts } from "./game.ts";
+import { gameOutcome, type RecordedResult, type SessionState } from "./session.ts";
 
 /** The most a paste may hold: enough for a session's worth of games, small enough to analyse. */
 export const PGN_LIMITS = { games: 50, characters: 1_000_000 } as const;
@@ -332,4 +333,110 @@ export function resultOf(headers: PgnHeaders, colour: Colour): RecordedResult | 
     default:
       return null;
   }
+}
+
+/** A game to write as PGN: its moves from its saved state, and what its headers say. */
+export interface PgnExport {
+  state: Pick<SessionState, "startFen" | "moves" | "userColour" | "resigned" | "result">;
+  /** A game still being played has no result yet (`*`). */
+  finished: boolean;
+  event: string;
+  site: string;
+  /**
+   * The day it was played, `2026-11-02`, as the player's calendar has it: the app, not the
+   * core, knows which calendar that is. Null when not known.
+   */
+  date: string | null;
+  /** The names written for the player and their opponent, each on their own side. */
+  players: { user: string; opponent: string };
+  /** Null when not known: the player's own rating never is, so only the opponent's is written. */
+  opponentRating: number | null;
+  opening: string | null;
+}
+
+/** The longest line of moves an export writes: the PGN standard's export format asks for under 80. */
+const PGN_LINE = 79;
+
+/** A header's value, on one line (a line break would end the header) with its quotes escaped. */
+const escapeHeader = (value: string) => value.replace(/[\r\n]/g, "").replace(/[\\"]/g, "\\$&");
+
+/** `1-0`, `0-1` or `1/2-1/2` as the game ended, or `*` while it is played or when how it ended isn't known. */
+function resultTag(game: PgnExport): string {
+  if (!game.finished) return "*";
+  const outcome = gameOutcome(game.state);
+  if (outcome === "drawn") return "1/2-1/2";
+  if (outcome === "ended") return "*";
+  const whiteWon = (outcome === "won") === (game.state.userColour === "w");
+  return whiteWon ? "1-0" : "0-1";
+}
+
+/**
+ * A game as PGN: the seven headers every game has, the opponent's rating and the opening when
+ * known, its start position when it isn't the standard one, and its moves, in lines of at most 79 characters.
+ */
+export function writePgn(game: PgnExport): string {
+  const { state } = game;
+  const result = resultTag(game);
+  const [white, black] =
+    state.userColour === "w"
+      ? [game.players.user, game.players.opponent]
+      : [game.players.opponent, game.players.user];
+  const rating = game.opponentRating === null ? null : String(game.opponentRating);
+  const standard = state.startFen === STANDARD_START;
+  const headers: [string, string | null][] = [
+    ["Event", game.event],
+    ["Site", game.site],
+    ["Date", game.date === null ? "????.??.??" : game.date.replaceAll("-", ".")],
+    ["Round", "-"],
+    ["White", white],
+    ["Black", black],
+    ["Result", result],
+    [state.userColour === "w" ? "BlackElo" : "WhiteElo", rating],
+    ["Opening", game.opening],
+    ["SetUp", standard ? null : "1"],
+    ["FEN", standard ? null : state.startFen],
+  ];
+
+  // Each move with its number when it has one, so a line never ends on a move number.
+  const chess = new Chess(state.startFen);
+  const tokens: string[] = [];
+  for (const uci of state.moves) {
+    const number = chess.moveNumber();
+    const white = chess.turn() === "w";
+    const san = chess.move(uciParts(uci)).san;
+    if (white) tokens.push(`${number}. ${san}`);
+    else if (tokens.length === 0) tokens.push(`${number}... ${san}`);
+    else tokens.push(san);
+  }
+  tokens.push(result);
+  const lines: string[] = [];
+  let line = "";
+  for (const token of tokens) {
+    if (line === "") line = token;
+    else if (line.length + 1 + token.length <= PGN_LINE) line += ` ${token}`;
+    else {
+      lines.push(line);
+      line = token;
+    }
+  }
+  lines.push(line);
+
+  const written = headers.flatMap(([name, value]) =>
+    value === null ? [] : [`[${name} "${escapeHeader(value)}"]`],
+  );
+  return `${written.join("\n")}\n\n${lines.join("\n")}\n`;
+}
+
+/**
+ * The name to save a game's PGN under: `chess-teacher-2026-11-02-vs-opponent-1500.pgn`, from the
+ * day it was played (`2026-11-02`, or null when not known) and the opponent's name, kept to what
+ * any file system takes.
+ */
+export function pgnFileName(date: string | null, opponent: string): string {
+  const name =
+    opponent
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "") || "opponent";
+  return ["chess-teacher", ...(date === null ? [] : [date]), "vs", name].join("-") + ".pgn";
 }

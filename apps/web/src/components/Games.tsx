@@ -1,9 +1,11 @@
 import { isImportedGame, type OpeningFamiliesResponse } from "@chess-teacher/contract";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ListFilter } from "lucide-react";
-import { useRef, useState } from "react";
-import { finishedGamesQuery, openingFamiliesQuery } from "../api/queries.ts";
+import { useEffect, useRef, useState } from "react";
+import { finishedGamesQuery, openingFamiliesQuery, queryClient, savedGameQuery } from "../api/queries.ts";
 import { filterCount, filtersOf, searchOf, type GameFilters } from "../lib/filters.ts";
+import type { Toast } from "../lib/game-actions.ts";
+import { gamePgn } from "../lib/game-pgn.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { hrefOf, replaceSearch, useSearch } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
@@ -16,20 +18,24 @@ import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { Select } from "../ui/Select.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+import { DeleteGameDialog, GameActions } from "./GameActions.tsx";
 
 /**
- * The player's finished games, newest first; each opens its review. Filters narrow the list,
- * and live in the page's URL, so a reload or a shared link keeps them.
+ * The player's finished games, newest first; each opens its review, and has its actions menu at
+ * the row's end. Filters narrow the list, and live in the page's URL, so a reload or a shared
+ * link keeps them.
  */
 export function Games({
   onNewGame,
   onBackToGame,
   onBack,
+  toast,
 }: {
   onNewGame: () => void;
   /** Returns to the game in progress; null when there isn't one. */
   onBackToGame: (() => void) | null;
   onBack: () => void;
+  toast: Toast;
 }) {
   const filters = filtersOf(useSearch());
   const filtered = filterCount(filters) > 0;
@@ -56,6 +62,31 @@ export function Games({
   const settled = games && !isPlaceholderData ? games : null;
   const heading = useRef<HTMLHeadingElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The game whose deletion is being confirmed, named as its row is.
+  const [deleting, setDeleting] = useState<{ id: string; date: string } | null>(null);
+  const page = useRef<HTMLElement>(null);
+  // Where focus goes once a game is deleted: a row's key, or null for the heading. A new
+  // object for each deletion, so the effect below runs once for each.
+  const [refocus, setRefocus] = useState<{ key: string | null } | null>(null);
+  // A passive effect, not a layout one: the dialog makes the page inert until its own passive
+  // cleanup, which React runs before this in the commit that closes it, and an inert element
+  // can't take focus. The dialog's own return of focus, to the deleted row's button, comes in
+  // an animation frame and only acts on focus lost to the body; either way this wins.
+  useEffect(() => {
+    if (!refocus) return;
+    const row =
+      refocus.key === null
+        ? null
+        : page.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(refocus.key)}"]`);
+    (row ?? heading.current)?.focus();
+  }, [refocus]);
+  /** The deleted game's row goes: focus moves to the row after it, or before it, or the heading. */
+  const deleted = (id: string) => {
+    const i = settled?.findIndex((g) => g.id === id) ?? -1;
+    const next = i < 0 ? undefined : (settled?.[i + 1] ?? settled?.[i - 1]);
+    setDeleting(null);
+    setRefocus({ key: next?.id ?? null });
+  };
 
   const retry = () => void refetch();
   const setFilters = (next: GameFilters) => replaceSearch(searchOf(next));
@@ -66,7 +97,7 @@ export function Games({
   };
 
   return (
-    <section>
+    <section ref={page}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 ref={heading} tabIndex={-1}>
           {m.games_title()}
@@ -145,6 +176,18 @@ export function Games({
                 id={g.id}
                 href={hrefOf({ page: "pastGame", id: g.id })}
                 textValue={list.format([when, ...facts])}
+                actions={
+                  <GameActions
+                    label={m.game_actions_row({ date: when })}
+                    pgn={() =>
+                      queryClient
+                        .fetchQuery(savedGameQuery(g.id))
+                        .then((game) => gamePgn(game, window.location.origin))
+                    }
+                    toast={toast}
+                    onRequestDelete={g.finished ? () => setDeleting({ id: g.id, date: when }) : null}
+                  />
+                }
               >
                 <span className="block font-semibold">{when}</span>
                 <span className="block text-sm text-fg-muted">{facts.join(" · ")}</span>
@@ -153,6 +196,7 @@ export function Games({
           })}
         </ActionList>
       )}
+      <DeleteGameDialog game={deleting} toast={toast} onClose={() => setDeleting(null)} onDeleted={deleted} />
       <Button onPress={onBack}>{m.back()}</Button>
     </section>
   );

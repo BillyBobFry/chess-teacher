@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Alert } from "./Alert.tsx";
 import { Button } from "./Button.tsx";
 
 /**
@@ -50,6 +51,8 @@ export function ConfirmDialog({
   body,
   confirmLabel,
   cancelLabel,
+  pending,
+  error = null,
   onClose,
 }: {
   open: boolean;
@@ -59,6 +62,13 @@ export function ConfirmDialog({
   confirmLabel: string;
   /** The safe way out ("Keep playing"); focused when the dialog opens. */
   cancelLabel: string;
+  /**
+   * The confirmed action is under way: the confirm button can't be pressed again (UX-12), and the
+   * dialog stays until its caller closes it, so a failure can be tried again from it.
+   */
+  pending: boolean;
+  /** Why the confirmed action failed, said in the dialog, by its buttons, to be tried again (UX-14). */
+  error?: string | null;
   /** Esc counts as cancelling. */
   onClose: (confirmed: boolean) => void;
 }) {
@@ -70,12 +80,13 @@ export function ConfirmDialog({
       role="alertdialog"
     >
       <p className="m-0 mb-5 max-w-prose">{body}</p>
+      {error !== null && <Alert className="mb-4">{error}</Alert>}
       <div className="flex flex-wrap justify-end gap-2">
         {/* The safe choice is the default. */}
         <Button autoFocus onPress={() => onClose(false)}>
           {cancelLabel}
         </Button>
-        <Button variant="critical" onPress={() => onClose(true)}>
+        <Button variant="critical" isPending={pending} onPress={() => onClose(true)}>
           {confirmLabel}
         </Button>
       </div>

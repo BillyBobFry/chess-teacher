@@ -76,6 +76,7 @@ export function Progress({ onBack }: { onBack: () => void }) {
                   id={p.key}
                   href={hrefOf({ page: "principle", source: p.progress.source, id: p.progress.id })}
                   textValue={list.format([p.title, count])}
+                  actions={null}
                 >
                   <span className="flex justify-between gap-4">
                     <span className="font-semibold">{p.title}</span>

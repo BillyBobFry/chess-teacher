@@ -1031,6 +1031,17 @@ try {
     await rows.first().waitFor();
     if ((await rows.count()) < 3) throw new Error(`expected 3 finished games, got ${await rows.count()}`);
     await shot("6c-games", true);
+    // Each row has its game's actions at its end, shown on hover: its PGN, then deleting it.
+    await rows.first().hover();
+    await rows
+      .first()
+      .getByRole("button", { name: /^Actions for the game on / })
+      .click();
+    const actions = page.getByRole("menu", { name: /^Actions for the game on / });
+    for (const name of ["Download PGN", "Copy PGN", "Delete game"])
+      await actions.getByRole("menuitem", { name }).waitFor();
+    await page.keyboard.press("Escape");
+    await actions.waitFor({ state: "hidden" });
     // The newest: the game resigned with lessons.
     await rows.first().click();
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
@@ -2085,6 +2096,43 @@ try {
         throw new Error("a game that isn't a test game is listed with test games only");
       });
     await shot("9c-test-games", true);
+
+    // Deleting the test game, by keyboard: the row's actions are a right arrow from the row.
+    const before = await rows.count();
+    await rows.first().focus();
+    await page.keyboard.press("ArrowRight");
+    const trigger = rows.first().getByRole("button", { name: /^Actions for the game on / });
+    const date = ((await trigger.getAttribute("aria-label")) ?? "").replace(/^Actions for the game on /, "");
+    await page.keyboard.press("Enter");
+    await page.getByRole("menu", { name: /^Actions for the game on / }).waitFor();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    // The question names the game by its row's date (UX-15).
+    const confirm = page.getByRole("alertdialog", { name: `Delete the game on ${date}?` });
+    await confirm.waitFor();
+    await confirm.getByRole("button", { name: "Delete game" }).focus();
+    await page.keyboard.press("Enter");
+    await confirm.waitFor({ state: "hidden", timeout: 10_000 });
+    // Strict: two toast regions would each say it.
+    await page.getByText("Game deleted.").waitFor();
+    // The key that confirmed doesn't reach the row behind the dialog and open the deleted game.
+    if (await page.getByRole("heading", { name: "Game review" }).isVisible())
+      throw new Error("confirming the delete opened the game's review");
+    await page.getByRole("heading", { name: "Your games" }).waitFor();
+    await page
+      .waitForFunction(
+        (n) => document.querySelectorAll('[role="grid"] [role="row"]').length === n,
+        before - 1,
+        {
+          timeout: 10_000,
+        },
+      )
+      .catch(() => {
+        throw new Error(`expected ${before - 1} games after deleting one`);
+      });
+    // Focus goes to the next row, or the heading, never the page's body.
+    if (await page.evaluate(() => document.activeElement === document.body))
+      throw new Error("focus was lost to the page's body after deleting a game");
   });
 
   await step(

@@ -462,6 +462,19 @@ export const API_ROUTES: readonly ApiRoute[] = [
     },
   },
   {
+    method: "delete",
+    path: "/games/{id}",
+    operationId: "deleteGame",
+    summary: "Delete one of the user's games, finished or not, played here or imported",
+    description:
+      "Its lessons' explanations, its explanation, its practice items and its lesson ratings go with it. " +
+      "A month it was coached in stays counted against the allowance.",
+    signedIn: true,
+    parameters: [gameId],
+    success: { status: 200, description: "Deleted.", schema: "OkResponse" },
+    errors: { 404: ["not_found"] },
+  },
+  {
     method: "get",
     path: "/games/{id}/lessons/{lessonId}/explanation",
     operationId: "getExplanation",

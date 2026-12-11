@@ -8,11 +8,11 @@ import type {
   ExplanationResponse,
   FeedbackBody,
   GameExplanationResponse,
+  GameSummary,
   PlayerName,
   PrincipleSource,
   SaveGameBody,
 } from "@chess-teacher/contract";
-import { upgradeSession, type SavedSessionState } from "@chess-teacher/core";
 import {
   MutationObserver,
   QueryClient,
@@ -22,7 +22,7 @@ import {
 import type { LoadedGame, NewGame, SavedGame } from "../game/storage.ts";
 import type { GameFilters } from "../lib/filters.ts";
 import { getLocale } from "../paraglide/runtime.js";
-import { api, contractState, HttpError } from "./client.ts";
+import { api, contractState, HttpError, sessionState } from "./client.ts";
 
 /** A failed request is tried twice more, after 1s and then 2s (TanStack's backoff doubles). */
 const MAX_RETRIES = 2;
@@ -141,11 +141,14 @@ export const savedGameQuery = (id: string) =>
         id: g.id,
         source: g.source,
         stateVersion: g.stateVersion,
-        // Games saved by an older version are brought up to date here, once, on load.
-        state: upgradeSession(g.state as unknown as SavedSessionState),
+        state: sessionState(g),
         opponentRating: g.opponentRating,
         reveal: g.reveal,
         finished: g.finished,
+        opening: g.opening,
+        updatedAt: g.updatedAt,
+        playedAt: g.playedAt,
+        playedTimeKnown: g.playedTimeKnown,
       };
     },
   });
@@ -182,6 +185,40 @@ export const saveGame = {
     if (body.finished) void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
   },
 };
+
+/**
+ * Deletes one of the player's games. Its row leaves the lists of games at once, and everything
+ * it counted towards is read again: the lists and the openings played, progress, practice and
+ * whether there is anything to practise. The game's own queries go once nothing shows them, so
+ * its page isn't asked for it again; its own page shows it until it has left (`forgetGame`).
+ */
+export const deleteGameMutation = {
+  mutationFn: (id: string) => api.deleteGame(id),
+  onSuccess: (_: unknown, id: string) => {
+    queryClient.setQueriesData<GameSummary[]>({ queryKey: finishedGamesQuery({}).queryKey }, (games) =>
+      games?.filter((g) => g.id !== id),
+    );
+    for (const queryKey of [
+      finishedGamesQuery({}).queryKey,
+      activeGamesQuery.queryKey,
+      openingFamiliesQuery.queryKey,
+      progressQuery.queryKey,
+      practiceQuery.queryKey,
+      meQuery.queryKey,
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+    queryClient.removeQueries({ queryKey: savedGameQuery(id).queryKey, type: "inactive" });
+  },
+};
+
+/**
+ * Forgets a deleted game its page showed, once the page has been left: a request for it under
+ * way is cancelled, so nothing asks for it again.
+ */
+export function forgetGame(id: string): void {
+  const { queryKey } = savedGameQuery(id);
+  void queryClient.cancelQueries({ queryKey }).then(() => queryClient.removeQueries({ queryKey }));
+}
 
 export const feedbackMutation = (gameId: string, lessonId: number) => ({
   mutationFn: (body: FeedbackBody) => api.feedback(gameId, lessonId, body),

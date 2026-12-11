@@ -41,7 +41,7 @@ const WHEN = String.raw`\d{1,2} Nov 2026, \d{2}:\d{2}`;
 describe("a game's line", () => {
   it("lists the date, then the player's colour, the result, where an imported game came from, the opponent rating when known, the lessons and a played game's rewinds, in the games list", () => {
     const text = pageText(
-      createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
+      createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {}, toast: () => {} }),
       (c) =>
         c.setQueryData(finishedGamesQuery({}).queryKey, [
           game({ id: "g1" }),
@@ -84,7 +84,7 @@ describe("a game's line", () => {
       createElement(
         QueryClientProvider,
         { client },
-        createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
+        createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {}, toast: () => {} }),
       ),
     );
     // The row is the game's link (a grid row that opens its review): nothing in it is a link of its own.
@@ -97,7 +97,7 @@ describe("a game's line", () => {
   it("dates an imported game by when it was played, and by its day alone when its time isn't known", () => {
     const imported = { source: "pgn", outcome: "lost", lessons: 0, rewinds: 0 } as const;
     const text = pageText(
-      createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }),
+      createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {}, toast: () => {} }),
       (c) =>
         c.setQueryData(finishedGamesQuery({}).queryKey, [
           game({ id: "g1", ...imported, playedAt: "2024-03-09T12:30:00.000Z", playedTimeKnown: true }),
@@ -135,8 +135,9 @@ describe("a game's line", () => {
 
 describe("the games page's Filter button", () => {
   const gamesPage = (games: GameSummary[]) =>
-    pageText(createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {} }), (c) =>
-      c.setQueryData(finishedGamesQuery({}).queryKey, games),
+    pageText(
+      createElement(Games, { onNewGame: () => {}, onBackToGame: null, onBack: () => {}, toast: () => {} }),
+      (c) => c.setQueryData(finishedGamesQuery({}).queryKey, games),
     );
 
   it("isn't there when the player has no finished games, who is offered a game instead", () => {

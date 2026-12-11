@@ -318,6 +318,8 @@ export const GameRecordSchema = z.object({
   playedAt: instant.nullable(),
   /** False when `playedAt` is only a day (held at midnight UTC), or there is none. */
   playedTimeKnown: z.boolean(),
+  /** The opening the game played, as `GameSummary.opening` has it. */
+  opening: z.string().nullable(),
 });
 export type GameRecord = z.infer<typeof GameRecordSchema>;
 

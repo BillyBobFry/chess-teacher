@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { Link } from "../ui/Link.tsx";
+import { Toasts, type ToastMessage } from "../ui/Toast.tsx";
 
 export function Shell({
   nav,
   layout,
+  toasts,
   children,
 }: {
   nav?: ReactNode;
@@ -14,6 +16,11 @@ export function Shell({
    * to scroll past: its panel scrolls instead, and Licences is in the account menu.
    */
   layout: "page" | "game";
+  /**
+   * Shown on every page, so news outlasts the page that gave it ("Game deleted." on the page the
+   * player goes back to). Null signed out, where there is none.
+   */
+  toasts: readonly ToastMessage[] | null;
   children: ReactNode;
 }) {
   return (
@@ -36,6 +43,7 @@ export function Shell({
           </Link>
         </footer>
       )}
+      {toasts && <Toasts toasts={toasts} />}
     </div>
   );
 }
