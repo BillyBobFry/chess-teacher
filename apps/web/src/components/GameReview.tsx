@@ -60,7 +60,7 @@ export function GameReview({
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       panelLabel={m.review_title()}
-      under={balance ? REPLAY_CONTROLS.balance : REPLAY_CONTROLS.plain}
+      extra={balance ? REPLAY_CONTROLS.balance : REPLAY_CONTROLS.plain}
       board={
         <>
           {aboveBoard}

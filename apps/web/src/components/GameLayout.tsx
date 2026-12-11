@@ -3,13 +3,26 @@ import { Drawer } from "../ui/Drawer.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 
 /**
+ * The status line above the board, as screens and their skeletons lay it out (UX-27). A `tall`
+ * one has room for a control beside the status, 44px high (UX-23) rather than a line of text, and
+ * `extra` is what it adds to the line's height, for `GameLayout`'s `extra`.
+ */
+export const STATUS_LINE = {
+  line: { row: "flex min-h-[1.5em] items-center justify-between gap-2 font-semibold", extra: "0rem" },
+  tall: { row: "flex min-h-11 items-center justify-between gap-2 font-semibold", extra: "1.25rem" },
+} as const;
+
+/** How a screen's status line is laid out, by its `STATUS_LINE` key. */
+export type StatusLine = keyof typeof STATUS_LINE;
+
+/**
  * A game screen: the board as large as fits, and the panel beside it (a sidebar) or under it
  * (a drawer that fills the rest of the screen and expands over the board). The page itself
  * never scrolls; the panel does. Fills the height it's given, so its `Shell` is a game one.
  */
 export function GameLayout({
   board,
-  under,
+  extra,
   panel,
   panelLabel,
   expanded,
@@ -18,10 +31,11 @@ export function GameLayout({
   /** The board, with the status line above it and anything that belongs under it. */
   board: ReactNode;
   /**
-   * The height of what `board` holds under the board, as a CSS length ("0rem" for nothing), so
-   * the board leaves room for it instead of pushing it out of view.
+   * The height of what `board` holds beyond the board and a status line of one line of text
+   * (what is under the board, a `tall` status line's extra), as a CSS length ("0rem" for nothing),
+   * so the board leaves room for it instead of pushing it out of view.
    */
-  under: string;
+  extra: string;
   panel: ReactNode;
   panelLabel: string;
   expanded: boolean;
@@ -32,7 +46,7 @@ export function GameLayout({
     // least the collapsed drawer shows: its handle, a heading row and a couple of moves.
     <main
       className="flex min-h-0 flex-1 flex-col [--peek:11rem] [container-type:size] wide:flex-row"
-      style={{ "--under": under } as CSSProperties}
+      style={{ "--extra": extra } as CSSProperties}
     >
       {/* Using the board means playing: put the drawer away so all of it shows (UX-105).
           Isolated, so the board's own layers (a replay's arrow) stay under the drawer. */}
@@ -42,7 +56,7 @@ export function GameLayout({
       >
         {/* As wide as the space allows, and short enough to leave the status line and the
             drawer's least room below it. */}
-        <div className="flex w-[min(100cqi_-_2rem,100cqb_-_var(--peek)_-_3.5rem_-_var(--under))] flex-col gap-2 wide:w-[min(100cqi,100cqb_-_2.5rem_-_var(--under),48rem)]">
+        <div className="flex w-[min(100cqi_-_2rem,100cqb_-_var(--peek)_-_3.5rem_-_var(--extra))] flex-col gap-2 wide:w-[min(100cqi,100cqb_-_2.5rem_-_var(--extra),48rem)]">
           {board}
         </div>
       </div>
@@ -65,7 +79,7 @@ export function GameLayout({
 export function GameLayoutSkeleton({
   label,
   statusLine,
-  under,
+  extra,
   panel,
   panelLabel,
   expanded,
@@ -73,10 +87,10 @@ export function GameLayoutSkeleton({
 }: {
   /** What is loading, read out in its place. */
   label: string;
-  /** Whether the screen shows a status line above the board. */
-  statusLine: boolean;
-  /** As `GameLayout`'s: room kept under the board, so the board comes at its final size. */
-  under: string;
+  /** The status line the screen shows above the board, if it has one. */
+  statusLine: StatusLine | null;
+  /** As `GameLayout`'s: room kept beside the board, so the board comes at its final size. */
+  extra: string;
   panel: ReactNode;
   panelLabel: string;
   expanded: boolean;
@@ -87,13 +101,17 @@ export function GameLayoutSkeleton({
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       panelLabel={panelLabel}
-      under={under}
+      extra={extra}
       board={
         <Skeleton label={label}>
           {/* As the board column lays out the real ones: the status line, the column's gap, and
               the board's square (`.board`, no margin of its own). */}
           <div className="flex flex-col gap-2">
-            {statusLine && <SkeletonText className="w-2/5" />}
+            {statusLine && (
+              <div className={STATUS_LINE[statusLine].row}>
+                <SkeletonText className="w-2/5" />
+              </div>
+            )}
             <SkeletonBlock className="aspect-square w-full" />
           </div>
         </Skeleton>

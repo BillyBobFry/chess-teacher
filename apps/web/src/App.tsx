@@ -6,9 +6,9 @@ import { authClient } from "./api/client.ts";
 import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
-import { GameLayout, GameLayoutSkeleton } from "./components/GameLayout.tsx";
+import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
-import { CancelHeldMove, HeldMoveCountdown } from "./components/HeldMove.tsx";
+import { HeldMove } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
@@ -51,12 +51,6 @@ const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
   checking: m.busy_checking,
   opponent: m.busy_opponent,
 };
-
-/**
- * The room under the board for the Cancel move button in a game with a think time: the button's
- * 44px (UX-23) and the column's gap, kept all game so the board never resizes (UX-27).
- */
-const HELD_MOVE_ROW = "3.25rem";
 
 /** The game (or choosing a new one); every other page leads back to it. */
 const PLAY: Route = { page: "play" };
@@ -234,8 +228,9 @@ function GameApp({
         <Shell nav={nav} layout="game">
           <GameLayoutSkeleton
             label={BUSY_TEXT.loading()}
-            statusLine
-            under={resumedThinkTime > 0 ? HELD_MOVE_ROW : "0rem"}
+            // As the game will lay it out: a think time's status line is a tall one.
+            statusLine={resumedThinkTime > 0 ? "tall" : "line"}
+            extra={resumedThinkTime > 0 ? STATUS_LINE.tall.extra : STATUS_LINE.line.extra}
             panelLabel={m.panel_moves()}
             panel={<MovesPanelSkeleton />}
             expanded={drawer.expanded}
@@ -390,8 +385,11 @@ function GameApp({
           ? m.status_your_move()
           : "…";
 
+  // With a think time, the status line has room for Cancel move all game, so the board never
+  // moves when a move is held (UX-27).
+  const statusLineKind: StatusLine = g.thinkTime > 0 && !saved.finished ? "tall" : "line";
   const statusLine = (
-    <div className="flex min-h-[1.5em] justify-between gap-2 font-semibold">
+    <div className={STATUS_LINE[statusLineKind].row}>
       <div className={canMove ? "text-primary" : ""} role="status" aria-live="polite">
         {g.candidate ? (
           // Said once when the move is held, while the count beside it, shown only, counts down.
@@ -400,7 +398,16 @@ function GameApp({
           status
         )}
       </div>
-      {g.candidate && <HeldMoveCountdown playsAt={g.candidate.playsAt} />}
+      {g.candidate && (
+        <HeldMove
+          playsAt={g.candidate.playsAt}
+          onCancel={g.cancelCandidate}
+          // Cancelled or played, the button goes: focus goes back to the board, not the page.
+          focusAfter={() =>
+            boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus()
+          }
+        />
+      )}
     </div>
   );
   const error = g.error && (
@@ -444,7 +451,7 @@ function GameApp({
         expanded={drawer.expanded}
         onExpandedChange={drawer.setExpanded}
         panelLabel={panel === "lesson" ? m.panel_lesson() : m.panel_moves()}
-        under={g.thinkTime > 0 ? HELD_MOVE_ROW : "0rem"}
+        extra={STATUS_LINE[statusLineKind].extra}
         board={
           <>
             {statusLine}
@@ -460,20 +467,6 @@ function GameApp({
                 onMove={canMove ? g.move : undefined}
               />
             </div>
-            {g.thinkTime > 0 && (
-              // Under the board it acts on, where it shows on a phone without opening the drawer.
-              <div className="flex min-h-11">
-                {g.candidate && (
-                  <CancelHeldMove
-                    onCancel={g.cancelCandidate}
-                    // Cancelled or played, the button goes: focus goes back to the board, not the page.
-                    focusAfter={() =>
-                      boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus()
-                    }
-                  />
-                )}
-              </div>
-            )}
             {error}
           </>
         }

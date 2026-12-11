@@ -9,7 +9,7 @@ import { Button } from "../ui/Button.tsx";
  * from screen readers: the status line says once when it plays, and a count read out every
  * second would talk over the game.
  */
-export function HeldMoveCountdown({ playsAt }: { playsAt: number }) {
+function HeldMoveCountdown({ playsAt }: { playsAt: number }) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     // Read from the clock each time, so a tab whose timers ran late still shows the right count.
@@ -28,7 +28,7 @@ export function HeldMoveCountdown({ playsAt }: { playsAt: number }) {
  * in it would fall to the page, so `focusAfter` puts it where the player goes on. Not on touch,
  * where focus would only scroll (UX-19).
  */
-export function CancelHeldMove({ onCancel, focusAfter }: { onCancel: () => void; focusAfter: () => void }) {
+function CancelHeldMove({ onCancel, focusAfter }: { onCancel: () => void; focusAfter: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef(focusAfter);
   useLayoutEffect(() => {
@@ -44,7 +44,31 @@ export function CancelHeldMove({ onCancel, focusAfter }: { onCancel: () => void;
   }, []);
   return (
     <div ref={box} className="contents">
-      <Button onPress={onCancel}>{m.game_cancel_move()}</Button>
+      {/* Text beside the count, as one line: still a 44px target on touch (UX-23). */}
+      <Button variant="link" onPress={onCancel} className="px-2 pointer-coarse:min-h-11">
+        {m.game_cancel_move()}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * A held move's count and its Cancel move, side by side in the status line, above the board: on a
+ * phone the drawer can cover what is under the board, never what is above it.
+ */
+export function HeldMove({
+  playsAt,
+  onCancel,
+  focusAfter,
+}: {
+  playsAt: number;
+  onCancel: () => void;
+  focusAfter: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <HeldMoveCountdown playsAt={playsAt} />
+      <CancelHeldMove onCancel={onCancel} focusAfter={focusAfter} />
     </div>
   );
 }

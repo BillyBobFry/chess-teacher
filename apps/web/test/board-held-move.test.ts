@@ -117,6 +117,18 @@ describe("a board with a held move", () => {
     expect(render(null)).toContain("Black's last move: knight to c6");
   });
 
+  /** The markup of `square` on the board's picture. */
+  const square = (html: string, sq: string) =>
+    html.split('id="main-square-').find((part) => part.startsWith(`${sq}"`));
+
+  it("pulses the held piece where it is drawn, and nothing when no move is held", () => {
+    const html = render("f1c4");
+    expect(square(html, "c4")).toContain('data-held="true"');
+    // The square it left has no piece to pulse, and the board's other pieces are played.
+    expect(html.match(/data-held="true"/g)).toHaveLength(1);
+    expect(render(null)).not.toContain('data-held="true"');
+  });
+
   it("reads the held piece where it is drawn, and marks the held move as held, not as the last", () => {
     const html = render("f1c4");
     expect(html).toContain(">c4, white bishop, held move<");

@@ -203,8 +203,8 @@ export function PracticeSkeleton({
   return (
     <GameLayoutSkeleton
       label={m.loading()}
-      statusLine
-      under="0rem"
+      statusLine="line"
+      extra="0rem"
       panelLabel={m.practice_title()}
       expanded={expanded}
       onExpandedChange={onExpandedChange}
@@ -351,7 +351,7 @@ function Exercise({
       expanded={expanded}
       onExpandedChange={setExpanded}
       panelLabel={m.practice_title()}
-      under={step.kind === "reveal" || step.kind === "retry" ? "3rem" : "0rem"}
+      extra={step.kind === "reveal" || step.kind === "retry" ? "3rem" : "0rem"}
       board={
         <>
           <div

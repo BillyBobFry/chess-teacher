@@ -62,9 +62,9 @@ export function PastGameSkeleton({
   return (
     <GameLayoutSkeleton
       label={m.loading()}
-      statusLine={false}
+      statusLine={null}
       // Whether the replay has the balance of power under it is known once the game is.
-      under={REPLAY_CONTROLS.plain}
+      extra={REPLAY_CONTROLS.plain}
       panelLabel={m.review_title()}
       expanded={expanded}
       onExpandedChange={onExpandedChange}
