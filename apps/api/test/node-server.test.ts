@@ -164,11 +164,13 @@ describe("shutting the node server down", () => {
       const socket = connect(server.port, "127.0.0.1");
       await new Promise<void>((resolve) => socket.once("connect", resolve));
       socket.write("GET /api/health HTTP/1.1\r\nHost: localhost\r\n");
-      const cutOff = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+      const cutOff = new Promise<number>((resolve) => socket.once("close", () => resolve(Date.now())));
       const started = Date.now();
       await server.close(300);
-      await cutOff;
-      expect(Date.now() - started).toBeLessThan(5_000);
+      // Timed to the cut-off, not to close() resolving: closing the in-memory database after it
+      // takes seconds on its own, longer on a busy machine. The bound still tells this 300 ms
+      // deadline apart from the 8 s default and from Node's own 60 s headers timeout.
+      expect((await cutOff) - started).toBeLessThan(5_000);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
