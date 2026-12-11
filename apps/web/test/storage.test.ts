@@ -91,6 +91,9 @@ describe("loading the game in progress", () => {
       finished: false,
       createdAt: "2026-12-01T00:00:00Z",
       updatedAt: "2026-12-01T00:00:00Z",
+      playedAt: null,
+      playedTimeKnown: false,
+      opening: null,
     };
     const summaries = [{ id: "g2" }, { id: "g1" }];
     const calls = serve((_, url) => (url === "/api/games/g2" ? record : summaries));
@@ -107,6 +110,11 @@ describe("loading the game in progress", () => {
       opponentRating: 1500,
       reveal: null,
       finished: false,
+      // What a date and a PGN are made from.
+      updatedAt: "2026-12-01T00:00:00Z",
+      playedAt: null,
+      playedTimeKnown: false,
+      opening: null,
     });
   });
 
