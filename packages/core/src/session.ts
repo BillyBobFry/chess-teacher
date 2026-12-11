@@ -131,9 +131,9 @@ export interface SessionState {
   mateLines: (string[] | null)[];
   /**
    * The engine's best move and line in the position each of the player's moves was played from,
-   * from the analysis the game does anyway. Indexed like `moves`; null for the opponent's moves,
-   * where the engine saw no move, and for every move of a game saved before version 12. It can be
-   * shorter than `moves`: the moves past its end are null too.
+   * from the analysis the game does anyway. Indexed like `moves`, and as long as it; null for the
+   * opponent's moves, where the engine saw no move, and for every move of a game saved before
+   * version 12.
    */
   bestLines: (BestLine | null)[];
   /** The player ended the game before it was over by the rules. */
@@ -188,10 +188,11 @@ export function newSession(
   const { openingChoice } = opts;
   if (openingChoice && openingChoice.colour !== opts.userColour)
     throw new Error(`The opening ${openingChoice.id} is for the other colour.`);
+  const moves = openingChoice ? [...openingChoice.moves] : [];
   return {
     version: SESSION_STATE_VERSION,
     startFen: opts.startFen ?? STANDARD_START,
-    moves: openingChoice ? [...openingChoice.moves] : [],
+    moves,
     userColour: opts.userColour,
     // A test game's opponent never levels up, so it never warns that it will (`easy`) either.
     config: { ...DEFAULT_CONFIG, ...opts.config, ...(opts.mode === "test" ? { levelUp: false } : {}) },
@@ -200,7 +201,8 @@ export function newSession(
     analysis: null,
     scores: [],
     mateLines: [],
-    bestLines: [],
+    // The opening's moves were played before the engine was asked about any.
+    bestLines: moves.map(() => null),
     resigned: false,
     line: 0,
     branches: [],
@@ -609,6 +611,9 @@ function replyPlayed(
   s.moves.push(move);
   while (s.modes.length < s.moves.length - 1) s.modes.push(null);
   s.modes[s.moves.length - 1] = mode;
+  // The opponent's moves have no best line, but keep the list as long as the moves, so taking
+  // a move back gives back exactly the state before it.
+  while (s.bestLines.length < s.moves.length) s.bestLines.push(null);
   // A game over needs no engine to score; otherwise the user's next turn analyses it.
   if (game.isGameOver()) recordScore(s, scoreAfter(game, [], s.userColour), []);
   s.analysis = null;

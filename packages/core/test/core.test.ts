@@ -6,6 +6,7 @@ import {
   Game,
   MATE_SCORE,
   OPENING_CHOICES,
+  analyseGame,
   detectMistake,
   gameOutcome,
   guessCause,
@@ -369,7 +370,7 @@ describe("upgradeSession", () => {
     expect(upgradeSession(saved).bestLines).toEqual([null, null]);
   });
 
-  it("keeps a version 12 save's best lines, but none for moves it no longer has", () => {
+  it("keeps a version 12 save's best lines, as many as it has moves", () => {
     const best = { move: "d2d4", line: ["d2d4", "d7d5"], score: 25 };
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
@@ -381,6 +382,10 @@ describe("upgradeSession", () => {
     const upgraded = upgradeSession(saved);
     expect(upgraded.bestLines).toEqual([best]);
     expect(upgraded.branches.map((b) => b.bestLines)).toEqual([[best]]);
+    expect(upgradeSession({ ...saved, moves: ["d2d4", "d7d5"], bestLines: [best] }).bestLines).toEqual([
+      best,
+      null,
+    ]);
   });
 
   it("forgets the classical check's setting and count, which nothing reads", () => {
@@ -517,6 +522,45 @@ describe("best lines", () => {
     const on = await userMove(r, "d2d4", engines());
     expect(on.state.bestLines).toEqual([first, null, second]);
     expect(lineOf(on.state, 0).bestLines).toEqual(s.bestLines);
+  });
+
+  /** An analyst that sees `seen` in the positions after those moves, and nothing anywhere else. */
+  const analyst = (seen: [string[], Candidate[]][]): Pick<Engines, "analyst"> => {
+    const fenAfter = (moves: string[]) => {
+      const g = new Game(STANDARD_START);
+      for (const m of moves) g.push(m);
+      return g.fen;
+    };
+    const cands = new Map(seen.map(([moves, c]) => [fenAfter(moves), c]));
+    const engine: Engine = {
+      analyse: (fen) => Promise.resolve(cands.get(fen) ?? []),
+      play: () => Promise.reject(new Error("The analyst doesn't play.")),
+    };
+    return { analyst: engine };
+  };
+
+  it("scores a best line from the player's side when they play Black", async () => {
+    // After 1. e4 c5 White, to move, is 40 up: 40 down for the player, as their best line's 25.
+    const s = await analyseGame(
+      { startFen: STANDARD_START, moves: ["e2e4", "c7c5"], userColour: "b" },
+      analyst([
+        [["e2e4"], [{ move: "e7e5", score: -25, pv: ["e7e5", "g1f3"] }]],
+        [["e2e4", "c7c5"], [{ move: "g1f3", score: 40, pv: ["g1f3"] }]],
+      ]),
+    );
+    expect(s.bestLines).toEqual([null, { move: "e7e5", line: ["e7e5", "g1f3"], score: -25 }]);
+    expect(s.scores[1]).toBe(-40);
+  });
+
+  it("keeps the best line of a move that ends the game", async () => {
+    // 1. f3 e5 2. g4 Qh4#, the player Black.
+    const fools = ["f2f3", "e7e5", "g2g4", "d8h4"];
+    const mate = { move: "d8h4", score: MATE_SCORE - 1, pv: ["d8h4"] };
+    const s = await analyseGame(
+      { startFen: STANDARD_START, moves: fools, userColour: "b" },
+      analyst([[fools.slice(0, 3), [mate]]]),
+    );
+    expect(s.bestLines).toEqual([null, null, null, { move: "d8h4", line: ["d8h4"], score: MATE_SCORE - 1 }]);
   });
 });
 

@@ -149,8 +149,7 @@ interface SessionState {
   analysis: { fen: string; candidates: Candidate[] } | null; // of the current position, if done
   scores: (number | null)[]; // the engine's evaluation after each move, from the player's side
   mateLines: (string[] | null)[]; // the engine's line where that evaluation is a mate to come
-  bestLines: ({ move: string; line: string[]; score: number } | null)[]; // the engine's best move
-  // before each of the player's moves, its line (at most 6 plies) and score; null for the opponent's
+  bestLines: ({ move: string; line: string[]; score: number } | null)[]; // the engine's best move and line before each of the player's moves
   resigned: boolean;
   result?: RecordedResult; // how an imported game ended, when the board didn't decide it
   line: number; // the id of the line being played; each lesson records its line

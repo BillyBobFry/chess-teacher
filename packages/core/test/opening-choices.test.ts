@@ -77,6 +77,7 @@ describe("a game started from a chosen opening", () => {
     expect(s.moves).toEqual(italian.moves);
     expect(s.openingChoice).toEqual({ id: "italian", plies: italian.moves.length });
     expect(s.lessons).toEqual([]);
+    expect(s.bestLines).toEqual(italian.moves.map(() => null));
     expect(isUserTurn(s)).toBe(true);
     expect(identifyOpening(book, s.startFen, s.moves)?.name).toMatch(/^Italian Game/);
   });

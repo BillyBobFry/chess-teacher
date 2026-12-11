@@ -110,7 +110,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     // when it took moves back or played on. Lines left behind stay right: it never changed one,
     // and made its own without any.
     modes: saved.version >= 9 ? (saved.modes ?? []).slice(0, saved.moves.length) : [],
-    bestLines: bestLinesOf(saved, saved),
+    bestLines: bestLinesOf(saved.version, saved),
     resigned: saved.resigned ?? false,
     line,
     branches: (saved.branches ?? []).map((b) => ({
@@ -118,7 +118,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
       scores: (b.scores ?? []).slice(0, b.moves.length),
       mateLines: (b.mateLines ?? []).slice(0, b.moves.length),
       modes: (b.modes ?? []).slice(0, b.moves.length),
-      bestLines: bestLinesOf(saved, b),
+      bestLines: bestLinesOf(saved.version, b),
     })),
     rewinds: rewindsOf(saved),
     ...openingChoiceOf(saved),
@@ -126,15 +126,14 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
 }
 
 /**
- * A line's best lines, as a save of any version kept them. Version 11 and earlier kept none: an
- * older version that loaded a newer save kept its best lines, on every line, but not in step
- * with the moves it took back or played, so none is known.
+ * A line's best lines, one for each of its moves, as a save of `version` kept them. Version 11
+ * and earlier kept none: an older version that loaded a newer save kept its best lines, on every
+ * line, but not in step with the moves it took back or played, so none is known.
  */
 const bestLinesOf = (
-  saved: Pick<SavedSessionState, "version">,
-  line: { moves: string[]; bestLines?: (BestLine | null)[] },
-): (BestLine | null)[] =>
-  saved.version >= 12 ? (line.bestLines ?? []).slice(0, line.moves.length) : line.moves.map(() => null);
+  version: number,
+  line: Pick<SavedSessionState, "moves" | "bestLines">,
+): (BestLine | null)[] => line.moves.map((_, i) => (version >= 12 ? line.bestLines?.[i] : null) ?? null);
 
 /**
  * The opening the player chose, as any version saved it. An older version that loaded a newer

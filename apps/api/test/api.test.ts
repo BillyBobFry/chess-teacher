@@ -447,6 +447,9 @@ describe("games", () => {
     const base = { ...newSession({ userColour: "w" }), moves: ["e2e4"] };
     const best = { move: "d2d4", line: ["d2d4", "d7d5"], score: 20 };
     expect((await post({ ...base, bestLines: [best] })).status).toBe(201);
+    const mate = { move: "d1h5", line: ["d1h5", "g8f6", "h5f7"], score: MATE_SCORE - 3 };
+    const promotion = { move: "e7e8q", line: ["e7e8q", "h8h7"], score: 900 };
+    for (const ok of [mate, promotion]) expect((await post({ ...base, bestLines: [ok] })).status).toBe(201);
     const sevenPlies = ["d2d4", "d7d5", "c2c4", "e7e6", "b1c3", "g8f6", "c1g5"];
     for (const bad of [
       { ...best, move: "Nf3" },

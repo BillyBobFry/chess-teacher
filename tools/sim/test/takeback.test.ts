@@ -38,9 +38,6 @@ const lessonIn = (s: SessionState, id: number): Lesson =>
     `lesson ${id}`,
   );
 
-/** A best line past the end of the list is none, as a null is. */
-const bestLines = (s: SessionState) => s.moves.map((_, i) => s.bestLines[i] ?? null);
-
 async function replay(name: string): Promise<{ first: SessionState; points: Point[] }> {
   const { game: g } = defined(
     loadGames().find((x) => x.name === name),
@@ -77,7 +74,7 @@ describe("takeBack", () => {
           expect(back.modes).toEqual(p.before.modes);
           expect(back.scores).toEqual(p.before.scores);
           expect(back.mateLines).toEqual(p.before.mateLines);
-          expect(bestLines(back)).toEqual(bestLines(p.before));
+          expect(back.bestLines).toEqual(p.before.bestLines);
           expect(isUserTurn(back)).toBe(true);
           expect(gameOf(back).fen).toBe(gameOf(p.before).fen);
           for (const { kind, lessonId } of p.events) {

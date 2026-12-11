@@ -21,8 +21,11 @@ const modes = z
 // The engine's best move before each of the player's moves, its line (at most 6 plies, from
 // that move) and its score; null for the opponent's moves. Optional: saves from version 11 and
 // earlier have none. Like the scores, it is the client's analysis, which the server can't verify
-// (D4). Size: a best line is about 80 bytes of JSON, so a 200-move game (100 of the player's)
-// adds about 8KB per line kept, well within the 512KB body limit.
+// (D4). Size: a best line is about 80 to 100 bytes of JSON, so a 300-ply game adds about 14KB,
+// and every line left behind holds its own full copy (`branches`). The schema alone allows far
+// more (1200 entries of about 105 bytes, in each of up to 400 lines): the 512KB body limit
+// (apps/api/src/app.ts) is the real bound. A long game rewound many times can reach it, and its
+// saves then fail with `game_too_large`.
 const bestLines = z
   .array(
     z
