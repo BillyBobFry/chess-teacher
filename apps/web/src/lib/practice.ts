@@ -177,12 +177,13 @@ export interface ComparisonRow {
 }
 
 /**
- * The comparison at the answer: the better move it presents (`revealedBetter`), the player's and the move
- * played, rated by the engine, and one sentence on how the player's compares with the others, in
- * the pawns the ratings show. A player's move that is the best move or the move played shows
- * once, as both. With no better move to present, only the player's and the move played. The
- * sentence never calls a found move worse than the move played: a rule's lesson passes a little
- * below it, and that would contradict the verdict. Null when nothing reads true.
+ * The comparison at the answer: the player's move, the move played and the better move it presents
+ * (`revealedBetter`), rated by the engine, and one sentence on how the player's compares with the
+ * others, in the pawns the ratings show. A player's move that is the best move or the move played
+ * shows once, as theirs, and the sentence says which it is. With no better move to present, only
+ * the player's and the move played. The sentence never calls a found move worse than the move
+ * played: a rule's lesson passes a little below it, and that would contradict the verdict. Null
+ * when nothing reads true.
  */
 export function practiceComparison(
   fen: string,
@@ -202,7 +203,7 @@ export function practiceComparison(
     // Rated by the player's own score, which the sentence and the verdict were measured from.
     const vs = versus(move, original);
     return {
-      rows: [row(m.practice_row_best_yours(), bestMove, move), gameRow],
+      rows: [row(m.practice_row_yours(), bestMove, move), gameRow],
       sentence:
         vs.by === "better" && vs.pawns !== null
           ? m.practice_compare_best_gain({ count: vs.pawns })
@@ -214,7 +215,7 @@ export function practiceComparison(
   if (attempt.move === played) {
     const gap = bestMove === null ? null : versus(best, original);
     return {
-      rows: [...bestRows, row(m.practice_row_game_yours(), played, original)],
+      rows: [row(m.practice_row_yours(), played, original), ...bestRows],
       sentence:
         gap?.by === "better" && gap.pawns !== null
           ? m.practice_compare_game_short({ count: gap.pawns })
@@ -223,13 +224,30 @@ export function practiceComparison(
   }
 
   return {
-    rows: [...bestRows, row(m.practice_row_yours(), attempt.move, move), gameRow],
+    rows: [row(m.practice_row_yours(), attempt.move, move), gameRow, ...bestRows],
     sentence: comparisonSentence(
       attempt.verdict.pass,
       versus(move, original),
       bestMove === null ? null : versus(best, move),
     ),
   };
+}
+
+/**
+ * The answer's verdict, first and largest, over the moves it rates (`practiceComparison`, of the
+ * last try). No verdict when no comparison reads true: the headline above the board already says
+ * how the answer went, and the verdict would only repeat it. Null with no try to compare.
+ */
+export function practiceVerdict(
+  fen: string,
+  step: Extract<PracticeStep, { kind: "reveal" }>,
+  played: string,
+  better: string | null,
+): { verdict: string | null; rows: ComparisonRow[] } | null {
+  const final = step.attempts.at(-1);
+  if (!final) return null;
+  const { sentence, rows } = practiceComparison(fen, final, played, better);
+  return { verdict: sentence, rows };
 }
 
 /**

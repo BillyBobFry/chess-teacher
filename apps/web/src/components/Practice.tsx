@@ -23,11 +23,10 @@ import {
   betterMoveOf,
   missRating,
   missWording,
-  practiceComparison,
   practiceHeadline,
+  practiceVerdict,
   revealedBetter,
   type Attempt,
-  type ComparisonRow,
   type PracticeStep,
 } from "../lib/practice.ts";
 import { m } from "../paraglide/messages.js";
@@ -410,12 +409,7 @@ function Exercise({
               {lesson.userColour === "w" ? m.practice_context_white() : m.practice_context_black()}
             </p>
           )}
-          {lastMiss && (
-            <div className="flex max-w-[65ch] flex-col gap-3">
-              <MissText lesson={lesson} attempt={lastMiss} />
-              <MissRating lesson={lesson} attempt={lastMiss} />
-            </div>
-          )}
+          {lastMiss && <Miss lesson={lesson} attempt={lastMiss} />}
           {step.kind === "reveal" && (
             <Answer
               lesson={lesson}
@@ -481,11 +475,9 @@ function MissText({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
   if (!wording) return null;
   const orientation = orientationOf(lesson.userColour);
   const said = (message: typeof m.practice_miss_worse) => (
-    <p className="m-0">
-      <MoveMessage message={message} fen={lesson.fenBefore} uci={attempt.move} orientation={orientation} />
-    </p>
+    <MoveMessage message={message} fen={lesson.fenBefore} uci={attempt.move} orientation={orientation} />
   );
-  if (wording === "same_move") return <p className="m-0">{m.practice_miss_same()}</p>;
+  if (wording === "same_move") return m.practice_miss_same();
   if (wording === "same_idea") return said(m.practice_miss_same_idea);
   const move: Move | undefined = lineMoves(lesson.fenBefore, [attempt.move])[0];
   const reply: Move | undefined = attempt.reply
@@ -493,26 +485,35 @@ function MissText({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
     : undefined;
   if (!move || !reply) return said(wording === "worse" ? m.practice_miss_worse : m.practice_miss_short);
   return (
-    <p className="m-0">
-      <ParaglideMessage
-        message={wording === "worse" ? m.practice_miss_worse_reply : m.practice_miss_short_reply}
-        inputs={{ move: moveTitle(move), reply: moveTitle(reply) }}
-        markup={{ move: moveMarkup(move, orientation), reply: moveMarkup(reply, orientation) }}
-      />
-    </p>
+    <ParaglideMessage
+      message={wording === "worse" ? m.practice_miss_worse_reply : m.practice_miss_short_reply}
+      inputs={{ move: moveTitle(move), reply: moveTitle(reply) }}
+      markup={{ move: moveMarkup(move, orientation), reply: moveMarkup(reply, orientation) }}
+    />
   );
 }
 
 /**
+ * How an answer went, in one sentence: the first and largest text in the panel, so the player
+ * reads the verdict before the ratings it comes from.
+ */
+function Verdict({ children }: { children: ReactNode }) {
+  return <p className="m-0 font-serif text-lg leading-snug font-semibold">{children}</p>;
+}
+
+/**
  * Moves the engine rated, one under another so they fit a phone: what each is, then the move and
- * its rating. Named as the engine's, since the ratings are (UX-103).
+ * its rating. Named as the engine's, since the ratings are (UX-103), with the verdict drawn from
+ * them, when it is the engine's, between the name and the moves.
  */
 function EngineRatings({
   lesson,
+  verdict,
   rows,
   children,
 }: {
   lesson: Lesson;
+  verdict: ReactNode | null;
   rows: { label: string; move: string; facts: string[] }[];
   children?: ReactNode;
 }) {
@@ -524,7 +525,12 @@ function EngineRatings({
       <p id={labelId} className="m-0 text-sm font-semibold text-fg-muted">
         {m.practice_engine_view()}
       </p>
-      <dl aria-labelledby={labelId} className="m-0 mt-1 grid gap-2">
+      {verdict !== null && (
+        <div className="mt-1">
+          <Verdict>{verdict}</Verdict>
+        </div>
+      )}
+      <dl aria-labelledby={labelId} className={`m-0 grid gap-2 ${verdict !== null ? "mt-3" : "mt-1"}`}>
         {rows.map((row) => (
           <div key={row.label}>
             <dt className="text-sm text-fg-muted">{row.label}</dt>
@@ -540,17 +546,42 @@ function EngineRatings({
   );
 }
 
-/** A miss's rating before the answer: the player's move only (`missRating`). */
-function MissRating({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
+/**
+ * A miss before the answer: why it isn't a better move, first and largest, then its rating
+ * (`missRating`). The why is the engine's, under its name, unless the rule judged the move or
+ * there is no rating to show: then it stands above the ratings, not as the engine's.
+ */
+export function Miss({ lesson, attempt }: { lesson: Lesson; attempt: Attempt }) {
   const rating = missRating(attempt, lesson.userMove);
-  if (!rating) return null;
+  const text = <MissText lesson={lesson} attempt={attempt} />;
+  if (!rating) {
+    return (
+      <div className="max-w-[65ch]">
+        <Verdict>{text}</Verdict>
+      </div>
+    );
+  }
   const facts = rating.versus ? [rating.rating, rating.versus] : [rating.rating];
+  const rows = [{ label: m.practice_row_yours(), move: attempt.move, facts }];
+  if (!attempt.verdict.pass && attempt.verdict.why === "rule") {
+    return (
+      <div className="flex max-w-[65ch] flex-col gap-3">
+        <Verdict>{text}</Verdict>
+        <EngineRatings lesson={lesson} verdict={null} rows={rows} />
+      </div>
+    );
+  }
   return (
-    <EngineRatings lesson={lesson} rows={[{ label: m.practice_row_yours(), move: attempt.move, facts }]} />
+    <div className="max-w-[65ch]">
+      <EngineRatings lesson={lesson} verdict={text} rows={rows} />
+    </div>
   );
 }
 
-/** After the answer: how the moves compare, then the lesson it came from, with what it teaches. */
+/**
+ * After the answer: the verdict, how the moves it comes from compare, then the lesson it came
+ * from, with what it teaches.
+ */
 function Answer({
   lesson,
   step,
@@ -572,17 +603,18 @@ function Answer({
   onRetrySave: () => void;
 }) {
   const locale = getLocale();
-  const final = step.attempts.at(-1);
-  // Two answers: the comparison is of the last, and the first, a miss, is only named.
+  // Two answers: the verdict is of the last, and the first, a miss, is only named.
   const first = step.attempts.length > 1 ? step.attempts[0] : undefined;
-  const comparison = final && practiceComparison(lesson.fenBefore, final, lesson.userMove, better);
-  const rows = (rs: ComparisonRow[]) => rs.map((r) => ({ label: r.label, move: r.move, facts: [r.rating] }));
+  const answer = practiceVerdict(lesson.fenBefore, step, lesson.userMove, better);
   return (
     <>
-      {comparison && (
+      {answer && (
         <div className="max-w-[65ch]">
-          <EngineRatings lesson={lesson} rows={rows(comparison.rows)}>
-            {comparison.sentence && <p className="m-0 mt-2">{comparison.sentence}</p>}
+          <EngineRatings
+            lesson={lesson}
+            verdict={answer.verdict === null ? null : <Notation text={answer.verdict} />}
+            rows={answer.rows.map((r) => ({ label: r.label, move: r.move, facts: [r.rating] }))}
+          >
             {first && (
               <p className="m-0 mt-2 text-sm text-fg-muted">
                 <MoveMessage
