@@ -335,7 +335,7 @@ export function useGame(opts: {
     (uci: string): boolean => {
       const g = gameRef.current;
       if (running.current || !playable(g, uci)) return false;
-      const at = playsAt(g.state, thinkTimeRef.current, turn.current.start);
+      const at = playsAt(g.state, uci, thinkTimeRef.current, turn.current.start);
       const now = performance.now();
       if (at === null || now >= at) {
         setCandidate(null);
