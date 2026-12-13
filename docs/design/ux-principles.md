@@ -41,7 +41,9 @@ apps, other languages before they ship). A feature appears when it does somethin
 
 **UX-9 One save contract per page.** A page either saves every change instantly or saves
 everything through one Save button. Never mix them. A game saves after every move, silently; the
-player never has to think about saving it.
+player never has to think about saving it. The one exception: a page of independent cards, each a
+setting with effects of its own, may give each card its own Save, said in the page's intro (the
+instance settings' Coach and Allowance).
 
 **UX-10 Update first, then sync.** Apply cheap, reversible changes to the UI immediately and sync
 in the background (optimistic). If the sync fails, restore the previous value, keep what the user
