@@ -40,7 +40,8 @@ uses an embedded Postgres stored in `apps/api/.data` (delete the folder to
 start fresh). Optional settings go in `apps/api/.env`; see `apps/api/.env.example`:
 
 - `ANTHROPIC_API_KEY`: real AI explanations (costs money). Without it the app uses the
-  template explanations.
+  template explanations. Or `LLM_PROVIDER=openai` with `LLM_MODEL` and `LLM_BASE_URL` (and
+  `LLM_API_KEY` if the server needs one) for OpenAI, OpenRouter or a local model in Ollama.
 - `FAKE_LLM=1`: canned "explanations" with no key and no cost, to try the AI flow.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
 
@@ -67,17 +68,29 @@ one Node process, in Docker or not, with any Postgres or an embedded one.
 
 Both hosts read the same variables:
 
-| Variable                                   | Needed              | Value                                                                                                                                                        |
-| ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                                                                              |
-| `PUBLIC_URL`                               | production          | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted |
-| `BETTER_AUTH_URL`                          | no                  | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                              |
-| `DATABASE_URL`                             | on Vercel           | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                        |
-| `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                  |
-| `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                        |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                    |
-| `LLM_MODEL`                                | no                  | default `claude-opus-5-5`                                                                                                                                    |
-| `FREE_COACHED_GAMES_PER_MONTH`             | no                  | default `30`: games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops                        |
+| Variable                                   | Needed              | Value                                                                                                                                                                      |
+| ------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                                                                                            |
+| `PUBLIC_URL`                               | production          | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted               |
+| `BETTER_AUTH_URL`                          | no                  | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                                            |
+| `DATABASE_URL`                             | on Vercel           | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                                      |
+| `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                |
+| `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                                      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                                  |
+| `LLM_PROVIDER`                             | no                  | `anthropic` (default) or `openai`, for any server that speaks OpenAI's chat completions: OpenAI, OpenRouter, Ollama, LM Studio                                             |
+| `LLM_MODEL`                                | for `openai`        | default `claude-opus-5-5` for `anthropic`; `openai` has none, and the coach is off without it. E.g. `gpt-5`, `anthropic/claude-opus-5-5` (OpenRouter), `llama3.3` (Ollama) |
+| `LLM_BASE_URL`                             | no                  | `openai` only: the server's URL, default `https://api.openai.com/v1`. E.g. `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama)                            |
+| `LLM_API_KEY`                              | for `openai`        | `openai` only: the server's key, sent as a bearer token. A local server needs none, but then `LLM_BASE_URL` must be set                                                    |
+| `FREE_COACHED_GAMES_PER_MONTH`             | no                  | default `30`: games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops                                      |
+
+With `openai`, the server must support structured outputs (`response_format` with a JSON
+schema). One that doesn't usually answers every request with an error (`API error 400`); some
+ignore it and answer in free text, which shows as `malformed response`. Model ids and the token
+limit sent (`max_completion_tokens` to `api.openai.com`, `max_tokens` to any other server) are
+best effort for OpenAI-compatible servers, not checked against each one. How good the
+explanations are, and how many of a game's coach's notes pass the checks, depends on the model.
+The cost of each explanation is recorded only for the Claude models the API knows the prices of;
+for any other it is recorded as 0.
 
 **Google sign-in:** in Google Cloud Console → APIs & Services → Credentials, create an OAuth
 client ID (Web application) with the authorised redirect URI

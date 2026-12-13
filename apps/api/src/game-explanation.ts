@@ -34,9 +34,9 @@ import {
   inventedSquares,
   occupied,
   type ExplanationResult,
-  type LlmClient,
   type ModelResult,
 } from "./explain.ts";
+import type { LlmClient } from "./llm-provider.ts";
 
 /** 1: the first coach's notes. Lessons are written with explain.ts's prompts (`PROMPT_VERSION`). */
 export const NOTE_PROMPT_VERSION = 1;

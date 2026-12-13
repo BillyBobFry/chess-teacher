@@ -5,8 +5,8 @@ import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { connect, MIGRATIONS } from "./db/client.ts";
 import { readEnv, type Env } from "./env.ts";
-import type { LlmClient } from "./explain.ts";
 import { createLlmResolver } from "./llm-config.ts";
+import type { LlmClient } from "./llm-provider.ts";
 import type { FetchLimits } from "./sites.ts";
 
 export async function createServer(

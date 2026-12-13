@@ -6,6 +6,7 @@
 import "dotenv/config";
 import { serve } from "@hono/node-server";
 import { join } from "node:path";
+import { llmOffReason } from "./llm-config.ts";
 import { createServer } from "./server.ts";
 
 process.env.PGLITE_DIR ??= join(import.meta.dirname, "..", ".data", "pglite");
@@ -24,10 +25,10 @@ serve({ fetch: app.fetch, port }, () => {
   console.log(
     `  AI explanations: ${
       !llm
-        ? "off (no ANTHROPIC_API_KEY), using templates"
+        ? `off (${llmOffReason(env)}), using templates`
         : llm.source === "fake"
-          ? "fake (FAKE_LLM=1)"
-          : llm.model
+          ? `fake (FAKE_LLM=1; ${llmOffReason(env)})`
+          : `${env.llmProvider}, ${llm.model}`
     }`,
   );
 });

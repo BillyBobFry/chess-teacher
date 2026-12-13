@@ -4,6 +4,9 @@ import { z } from "zod";
 
 export const DATABASE_DRIVERS = ["neon", "postgres"] as const;
 export type DatabaseDriver = (typeof DATABASE_DRIVERS)[number];
+/** Who serves the coach's model: Anthropic, or any server that speaks OpenAI's chat completions. */
+export const LLM_PROVIDERS = ["anthropic", "openai"] as const;
+export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
 export interface Env {
   /** Postgres connection string (Neon or any other). Unset → embedded PGlite (local development and tests). */
@@ -28,11 +31,21 @@ export interface Env {
   authSecret: string;
   trustedOrigins: string[];
   google?: { clientId: string; clientSecret: string };
-  /** Anthropic API key. Unset → AI explanations are off and the app uses templates. */
+  /** LLM_PROVIDER: who serves the coach's model. Unset → Anthropic. */
+  llmProvider: LlmProvider;
+  /** Anthropic API key, for Anthropic. Unset → AI explanations are off and the app uses templates. */
   anthropicApiKey?: string;
+  /** LLM_API_KEY, for "openai": sent as a bearer token. A local server (Ollama) needs none. */
+  llmApiKey?: string;
+  /** LLM_BASE_URL, for "openai", with no trailing slash. Unset → OpenAI's own API. */
+  llmBaseUrl?: string;
   /** FAKE_LLM=1 and `local`: canned explanations with no key. Never on a hosted site. */
   fakeLlm: boolean;
-  llmModel: string;
+  /**
+   * LLM_MODEL. Unset → claude-opus-5-5 for Anthropic; "openai" has no default, as no model is
+   * served everywhere, so with none set AI explanations are off.
+   */
+  llmModel?: string;
   /** Coached games (games with an AI explanation, D13) per user per calendar month. */
   coachedGamesPerMonth: number;
   /**
@@ -94,9 +107,12 @@ const EnvSchema = z.object({
   VERCEL_BRANCH_URL: vercelHost,
   GOOGLE_CLIENT_ID: nonEmpty,
   GOOGLE_CLIENT_SECRET: nonEmpty,
+  LLM_PROVIDER: nonEmpty.pipe(z.enum(LLM_PROVIDERS).optional()).transform((v) => v ?? "anthropic"),
   ANTHROPIC_API_KEY: nonEmpty,
+  LLM_API_KEY: nonEmpty,
+  LLM_BASE_URL: httpUrl,
   FAKE_LLM: z.string().optional(),
-  LLM_MODEL: nonEmpty.transform((v) => v ?? "claude-opus-5-5"),
+  LLM_MODEL: nonEmpty,
   FREE_COACHED_GAMES_PER_MONTH: coachedGames,
   LICHESS_API_URL: siteUrl("https://lichess.org"),
   CHESSCOM_API_URL: siteUrl("https://api.chess.com"),
@@ -160,9 +176,12 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
       v.GOOGLE_CLIENT_ID && v.GOOGLE_CLIENT_SECRET
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
+    llmProvider: v.LLM_PROVIDER,
     anthropicApiKey: v.ANTHROPIC_API_KEY,
+    llmApiKey: v.LLM_API_KEY,
+    llmBaseUrl: v.LLM_BASE_URL,
     fakeLlm: v.FAKE_LLM === "1" && local,
-    llmModel: v.LLM_MODEL,
+    llmModel: v.LLM_MODEL ?? (v.LLM_PROVIDER === "anthropic" ? "claude-opus-5-5" : undefined),
     coachedGamesPerMonth: v.FREE_COACHED_GAMES_PER_MONTH,
     lichessApiUrl: v.LICHESS_API_URL,
     chesscomApiUrl: v.CHESSCOM_API_URL,
