@@ -7,7 +7,6 @@
  * locale. The template explanation is always the fallback.
  */
 
-import Anthropic from "@anthropic-ai/sdk";
 import {
   CONCEPT_IDS,
   CONSEQUENCE,
@@ -31,6 +30,7 @@ import {
   undefendedText,
   type Locale,
 } from "@chess-teacher/lesson-text";
+import { LlmProviderError, type LlmClient, type LlmReply, type LlmRequest } from "./llm-provider.ts";
 
 /**
  * 4: facts worded from the catalogue, and the explanation written in the player's locale.
@@ -99,8 +99,6 @@ const PRICES: Record<string, [number, number]> = {
   "claude-sonnet-5-5": [2, 10],
   "claude-opus-5-5": [4, 20],
 };
-/** Models that support server-side refusal fallbacks. */
-const FALLBACK_MODELS = new Set(["claude-sonnet-5-5", "claude-opus-5-5"]);
 
 const SQUARE = /\b[a-h][1-8]\b/g;
 
@@ -118,22 +116,6 @@ export interface ModelResult<T> {
 }
 
 export type ExplanationResult = Omit<ModelResult<ExplanationParts>, "value"> & { parts?: ExplanationParts };
-
-/** The part of the Anthropic client we use, so tests can supply a fake. */
-export interface LlmClient {
-  beta: { messages: { create: (body: never) => Promise<unknown> } };
-}
-
-interface MessageLike {
-  content: { type: string; text?: string }[];
-  stop_reason: string | null;
-  model: string;
-  usage: { input_tokens: number; output_tokens: number };
-}
-
-export function createLlmClient(apiKey: string): LlmClient {
-  return new Anthropic({ apiKey, baseURL: "https://api.anthropic.com" }) as unknown as LlmClient;
-}
 
 /** Parse stored or returned parts; null if it isn't the expected JSON. */
 export function parseParts(raw: string | null | undefined): ExplanationParts | null {
@@ -345,43 +327,28 @@ export async function callModel<T>(
   parse: (raw: string) => T | null,
   check: (value: T) => string | null,
 ): Promise<ModelResult<T>> {
-  const body = {
-    model,
-    max_tokens: 2000,
-    output_config: { effort: "low", format: { type: "json_schema", schema } },
-    system,
-    messages: [{ role: "user", content }],
-    ...(FALLBACK_MODELS.has(model)
-      ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }
-      : {}),
-  };
-  let response: MessageLike;
+  let reply: LlmReply;
   try {
-    response = (await client.beta.messages.create(body as never)) as MessageLike;
+    reply = await client.complete({ model, system, user: content, schema, maxTokens: 2000 });
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError)
-      return { status: "error", model, error: "authentication" };
-    if (err instanceof Anthropic.RateLimitError) return { status: "error", model, error: "rate limited" };
-    if (err instanceof Anthropic.APIError)
-      return { status: "error", model, error: `API error ${err.status}` };
+    if (err instanceof LlmProviderError) {
+      const { reason } = err;
+      if (reason.kind === "status") return { status: "error", model, error: `API error ${reason.status}` };
+      return { status: "error", model, error: reason.kind };
+    }
     return { status: "error", model, error: err instanceof Error ? err.message : String(err) };
   }
 
   const [pin, pout] = PRICES[model] ?? [0, 0];
   const usage = {
-    model: response.model,
-    inputTokens: response.usage.input_tokens,
-    outputTokens: response.usage.output_tokens,
-    costUsd: (response.usage.input_tokens * pin + response.usage.output_tokens * pout) / 1e6,
+    model: reply.model,
+    inputTokens: reply.inputTokens,
+    outputTokens: reply.outputTokens,
+    costUsd: (reply.inputTokens * pin + reply.outputTokens * pout) / 1e6,
   };
-  if (response.stop_reason === "refusal") return { status: "error", error: "model declined", ...usage };
-  if (response.stop_reason === "max_tokens") return { status: "error", error: "cut off", ...usage };
-  const raw = response.content
-    .filter((b) => b.type === "text")
-    .map((b) => b.text ?? "")
-    .join("")
-    .trim();
-  const value = parse(raw);
+  if (reply.stop === "refusal") return { status: "error", error: "model declined", ...usage };
+  if (reply.stop === "max_tokens") return { status: "error", error: "cut off", ...usage };
+  const value = parse(reply.text);
   if (!value) return { status: "error", error: "malformed response", ...usage };
   const text = JSON.stringify(value);
   const problem = check(value);
@@ -395,57 +362,38 @@ export async function callModel<T>(
  */
 export function createFakeLlmClient(): LlmClient {
   return {
-    beta: {
-      messages: {
-        create: (async (body: {
-          messages: { content: string }[];
-          output_config: { format: { schema: { properties: object } } };
-        }) => {
-          const json = body.messages[0]!.content.replace(/^[^{]*/, "");
-          if ("note" in body.output_config.format.schema.properties) return fakeNote(JSON.parse(json));
-          const f = JSON.parse(json) as Partial<ReturnType<typeof promptFacts>> &
-            Partial<ReturnType<typeof diagnosisPromptFacts>>;
-          const better = f.better_was ?? f.better_move ?? "";
-          const factor = f.key_factor ?? f.mistake_type ?? "";
-          // Quoting the line lets the browser test step through it in one popover.
-          const line = f.predicted_continuation_after_your_move
-            ? ` The engine expects ${f.predicted_continuation_after_your_move}.`
-            : "";
-          return {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  headline: `(Sample) ${f.move_played ?? ""} missed something`,
-                  what_it_allowed: `This sample explanation was written without an AI model.${line} The difference is ${factor}.`,
-                  why_better: `${better} was better.`,
-                } satisfies ExplanationParts),
-              },
-            ],
-            stop_reason: "end_turn",
-            model: "fake",
-            usage: { input_tokens: 0, output_tokens: 0 },
-          };
-        }) as never,
-      },
+    complete: async ({ user, schema }: LlmRequest) => {
+      const json = user.replace(/^[^{]*/, "");
+      if ("note" in ((schema as { properties?: object }).properties ?? {})) return fakeNote(JSON.parse(json));
+      const f = JSON.parse(json) as Partial<ReturnType<typeof promptFacts>> &
+        Partial<ReturnType<typeof diagnosisPromptFacts>>;
+      const better = f.better_was ?? f.better_move ?? "";
+      const factor = f.key_factor ?? f.mistake_type ?? "";
+      // Quoting the line lets the browser test step through it in one popover.
+      const line = f.predicted_continuation_after_your_move
+        ? ` The engine expects ${f.predicted_continuation_after_your_move}.`
+        : "";
+      return fakeReply({
+        headline: `(Sample) ${f.move_played ?? ""} missed something`,
+        what_it_allowed: `This sample explanation was written without an AI model.${line} The difference is ${factor}.`,
+        why_better: `${better} was better.`,
+      } satisfies ExplanationParts);
     },
   };
 }
 
+const fakeReply = (answer: object): LlmReply => ({
+  text: JSON.stringify(answer),
+  stop: "end",
+  model: "fake",
+  inputTokens: 0,
+  outputTokens: 0,
+});
+
 /** The fake's coach's note: the move and the winning chances, both from the facts. */
-function fakeNote(f: { move_played?: string; winning_chances?: string }) {
-  return {
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify({
-          headline: `(Sample) ${f.move_played ?? ""} gave ground`,
-          note: `This sample note was written without an AI model. Winning chances: ${f.winning_chances ?? ""}.`,
-        } satisfies CoachNoteParts),
-      },
-    ],
-    stop_reason: "end_turn",
-    model: "fake",
-    usage: { input_tokens: 0, output_tokens: 0 },
-  };
+function fakeNote(f: { move_played?: string; winning_chances?: string }): LlmReply {
+  return fakeReply({
+    headline: `(Sample) ${f.move_played ?? ""} gave ground`,
+    note: `This sample note was written without an AI model. Winning chances: ${f.winning_chances ?? ""}.`,
+  } satisfies CoachNoteParts);
 }

@@ -59,7 +59,7 @@ import {
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
 import { readEnv } from "../src/env.ts";
 import { PROGRESS_GAMES } from "../src/progress.ts";
-import type { LlmClient } from "../src/explain.ts";
+import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
 import { createServer } from "../src/server.ts";
 
 const ORIGIN = "http://localhost:5173";
@@ -140,8 +140,7 @@ function featureLesson(): FeatureLesson {
 }
 
 /** Whether a request to the model asks for a coach's note, by the structure it asks for. */
-const asksForNote = (body: unknown): boolean =>
-  JSON.stringify((body as { output_config?: unknown } | undefined)?.output_config ?? {}).includes('"note"');
+const asksForNote = (req?: LlmRequest): boolean => JSON.stringify(req?.schema ?? {}).includes('"note"');
 
 /** A fake LLM that answers with whatever text the test sets: `note` for a coach's note, `parts` otherwise. */
 function fakeLlm() {
@@ -153,18 +152,15 @@ function fakeLlm() {
       why_better: "The better move kept things solid.",
     },
     note: { headline: "This move gave a lot away", note: "Your winning chances dropped after it." },
-    beta: {
-      messages: {
-        create: async (body?: unknown) => {
-          fake.calls += 1;
-          return {
-            content: [{ type: "text", text: JSON.stringify(asksForNote(body) ? fake.note : fake.parts) }],
-            stop_reason: "end_turn",
-            model: "claude-opus-5-5",
-            usage: { input_tokens: 400, output_tokens: 150 },
-          };
-        },
-      },
+    complete: async (req?: LlmRequest) => {
+      fake.calls += 1;
+      return {
+        text: JSON.stringify(asksForNote(req) ? fake.note : fake.parts),
+        stop: "end" as const,
+        model: "claude-opus-5-5",
+        inputTokens: 400,
+        outputTokens: 150,
+      };
     },
   };
   return fake;
@@ -1876,9 +1872,9 @@ describe("explanations", () => {
 
   it("writes a failed explanation again when asked, up to a limit", async () => {
     const llm = fakeLlm();
-    const create = llm.beta.messages.create;
+    const create = llm.complete;
     let failing = true;
-    llm.beta.messages.create = async () => {
+    llm.complete = async () => {
       if (!failing) return create();
       llm.calls += 1;
       throw new Error("overloaded");
@@ -2018,7 +2014,7 @@ describe("a game's explanation", () => {
 
   /** Makes the model's answers wait, while `holding`, until `release()`. */
   function holdable(llm: ReturnType<typeof fakeLlm>) {
-    const create = llm.beta.messages.create;
+    const create = llm.complete;
     const waiting: (() => void)[] = [];
     let held = 0;
     const hold = {
@@ -2027,7 +2023,7 @@ describe("a game's explanation", () => {
       held: () => held,
       release: () => waiting.splice(0).forEach((go) => go()),
     };
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       if (hold.holding) {
         held += 1;
         await new Promise<void>((go) => waiting.push(go));
@@ -2128,9 +2124,9 @@ describe("a game's explanation", () => {
 
   it("charges nothing when the coach fails, and writes it when asked again", async () => {
     const llm = fakeLlm();
-    const create0 = llm.beta.messages.create;
+    const create0 = llm.complete;
     let failing = true;
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       if (!failing) return create0(body);
       llm.calls += 1;
       throw new Error("overloaded");
@@ -2152,9 +2148,9 @@ describe("a game's explanation", () => {
 
   it("keeps a ready explanation when writing it again fails, and says so", async () => {
     const llm = fakeLlm();
-    const create0 = llm.beta.messages.create;
+    const create0 = llm.complete;
     let failing = false;
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       if (!failing) return create0(body);
       llm.calls += 1;
       throw new Error("overloaded");
@@ -2238,9 +2234,9 @@ describe("a game's explanation", () => {
   it("charges nothing when a request that took over a stalled one fails", async () => {
     const llm = fakeLlm();
     const hold = holdable(llm);
-    const held = llm.beta.messages.create;
+    const held = llm.complete;
     let failing = false;
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       if (!failing) return held(body);
       llm.calls += 1;
       throw new Error("overloaded");
@@ -2289,15 +2285,15 @@ describe("a game's explanation", () => {
 
   it("keeps what it wrote before when every call on writing it again breaks", async () => {
     const llm = fakeLlm();
-    const create0 = llm.beta.messages.create;
+    const create0 = llm.complete;
     let broken = false;
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       const answer = await create0(body);
       if (!broken) return answer;
       // Reading this answer throws, past where a call's errors are caught.
       return {
         ...answer,
-        get usage(): typeof answer.usage {
+        get inputTokens(): number {
           throw new Error("unreadable answer");
         },
       };
@@ -2315,9 +2311,9 @@ describe("a game's explanation", () => {
 
   it("keeps each part a regeneration failed to write again, and the parts it wrote", async () => {
     const llm = fakeLlm();
-    const create0 = llm.beta.messages.create;
+    const create0 = llm.complete;
     let failLessons = false;
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       if (!failLessons || asksForNote(body)) return create0(body);
       llm.calls += 1;
       throw new Error("overloaded");
@@ -2339,9 +2335,9 @@ describe("a game's explanation", () => {
 
   it("keeps no part written in another language when a regeneration in a new one partly fails", async () => {
     const llm = fakeLlm();
-    const create0 = llm.beta.messages.create;
+    const create0 = llm.complete;
     let failLessons = false;
-    llm.beta.messages.create = async (body?: unknown) => {
+    llm.complete = async (body?: LlmRequest) => {
       if (!failLessons || asksForNote(body)) return create0(body);
       llm.calls += 1;
       throw new Error("overloaded");
@@ -2496,7 +2492,7 @@ describe("a game's explanation", () => {
     });
     await vi.waitFor(() => expect(arrived).toBe(1));
     clock.at += 1000;
-    llm.beta.messages.create = async () => {
+    llm.complete = async () => {
       go();
       await lesson;
       llm.calls += 1;
@@ -2950,9 +2946,9 @@ describe("AI prompt facts", () => {
 describe("explanation language", () => {
   const capture = () => {
     const llm = fakeLlm();
-    const seen: { system?: string } = {};
-    const create = llm.beta.messages.create;
-    llm.beta.messages.create = async (b?: unknown) => {
+    const seen: { system?: string; user?: string } = {};
+    const create = llm.complete;
+    llm.complete = async (b?: LlmRequest) => {
       Object.assign(seen, b);
       return create();
     };
@@ -2986,7 +2982,7 @@ describe("explanation language", () => {
     });
     const { playedLine, variationSan } = await import("@chess-teacher/core");
     const played = variationSan(lesson.fenBefore, playedLine(recorded, lesson));
-    const sent = (seen as { messages?: { content: string }[] }).messages?.[0]?.content ?? "";
+    const sent = seen.user ?? "";
     expect(JSON.parse(sent.replace(/^[^{]*/, ""))).toMatchObject({ moves_played_in_the_game: played });
   });
 
@@ -3094,10 +3090,10 @@ describe("structured explanations", () => {
   });
 
   it("asks the API for the three-part structure", async () => {
-    let body: { output_config?: { format?: { type: string } } } = {};
+    let body: { schema?: { properties?: object } } = {};
     const llm = fakeLlm();
-    const create = llm.beta.messages.create;
-    llm.beta.messages.create = async (b?: unknown) => {
+    const create = llm.complete;
+    llm.complete = async (b?: LlmRequest) => {
       body = b as typeof body;
       return create();
     };
@@ -3110,7 +3106,9 @@ describe("structured explanations", () => {
       { movesPlayed: "", trigger: null },
       "en-GB",
     );
-    expect(body.output_config?.format?.type).toBe("json_schema");
+    expect(Object.keys(body.schema?.properties ?? {})).toEqual(
+      expect.arrayContaining(["headline", "what_it_allowed", "why_better"]),
+    );
     expect(r.parts?.headline).toBe("Your move left a weakness");
   });
 });

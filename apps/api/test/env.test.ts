@@ -15,6 +15,7 @@ describe("readEnv", () => {
     expect(env.publicUrl).toBeUndefined();
     expect(env.trustedOrigins).toEqual([]);
     expect(env.google).toBeUndefined();
+    expect(env.llmProvider).toBe("anthropic");
     expect(env.anthropicApiKey).toBeUndefined();
     expect(env.llmModel).toBe("claude-opus-5-5");
     expect(env.coachedGamesPerMonth).toBe(30);
@@ -41,6 +42,39 @@ describe("readEnv", () => {
     expect(env.pgliteDir).toBe(".pglite");
     expect(env.llmModel).toBe("claude-sonnet-5");
     expect(env.coachedGamesPerMonth).toBe(5);
+  });
+
+  it("for an OpenAI-compatible server, takes its URL without a trailing slash, its key and its model", () => {
+    const env = readEnv({
+      LLM_PROVIDER: "openai",
+      LLM_BASE_URL: "http://localhost:11434/v1/",
+      LLM_API_KEY: "sk-not-a-real-key",
+      LLM_MODEL: "llama3.3",
+    });
+    expect(env.llmProvider).toBe("openai");
+    expect(env.llmBaseUrl).toBe("http://localhost:11434/v1");
+    expect(env.llmApiKey).toBe("sk-not-a-real-key");
+    expect(env.llmModel).toBe("llama3.3");
+  });
+
+  it("for an OpenAI-compatible server, has no default model, and treats empty settings as unset", () => {
+    const env = readEnv({ LLM_PROVIDER: "openai", LLM_BASE_URL: "", LLM_API_KEY: "", LLM_MODEL: "" });
+    expect(env.llmModel).toBeUndefined();
+    expect(env.llmBaseUrl).toBeUndefined();
+    expect(env.llmApiKey).toBeUndefined();
+    expect(readEnv({ LLM_PROVIDER: "" }).llmProvider).toBe("anthropic");
+  });
+
+  it("refuses an LLM_PROVIDER it doesn't know, or an LLM_BASE_URL that isn't http or https, naming the variable", () => {
+    for (const [name, value] of [
+      ["LLM_PROVIDER", "gemini"],
+      ["LLM_PROVIDER", "OpenAI"],
+      ["LLM_BASE_URL", "localhost:11434/v1"],
+      ["LLM_BASE_URL", "ftp://llm.example.com"],
+    ] as const) {
+      expect(validateEnv({ [name]: value })).toEqual([expect.stringContaining(name)]);
+      expect(() => readEnv({ [name]: value })).toThrow(name);
+    }
   });
 
   it("in production, refuses to start without BETTER_AUTH_SECRET", () => {
