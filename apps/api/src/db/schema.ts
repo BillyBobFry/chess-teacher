@@ -378,8 +378,8 @@ export const practiceItems = pgTable(
 
 /**
  * The instance's own settings (D21): one row, `id` "instance". Who its admin is (the first user to
- * sign up), and the coach's model and the coached games allowance the admin sets, each used only
- * where the environment doesn't set it. The API key is stored encrypted (`secret-box.ts`).
+ * sign up), and the coach's model and the coached games allowance the admin sets, the only place
+ * either is set (D23). The API key is stored encrypted (`secret-box.ts`).
  */
 export const instanceSettings = pgTable(
   "instance_settings",
@@ -404,7 +404,15 @@ export const instanceSettings = pgTable(
     firstAccountClaimedAt: timestamp("first_account_claimed_at"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [check("instance_settings_singleton", sql`${t.id} = 'instance'`)],
+  (t) => [
+    check("instance_settings_singleton", sql`${t.id} = 'instance'`),
+    // The rule (D22): open sign-ups never go with no limit. The writers keep it in their updates
+    // (`saveSignupMode`, `saveCoachedGamesLimit`); this refuses any other write that would break it.
+    check(
+      "instance_settings_open_signups_have_a_cap",
+      sql`not (${t.signupMode} = 'open' and ${t.coachedGamesUnlimited})`,
+    ),
+  ],
 );
 
 /** Who may create an account while sign-ups are invite-only (D22): an email, or a whole domain. */

@@ -594,9 +594,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     operationId: "getInstanceSettings",
     summary:
       "The instance's settings, for its admin: the coach's model, the coached games allowance and who may sign up",
-    description:
-      "The API key is never sent, only whether one is set and its last four characters. A setting the " +
-      "host's environment makes is `managedByHost`, and the stored one is ignored.",
+    description: "The API key is never sent, only whether one is set and its last four characters.",
     signedIn: true,
     success: { status: 200, description: "The settings.", schema: "InstanceSettingsResponse" },
     errors: { 403: ["forbidden"] },
@@ -608,22 +606,21 @@ export const API_ROUTES: readonly ApiRoute[] = [
     summary: "Set the instance's coach's model; without `apiKey`, the stored key is kept",
     description:
       "The stored key is kept only for the same provider and base URL: changing either needs `apiKey` " +
-      "(`llm_key_required`), and the new key replaces the stored one. `managed_by_host` when the " +
-      "host's environment sets the model.",
+      "(`llm_key_required`), and the new key replaces the stored one.",
     signedIn: true,
     body: "LlmSettingsBody",
     success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
-    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"], 409: ["managed_by_host"] },
+    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"] },
   },
   {
     method: "delete",
     path: "/admin/instance/llm/key",
     operationId: "deleteInstanceLlmKey",
     summary: "Forget the instance's stored API key",
-    description: "`managed_by_host` when the host's environment sets the model.",
+    description: "The coach is off until a key is entered again, unless its provider needs none.",
     signedIn: true,
     success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
-    errors: { 403: ["forbidden"], 409: ["managed_by_host"] },
+    errors: { 403: ["forbidden"] },
   },
   {
     method: "post",
@@ -632,11 +629,11 @@ export const API_ROUTES: readonly ApiRoute[] = [
     summary: "Try a coach's model with one small request, without saving it",
     description:
       "Without `apiKey`, the stored key is used, but only with the provider and base URL it was saved " +
-      "for (`llm_key_required` otherwise). `managed_by_host` when the host's environment sets the model.",
+      "for (`llm_key_required` otherwise).",
     signedIn: true,
     body: "LlmSettingsBody",
     success: { status: 200, description: "Whether the model answered.", schema: "LlmTestResponse" },
-    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"], 409: ["managed_by_host"] },
+    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"] },
   },
   {
     method: "put",
@@ -644,15 +641,14 @@ export const API_ROUTES: readonly ApiRoute[] = [
     operationId: "setInstanceCoachedGames",
     summary: "Set the instance's monthly allowance of coached games per player; null for no limit",
     description:
-      "`managed_by_host` when the host's environment sets the allowance. No limit needs invite-only " +
-      "sign-ups (`unlimited_needs_invite_only`): switch to invite-only first.",
+      "No limit needs invite-only sign-ups (`unlimited_needs_invite_only`): switch to invite-only first.",
     signedIn: true,
     body: "CoachedGamesSettingsBody",
     success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
     errors: {
       400: ["invalid_request"],
       403: ["forbidden"],
-      409: ["managed_by_host", "unlimited_needs_invite_only"],
+      409: ["unlimited_needs_invite_only"],
     },
   },
   {

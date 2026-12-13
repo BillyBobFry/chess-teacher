@@ -1,8 +1,7 @@
 /**
  * The instance's own settings (D21), one row in `instance_settings`: who its admin is, and the
- * coach's model, the coached games allowance and who may sign up (D22), which the admin sets. The
- * environment wins over the model and the allowance: one the host makes there is "managed by the
- * host", and the stored one is ignored.
+ * coach's model, the coached games allowance and who may sign up (D22), which the admin sets.
+ * They are set here only, never by the environment (D23).
  */
 
 import {
@@ -16,8 +15,8 @@ import {
 import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { instanceSettings, signupAllowlist, user } from "./db/schema.ts";
-import { DEFAULT_COACHED_GAMES, settingsSecretIsDefault, type Env } from "./env.ts";
-import { envLlmConfig, type LlmConfig, type ResolvedLlm } from "./llm-config.ts";
+import { settingsSecretIsDefault, type Env } from "./env.ts";
+import type { LlmConfig, ResolvedLlm } from "./llm-config.ts";
 import type { SecretBox } from "./secret-box.ts";
 import { isAllowlisted } from "./signup-allowlist.ts";
 
@@ -78,22 +77,15 @@ export const isAdmin = (settings: InstanceSettings | null, userId: string): bool
 
 // ------------------------------------------------------------------ coached games
 
-interface CoachedGamesCap {
-  /** Per player per month; null for no limit. */
-  limit: number | null;
-  managedByHost: boolean;
-}
+/** The coached games allowance until the instance's admin sets one. */
+export const DEFAULT_COACHED_GAMES = 30;
 
-/** FREE_COACHED_GAMES_PER_MONTH when the host sets it; else no limit, or the admin's, else 30. */
-function capOf(env: Env, row: InstanceSettings | null): CoachedGamesCap {
-  if (env.coachedGamesPerMonth !== undefined) return { limit: env.coachedGamesPerMonth, managedByHost: true };
-  if (row?.coachedGamesUnlimited) return { limit: null, managedByHost: false };
-  return { limit: row?.coachedGamesPerMonth ?? DEFAULT_COACHED_GAMES, managedByHost: false };
-}
-
-/** The monthly allowance of coached games per player, null for no limit: what every check of it reads. */
-export const coachedGamesLimit = (env: Env, settings: InstanceSettings | null): number | null =>
-  capOf(env, settings).limit;
+/**
+ * The monthly allowance of coached games per player, null for no limit: what every check of it
+ * reads. The admin's: no limit, or a number, else 30.
+ */
+export const coachedGamesLimit = (settings: InstanceSettings | null): number | null =>
+  settings?.coachedGamesUnlimited ? null : (settings?.coachedGamesPerMonth ?? DEFAULT_COACHED_GAMES);
 
 // ------------------------------------------------------------------ who may sign up (D22)
 
@@ -170,8 +162,8 @@ async function storedLlmOf(row: InstanceSettings | null, box: SecretBox): Promis
 }
 
 /**
- * The model the stored settings make, by the environment's rules: a model, and a key where the
- * provider needs one (`llmKeyRequired`). Otherwise null, as with a key that can't be decrypted.
+ * The model the stored settings make: a model, and a key where the provider needs one
+ * (`llmKeyRequired`). Otherwise null, as with a key that can't be decrypted.
  */
 function configOf(stored: Omit<StoredLlm, "keySet">): LlmConfig | null {
   const { provider, model, baseUrl, apiKey } = stored;
@@ -199,7 +191,7 @@ export function storedLlmIsOn(settings: InstanceSettings | null): boolean {
   return settings.llmApiKeyEnc !== null || !llmKeyRequired(settings.llmProvider, settings.llmBaseUrl);
 }
 
-/** An http or https URL as stored: with no trailing slash, as the environment's LLM_BASE_URL. */
+/** An http or https URL as stored: with no trailing slash. */
 const baseUrlOf = (body: LlmSettingsBody): string | null =>
   body.provider !== "anthropic" && body.baseUrl ? body.baseUrl.replace(/\/+$/, "") : null;
 
@@ -289,6 +281,7 @@ export async function deleteLlmKey(db: Db): Promise<void> {
  * instance's key without end. Each writer of either setting keeps it in its one update, whose
  * condition reads the other setting from the row as the update finds it: of two requests at once,
  * one opening sign-ups and one lifting the limit, the second waits for the first and is refused.
+ * A check in the database (migration 0021) refuses the pair too, should anything else write it.
  */
 export async function saveCoachedGamesLimit(
   db: Db,
@@ -303,36 +296,16 @@ export async function saveCoachedGamesLimit(
   return saved.length ? "saved" : "unlimited_needs_invite_only";
 }
 
-/**
- * Saves who may sign up: open, which the rule refuses while the allowance is no limit, or
- * invite-only. A limit the host sets is never none, so open is always allowed under it.
- */
-export async function saveSignupMode(
-  db: Db,
-  env: Env,
-  mode: SignupMode,
-): Promise<"saved" | "open_signups_need_a_cap"> {
+/** Saves who may sign up: open, which the rule refuses while the allowance is no limit, or invite-only. */
+export async function saveSignupMode(db: Db, mode: SignupMode): Promise<"saved" | "open_signups_need_a_cap"> {
   await ensureRow(db);
   const saved = await db
     .update(instanceSettings)
     .set({ signupMode: mode, updatedAt: new Date() })
-    .where(
-      and(
-        thisInstance,
-        mode === "open" && !managedByHost(env).coachedGames
-          ? eq(instanceSettings.coachedGamesUnlimited, false)
-          : undefined,
-      ),
-    )
+    .where(and(thisInstance, mode === "open" ? eq(instanceSettings.coachedGamesUnlimited, false) : undefined))
     .returning({ id: instanceSettings.id });
   return saved.length ? "saved" : "open_signups_need_a_cap";
 }
-
-/** Whether the environment sets the coach's model or the allowance: the admin can't change it then. */
-export const managedByHost = (env: Env) => ({
-  llm: envLlmConfig(env) !== null,
-  coachedGames: env.coachedGamesPerMonth !== undefined,
-});
 
 /** A key's last four characters, to recognise it by; none for a key so short they'd give most of it away. */
 const hintOf = (key: string) => (key.length >= 12 ? key.slice(-4) : null);
@@ -344,42 +317,21 @@ export async function instanceSettingsView(
   box: SecretBox,
 ): Promise<InstanceSettingsResponse> {
   const row = await readInstanceSettings(db);
-  const cap = capOf(env, row);
-  const secretIsDefault = settingsSecretIsDefault(env);
+  const limit = coachedGamesLimit(row);
   const [listed] = await db.select({ entries: count() }).from(signupAllowlist);
-  const shared = {
-    coachedGames: { limit: cap.limit, unlimited: cap.limit === null, managedByHost: cap.managedByHost },
-    signup: { mode: signupMode(row), allowlistCount: listed?.entries ?? 0 },
-  };
-  const fromEnv = envLlmConfig(env);
-  if (fromEnv)
-    return {
-      llm: {
-        source: "env",
-        managedByHost: true,
-        provider: fromEnv.provider,
-        model: fromEnv.model,
-        baseUrl: fromEnv.provider === "anthropic" ? null : (fromEnv.baseUrl ?? null),
-        keySet: !!fromEnv.apiKey,
-        keyHint: null,
-        keyReadable: true,
-        secretIsDefault,
-      },
-      ...shared,
-    };
   const stored = await storedLlmOf(row, box);
   return {
     llm: {
       source: configOf(stored) ? "db" : "none",
-      managedByHost: false,
       provider: stored.provider,
       model: stored.model,
       baseUrl: stored.baseUrl,
       keySet: stored.keySet,
       keyHint: stored.apiKey === null ? null : hintOf(stored.apiKey),
       keyReadable: !stored.keySet || stored.apiKey !== null,
-      secretIsDefault,
+      secretIsDefault: settingsSecretIsDefault(env),
     },
-    ...shared,
+    coachedGames: { limit, unlimited: limit === null },
+    signup: { mode: signupMode(row), allowlistCount: listed?.entries ?? 0 },
   };
 }

@@ -148,6 +148,13 @@
       "when": 1797187482289,
       "tag": "0020_signup_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797194065281,
+      "tag": "0021_open_signups_have_a_cap",
+      "breakpoints": true
     }
   ]
 }

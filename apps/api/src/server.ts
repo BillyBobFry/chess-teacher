@@ -25,6 +25,8 @@ export async function createServer(
   } = {},
 ) {
   const env = opts.env ?? readEnv();
+  const removed = removedVariablesNotice(env.removedVariables);
+  if (removed) console.warn(removed);
   const handle = await connect({
     databaseUrl: env.databaseUrl,
     databaseDriver: env.databaseDriver,
@@ -54,4 +56,19 @@ export async function createServer(
     ...(opts.openingBook ? { openingBook: opts.openingBook } : {}),
   });
   return { app, env, resolveLlm, db: handle.db, databaseKind: handle.kind, close: () => handle.close() };
+}
+
+/**
+ * What to say once at startup when variables D23 removed are still set, naming them (never their
+ * values); undefined when none are.
+ */
+export function removedVariablesNotice(names: readonly string[]): string | undefined {
+  if (names.length === 0) return undefined;
+  const allowance = names.includes("FREE_COACHED_GAMES_PER_MONTH")
+    ? " The allowance is now the one saved in the app."
+    : "";
+  return (
+    `${names.join(", ")} ${names.length === 1 ? "is" : "are"} no longer read (D23): ` +
+    `set the coach and the allowance on the Instance settings page.${allowance}`
+  );
 }

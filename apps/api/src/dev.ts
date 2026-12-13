@@ -6,7 +6,6 @@
 import "dotenv/config";
 import { serve } from "@hono/node-server";
 import { join } from "node:path";
-import { llmOffReason } from "./llm-config.ts";
 import { createServer } from "./server.ts";
 
 process.env.PGLITE_DIR ??= join(import.meta.dirname, "..", ".data", "pglite");
@@ -22,15 +21,14 @@ serve({ fetch: app.fetch, port }, () => {
   console.log(`API on http://localhost:${port}/api`);
   console.log(`  database: ${DATABASE_LABELS[databaseKind]}`);
   console.log(`  sign-in: email + password${env.google ? " + Google" : ""}`);
+  // The coach is set on the instance settings page (D23); never print its key.
   console.log(
     `  AI explanations: ${
       !llm
-        ? `off (${llmOffReason(env)}), using templates`
+        ? "off until an admin sets the coach on the Instance settings page, using templates"
         : llm.source === "fake"
-          ? `fake (FAKE_LLM=1; ${llmOffReason(env)})`
-          : llm.source === "db"
-            ? `the instance's settings, ${llm.model}`
-            : `${env.llmProvider}, ${llm.model}`
+          ? "fake (FAKE_LLM=1) until an admin sets the coach on the Instance settings page"
+          : `${llm.model}, set on the Instance settings page`
     }`,
   );
 });

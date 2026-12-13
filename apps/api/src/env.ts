@@ -1,6 +1,5 @@
 /** Server configuration, read once from environment variables. */
 
-import { LLM_PROVIDERS, type LlmProvider } from "@chess-teacher/contract";
 import { z } from "zod";
 
 export const DATABASE_DRIVERS = ["neon", "postgres"] as const;
@@ -30,29 +29,11 @@ export interface Env {
   trustedOrigins: string[];
   google?: { clientId: string; clientSecret: string };
   /**
-   * LLM_PROVIDER: who serves the coach's model. Unset → Anthropic. "openrouter" and "ollama" are
-   * presets of "openai", with their own default LLM_BASE_URL (`LLM_DEFAULT_BASE_URLS`).
+   * FAKE_LLM=1 and `local`: canned explanations with no key, unless the instance's settings make
+   * a model. Never on a hosted site. The coach's model and the allowance are the instance's
+   * settings, set in the app (D23): no variable sets them.
    */
-  llmProvider: LlmProvider;
-  /** Anthropic API key, for Anthropic. Unset → AI explanations are off and the app uses templates. */
-  anthropicApiKey?: string;
-  /** LLM_API_KEY, for every provider but Anthropic: sent as a bearer token. Ollama needs none. */
-  llmApiKey?: string;
-  /** LLM_BASE_URL, for every provider but Anthropic, with no trailing slash. Unset → the provider's preset. */
-  llmBaseUrl?: string;
-  /** FAKE_LLM=1 and `local`: canned explanations with no key. Never on a hosted site. */
   fakeLlm: boolean;
-  /**
-   * LLM_MODEL. Unset → claude-opus-5-5 for Anthropic; the other providers have no default, as no
-   * model is served everywhere, so with none set AI explanations are off.
-   */
-  llmModel?: string;
-  /**
-   * FREE_COACHED_GAMES_PER_MONTH: coached games (games with an AI explanation, D13) per user per
-   * calendar month. Set, it wins over the instance's setting (D21); unset, the admin's setting,
-   * else 30 (`coachedGamesLimit` in instance-settings.ts).
-   */
-  coachedGamesPerMonth?: number;
   /**
    * What the API key an admin saves is encrypted with (`secret-box.ts`): LLM_SETTINGS_SECRET,
    * else the auth secret. A changed secret can't read the key saved under the old one.
@@ -64,7 +45,22 @@ export interface Env {
    */
   lichessApiUrl: string;
   chesscomApiUrl: string;
+  /**
+   * Which of the variables that used to set the coach and the allowance are set (D23), so the
+   * server can say they are no longer read. Names only: never their values.
+   */
+  removedVariables: string[];
 }
+
+/** The variables D23 removed: set, they are not read. */
+export const REMOVED_VARIABLES = [
+  "ANTHROPIC_API_KEY",
+  "LLM_PROVIDER",
+  "LLM_MODEL",
+  "LLM_BASE_URL",
+  "LLM_API_KEY",
+  "FREE_COACHED_GAMES_PER_MONTH",
+] as const;
 
 const DEV_SECRET = "dev-only-secret-change-me-in-production-0123456789";
 
@@ -86,17 +82,6 @@ const nonEmpty = z
   .transform((v) => v || undefined);
 /** A Vercel host name (set without a scheme) as an https URL. */
 const vercelHost = nonEmpty.transform((host) => host && `https://${host}`);
-
-/** The coached games allowance when neither the environment nor the instance's admin sets one. */
-export const DEFAULT_COACHED_GAMES = 30;
-/** A whole number of 0 or more, at most 9 digits (a longer one would reach Infinity). Unset or empty → undefined. */
-const coachedGames = nonEmpty.pipe(
-  z
-    .string()
-    .regex(/^\d{1,9}$/, "must be a whole number of 0 or more, up to 9 digits")
-    .transform(Number)
-    .optional(),
-);
 
 /** An http or https URL with no trailing slash; unset or empty → undefined. */
 const httpUrl = nonEmpty
@@ -123,25 +108,10 @@ const EnvSchema = z.object({
   VERCEL_BRANCH_URL: vercelHost,
   GOOGLE_CLIENT_ID: nonEmpty,
   GOOGLE_CLIENT_SECRET: nonEmpty,
-  LLM_PROVIDER: nonEmpty.pipe(z.enum(LLM_PROVIDERS).optional()).transform((v) => v ?? "anthropic"),
-  ANTHROPIC_API_KEY: nonEmpty,
-  LLM_API_KEY: nonEmpty,
-  LLM_BASE_URL: httpUrl,
   FAKE_LLM: z.string().optional(),
-  LLM_MODEL: nonEmpty,
   LLM_SETTINGS_SECRET: nonEmpty,
-  FREE_COACHED_GAMES_PER_MONTH: coachedGames,
   LICHESS_API_URL: siteUrl("https://lichess.org"),
   CHESSCOM_API_URL: siteUrl("https://api.chess.com"),
-});
-
-/**
- * At run time a bad allowance falls back to the default instead of failing, and still counts as
- * set by the host: on Vercel the API reads its environment on a cold start, after the deploy, so
- * the build checks it instead (`validateEnv`, run by `scripts/check-env.mjs`).
- */
-const RuntimeEnvSchema = EnvSchema.extend({
-  FREE_COACHED_GAMES_PER_MONTH: coachedGames.catch(DEFAULT_COACHED_GAMES),
 });
 
 /**
@@ -164,7 +134,7 @@ export function validateEnv(e: Record<string, string | undefined>): string[] {
 }
 
 export function readEnv(e: Record<string, string | undefined> = process.env): Env {
-  const v = RuntimeEnvSchema.parse(e);
+  const v = EnvSchema.parse(e);
   // The site's URL: BETTER_AUTH_URL, else PUBLIC_URL, else (on Vercel) the deployment's own.
   const publicUrl = v.BETTER_AUTH_URL ?? v.PUBLIC_URL ?? v.VERCEL_URL;
   // Production is NODE_ENV=production anywhere; on Vercel, also VERCEL_ENV. Any Vercel
@@ -193,15 +163,10 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
       v.GOOGLE_CLIENT_ID && v.GOOGLE_CLIENT_SECRET
         ? { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET }
         : undefined,
-    llmProvider: v.LLM_PROVIDER,
-    anthropicApiKey: v.ANTHROPIC_API_KEY,
-    llmApiKey: v.LLM_API_KEY,
-    llmBaseUrl: v.LLM_BASE_URL,
     fakeLlm: v.FAKE_LLM === "1" && local,
-    llmModel: v.LLM_MODEL ?? (v.LLM_PROVIDER === "anthropic" ? "claude-opus-5-5" : undefined),
-    coachedGamesPerMonth: v.FREE_COACHED_GAMES_PER_MONTH,
     llmSettingsSecret: v.LLM_SETTINGS_SECRET ?? authSecret,
     lichessApiUrl: v.LICHESS_API_URL,
     chesscomApiUrl: v.CHESSCOM_API_URL,
+    removedVariables: REMOVED_VARIABLES.filter((name) => !!e[name]),
   };
 }

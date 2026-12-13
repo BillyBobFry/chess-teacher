@@ -57,6 +57,7 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
+import { instanceSettings } from "../src/db/schema.ts";
 import { readEnv } from "../src/env.ts";
 import { PROGRESS_GAMES } from "../src/progress.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
@@ -258,7 +259,7 @@ async function setup(
   } = {},
 ) {
   const env = {
-    ...readEnv({ FREE_COACHED_GAMES_PER_MONTH: String(opts.perMonth ?? 30), ...opts.vars }),
+    ...readEnv(opts.vars ?? {}),
     publicUrl: ORIGIN,
     trustedOrigins: [ORIGIN],
   };
@@ -271,6 +272,9 @@ async function setup(
     ...(opts.openingBook ? { openingBook: opts.openingBook } : {}),
   });
   await openSignUps(server.db);
+  // The allowance is the instance's setting (D23): 30 unless the test sets another.
+  if (opts.perMonth !== undefined)
+    await server.db.update(instanceSettings).set({ coachedGamesPerMonth: opts.perMonth });
   const call = async (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers(init.headers);
     headers.set("origin", ORIGIN);

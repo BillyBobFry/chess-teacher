@@ -30,7 +30,7 @@
  *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show, and the choice is remembered →
- *   the admin's instance settings, from the account menu: Ollama's preset, a model typed or
+ *   the admin's instance settings, from the account menu: the coach off until set, Ollama's preset, a model typed or
  *   picked from the examples, an address that isn't one, Test connection against a fake model,
  *   and the allowance saved and shown in the account menu; a second player sees neither →
  *   phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
@@ -338,11 +338,10 @@ const SITE = `http://127.0.0.1:${siteAddress.port}`;
 // ---- server: the production build, with a fresh embedded database
 
 const pglite = mkdtempSync(join(tmpdir(), "chess-teacher-smoke-"));
-// Without the host's own coach, key, secret or allowance: any of them would make a setting the
-// steps drive from the page "set by the host", and the development secret's warning go.
-const hostSettings = /^(LLM_.*|ANTHROPIC_API_KEY|BETTER_AUTH_SECRET|FREE_COACHED_GAMES_PER_MONTH)$/;
+// Without the host's own secrets: either would make the development secret's warning go.
+const hostSecrets = /^(LLM_SETTINGS_SECRET|BETTER_AUTH_SECRET)$/;
 const env = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !hostSettings.test(name))),
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !hostSecrets.test(name))),
   PGLITE_DIR: pglite,
   FAKE_LLM: "1",
   BETTER_AUTH_URL: BASE,
@@ -2548,6 +2547,10 @@ try {
     await page.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor();
     const coach = page.getByRole("region", { name: "Coach" });
     await coach.getByText("Keys are encrypted with a public development secret.").waitFor();
+    // Nothing saved yet: the page says how to turn the coach on (D23).
+    await coach
+      .getByText("The coach is off. Choose a provider and a model, then Save, to turn on AI explanations.")
+      .waitFor();
 
     // Ollama: its first example model and its local address filled in, and no key needed.
     await coach.getByRole("radio", { name: "Ollama" }).check({ force: true });

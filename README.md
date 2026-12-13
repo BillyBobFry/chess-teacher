@@ -39,11 +39,9 @@ wherever the API ended up), and sign-in accepts any `localhost` port locally. Lo
 uses an embedded Postgres stored in `apps/api/.data` (delete the folder to
 start fresh). Optional settings go in `apps/api/.env`; see `apps/api/.env.example`:
 
-- `ANTHROPIC_API_KEY`: real AI explanations (costs money). Without it the app uses the
-  template explanations. Or `LLM_PROVIDER=openai`, `openrouter` or `ollama` with `LLM_MODEL`
-  (and `LLM_API_KEY`, which Ollama doesn't need) for OpenAI, OpenRouter or a local model in
-  Ollama; `LLM_BASE_URL` points one at another address.
-- `FAKE_LLM=1`: canned "explanations" with no key and no cost, to try the AI flow.
+- `FAKE_LLM=1`: canned "explanations" with no key and no cost, to try the AI flow. Real AI
+  explanations (which cost money) are set in the app, not here: see
+  [Setting up the coach](#setting-up-the-coach).
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
 
 Other commands:
@@ -69,23 +67,31 @@ one Node process, in Docker or not, with any Postgres or an embedded one.
 
 Both hosts read the same variables:
 
-| Variable                                   | Needed              | Value                                                                                                                                                                                                                                                               |
-| ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                                                                                                                                                                                     |
-| `PUBLIC_URL`                               | production          | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted                                                                                                        |
-| `BETTER_AUTH_URL`                          | no                  | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                                                                                                                                     |
-| `DATABASE_URL`                             | on Vercel           | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                                                                                                                               |
-| `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                                                                                                         |
-| `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                                                                                                                               |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                                                                                                                           |
-| `LLM_PROVIDER`                             | no                  | `anthropic` (default), `openai`, `openrouter` or `ollama`; the last three, or `openai` with `LLM_BASE_URL`, for any server that speaks OpenAI's chat completions (LM Studio, vLLM...)                                                                               |
-| `LLM_MODEL`                                | not for `anthropic` | default `claude-opus-5-5` for `anthropic`; the others have none, and the coach is off without it. E.g. `gpt-5`, `anthropic/claude-sonnet-5-5` (OpenRouter), `llama3.1` (Ollama)                                                                                     |
-| `LLM_BASE_URL`                             | no                  | not for `anthropic`: the server's URL, default `https://api.openai.com/v1` (`openai`), `https://openrouter.ai/api/v1` (`openrouter`) or `http://localhost:11434/v1` (`ollama`)                                                                                      |
-| `LLM_API_KEY`                              | not for `ollama`    | not for `anthropic`: the server's key, sent as a bearer token. `ollama` needs none, nor `openai` at an `LLM_BASE_URL` of its own                                                                                                                                    |
-| `FREE_COACHED_GAMES_PER_MONTH`             | no                  | games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops. Set, it wins over the admin's setting in the app; unset, the admin's setting, else `30` (no limit on a new instance, which is invite-only) |
-| `LLM_SETTINGS_SECRET`                      | no                  | what the API key an admin saves in the app is encrypted with; default `BETTER_AUTH_SECRET`. Change it (or `BETTER_AUTH_SECRET` without it) and the saved key can't be read: enter it again                                                                          |
+| Variable                                   | Needed             | Value                                                                                                                                                                                      |
+| ------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BETTER_AUTH_SECRET`                       | yes                | a long random string: `openssl rand -base64 32`                                                                                                                                            |
+| `PUBLIC_URL`                               | production         | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted                               |
+| `BETTER_AUTH_URL`                          | no                 | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                                                            |
+| `DATABASE_URL`                             | on Vercel          | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                                                      |
+| `DATABASE_DRIVER`                          | no                 | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                                |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in | see below                                                                                                                                                                                  |
+| `LLM_SETTINGS_SECRET`                      | no                 | what the API key an admin saves in the app is encrypted with; default `BETTER_AUTH_SECRET`. Change it (or `BETTER_AUTH_SECRET` without it) and the saved key can't be read: enter it again |
 
-With any provider but `anthropic`, the server must support structured outputs (`response_format` with a JSON
+### Setting up the coach
+
+The coach's model and the monthly coached games allowance are set in the app, never in the
+environment. Sign up: the first account is the instance's admin. Open Instance settings in the
+account menu, choose a provider (Anthropic, OpenAI, OpenRouter, Ollama, or any server that speaks
+OpenAI's chat completions, as OpenAI with a base URL), pick or type a model, paste the API key,
+then Test connection and Save. Until then the coach is off and players get the template
+explanations. The key is encrypted with `LLM_SETTINGS_SECRET` (default `BETTER_AUTH_SECRET`):
+changing that secret means entering the key again. `ANTHROPIC_API_KEY`, `LLM_PROVIDER`,
+`LLM_MODEL`, `LLM_BASE_URL`, `LLM_API_KEY` and `FREE_COACHED_GAMES_PER_MONTH` are no longer
+read: an instance that set its coach with them has no coach until its admin enters the key on
+the page, and nothing is copied across. The allowance becomes the one saved in the app: on an
+instance created invite-only that is no limit, so set it on the page.
+
+With any provider but Anthropic, the server must support structured outputs (`response_format` with a JSON
 schema). One that doesn't usually answers every request with an error (`API error 400`); some
 ignore it and answer in free text, which shows as `malformed response`. Model ids and the token
 limit sent (`max_completion_tokens` to `api.openai.com`, `max_tokens` to any other server) are
@@ -150,8 +156,7 @@ and lost when the server stops.
 **The instance's admin:** the first account to sign up is the instance's admin (an instance
 upgraded with accounts already makes its earliest one the admin). The admin can set the coach's
 model, with one API key shared by every player, and the monthly coached games allowance, with
-Instance settings, in the account menu (`/app/settings`). A variable the environment sets wins: the
-app then shows that setting as managed by the host and can't change it. The key is encrypted in
+Instance settings, in the account menu (`/app/settings`), the only place either is set. The key is encrypted in
 the database with `LLM_SETTINGS_SECRET` and never sent back, only its last four characters.
 Locally, with no `BETTER_AUTH_SECRET`, it is encrypted with the public development secret: don't
 save a real key in a local database (the server warns, and the settings say so). The stored key
