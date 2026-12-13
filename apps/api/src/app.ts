@@ -72,18 +72,18 @@ import {
   summaryOf,
 } from "./progress.ts";
 import type { Env } from "./env.ts";
-import type { LlmClient } from "./explain.ts";
 import { lessonExplanationRoutes } from "./explanations.ts";
 import { gameExplanationRoutes } from "./game-explanation-routes.ts";
 import { failure, type ApiApp, type Vars, zValidator } from "./http.ts";
+import type { LlmResolver } from "./llm-config.ts";
 import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
 
 export interface AppDeps {
   db: Db;
   auth: Auth;
   env: Env;
-  /** null → AI explanations are off. */
-  llm: LlmClient | null;
+  /** The coach's model for a request; null when AI explanations are off. */
+  resolveLlm: LlmResolver;
   now?: () => Date;
   /** How long fetching games from a site may take; tests shorten it. */
   fetchLimits?: FetchLimits;
@@ -95,7 +95,7 @@ export interface AppDeps {
 const MAX_PLAYER_NAMES = 100;
 
 export function createApp(deps: AppDeps) {
-  const { db, auth, env, llm } = deps;
+  const { db, auth, env, resolveLlm } = deps;
   const now = deps.now ?? (() => new Date());
   const fetchLimits = deps.fetchLimits ?? FETCH_LIMITS;
   const openingBook = deps.openingBook ?? loadOpeningBook;
@@ -117,7 +117,9 @@ export function createApp(deps: AppDeps) {
 
   app.get("/health", (c) => c.json<OkResponse>({ ok: true }));
 
-  app.get("/config", (c) => c.json<ConfigResponse>({ googleEnabled: !!env.google, llmEnabled: !!llm }));
+  app.get("/config", async (c) =>
+    c.json<ConfigResponse>({ googleEnabled: !!env.google, llmEnabled: !!(await resolveLlm()) }),
+  );
 
   // Better Auth handles everything under /api/auth.
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
@@ -235,9 +237,10 @@ export function createApp(deps: AppDeps) {
       .limit(PROGRESS_GAMES);
 
   app.get("/me", async (c) => {
-    const [used, lessons] = await Promise.all([
+    const [used, lessons, llm] = await Promise.all([
       usedThisMonth(c.get("userId")),
       recentGames(c.get("userId")).then((rows) => practisableOf(rows).length > 0),
+      resolveLlm(c.get("userId")),
     ]);
     return c.json<MeResponse>({
       user: c.get("user"),
@@ -626,8 +629,7 @@ export function createApp(deps: AppDeps) {
 
   lessonExplanationRoutes(app, {
     db,
-    env,
-    llm,
+    resolveLlm,
     now,
     period,
     usedThisMonth,
@@ -641,7 +643,7 @@ export function createApp(deps: AppDeps) {
   gameExplanationRoutes(app, {
     db,
     env,
-    llm,
+    resolveLlm,
     now,
     periodOf,
     startOfMonth,
