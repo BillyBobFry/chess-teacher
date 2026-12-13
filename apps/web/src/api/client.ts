@@ -4,6 +4,7 @@ import type {
   ApiError,
   CheckImportedBody,
   CheckImportedResponse,
+  CoachedGamesSettingsBody,
   ConfigResponse,
   CreateGameBody,
   ExplanationBody,
@@ -15,6 +16,9 @@ import type {
   GameExplanationResponse,
   GameRecord,
   GameSummary,
+  InstanceSettingsResponse,
+  LlmSettingsBody,
+  LlmTestResponse,
   MeResponse,
   OkResponse,
   OpeningFamiliesResponse,
@@ -118,4 +122,13 @@ export const api = {
       method: "POST",
       json: body,
     }),
+  instanceSettings: () => request<InstanceSettingsResponse>("/admin/instance"),
+  saveInstanceLlm: (body: LlmSettingsBody) =>
+    request<InstanceSettingsResponse>("/admin/instance/llm", { method: "PUT", json: body }),
+  deleteInstanceLlmKey: () =>
+    request<InstanceSettingsResponse>("/admin/instance/llm/key", { method: "DELETE" }),
+  testInstanceLlm: (body: LlmSettingsBody) =>
+    request<LlmTestResponse>("/admin/instance/llm/test", { method: "POST", json: body }),
+  saveInstanceCoachedGames: (body: CoachedGamesSettingsBody) =>
+    request<InstanceSettingsResponse>("/admin/instance/coached-games", { method: "PUT", json: body }),
 };

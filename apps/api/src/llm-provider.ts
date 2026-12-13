@@ -111,8 +111,6 @@ export function anthropicClient(sdk: AnthropicMessages): LlmClient {
   };
 }
 
-/** OpenAI's own API, when LLM_BASE_URL isn't set. */
-export const OPENAI_BASE_URL = "https://api.openai.com/v1";
 /** A local model on a slow machine can take a while; longer than this, the player has gone. */
 const OPENAI_TIMEOUT_MS = 60_000;
 

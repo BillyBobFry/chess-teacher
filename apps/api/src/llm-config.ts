@@ -3,16 +3,16 @@
  * explain a game, so the routes never read the environment for them.
  */
 
-import type { LlmProvider } from "@chess-teacher/contract";
+import {
+  LLM_DEFAULT_BASE_URLS,
+  llmKeyRequired,
+  type LlmProvider,
+  type OpenAiCompatibleProvider,
+} from "@chess-teacher/contract";
 import type { Env } from "./env.ts";
 import { createFakeLlmClient } from "./explain.ts";
 import type { InstanceSettings } from "./instance-settings.ts";
-import {
-  createLlmClient,
-  createOpenAiCompatibleClient,
-  OPENAI_BASE_URL,
-  type LlmClient,
-} from "./llm-provider.ts";
+import { createLlmClient, createOpenAiCompatibleClient, type LlmClient } from "./llm-provider.ts";
 
 export interface ResolvedLlm {
   client: LlmClient;
@@ -23,11 +23,12 @@ export interface ResolvedLlm {
 
 /**
  * A coach's model, wherever its settings come from: Anthropic's with its key, or a server that
- * speaks OpenAI's chat completions at `baseUrl` (unset: OpenAI's own), with a key if it needs one.
+ * speaks OpenAI's chat completions at `baseUrl` (unset: the provider's preset,
+ * `LLM_DEFAULT_BASE_URLS`), with a key if it needs one.
  */
 export type LlmConfig =
   | { provider: Extract<LlmProvider, "anthropic">; model: string; apiKey: string }
-  | { provider: Extract<LlmProvider, "openai">; model: string; apiKey?: string; baseUrl?: string };
+  | { provider: OpenAiCompatibleProvider; model: string; apiKey?: string; baseUrl?: string };
 
 /**
  * The model to use for a request, or null when AI explanations are off. A route asks once and
@@ -88,8 +89,9 @@ export function createLlmResolver({
   const resolve = async (_userId?: string, settings?: InstanceSettings | null) => {
     // First match wins:
     // 1. The environment's provider (LLM_PROVIDER), with LLM_MODEL: ANTHROPIC_API_KEY for
-    //    Anthropic; for "openai", LLM_API_KEY or LLM_BASE_URL (a local server needs no key). It
-    //    wins over the instance's settings, so a host's own key can't be overridden from the app.
+    //    Anthropic; LLM_API_KEY for OpenRouter, and for "openai" unless LLM_BASE_URL names a
+    //    server of its own; nothing more for Ollama (`llmKeyRequired`). It wins over the
+    //    instance's settings, so a host's own key can't be overridden from the app.
     // 2. The instance's settings an admin saved in the database, by the same rules.
     // 3. FAKE_LLM=1, locally: the free stand-in.
     // Otherwise off.
@@ -128,7 +130,7 @@ export function llmClientOf(config: LlmConfig, fetch?: typeof globalThis.fetch):
   if (config.provider === "anthropic") return createLlmClient(config.apiKey, fetch);
   return createOpenAiCompatibleClient({
     ...(config.apiKey ? { apiKey: config.apiKey } : {}),
-    baseUrl: config.baseUrl ?? OPENAI_BASE_URL,
+    baseUrl: config.baseUrl ?? LLM_DEFAULT_BASE_URLS[config.provider],
     ...(fetch ? { fetch } : {}),
   });
 }
@@ -136,9 +138,9 @@ export function llmClientOf(config: LlmConfig, fetch?: typeof globalThis.fetch):
 /** The environment's model, or null when it makes none: the host then leaves it to the instance's settings. */
 export function envLlmConfig(env: Env): LlmConfig | null {
   if (llmOffReason(env) || !env.llmModel) return null;
-  if (env.llmProvider === "openai")
+  if (env.llmProvider !== "anthropic")
     return {
-      provider: "openai",
+      provider: env.llmProvider,
       model: env.llmModel,
       ...(env.llmApiKey ? { apiKey: env.llmApiKey } : {}),
       ...(env.llmBaseUrl ? { baseUrl: env.llmBaseUrl } : {}),
@@ -150,8 +152,11 @@ export function envLlmConfig(env: Env): LlmConfig | null {
 
 /** Why the environment's provider is off, naming the variables to set; null when it's on. */
 export function llmOffReason(env: Env): string | null {
-  if (env.llmProvider === "anthropic") return env.anthropicApiKey ? null : "no ANTHROPIC_API_KEY";
-  if (!env.llmModel) return "LLM_PROVIDER=openai needs LLM_MODEL";
-  if (!env.llmApiKey && !env.llmBaseUrl) return "LLM_PROVIDER=openai needs LLM_API_KEY or LLM_BASE_URL";
-  return null;
+  const provider = env.llmProvider;
+  if (provider === "anthropic") return env.anthropicApiKey ? null : "no ANTHROPIC_API_KEY";
+  if (!env.llmModel) return `LLM_PROVIDER=${provider} needs LLM_MODEL`;
+  if (env.llmApiKey || !llmKeyRequired(provider, env.llmBaseUrl)) return null;
+  return provider === "openai"
+    ? "LLM_PROVIDER=openai needs LLM_API_KEY or LLM_BASE_URL"
+    : `LLM_PROVIDER=${provider} needs LLM_API_KEY`;
 }

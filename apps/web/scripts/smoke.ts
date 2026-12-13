@@ -29,7 +29,12 @@
  *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show, and the choice is remembered →
- *   phone layout, and a game's row showing its "…" with no hover.
+ *   the admin's instance settings, from the account menu: Ollama's preset, a model typed or
+ *   picked from the examples, an address that isn't one, Test connection against a fake model,
+ *   and the allowance saved and shown in the account menu; a second player sees neither →
+ *   phone layout, and a game's row showing its "…" with no hover → the coach saved as Ollama
+ *   and read back, a key saved, shown by its last four, replaced and removed, focus following →
+ *   the instance settings on a 320 and 390px phone: nothing past the edge, the provider a list.
  * Fails on any console error. Screenshots go to the directory given.
  *
  * Usage: node scripts/build-vercel.mjs && pnpm --filter @chess-teacher/web smoke <dir> [--scale 2]
@@ -251,6 +256,19 @@ async function noOverlap(page: Page, el: ReturnType<Page["locator"]>) {
   if (under && box.y + box.height > drawer.y) throw new Error("Try again sits under the drawer");
 }
 
+/**
+ * Poll `check` (run here, not in the page) until it holds: what a click or a reload changes, React
+ * Aria may render a frame or more later, and a read such as inputValue() or count() doesn't wait.
+ * Throws `what` (or what it returns, read last) if `check` still fails after `timeout` ms.
+ */
+async function eventually(check: () => Promise<boolean>, what: string | (() => string), timeout = 5_000) {
+  const until = Date.now() + timeout;
+  while (!(await check())) {
+    if (Date.now() > until) throw new Error(typeof what === "string" ? what : what());
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
 /** The boards a keyboard user can tab to: only the game being played should be one. */
 const tabbableBoards = (page: Page) =>
   page.evaluate(() => [
@@ -282,6 +300,12 @@ const site = createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   };
+  // A model behind OpenAI's chat completions, for the instance settings' Test connection.
+  if (path === "/v1/chat/completions")
+    return json({
+      model: "llama3.1",
+      choices: [{ message: { content: '{"ok":true}' }, finish_reason: "stop" }],
+    });
   if (path === `/api/games/user/${SITE_PLAYER}`) {
     res.writeHead(200, { "content-type": "application/x-chess-pgn" });
     return res.end(LICHESS_NEW + LICHESS_SCHOLARS);
@@ -311,8 +335,11 @@ const SITE = `http://127.0.0.1:${siteAddress.port}`;
 // ---- server: the production build, with a fresh embedded database
 
 const pglite = mkdtempSync(join(tmpdir(), "chess-teacher-smoke-"));
+// Without the host's own coach, key, secret or allowance: any of them would make a setting the
+// steps drive from the page "set by the host", and the development secret's warning go.
+const hostSettings = /^(LLM_.*|ANTHROPIC_API_KEY|BETTER_AUTH_SECRET|FREE_COACHED_GAMES_PER_MONTH)$/;
 const env = {
-  ...process.env,
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !hostSettings.test(name))),
   PGLITE_DIR: pglite,
   FAKE_LLM: "1",
   BETTER_AUTH_URL: BASE,
@@ -2471,6 +2498,88 @@ try {
     },
   );
 
+  await step("the admin opens the instance settings and saves the allowance", async () => {
+    // The smoke's account is the instance's first, so its admin.
+    await page.goto(`${BASE}/app/games`);
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Instance settings" }).click();
+    await page.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor();
+    const coach = page.getByRole("region", { name: "Coach" });
+    await coach.getByText("Keys are encrypted with a public development secret.").waitFor();
+
+    // Ollama: its first example model and its local address filled in, and no key needed.
+    await coach.getByRole("radio", { name: "Ollama" }).check({ force: true });
+    const model = coach.getByRole("combobox", { name: "Model" });
+    await eventually(async () => (await model.inputValue()) === "llama3.1", "Ollama's model isn't filled in");
+    await coach.getByLabel("API key (optional)").waitFor();
+    await coach.getByText("Not needed for a local Ollama.").waitFor();
+    if (await coach.getByText(/^Saved/).count()) throw new Error("a key shows as saved, with none saved");
+    const baseUrl = coach.getByLabel("Base URL (optional)");
+    await eventually(
+      async () => (await baseUrl.getAttribute("placeholder")) === "http://localhost:11434/v1",
+      "Ollama's address isn't the base URL's placeholder",
+    );
+
+    // The model is free text, with examples to pick from.
+    await model.fill("a-model-of-my-own");
+    await model.press("ArrowDown");
+    await page.getByRole("option", { name: "qwen3" }).click();
+    await eventually(
+      async () => (await model.inputValue()) === "qwen3",
+      "picking an example didn't fill it in",
+    );
+    await model.fill("llama3.1");
+
+    // An address that isn't one is said so, at the field, and nothing is tried.
+    await baseUrl.fill("localhost:11434");
+    await coach.getByRole("button", { name: "Test connection" }).click();
+    await coach
+      .getByText("Enter a full address starting with http:// or https://, or leave it empty.")
+      .waitFor();
+    // Tried, not saved: the smoke's coach stays the fake one.
+    await baseUrl.fill(`${SITE}/v1`);
+    await coach.getByRole("button", { name: "Test connection" }).click();
+    await coach.getByRole("status").filter({ hasText: "Connected: the model answered." }).waitFor();
+    await shot("8-instance-settings", true);
+
+    const allowance = page.getByRole("region", { name: "Allowance" });
+    const save = async (limit: string) => {
+      await allowance.getByRole("radio", { name: "Limit each player" }).check({ force: true });
+      await allowance.getByLabel("Coached games per player a month").fill(limit);
+      await allowance.getByRole("button", { name: "Save" }).click();
+    };
+    await save("ten");
+    await allowance.getByText("Enter a whole number from 0 to 100,000.").waitFor();
+    await save("5");
+    await page.getByText("Allowance saved").waitFor();
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByText(/ of 5 coached games left this month$/).waitFor();
+    await page.keyboard.press("Escape");
+    // 30 again, the default the steps after count on, now saved in the database.
+    await save("30");
+    await page.getByText("Allowance saved").first().waitFor();
+
+    // Anyone else: no way there in the menu, and the page says why.
+    const other = await browser.newContext({ locale: "en-GB" });
+    try {
+      const signUp = await other.request.post(`${BASE}/api/auth/sign-up/email`, {
+        headers: { origin: BASE },
+        data: { name: "Player", email: "player@example.com", password: PASSWORD },
+      });
+      if (!signUp.ok()) throw new Error(`a second account couldn't sign up: ${signUp.status()}`);
+      const p = await other.newPage();
+      p.on("pageerror", (e) => errors.push(e.message));
+      await p.goto(`${BASE}/app/settings`);
+      await p.getByText("Only the instance admin can change these settings.").waitFor({ timeout: 30_000 });
+      await p.getByRole("button", { name: "Account" }).click();
+      await p.getByRole("menuitem", { name: "Your games" }).waitFor();
+      if (await p.getByRole("menuitem", { name: "Instance settings" }).count())
+        throw new Error("the account menu offers the instance settings to a player who isn't the admin");
+    } finally {
+      await other.close();
+    }
+  });
+
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
   // outage its 503s, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
   // should.
@@ -2543,6 +2652,159 @@ try {
     if (!box || box.width < 44 || box.height < 44)
       throw new Error(`a row's "…" is ${box?.width}x${box?.height} on a phone, under 44px (UX-23)`);
     await mobile.screenshot({ path: join(outDir, "7c-phone-games.png") });
+  });
+
+  /** Wait for `target` to hold the keyboard's focus; `what` says what didn't, if it doesn't. */
+  const focusOn = async (target: Locator, what: string) => {
+    const handle = await target.elementHandle();
+    await target
+      .page()
+      .waitForFunction((e) => e === document.activeElement, handle, { timeout: 5_000 })
+      .catch(() => {
+        throw new Error(what);
+      });
+  };
+
+  await step(
+    "the admin saves the coach, then a key replaced and removed, focus kept on the way",
+    async () => {
+      // Last on the desktop: a coach saved here takes over from the fake one the steps before
+      // explain with. Its console errors are checked here, the list below being taken already.
+      const seen = errors.length;
+      await page.goto(`${BASE}/app/settings`);
+      const coach = page.getByRole("region", { name: "Coach" });
+      const save = coach.getByRole("button", { name: "Save" });
+      await coach.getByRole("radio", { name: "Ollama" }).check({ force: true });
+      // The fake model the Test connection step tried.
+      await coach.getByLabel("Base URL (optional)").fill(`${SITE}/v1`);
+      await save.click();
+      await page.getByText("Coach settings saved").first().waitFor();
+
+      // Read again, it is what was saved, with no key.
+      await page.reload();
+      const model = coach.getByRole("combobox", { name: "Model" });
+      await model.waitFor();
+      await eventually(
+        () => coach.getByRole("radio", { name: "Ollama" }).isChecked(),
+        "the saved provider isn't Ollama after a reload",
+      );
+      await eventually(
+        async () => (await model.inputValue()) === "llama3.1",
+        "the saved model isn't llama3.1",
+      );
+      await eventually(
+        async () => (await coach.getByLabel("Base URL (optional)").inputValue()) === `${SITE}/v1`,
+        "the saved base URL isn't the one entered",
+      );
+      // Only once what was saved shows: before, no key would show either way.
+      if (await coach.getByText(/^Saved/).count()) throw new Error("a key shows as saved, with none saved");
+
+      // A key, optional for Ollama: saved, it shows by its last four characters only.
+      const key = coach.getByLabel("API key (optional)");
+      await key.fill("sk-test-1234567890abcd");
+      await save.click();
+      await coach.getByText("Saved, ending …abcd").waitFor();
+      await eventually(
+        async () => (await key.count()) === 0,
+        "the key's field still shows once the key is saved",
+      );
+      await coach.getByRole("button", { name: "Replace key" }).click();
+      await eventually(
+        async () => (await key.inputValue()) === "",
+        "the saved key is back in the field to replace it",
+      );
+      await focusOn(key, "Replace key didn't move focus to the key's field");
+      await coach.getByRole("button", { name: "Keep saved key" }).click();
+      await focusOn(
+        coach.getByRole("button", { name: "Replace key" }),
+        "Keep saved key didn't move focus to Replace key",
+      );
+
+      // Removed, after a confirmation: the hint goes, and focus is on the field for a new key.
+      await coach.getByRole("button", { name: "Remove key", exact: true }).click();
+      const dialog = page.getByRole("alertdialog", { name: "Remove the saved API key?" });
+      await dialog.getByRole("button", { name: "Remove key" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await page.getByText("API key removed").waitFor();
+      await eventually(
+        async () => (await coach.getByText(/^Saved/).count()) === 0,
+        "the key still shows as saved once removed",
+      );
+      await focusOn(key, "focus didn't move to the key's field once the key was removed");
+      if (errors.length > seen) throw new Error(errors.slice(seen).join(" | "));
+    },
+  );
+
+  await step("phone: the instance settings fit, the provider a list, Save in reach", async () => {
+    await mobile.goto(`${BASE}/app/settings`);
+    const coach = mobile.getByRole("region", { name: "Coach" });
+    await coach.getByRole("combobox", { name: "Model" }).waitFor();
+    const device = mobile.viewportSize();
+    for (const width of [320, 390]) {
+      await mobile.setViewportSize({ width, height: 844 });
+      // The page is given a moment to lay out again at the new width.
+      await mobile
+        .waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth, null, {
+          timeout: 5_000,
+        })
+        .catch(() => {
+          throw new Error(`the instance settings scroll sideways at ${width}px`);
+        });
+      let outside: string[] = [];
+      // No named helpers inside: tsx would wrap them in a __name() the page doesn't have.
+      const pastTheEdge = () =>
+        mobile.evaluate(() =>
+          [...document.querySelectorAll("main *")]
+            .filter((e) => {
+              const r = e.getBoundingClientRect();
+              if (r.width === 0 || (r.left >= -0.5 && r.right <= document.documentElement.clientWidth + 0.5))
+                return false;
+              // Not what's visually hidden, never seen: such as the native <select> React Aria keeps
+              // behind a Select for autofill, clipped to 1px and fixed 1px off the viewport's corner.
+              for (let at: Element | null = e; at; at = at.parentElement)
+                if (getComputedStyle(at).clipPath === "inset(50%)") return false;
+              return true;
+            })
+            .map((e) => `${e.tagName} "${(e.textContent ?? "").slice(0, 30)}"`),
+        );
+      await eventually(
+        async () => (outside = await pastTheEdge()).length === 0,
+        () => `past the edge at ${width}px: ${outside.join(", ")}`,
+      );
+      // Four segments don't fit: the provider is a list there, with all four in it.
+      await eventually(
+        async () => (await coach.getByRole("radio", { name: "Ollama" }).count()) === 0,
+        `the provider shows as segments at ${width}px`,
+      );
+      const provider = coach.getByRole("button", { name: /Provider/ });
+      const chosen = (await provider.innerText()).trim();
+      await provider.click();
+      let offered: string[] = [];
+      await eventually(
+        async () =>
+          (offered = (await mobile.getByRole("option").allInnerTexts()).map((t) => t.trim())).join() ===
+          "Anthropic,OpenAI,OpenRouter,Ollama",
+        () => `the provider's list offers ${offered} at ${width}px`,
+      );
+      let ticked = "";
+      await eventually(
+        async () =>
+          (ticked = (await mobile.getByRole("option", { selected: true }).innerText()).trim()) === chosen,
+        () => `the provider reads "${chosen}", its list ticks "${ticked}"`,
+      );
+      await mobile.keyboard.press("Escape");
+      await mobile.getByRole("listbox").waitFor({ state: "hidden" });
+      for (const region of ["Coach", "Allowance"]) {
+        const save = mobile.getByRole("region", { name: region }).getByRole("button", { name: "Save" });
+        await save.scrollIntoViewIfNeeded();
+        const box = await save.boundingBox();
+        if (!box || box.x < 0 || box.x + box.width > width || box.height < 44)
+          throw new Error(`the ${region} card's Save is out of reach at ${width}px`);
+      }
+    }
+    if (device) await mobile.setViewportSize(device);
+    await mobile.evaluate(() => window.scrollTo(0, 0));
+    await mobile.screenshot({ path: join(outDir, "8b-instance-settings-phone.png"), fullPage: true });
   });
 
   await step("no unexpected console errors", async () => {

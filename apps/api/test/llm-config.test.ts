@@ -116,6 +116,69 @@ describe("createLlmResolver", () => {
     }
   });
 
+  it("uses OpenRouter's or Ollama's preset address when LLM_BASE_URL isn't set; Ollama with no key", async () => {
+    for (const [vars, url, authorization] of [
+      [
+        { LLM_PROVIDER: "openrouter", LLM_API_KEY: KEY },
+        "https://openrouter.ai/api/v1/chat/completions",
+        `Bearer ${KEY}`,
+      ],
+      [{ LLM_PROVIDER: "ollama" }, "http://localhost:11434/v1/chat/completions", null],
+      [
+        { LLM_PROVIDER: "ollama", LLM_BASE_URL: "http://gpu.lan:11434/v1" },
+        "http://gpu.lan:11434/v1/chat/completions",
+        null,
+      ],
+    ] as const) {
+      const env = readEnv({ LLM_MODEL: "llama3.1", ...vars });
+      const seen: { url: string; headers: Headers }[] = [];
+      const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+        seen.push({ url: String(input), headers: new Headers(init?.headers) });
+        return Response.json({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] });
+      };
+      const resolved = await createLlmResolver({
+        env,
+        fetch: fetch as typeof globalThis.fetch,
+        readStored,
+        storedIsOn,
+      })();
+      expect(llmOffReason(env)).toBeNull();
+      expect(resolved).toMatchObject({ model: "llama3.1", source: "env" });
+      await resolved?.client.complete({
+        model: "llama3.1",
+        system: "s",
+        user: "u",
+        schema: {},
+        maxTokens: 10,
+      });
+      expect(seen.map((s) => [s.url, s.headers.get("authorization")])).toEqual([[url, authorization]]);
+    }
+  });
+
+  it("leaves OpenRouter off without a key, and OpenRouter or Ollama without a model, and says why", async () => {
+    for (const [vars, why] of [
+      [
+        { LLM_PROVIDER: "openrouter", LLM_MODEL: "openai/gpt-5" },
+        "LLM_PROVIDER=openrouter needs LLM_API_KEY",
+      ],
+      // Its own address doesn't make OpenRouter's key unnecessary.
+      [
+        {
+          LLM_PROVIDER: "openrouter",
+          LLM_MODEL: "openai/gpt-5",
+          LLM_BASE_URL: "https://openrouter.ai/api/v1",
+        },
+        "LLM_PROVIDER=openrouter needs LLM_API_KEY",
+      ],
+      [{ LLM_PROVIDER: "openrouter", LLM_API_KEY: KEY }, "LLM_PROVIDER=openrouter needs LLM_MODEL"],
+      [{ LLM_PROVIDER: "ollama" }, "LLM_PROVIDER=ollama needs LLM_MODEL"],
+    ] as const) {
+      const env = readEnv(vars);
+      expect(await createLlmResolver({ env, readStored, storedIsOn })()).toBeNull();
+      expect(llmOffReason(env)).toBe(why);
+    }
+  });
+
   it("builds the client once, however many times and for whoever it is asked", async () => {
     for (const vars of [
       { ANTHROPIC_API_KEY: KEY },

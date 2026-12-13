@@ -770,14 +770,50 @@ export const PracticeResultResponseSchema = z.object({
 });
 export type PracticeResultResponse = z.infer<typeof PracticeResultResponseSchema>;
 
-/** Who serves the coach's model: Anthropic, or any server that speaks OpenAI's chat completions. */
-export const LLM_PROVIDERS = ["anthropic", "openai"] as const;
+/**
+ * Who serves the coach's model: Anthropic, through its own API, or a preset of a server that
+ * speaks OpenAI's chat completions. "openai" is also any such server at a base URL of its own.
+ */
+export const LLM_PROVIDERS = ["anthropic", "openai", "openrouter", "ollama"] as const;
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
+/** The providers that speak OpenAI's chat completions, at a base URL. */
+export type OpenAiCompatibleProvider = Exclude<LlmProvider, "anthropic">;
+
+/** Where each OpenAI-compatible provider's requests go when no base URL is given. */
+export const LLM_DEFAULT_BASE_URLS: Record<OpenAiCompatibleProvider, string> = {
+  openai: "https://api.openai.com/v1",
+  openrouter: "https://openrouter.ai/api/v1",
+  ollama: "http://localhost:11434/v1",
+};
 
 /**
- * The coach's model an admin sets for the instance (D21). `baseUrl` is for "openai" only (unset:
- * OpenAI's own API); it is the admin's to choose, so a server on the admin's own network
- * (Ollama on localhost) is allowed. `apiKey` left out keeps the key stored; given, it replaces it.
+ * Whether a provider's model needs an API key: Ollama never; "openai" only at OpenAI's own API,
+ * written out or not, as a server at a base URL of its own (LM Studio, vLLM) may need none;
+ * Anthropic and OpenRouter always.
+ */
+export function llmKeyRequired(provider: LlmProvider, baseUrl: string | null | undefined): boolean {
+  if (provider === "ollama") return false;
+  if (provider !== "openai") return true;
+  const url = baseUrl?.trim().replace(/\/+$/, "");
+  return !url || url === LLM_DEFAULT_BASE_URLS.openai;
+}
+
+/**
+ * A few well-known models per provider, offered as examples where the admin types one: not a
+ * list of what is allowed, nor checked to exist (trying the connection does that).
+ */
+export const LLM_MODEL_EXAMPLES: Record<LlmProvider, readonly string[]> = {
+  anthropic: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  openai: ["gpt-5", "gpt-5-mini"],
+  openrouter: ["anthropic/claude-sonnet-5-5", "openai/gpt-5", "meta-llama/llama-3.1-70b-instruct"],
+  ollama: ["llama3.1", "qwen3", "mistral"],
+};
+
+/**
+ * The coach's model an admin sets for the instance (D21). `baseUrl` is for the OpenAI-compatible
+ * providers only (unset: the provider's default, `LLM_DEFAULT_BASE_URLS`); it is the admin's to
+ * choose, so a server on the admin's own network (Ollama on localhost) is allowed. `apiKey` left
+ * out keeps the key stored; given, it replaces it.
  */
 export const LlmSettingsBody = z.object({
   provider: z.enum(LLM_PROVIDERS),

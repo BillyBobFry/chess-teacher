@@ -29,19 +29,22 @@ export interface Env {
   authSecret: string;
   trustedOrigins: string[];
   google?: { clientId: string; clientSecret: string };
-  /** LLM_PROVIDER: who serves the coach's model. Unset → Anthropic. */
+  /**
+   * LLM_PROVIDER: who serves the coach's model. Unset → Anthropic. "openrouter" and "ollama" are
+   * presets of "openai", with their own default LLM_BASE_URL (`LLM_DEFAULT_BASE_URLS`).
+   */
   llmProvider: LlmProvider;
   /** Anthropic API key, for Anthropic. Unset → AI explanations are off and the app uses templates. */
   anthropicApiKey?: string;
-  /** LLM_API_KEY, for "openai": sent as a bearer token. A local server (Ollama) needs none. */
+  /** LLM_API_KEY, for every provider but Anthropic: sent as a bearer token. Ollama needs none. */
   llmApiKey?: string;
-  /** LLM_BASE_URL, for "openai", with no trailing slash. Unset → OpenAI's own API. */
+  /** LLM_BASE_URL, for every provider but Anthropic, with no trailing slash. Unset → the provider's preset. */
   llmBaseUrl?: string;
   /** FAKE_LLM=1 and `local`: canned explanations with no key. Never on a hosted site. */
   fakeLlm: boolean;
   /**
-   * LLM_MODEL. Unset → claude-opus-5-5 for Anthropic; "openai" has no default, as no model is
-   * served everywhere, so with none set AI explanations are off.
+   * LLM_MODEL. Unset → claude-opus-5-5 for Anthropic; the other providers have no default, as no
+   * model is served everywhere, so with none set AI explanations are off.
    */
   llmModel?: string;
   /**

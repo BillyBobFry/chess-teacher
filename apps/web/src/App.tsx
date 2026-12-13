@@ -10,6 +10,7 @@ import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./
 import { GameReview } from "./components/GameReview.tsx";
 import { HeldMove } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
+import { InstanceSettings } from "./components/InstanceSettings.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
@@ -317,6 +318,16 @@ function GameApp({
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <OpeningPage key={route.id} id={route.id} signedIn onBack={() => goBack(PLAY)} />
+        </main>
+      </Shell>
+    );
+  }
+
+  if (route.page === "settings") {
+    return (
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
+        <main className="page">
+          <InstanceSettings isAdmin={g.me?.isAdmin ?? null} toast={g.toast} onBack={() => goBack(PLAY)} />
         </main>
       </Shell>
     );

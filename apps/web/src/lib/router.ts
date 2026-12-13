@@ -22,6 +22,8 @@ export type Route =
   /** One principle from the progress page, and the lessons behind it. */
   | { page: "principle"; source: PrincipleSource; id: string }
   | { page: "licences" }
+  /** The instance's settings, for its admin (D21). */
+  | { page: "settings" }
   /** An opening's page from the registry, by its id. Public: it needs no account. */
   | { page: "opening"; id: string };
 
@@ -59,6 +61,8 @@ export function hrefOf(route: Route): string {
       return `${base()}/progress/${PRINCIPLE_SEGMENT[route.source]}/${encodeURIComponent(route.id)}`;
     case "licences":
       return `${base()}/licences`;
+    case "settings":
+      return `${base()}/settings`;
     case "opening":
       return `${base()}/openings/${encodeURIComponent(route.id)}`;
   }
@@ -76,6 +80,7 @@ export function routeOf(pathname: string): Route | null {
     if (parts[0] === "practice") return { page: "practice" };
     if (parts[0] === "import") return { page: "import" };
     if (parts[0] === "licences") return { page: "licences" };
+    if (parts[0] === "settings") return { page: "settings" };
   }
   try {
     if (parts.length === 2 && parts[0] === "games" && parts[1]) {
@@ -217,6 +222,7 @@ const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
   import: m.import_title,
   principle: m.progress_title,
   licences: m.licences_title,
+  settings: m.settings_title,
   opening: m.opening_page_title,
 };
 

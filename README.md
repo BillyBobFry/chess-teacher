@@ -40,8 +40,9 @@ uses an embedded Postgres stored in `apps/api/.data` (delete the folder to
 start fresh). Optional settings go in `apps/api/.env`; see `apps/api/.env.example`:
 
 - `ANTHROPIC_API_KEY`: real AI explanations (costs money). Without it the app uses the
-  template explanations. Or `LLM_PROVIDER=openai` with `LLM_MODEL` and `LLM_BASE_URL` (and
-  `LLM_API_KEY` if the server needs one) for OpenAI, OpenRouter or a local model in Ollama.
+  template explanations. Or `LLM_PROVIDER=openai`, `openrouter` or `ollama` with `LLM_MODEL`
+  (and `LLM_API_KEY`, which Ollama doesn't need) for OpenAI, OpenRouter or a local model in
+  Ollama; `LLM_BASE_URL` points one at another address.
 - `FAKE_LLM=1`: canned "explanations" with no key and no cost, to try the AI flow.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
 
@@ -77,14 +78,14 @@ Both hosts read the same variables:
 | `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                                                      |
 | `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                                                                            |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                                                                        |
-| `LLM_PROVIDER`                             | no                  | `anthropic` (default) or `openai`, for any server that speaks OpenAI's chat completions: OpenAI, OpenRouter, Ollama, LM Studio                                                                                   |
-| `LLM_MODEL`                                | for `openai`        | default `claude-opus-5-5` for `anthropic`; `openai` has none, and the coach is off without it. E.g. `gpt-5`, `anthropic/claude-opus-5-5` (OpenRouter), `llama3.3` (Ollama)                                       |
-| `LLM_BASE_URL`                             | no                  | `openai` only: the server's URL, default `https://api.openai.com/v1`. E.g. `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama)                                                                  |
-| `LLM_API_KEY`                              | for `openai`        | `openai` only: the server's key, sent as a bearer token. A local server needs none, but then `LLM_BASE_URL` must be set                                                                                          |
+| `LLM_PROVIDER`                             | no                  | `anthropic` (default), `openai`, `openrouter` or `ollama`; the last three, or `openai` with `LLM_BASE_URL`, for any server that speaks OpenAI's chat completions (LM Studio, vLLM...)                            |
+| `LLM_MODEL`                                | not for `anthropic` | default `claude-opus-5-5` for `anthropic`; the others have none, and the coach is off without it. E.g. `gpt-5`, `anthropic/claude-sonnet-5-5` (OpenRouter), `llama3.1` (Ollama)                                  |
+| `LLM_BASE_URL`                             | no                  | not for `anthropic`: the server's URL, default `https://api.openai.com/v1` (`openai`), `https://openrouter.ai/api/v1` (`openrouter`) or `http://localhost:11434/v1` (`ollama`)                                   |
+| `LLM_API_KEY`                              | not for `ollama`    | not for `anthropic`: the server's key, sent as a bearer token. `ollama` needs none, nor `openai` at an `LLM_BASE_URL` of its own                                                                                 |
 | `FREE_COACHED_GAMES_PER_MONTH`             | no                  | games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops. Set, it wins over the admin's setting in the app; unset, the admin's setting, else `30` |
 | `LLM_SETTINGS_SECRET`                      | no                  | what the API key an admin saves in the app is encrypted with; default `BETTER_AUTH_SECRET`. Change it (or `BETTER_AUTH_SECRET` without it) and the saved key can't be read: enter it again                       |
 
-With `openai`, the server must support structured outputs (`response_format` with a JSON
+With any provider but `anthropic`, the server must support structured outputs (`response_format` with a JSON
 schema). One that doesn't usually answers every request with an error (`API error 400`); some
 ignore it and answer in free text, which shows as `malformed response`. Model ids and the token
 limit sent (`max_completion_tokens` to `api.openai.com`, `max_tokens` to any other server) are
@@ -149,7 +150,7 @@ and lost when the server stops.
 **The instance's admin:** the first account to sign up is the instance's admin (an instance
 upgraded with accounts already makes its earliest one the admin). The admin can set the coach's
 model, with one API key shared by every player, and the monthly coached games allowance, with
-`/api/admin/instance` (a settings page is planned). A variable the environment sets wins: the
+Instance settings, in the account menu (`/app/settings`). A variable the environment sets wins: the
 app then shows that setting as managed by the host and can't change it. The key is encrypted in
 the database with `LLM_SETTINGS_SECRET` and never sent back, only its last four characters.
 Locally, with no `BETTER_AUTH_SECRET`, it is encrypted with the public development secret: don't
