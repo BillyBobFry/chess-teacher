@@ -411,6 +411,7 @@
       }
     }
   ],
+  "ai_foot_unlimited": "Written by AI from the measured facts below",
   "ai_what_missed": "What it missed",
   "ai_what_allowed": "What it allowed",
   "ai_why_better": "Why {#move}{move}{/move} was better",
@@ -1777,6 +1778,7 @@
   "error_api_upstream_rate_limited": "The site is busy. Try again in a few minutes.",
   "error_api_upstream_unavailable": "The site didn't answer. Try again in a moment.",
   "error_api_coach_failed": "Your coach couldn't explain this game again this time, so the explanation above is kept.",
+  "error_api_llm_key_required": "Enter the API key again: the provider or address changed.",
   "game_actions_row": "Actions for the game on {date}",
   "game_actions": "Actions for this game",
   "game_action_download": "Download PGN",

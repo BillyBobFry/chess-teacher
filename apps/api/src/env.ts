@@ -1,12 +1,10 @@
 /** Server configuration, read once from environment variables. */
 
+import { LLM_PROVIDERS, type LlmProvider } from "@chess-teacher/contract";
 import { z } from "zod";
 
 export const DATABASE_DRIVERS = ["neon", "postgres"] as const;
 export type DatabaseDriver = (typeof DATABASE_DRIVERS)[number];
-/** Who serves the coach's model: Anthropic, or any server that speaks OpenAI's chat completions. */
-export const LLM_PROVIDERS = ["anthropic", "openai"] as const;
-export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
 export interface Env {
   /** Postgres connection string (Neon or any other). Unset → embedded PGlite (local development and tests). */
@@ -46,8 +44,17 @@ export interface Env {
    * served everywhere, so with none set AI explanations are off.
    */
   llmModel?: string;
-  /** Coached games (games with an AI explanation, D13) per user per calendar month. */
-  coachedGamesPerMonth: number;
+  /**
+   * FREE_COACHED_GAMES_PER_MONTH: coached games (games with an AI explanation, D13) per user per
+   * calendar month. Set, it wins over the instance's setting (D21); unset, the admin's setting,
+   * else 30 (`coachedGamesLimit` in instance-settings.ts).
+   */
+  coachedGamesPerMonth?: number;
+  /**
+   * What the API key an admin saves is encrypted with (`secret-box.ts`): LLM_SETTINGS_SECRET,
+   * else the auth secret. A changed secret can't read the key saved under the old one.
+   */
+  llmSettingsSecret: string;
   /**
    * Where a player's games are fetched from (`POST /api/import/fetch`), with no trailing slash:
    * Lichess and Chess.com, unless tests or the smoke point them at a fake.
@@ -57,6 +64,13 @@ export interface Env {
 }
 
 const DEV_SECRET = "dev-only-secret-change-me-in-production-0123456789";
+
+/**
+ * Whether the API key an admin saves is encrypted with the public DEV_SECRET (no
+ * LLM_SETTINGS_SECRET, and the auth secret left to its local default): anyone with the database
+ * could read it.
+ */
+export const settingsSecretIsDefault = (env: Env): boolean => env.llmSettingsSecret === DEV_SECRET;
 
 /** http://localhost or http://127.0.0.1 on any port: trusted only when running locally. */
 export const isLocalOrigin = (origin: string): boolean =>
@@ -70,17 +84,16 @@ const nonEmpty = z
 /** A Vercel host name (set without a scheme) as an https URL. */
 const vercelHost = nonEmpty.transform((host) => host && `https://${host}`);
 
-const DEFAULT_COACHED_GAMES = 30;
-/** A whole number of 0 or more, at most 9 digits (a longer one would reach Infinity). Unset or empty → the default. */
-const coachedGames = nonEmpty
-  .pipe(
-    z
-      .string()
-      .regex(/^\d{1,9}$/, "must be a whole number of 0 or more, up to 9 digits")
-      .transform(Number)
-      .optional(),
-  )
-  .transform((n) => n ?? DEFAULT_COACHED_GAMES);
+/** The coached games allowance when neither the environment nor the instance's admin sets one. */
+export const DEFAULT_COACHED_GAMES = 30;
+/** A whole number of 0 or more, at most 9 digits (a longer one would reach Infinity). Unset or empty → undefined. */
+const coachedGames = nonEmpty.pipe(
+  z
+    .string()
+    .regex(/^\d{1,9}$/, "must be a whole number of 0 or more, up to 9 digits")
+    .transform(Number)
+    .optional(),
+);
 
 /** An http or https URL with no trailing slash; unset or empty → undefined. */
 const httpUrl = nonEmpty
@@ -113,15 +126,16 @@ const EnvSchema = z.object({
   LLM_BASE_URL: httpUrl,
   FAKE_LLM: z.string().optional(),
   LLM_MODEL: nonEmpty,
+  LLM_SETTINGS_SECRET: nonEmpty,
   FREE_COACHED_GAMES_PER_MONTH: coachedGames,
   LICHESS_API_URL: siteUrl("https://lichess.org"),
   CHESSCOM_API_URL: siteUrl("https://api.chess.com"),
 });
 
 /**
- * At run time a bad allowance falls back to the default instead of failing: on Vercel the
- * API reads its environment on a cold start, after the deploy, so the build checks it instead
- * (`validateEnv`, run by `scripts/check-env.mjs`).
+ * At run time a bad allowance falls back to the default instead of failing, and still counts as
+ * set by the host: on Vercel the API reads its environment on a cold start, after the deploy, so
+ * the build checks it instead (`validateEnv`, run by `scripts/check-env.mjs`).
  */
 const RuntimeEnvSchema = EnvSchema.extend({
   FREE_COACHED_GAMES_PER_MONTH: coachedGames.catch(DEFAULT_COACHED_GAMES),
@@ -183,6 +197,7 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
     fakeLlm: v.FAKE_LLM === "1" && local,
     llmModel: v.LLM_MODEL ?? (v.LLM_PROVIDER === "anthropic" ? "claude-opus-5-5" : undefined),
     coachedGamesPerMonth: v.FREE_COACHED_GAMES_PER_MONTH,
+    llmSettingsSecret: v.LLM_SETTINGS_SECRET ?? authSecret,
     lichessApiUrl: v.LICHESS_API_URL,
     chesscomApiUrl: v.CHESSCOM_API_URL,
   };

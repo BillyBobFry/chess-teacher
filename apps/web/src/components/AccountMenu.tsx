@@ -41,14 +41,17 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
           header={
             <>
               <span className="block font-semibold">{userName}</span>
-              {me?.coachedGames.enabled && (
-                <span className="block text-sm text-fg-muted">
-                  {m.account_allowance({
-                    remaining: me.coachedGames.remaining,
-                    limit: me.coachedGames.limit,
-                  })}
-                </span>
-              )}
+              {/* An instance with no limit has no allowance to tell. */}
+              {me?.coachedGames.enabled &&
+                me.coachedGames.limit !== null &&
+                me.coachedGames.remaining !== null && (
+                  <span className="block text-sm text-fg-muted">
+                    {m.account_allowance({
+                      remaining: me.coachedGames.remaining,
+                      limit: me.coachedGames.limit,
+                    })}
+                  </span>
+                )}
             </>
           }
         >

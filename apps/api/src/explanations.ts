@@ -20,7 +20,8 @@ import type { Db } from "./db/client.ts";
 import { coachedGames, explanations, type GameRow, lessonFeedback } from "./db/schema.ts";
 import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts } from "./explain.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
-import type { LlmResolver, ResolvedLlm } from "./llm-config.ts";
+import type { Coaching } from "./instance-settings.ts";
+import type { ResolvedLlm } from "./llm-config.ts";
 
 export const PENDING_TIMEOUT_MS = 2 * 60 * 1000;
 /**
@@ -34,17 +35,18 @@ const FAILED = ["error", "rejected"];
 /** What the lesson explanation routes share with the rest of the app. */
 interface ExplanationDeps {
   db: Db;
-  resolveLlm: LlmResolver;
   now: () => Date;
   period: () => string;
   usedThisMonth: (userId: string) => Promise<number>;
   coachedThisMonth: (userId: string, gameId: string) => Promise<boolean>;
-  remaining: (used: number) => number;
+  /** The month's allowance and the coach's model; asked once per request. */
+  coaching: (userId: string) => Promise<Coaching>;
+  remaining: (used: number, limit: number | null) => number | null;
   ownGame: (userId: string, id: string) => Promise<GameRow | null>;
 }
 
 export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
-  const { db, resolveLlm, now, period, usedThisMonth, coachedThisMonth, remaining, ownGame } = deps;
+  const { db, now, period, usedThisMonth, coachedThisMonth, coaching, remaining, ownGame } = deps;
 
   async function lessonOf(userId: string, gameId: string, lessonId: number) {
     const game = await ownGame(userId, gameId);
@@ -66,19 +68,21 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
   const respond = (
     row: typeof explanations.$inferSelect | null,
     used: number,
+    limit: number | null,
     llm: ResolvedLlm | null,
   ): ExplanationResponse => {
-    if (!row) return { status: llm ? "pending" : "unavailable", coachedGamesRemaining: remaining(used) };
+    const coachedGamesRemaining = remaining(used, limit);
+    if (!row) return { status: llm ? "pending" : "unavailable", coachedGamesRemaining };
     if (row.status === "ready") {
       const parts = parseParts(row.text);
       return parts
-        ? { status: "ready", parts, coachedGamesRemaining: remaining(used) }
-        : { status: "ready", text: row.text ?? "", coachedGamesRemaining: remaining(used) };
+        ? { status: "ready", parts, coachedGamesRemaining }
+        : { status: "ready", text: row.text ?? "", coachedGamesRemaining };
     }
     const status = row.status as ExplanationResponse["status"];
     return FAILED.includes(status)
-      ? { status, coachedGamesRemaining: remaining(used), canRetry: canRetry(row, llm) }
-      : { status, coachedGamesRemaining: remaining(used) };
+      ? { status, coachedGamesRemaining, canRetry: canRetry(row, llm) }
+      : { status, coachedGamesRemaining };
   };
 
   const canRetry = (row: typeof explanations.$inferSelect, llm: ResolvedLlm | null) =>
@@ -89,7 +93,8 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     const found = await lessonOf(userId, c.req.param("id"), Number(c.req.param("lessonId")));
     if (!found) return c.json(failure("not_found"), 404);
     const row = await existing(found.game.id, found.lesson.id);
-    return c.json(respond(row, await usedThisMonth(userId), await resolveLlm(userId)));
+    const { limit, llm } = await coaching(userId);
+    return c.json(respond(row, await usedThisMonth(userId), limit, llm));
   });
 
   /** "Did this lesson make sense?" Rating again replaces the earlier rating. */
@@ -132,18 +137,21 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     if (!found) return c.json(failure("not_found"), 404);
     const { game, state, lesson } = found;
     let used = await usedThisMonth(userId);
-    const llm = await resolveLlm(userId);
+    const { limit, llm } = await coaching(userId);
     // A rule's lesson is taught with its pack's own text. Its pack can come from anyone, so
     // its words never go into a prompt either.
     if (!llm || lesson.source === "rule")
-      return c.json<ExplanationResponse>({ status: "unavailable", coachedGamesRemaining: remaining(used) });
+      return c.json<ExplanationResponse>({
+        status: "unavailable",
+        coachedGamesRemaining: remaining(used, limit),
+      });
 
     const current = await existing(game.id, lesson.id);
     const stale =
       current?.status === "pending" && now().getTime() - current.updatedAt.getTime() > PENDING_TIMEOUT_MS;
-    if (current && !stale && !canRetry(current, llm)) return c.json(respond(current, used, llm));
+    if (current && !stale && !canRetry(current, llm)) return c.json(respond(current, used, limit, llm));
     // A game already coached this month has paid for the rest of its explanations.
-    if (remaining(used) <= 0 && !(await coachedThisMonth(userId, game.id))) {
+    if (remaining(used, limit) === 0 && !(await coachedThisMonth(userId, game.id))) {
       return c.json<ExplanationResponse>({ status: "quota", coachedGamesRemaining: 0 });
     }
 
@@ -196,7 +204,7 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
           .onConflictDoNothing()
           .returning({ id: explanations.id, attempts: explanations.attempts });
     const [claim] = claimed;
-    if (!claim) return c.json(respond(await existing(game.id, lesson.id), used, llm));
+    if (!claim) return c.json(respond(await existing(game.id, lesson.id), used, limit, llm));
     const rowId = claim.id;
 
     const result =
@@ -229,12 +237,12 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
       return c.json<ExplanationResponse>({
         status: "ready",
         parts: result.parts!,
-        coachedGamesRemaining: remaining(used),
+        coachedGamesRemaining: remaining(used, limit),
       });
     }
     return c.json<ExplanationResponse>({
       status: result.status,
-      coachedGamesRemaining: remaining(used),
+      coachedGamesRemaining: remaining(used, limit),
       canRetry: claim.attempts < MAX_ATTEMPTS,
     });
   });

@@ -6,7 +6,7 @@ import { readDatabaseEnv, readEnv, validateEnv } from "../src/env.ts";
 const SECRET = "a-long-production-secret-for-tests-0123456789";
 
 describe("readEnv", () => {
-  it("with nothing set, runs locally on embedded Postgres with the default model and allowance", () => {
+  it("with nothing set, runs locally on embedded Postgres with the default model, leaving the allowance to the instance", () => {
     const env = readEnv({});
     expect(env.local).toBe(true);
     expect(env.databaseUrl).toBeUndefined();
@@ -18,8 +18,9 @@ describe("readEnv", () => {
     expect(env.llmProvider).toBe("anthropic");
     expect(env.anthropicApiKey).toBeUndefined();
     expect(env.llmModel).toBe("claude-opus-5-5");
-    expect(env.coachedGamesPerMonth).toBe(30);
+    expect(env.coachedGamesPerMonth).toBeUndefined();
     expect(env.authSecret.length).toBeGreaterThan(0);
+    expect(env.llmSettingsSecret).toBe(env.authSecret);
   });
 
   it("treats an empty DATABASE_URL, DATABASE_DRIVER or LLM_MODEL as unset", () => {
@@ -185,16 +186,16 @@ describe("readEnv", () => {
     });
   });
 
-  it("reads the coached-games allowance as a whole number, 30 when unset or empty", () => {
+  it("reads the coached-games allowance as a whole number, unset when unset or empty", () => {
     const allowance = (value: string | undefined) =>
       readEnv({ FREE_COACHED_GAMES_PER_MONTH: value }).coachedGamesPerMonth;
-    expect(allowance(undefined)).toBe(30);
-    expect(allowance("")).toBe(30);
+    expect(allowance(undefined)).toBeUndefined();
+    expect(allowance("")).toBeUndefined();
     expect(allowance("12")).toBe(12);
     expect(allowance("0")).toBe(0);
   });
 
-  it("still starts with a bad allowance, on the default of 30 (the build rejects it)", () => {
+  it("still starts with a bad allowance, on the default of 30, still set by the host (the build rejects it)", () => {
     for (const value of ["abc", "-1", "1.5", "1e2", " "]) {
       expect(readEnv({ FREE_COACHED_GAMES_PER_MONTH: value }).coachedGamesPerMonth).toBe(30);
     }
@@ -278,5 +279,14 @@ describe("readDatabaseEnv", () => {
       expect(() =>
         readDatabaseEnv({ DATABASE_URL: "postgres://user@db.invalid/chess", DATABASE_DRIVER: value }),
       ).toThrow("DATABASE_DRIVER");
+  });
+});
+
+describe("the secret the instance's API key is encrypted with", () => {
+  it("is LLM_SETTINGS_SECRET when set, else the auth secret", () => {
+    expect(readEnv({ BETTER_AUTH_SECRET: SECRET }).llmSettingsSecret).toBe(SECRET);
+    expect(
+      readEnv({ BETTER_AUTH_SECRET: SECRET, LLM_SETTINGS_SECRET: "another-secret" }).llmSettingsSecret,
+    ).toBe("another-secret");
   });
 });

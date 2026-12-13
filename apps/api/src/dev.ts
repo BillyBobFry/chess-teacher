@@ -28,7 +28,9 @@ serve({ fetch: app.fetch, port }, () => {
         ? `off (${llmOffReason(env)}), using templates`
         : llm.source === "fake"
           ? `fake (FAKE_LLM=1; ${llmOffReason(env)})`
-          : `${env.llmProvider}, ${llm.model}`
+          : llm.source === "db"
+            ? `the instance's settings, ${llm.model}`
+            : `${env.llmProvider}, ${llm.model}`
     }`,
   );
 });

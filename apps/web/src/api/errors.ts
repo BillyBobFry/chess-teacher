@@ -35,6 +35,8 @@ export function errorText(err: unknown): string {
         return m.error_api_upstream_unavailable();
       case "coach_failed":
         return m.error_api_coach_failed();
+      case "llm_key_required":
+        return m.error_api_llm_key_required();
     }
     return m.error_generic();
   }
