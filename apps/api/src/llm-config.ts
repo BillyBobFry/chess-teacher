@@ -24,13 +24,16 @@ export interface ResolvedLlm {
 }
 
 /**
- * A coach's model, wherever its settings come from: Anthropic's with its key, or a server that
- * speaks OpenAI's chat completions at `baseUrl` (unset: the provider's preset,
+ * Where a coach's model is asked, wherever its settings come from: Anthropic's API with its key,
+ * or a server that speaks OpenAI's chat completions at `baseUrl` (unset: the provider's preset,
  * `LLM_DEFAULT_BASE_URLS`), with a key if it needs one.
  */
-export type LlmConfig =
-  | { provider: Extract<LlmProvider, "anthropic">; model: string; apiKey: string }
-  | { provider: OpenAiCompatibleProvider; model: string; apiKey?: string; baseUrl?: string };
+export type LlmConnection =
+  | { provider: Extract<LlmProvider, "anthropic">; apiKey: string }
+  | { provider: OpenAiCompatibleProvider; apiKey?: string; baseUrl?: string };
+
+/** A coach's model: a connection, and the model asked there. */
+export type LlmConfig = LlmConnection & { model: string };
 
 /**
  * The model to use for a request, or null when AI explanations are off. A route asks once and
@@ -116,8 +119,8 @@ async function hashOf(config: LlmConfig): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** A client for a model's settings. `fetch`: tests only, the network under it. */
-export function llmClientOf(config: LlmConfig, fetch?: typeof globalThis.fetch): LlmClient {
+/** A client for a connection. `fetch`: tests only, the network under it. */
+export function llmClientOf(config: LlmConnection, fetch?: typeof globalThis.fetch): LlmClient {
   if (config.provider === "anthropic") return createLlmClient(config.apiKey, fetch);
   return createOpenAiCompatibleClient({
     ...(config.apiKey ? { apiKey: config.apiKey } : {}),

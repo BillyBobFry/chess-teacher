@@ -30,12 +30,20 @@
  *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show, and the choice is remembered →
- *   the admin's instance settings, from the account menu: the coach off until set, Ollama's preset, a model typed or
- *   picked from the examples, an address that isn't one, Test connection against a fake model,
+ *   the admin's instance settings, from the account menu: the coach off until set, a key typed for
+ *   Anthropic dropped, and sent nowhere, as the arrow keys pass the other providers, Ollama's preset,
+ *   its models unlisted at a closed port with the reason, an address that isn't one, the fake
+ *   model's own list read once its address is left (slowly: the model being typed stays in its
+ *   text field, focus and all), sorted, a model picked, filtered and typed after "Other…", a
+ *   thousand models (the up arrow reaching "Other…" in view, the one chosen in view), a key typed
+ *   that lists nothing until its field is left and shows only while asked, cleared, and said so,
+ *   as the base URL changes, Test connection's check against a fake model,
  *   and the allowance saved and shown in the account menu; a second player sees neither →
  *   phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
  *   open, the admin switches to invite-only, lists a domain and an address and removes one, focus
- *   following, and the sign-up screen says so, refuses a stranger and lets in the domain → the coach saved as Ollama
+ *   following, and the sign-up screen says so, refuses a stranger and lets in the domain → a key
+ *   saved for Ollama's address, another typed for another address and sent there only with Load
+ *   models, gone on coming back, so neither Test connection nor Save sends it → the coach saved as Ollama
  *   and read back, a key saved, shown by its last four, replaced and removed, focus following →
  *   the instance settings on a 320 and 390px phone: nothing past the edge, the provider a list.
  * Fails on any console error. Screenshots go to the directory given.
@@ -46,6 +54,7 @@
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
+import { connect, createServer as createNetServer } from "node:net";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -297,8 +306,28 @@ const LICHESS_SCHOLARS = `[Event "Rated rapid game"]\n[Site "https://lichess.org
 const LICHESS_NEW = `[Event "Rated classical game"]\n[Site "https://lichess.org/smoke002"]\n[Date "2026.11.20"]\n[White "${SITE_PLAYER}"]\n[Black "grace"]\n[Result "1/2-1/2"]\n[UTCDate "2026.11.20"]\n[UTCTime "18:30:00"]\n\n1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 1/2-1/2\n\n\n`;
 const CHESSCOM_GAME = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "2026.11.21"]\n[White "${SITE_PLAYER}"]\n[Black "carol"]\n[Result "1-0"]\n[StartTime "09:15:00"]\n[Link "https://www.chess.com/game/live/1"]\n\n1. e4 e6 2. d4 d5 1-0`;
 
+/**
+ * The models the fake model's server lists, how many times the served API asked for them, and
+ * how long it takes to answer (to type while it does).
+ */
+const SITE_MODELS = ["qwen3", "llama3.1", "mistral"];
+/** A provider with a thousand models, as OpenRouter has hundreds, under /many. */
+const MANY_MODELS = Array.from({ length: 1000 }, (_, i) => `model-${String(i).padStart(4, "0")}`);
+let siteModelsAsked = 0;
+let siteModelsDelayMs = 0;
+/**
+ * Every key the fake site was sent, in either provider's header, and the path it was sent to: a
+ * key goes only where it was typed for, and only when the admin asks.
+ */
+const siteKeys: { path: string; key: string }[] = [];
+
 const site = createServer((req, res) => {
-  const path = new URL(req.url ?? "/", "http://site").pathname;
+  const fullPath = new URL(req.url ?? "/", "http://site").pathname;
+  for (const header of [req.headers.authorization, req.headers["x-api-key"]])
+    if (typeof header === "string") siteKeys.push({ path: fullPath, key: header.replace(/^Bearer /, "") });
+  // The same model server under /alt, another address to move the base URL to, and /many.
+  const many = fullPath.startsWith("/many/");
+  const path = fullPath.replace(/^\/(alt|many)(?=\/)/, "");
   const json = (body: object) => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
@@ -309,6 +338,18 @@ const site = createServer((req, res) => {
       model: "llama3.1",
       choices: [{ message: { content: '{"ok":true}' }, finish_reason: "stop" }],
     });
+  if (path === "/v1/models") {
+    siteModelsAsked += 1;
+    setTimeout(
+      () =>
+        json({
+          object: "list",
+          data: (many ? MANY_MODELS : SITE_MODELS).map((id) => ({ id, object: "model" })),
+        }),
+      siteModelsDelayMs,
+    );
+    return;
+  }
   if (path === `/api/games/user/${SITE_PLAYER}`) {
     res.writeHead(200, { "content-type": "application/x-chess-pgn" });
     return res.end(LICHESS_NEW + LICHESS_SCHOLARS);
@@ -334,6 +375,29 @@ await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
 const siteAddress = site.address();
 if (!siteAddress || typeof siteAddress === "string") throw new Error("the fake site has no port");
 const SITE = `http://127.0.0.1:${siteAddress.port}`;
+
+/**
+ * A port nothing listens on, made sure of: a model server's address that never answers. Another
+ * process could in principle take it before the step uses it; unlikely enough to accept.
+ */
+const closedPort = await new Promise<number>((resolve, reject) => {
+  const probe = createNetServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const address = probe.address();
+    if (!address || typeof address === "string") return reject(new Error("the probe has no port"));
+    probe.close(() => resolve(address.port));
+  });
+});
+await new Promise<void>((resolve, reject) => {
+  const socket = connect(closedPort, "127.0.0.1");
+  socket.once("connect", () => {
+    socket.destroy();
+    reject(new Error(`port ${closedPort} answers, though it was closed`));
+  });
+  socket.once("error", () => resolve());
+});
+const CLOSED_URL = `http://127.0.0.1:${closedPort}/v1`;
 
 // ---- server: the production build, with a fresh embedded database
 
@@ -2552,10 +2616,41 @@ try {
       .getByText("The coach is off. Choose a provider and a model, then Save, to turn on AI explanations.")
       .waitFor();
 
-    // Ollama: its first example model and its local address filled in, and no key needed.
-    await coach.getByRole("radio", { name: "Ollama" }).check({ force: true });
-    const model = coach.getByRole("combobox", { name: "Model" });
-    await eventually(async () => (await model.inputValue()) === "llama3.1", "Ollama's model isn't filled in");
+    // A key typed is for the provider it was typed for. The arrow keys choose each provider they
+    // pass: each empties the key's field, and the key is sent for none of them. Every request for
+    // the list or a test carrying it is recorded here, and Anthropic's never reaches its real API.
+    const keyField = coach.locator('input[name="api-key"]');
+    const anthropicKey = "sk-ant-smoke-typed-for-anthropic";
+    const sentWithKey: string[] = [];
+    const llmRoutes = "**/api/admin/instance/llm/**";
+    await page.route(llmRoutes, (route) => {
+      const body = route.request().postData() ?? "";
+      if (!body.includes(anthropicKey)) return route.continue();
+      sentWithKey.push(body);
+      return route.fulfill({ json: { ok: false, error: "unreachable" } });
+    });
+    const providerRadio = (name: string) => coach.getByRole("radio", { name, exact: true });
+    await eventually(
+      () => providerRadio("Anthropic").isChecked(),
+      "a new coach doesn't start with Anthropic",
+    );
+    await keyField.fill(anthropicKey);
+    // Leaving the key's field lists Anthropic's models with it: the one place it may go.
+    await providerRadio("Anthropic").focus();
+    await eventually(
+      async () => sentWithKey.length === 1,
+      "leaving the key's field didn't list Anthropic's models",
+    );
+    for (const provider of ["OpenAI", "OpenRouter", "Ollama"]) {
+      await page.keyboard.press("ArrowRight");
+      await eventually(() => providerRadio(provider).isChecked(), `the arrow key didn't choose ${provider}`);
+      await eventually(
+        async () => (await keyField.inputValue()) === "",
+        `the key typed for Anthropic stayed in the field for ${provider}`,
+      );
+    }
+
+    // Ollama: its local address filled in, and no key needed.
     await coach.getByLabel("API key (optional)").waitFor();
     await coach.getByText("Not needed for a local Ollama.").waitFor();
     if (await coach.getByText(/^Saved/).count()) throw new Error("a key shows as saved, with none saved");
@@ -2564,16 +2659,21 @@ try {
       async () => (await baseUrl.getAttribute("placeholder")) === "http://localhost:11434/v1",
       "Ollama's address isn't the base URL's placeholder",
     );
-
-    // The model is free text, with examples to pick from.
-    await model.fill("a-model-of-my-own");
-    await model.press("ArrowDown");
-    await page.getByRole("option", { name: "qwen3" }).click();
-    await eventually(
-      async () => (await model.inputValue()) === "qwen3",
-      "picking an example didn't fill it in",
+    // Nothing answers at a closed port (Ollama's own may, on a developer's machine): its models
+    // can't be listed, so the model is typed, and the page says why.
+    const closedListed = page.waitForResponse(
+      (r) => r.url().endsWith("/llm/models") && (r.request().postData() ?? "").includes(CLOSED_URL),
     );
-    await model.fill("llama3.1");
+    await baseUrl.fill(CLOSED_URL);
+    await baseUrl.blur();
+    await closedListed;
+    await coach
+      .getByRole("status")
+      .filter({ hasText: "Couldn't reach the provider to list its models. Type a name instead." })
+      .waitFor({ timeout: 30_000 });
+    await coach.getByRole("button", { name: "Try again" }).waitFor();
+    const typedModel = coach.getByRole("textbox", { name: "Model" });
+    await typedModel.fill("a-model");
 
     // An address that isn't one is said so, at the field, and nothing is tried.
     await baseUrl.fill("localhost:11434");
@@ -2581,10 +2681,244 @@ try {
     await coach
       .getByText("Enter a full address starting with http:// or https://, or leave it empty.")
       .waitFor();
-    // Tried, not saved: the smoke's coach stays the fake one.
+
+    // The fake model's address, once its field is left: its own list, asked for once, as no key
+    // is typed. It answers slowly; the model typed before and after it arrives stays in its text
+    // field, focus and all (the list's field would only filter by it), the list offered beside it.
+    const listedBefore = siteModelsAsked;
+    siteModelsDelayMs = 2_000;
     await baseUrl.fill(`${SITE}/v1`);
+    // Into the model's field, leaving the base URL's: the list is asked for.
+    await typedModel.press("End");
+    await page.keyboard.type("-of-my");
+    await eventually(async () => siteModelsAsked === listedBefore + 1, "the models weren't asked for");
+    const chooseFromList = coach.getByRole("button", { name: "Choose from the list" });
+    await chooseFromList.waitFor({ timeout: 30_000 });
+    siteModelsDelayMs = 0;
+    // The keyboard's, not the field's: typing goes where focus is, as the admin's would.
+    await page.keyboard.type("-own");
+    await eventually(
+      async () => (await typedModel.inputValue()) === "a-model-of-my-own",
+      "the model typed as the list arrived lost what was typed",
+    );
+    await eventually(
+      () => typedModel.evaluate((e) => e === document.activeElement).catch(() => false),
+      "the list arriving took focus from the model being typed",
+    );
+    await page.waitForTimeout(300);
+    if (siteModelsAsked !== listedBefore + 1)
+      throw new Error(`the models were asked for ${siteModelsAsked - listedBefore} times, not once`);
+    // The list, with the model typed kept, first, as the list doesn't have it; focus following.
+    await chooseFromList.click();
+    const model = coach.getByRole("combobox", { name: "Model" });
+    await eventually(
+      async () => (await model.inputValue().catch(() => "")) === "a-model-of-my-own",
+      "the typed model left the list",
+    );
+    await eventually(
+      () => model.evaluate((e) => e === document.activeElement).catch(() => false),
+      "Choose from the list didn't move focus to the list",
+    );
+    // The provider's list, sorted, after the model typed that it doesn't have.
+    const listedSorted = [...SITE_MODELS].sort();
+    await model.press("ArrowDown");
+    let offered: string[] = [];
+    await eventually(
+      async () =>
+        (offered = (await page.getByRole("option").allInnerTexts()).map((t) => t.trim())).join() ===
+        ["a-model-of-my-own", ...listedSorted, "Other…"].join(),
+      () => `the model's list offers ${offered.join()}`,
+    );
+    await page.getByRole("option", { name: "qwen3" }).click();
+    await eventually(async () => (await model.inputValue()) === "qwen3", "picking a model didn't choose it");
+    // Typing filters the list; "Other…" stays, the way out.
+    await model.fill("mis");
+    await eventually(
+      async () =>
+        (offered = (await page.getByRole("option").allInnerTexts()).map((t) => t.trim())).join() ===
+        "mistral,Other…",
+      () => `typing "mis" offers ${offered.join()}`,
+    );
+    await page.getByRole("option", { name: "Other…" }).click();
+    // A model not in the list is typed, focus following, and kept, first, when the list is back.
+    await eventually(
+      () => typedModel.evaluate((e) => e === document.activeElement).catch(() => false),
+      "Other… didn't move focus to the model's text field",
+    );
+    await typedModel.fill("another-model-of-my-own");
+    await chooseFromList.click();
+    await eventually(
+      async () => (await model.inputValue().catch(() => "")) === "another-model-of-my-own",
+      "a typed model was blanked by the list",
+    );
+    await model.press("ArrowDown");
+    await eventually(
+      async () =>
+        (offered = (await page.getByRole("option").allInnerTexts()).map((t) => t.trim())).join() ===
+        ["another-model-of-my-own", ...listedSorted, "Other…"].join(),
+      () => `with a model typed that it doesn't have, the list offers ${offered.join()}`,
+    );
+    await page.keyboard.press("Escape");
+
+    // A thousand models: only those in view are drawn, yet the arrow keys reach every one.
+    const manyBefore = siteModelsAsked;
+    await baseUrl.fill(`${SITE}/many/v1`);
+    await baseUrl.blur();
+    await eventually(async () => siteModelsAsked === manyBefore + 1, "the thousand models weren't asked for");
+    await eventually(
+      async () => (await model.inputValue().catch(() => "")) === "another-model-of-my-own",
+      "the thousand models didn't list, or blanked the model",
+    );
+    // With no model chosen, the up arrow opens the list at its end: "Other…". (Typed to it, as
+    // it is drawn only once in view.)
+    await model.fill("no-such-model");
+    await page.getByRole("option", { name: "Other…" }).click();
+    await typedModel.fill("");
+    await chooseFromList.click();
+    await eventually(
+      () => model.evaluate((e) => e === document.activeElement).catch(() => false),
+      "Choose from the list didn't move focus to the list of a thousand",
+    );
+    await page.keyboard.press("ArrowUp");
+    // The row the field points to, and whether it is in the list's view, not only drawn.
+    let active = "";
+    await eventually(
+      async () => {
+        const id = await model.getAttribute("aria-activedescendant");
+        const row = id
+          ? await page.evaluate((rowId) => {
+              const el = document.getElementById(rowId);
+              const list = el?.closest('[role="listbox"]');
+              if (!el || !list) return null;
+              const r = el.getBoundingClientRect();
+              const l = list.getBoundingClientRect();
+              return {
+                text: (el.textContent ?? "").trim(),
+                inView: r.top >= l.top - 1 && r.bottom <= l.bottom + 1,
+              };
+            }, id)
+          : null;
+        active = row ? `${row.text}${row.inView ? "" : " (out of view)"}` : "";
+        return active === "Other…";
+      },
+      () => `the up arrow from the field reached "${active}", not "Other…" in view`,
+    );
+    await page.keyboard.press("Escape");
+    // One far down the list, chosen, is in view as the list opens again.
+    await model.fill("model-0950");
+    await page.getByRole("option", { name: "model-0950", exact: true }).click();
+    await eventually(
+      async () => (await model.inputValue()) === "model-0950",
+      "picking model-0950 didn't choose it",
+    );
+    await model.press("ArrowDown");
+    const far = page.getByRole("option", { name: "model-0950", exact: true });
+    await eventually(async () => {
+      const [row, list] = await Promise.all([far.boundingBox(), page.getByRole("listbox").boundingBox()]);
+      return !!row && !!list && row.y >= list.y - 1 && row.y + row.height <= list.y + list.height + 1;
+    }, "the model chosen far down the list wasn't in view as it opened");
+    if ((await page.getByRole("option").count()) > 100)
+      throw new Error("all thousand models were drawn, not only those in view");
+    await page.keyboard.press("Escape");
+
+    // Back to the fake model's own list, and one picked from it.
+    const backBefore = siteModelsAsked;
+    await baseUrl.fill(`${SITE}/v1`);
+    await baseUrl.blur();
+    await eventually(async () => siteModelsAsked === backBefore + 1, "the models weren't asked for again");
+    await eventually(
+      async () => (await model.inputValue().catch(() => "")) === "model-0950",
+      "the fake model's list didn't come back with the model chosen",
+    );
+    await model.press("ArrowDown");
+    await eventually(
+      async () =>
+        (offered = (await page.getByRole("option").allInnerTexts()).map((t) => t.trim())).join() ===
+        ["model-0950", ...listedSorted, "Other…"].join(),
+      () => `back at the fake model's address, the list offers ${offered.join()}`,
+    );
+    await page.getByRole("option", { name: "llama3.1" }).click();
+    await eventually(
+      async () => (await model.inputValue()) === "llama3.1",
+      "picking llama3.1 didn't choose it",
+    );
+
+    // A key, typed: hidden, listing nothing as it's typed; shown only while asked; listed with
+    // once its field is left, at the address it was typed for.
+    const key = coach.getByLabel("API key (optional)");
+    const reveal = coach.getByRole("button", { name: "Show key" });
+    const typedKey = "sk-smoke-typed-key";
+    const sentTo = (path: string) => siteKeys.filter((s) => s.key === typedKey && s.path === path).length;
+    const typedBefore = siteModelsAsked;
+    await key.pressSequentially(typedKey);
+    const looks = async () =>
+      `${await key.getAttribute("type")} ${await reveal.getAttribute("aria-pressed")}`;
+    if ((await looks()) !== "password false") throw new Error(`the key typed shows: ${await looks()}`);
+    await reveal.click();
+    await eventually(async () => (await looks()) === "text true", "Show key didn't show the key");
+    if ((await key.inputValue()) !== typedKey) throw new Error("the key shown isn't the one typed");
+    await reveal.click();
+    await eventually(async () => (await looks()) === "password false", "Show key didn't hide the key again");
+    if (siteModelsAsked !== typedBefore) throw new Error("typing a key, or showing it, listed the models");
+    await key.blur();
+    await eventually(
+      async () => siteModelsAsked === typedBefore + 1,
+      "leaving the key's field didn't list the models",
+    );
+    await page.waitForTimeout(300);
+    if (siteModelsAsked !== typedBefore + 1)
+      throw new Error(`leaving the key's field listed the models ${siteModelsAsked - typedBefore} times`);
+    await eventually(
+      async () => sentTo("/v1/models") === 1,
+      "the fake site wasn't sent the key typed for it",
+    );
+
+    // The base URL changed with a key typed: the key is cleared at once, and the page says so,
+    // so it never goes to the new address (it may be half typed), nor back to the old one.
+    const altBefore = siteModelsAsked;
+    await baseUrl.fill(`${SITE}/alt/v1`);
+    await eventually(async () => (await key.inputValue()) === "", "the key stayed as the address changed");
+    await coach
+      .getByRole("status")
+      .filter({ hasText: "The key was cleared because the address changed. Enter it again." })
+      .waitFor();
+    // Left, with no key typed: listed there at once.
+    await baseUrl.blur();
+    await eventually(
+      async () => siteModelsAsked === altBefore + 1,
+      "the new address's models weren't asked for",
+    );
+    await eventually(
+      async () => (await model.inputValue().catch(() => "")) === "llama3.1",
+      "the list loaded at the new address didn't keep the model",
+    );
+    // Typed again, for the new address, it goes there once its field is left.
+    await key.fill(typedKey);
+    await key.blur();
+    await eventually(
+      async () => sentTo("/alt/v1/models") === 1,
+      "leaving the key's field didn't send the key typed for the new address",
+    );
+    await page.waitForTimeout(300);
+    const strays = siteKeys.filter(
+      (s) => s.key === typedKey && !["/v1/models", "/alt/v1/models"].includes(s.path),
+    );
+    if (strays.length || sentTo("/alt/v1/models") !== 1 || sentTo("/v1/models") !== 1)
+      throw new Error(
+        `the typed key went elsewhere, or more than once: ${siteKeys.map((s) => s.path).join()}`,
+      );
+    // Anthropic's key went nowhere but its own route: every request carrying it was answered by
+    // the route above, so `sentWithKey` is the evidence, and only Anthropic's are there.
+    const elsewhere = sentWithKey.filter((body) => !body.includes('"provider":"anthropic"'));
+    if (elsewhere.length) throw new Error("the key typed for Anthropic was sent for another provider");
+    await page.unroute(llmRoutes);
+
+    // Tried, not saved: the smoke's coach stays the fake one. A check says it answered.
     await coach.getByRole("button", { name: "Test connection" }).click();
-    await coach.getByRole("status").filter({ hasText: "Connected: the model answered." }).waitFor();
+    const answered = coach.getByRole("status").filter({ hasText: "Connected: the model answered." });
+    await answered.waitFor();
+    if ((await answered.locator('svg.lucide-circle-check[aria-hidden="true"]').count()) !== 1)
+      throw new Error("Test connection's success has no check beside it");
     await shot("8-instance-settings", true);
 
     const allowance = page.getByRole("region", { name: "Allowance" });
@@ -2805,11 +3139,99 @@ try {
       await page.goto(`${BASE}/app/settings`);
       const coach = page.getByRole("region", { name: "Coach" });
       const save = coach.getByRole("button", { name: "Save" });
+      const coachSaved = () =>
+        page.waitForResponse(
+          (r) => r.url().endsWith("/api/admin/instance/llm") && r.request().method() === "PUT" && r.ok(),
+        );
+      const baseUrl = coach.getByLabel("Base URL (optional)");
+      const key = coach.getByLabel("API key (optional)");
+
+      // A key saved for Ollama's own address; a key typed for another, which goes only there,
+      // with Load models pressed. Back at Ollama's address, its field hidden, the key typed is
+      // gone: Test connection and Save (by Enter) send it nowhere, and the saved key stays.
+      // Listing and testing are answered here, so Ollama's address is never tried.
+      const presetKey = "sk-saved-for-preset-wxyz";
+      const otherKey = "sk-typed-for-other-9876";
+      const sent: { method: string; path: string; body: string }[] = [];
+      // Save's own address too, so what it sends is seen.
+      const llmCalls = (url: URL) =>
+        url.pathname === "/api/admin/instance/llm" || url.pathname.startsWith("/api/admin/instance/llm/");
+      await page.route(llmCalls, (route) => {
+        const path = new URL(route.request().url()).pathname;
+        sent.push({ method: route.request().method(), path, body: route.request().postData() ?? "" });
+        if (path.endsWith("/models")) return route.fulfill({ json: { ok: false, error: "unreachable" } });
+        if (path.endsWith("/test")) return route.fulfill({ json: { ok: true, model: "m" } });
+        return route.continue();
+      });
       await coach.getByRole("radio", { name: "Ollama" }).check({ force: true });
-      // The fake model the Test connection step tried.
-      await coach.getByLabel("Base URL (optional)").fill(`${SITE}/v1`);
+      const typedModel = coach.getByRole("textbox", { name: "Model" });
+      await typedModel.fill("a-model");
+      await key.fill(presetKey);
+      let saved = coachSaved();
       await save.click();
-      await page.getByText("Coach settings saved").first().waitFor();
+      await saved;
+      await coach.getByText("Saved, ending …wxyz").waitFor();
+      const other = `${SITE}/alt/v1`;
+      await baseUrl.fill(other);
+      await baseUrl.blur();
+      await key.fill(otherKey);
+      await coach.getByRole("button", { name: "Load models" }).click();
+      await eventually(
+        async () => sent.some((s) => s.path.endsWith("/models") && s.body.includes(otherKey)),
+        "Load models didn't send the key typed for the other address",
+      );
+      await baseUrl.fill("");
+      await coach
+        .getByRole("status")
+        .filter({
+          hasText: "The key was cleared because the address changed. The saved key is used for this address.",
+        })
+        .waitFor();
+      await eventually(
+        async () => (await key.count()) === 0,
+        "the key's field shows at the saved key's address",
+      );
+      const tested = page.waitForResponse((r) => r.url().endsWith("/llm/test"));
+      await coach.getByRole("button", { name: "Test connection" }).click();
+      await tested;
+      saved = coachSaved();
+      await typedModel.press("Enter");
+      await saved;
+      await coach.getByText("Saved, ending …wxyz").waitFor();
+      const saves = sent.filter((s) => s.method === "PUT" && s.path === "/api/admin/instance/llm");
+      if (saves.length !== 2) throw new Error(`Save was seen ${saves.length} times, not twice`);
+      if (saves[1]?.body.includes("apiKey"))
+        throw new Error("Save at the saved key's address sent a key typed, not the saved one");
+      const leaks = sent.filter(
+        (s) => s.body.includes(otherKey) && !s.body.includes(`"baseUrl":${JSON.stringify(other)}`),
+      );
+      if (leaks.length) throw new Error(`the key typed for another address was sent to ${leaks[0]?.path}`);
+      if (sent.filter((s) => s.body.includes(otherKey)).length !== 1)
+        throw new Error("the key typed for another address was sent more than once");
+      if (siteKeys.some((s) => s.key === otherKey || s.key === presetKey))
+        throw new Error("a key reached the fake site from this step");
+      await page.unroute(llmCalls);
+      // Removed, so what follows starts with no key.
+      await coach.getByRole("button", { name: "Remove key", exact: true }).click();
+      const removing = page.getByRole("alertdialog", { name: "Remove the saved API key?" });
+      await removing.getByRole("button", { name: "Remove key" }).click();
+      await removing.waitFor({ state: "hidden" });
+      await eventually(
+        async () => (await coach.getByText(/^Saved/).count()) === 0,
+        "the key saved for Ollama's address wasn't removed",
+      );
+
+      // The fake model the Test connection step tried, chosen from its list.
+      const asked = siteModelsAsked;
+      await baseUrl.fill(`${SITE}/v1`);
+      await baseUrl.blur();
+      await eventually(async () => siteModelsAsked === asked + 1, "the fake model's list wasn't read");
+      const listed = coach.getByRole("combobox", { name: "Model" });
+      await listed.fill("llama");
+      await page.getByRole("option", { name: "llama3.1" }).click();
+      saved = coachSaved();
+      await save.click();
+      await saved;
 
       // Read again, it is what was saved, with no key.
       await page.reload();
@@ -2831,8 +3253,13 @@ try {
       if (await coach.getByText(/^Saved/).count()) throw new Error("a key shows as saved, with none saved");
 
       // A key, optional for Ollama: saved, it shows by its last four characters only.
-      const key = coach.getByLabel("API key (optional)");
       await key.fill("sk-test-1234567890abcd");
+      const reveal = coach.getByRole("button", { name: "Show key" });
+      await reveal.click();
+      await eventually(
+        async () => (await key.getAttribute("type")) === "text",
+        "Show key didn't show the key",
+      );
       await save.click();
       await coach.getByText("Saved, ending …abcd").waitFor();
       await eventually(
@@ -2845,6 +3272,12 @@ try {
         "the saved key is back in the field to replace it",
       );
       await focusOn(key, "Replace key didn't move focus to the key's field");
+      // Shown before the save, it starts hidden again.
+      if (
+        (await key.getAttribute("type")) !== "password" ||
+        (await reveal.getAttribute("aria-pressed")) !== "false"
+      )
+        throw new Error("a key typed after a save starts shown");
       await coach.getByRole("button", { name: "Keep saved key" }).click();
       await focusOn(
         coach.getByRole("button", { name: "Replace key" }),
@@ -2854,9 +3287,13 @@ try {
       // Removed, after a confirmation: the hint goes, and focus is on the field for a new key.
       await coach.getByRole("button", { name: "Remove key", exact: true }).click();
       const dialog = page.getByRole("alertdialog", { name: "Remove the saved API key?" });
+      const removed = page.waitForResponse(
+        (r) => r.url().endsWith("/api/admin/instance/llm/key") && r.request().method() === "DELETE" && r.ok(),
+      );
       await dialog.getByRole("button", { name: "Remove key" }).click();
+      await removed;
       await dialog.waitFor({ state: "hidden" });
-      await page.getByText("API key removed").waitFor();
+      await page.getByText("API key removed").first().waitFor();
       await eventually(
         async () => (await coach.getByText(/^Saved/).count()) === 0,
         "the key still shows as saved once removed",

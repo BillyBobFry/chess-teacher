@@ -1595,6 +1595,20 @@ describe("fetching a player's games from a site", () => {
     expect(text).not.toContain(SECRET_DETAIL);
   });
 
+  it("answers a site whose answer is too large to read with a gateway error", async () => {
+    // Past the 16 MB read of one answer, in chunks, as a site streaming without end would.
+    const chunk = "x".repeat(1024 * 1024);
+    const site = await fakeSite((_, res) => {
+      res.writeHead(200, { "content-type": "application/x-chess-pgn" });
+      for (let i = 0; i < 17; i++) res.write(chunk);
+      res.end();
+    });
+    const { fetchGames } = await fetching(site);
+    const res = await fetchGames({ service: "lichess", username: "alice", count: 10 });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "upstream_unavailable" });
+  });
+
   it("gives up on a site that doesn't answer in time", async () => {
     const site = await fakeSite(() => {});
     const { fetchGames } = await fetching(site, { requestMs: 200, totalMs: 1000 });

@@ -8,6 +8,7 @@
 import type { FetchGamesBody, FetchGamesResponse } from "@chess-teacher/contract";
 import { PGN_LIMITS } from "@chess-teacher/core";
 import { z } from "zod";
+import { readTextUpTo } from "./read-text.ts";
 
 /** Both sites ask callers to say who they are. Names the app, and no one's address. */
 const USER_AGENT = "ChessTeacher/1.0 (imports a player's own recent games to practise from)";
@@ -58,21 +59,9 @@ const isTimeout = (error: unknown) => error instanceof DOMException && error.nam
 
 /** The body as text, refusing one past `MAX_BODY_BYTES`. */
 async function readText(res: Response): Promise<string> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
-      await reader.cancel();
-      throw unavailable("answer too large");
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  const text = await readTextUpTo(res, MAX_BODY_BYTES);
+  if (text === null) throw unavailable("answer too large");
+  return text;
 }
 
 /**

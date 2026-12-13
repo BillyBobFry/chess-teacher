@@ -2,33 +2,48 @@ import type { AllowlistEntry, InstanceSettingsResponse } from "@chess-teacher/co
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   addToAllowlistMutation,
   allowlistQuery,
   configQuery,
   instanceSettingsQuery,
+  llmModelsMutation,
   meQuery,
   queryClient,
   removeFromAllowlistMutation,
+  runMutation,
   saveCoachedGamesMutation,
   saveLlmMutation,
   saveSignupMutation,
 } from "../src/api/queries.ts";
 import { HttpError } from "../src/api/client.ts";
 import { errorText } from "../src/api/errors.ts";
-import { InstanceSettings } from "../src/components/InstanceSettings.tsx";
+import {
+  InstanceSettings,
+  ModelField,
+  TestResult,
+  type ModelNote,
+} from "../src/components/InstanceSettings.tsx";
 import {
   addressChanged,
+  addressLeft,
   allowanceBody,
   allowanceErrors,
   allowanceFormOf,
   allowlistAddedText,
   allowlistErrors,
   allowlistFieldAfter,
+  canAutoList,
   coachBody,
   coachErrors,
   coachFormOf,
+  destinationKey,
+  keepKeyFor,
+  modelsBlocker,
+  modelsBody,
+  modelsNote,
+  sendableForm,
   testResultText,
   withProvider,
   type CoachForm,
@@ -83,10 +98,10 @@ const page = (
 const passwordFields = (html: string) => html.match(/<input[^>]*type="password"[^>]*>/g) ?? [];
 
 describe("the coach's form", () => {
-  it("starts from the settings, with a model filled in when none is set", () => {
+  it("starts from the settings, with Anthropic's model filled in when none is set", () => {
     expect(coachFormOf(NONE)).toEqual({
       provider: "anthropic",
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-5",
       baseUrl: "",
       apiKey: "",
     });
@@ -98,15 +113,40 @@ describe("the coach's form", () => {
     });
   });
 
-  it("takes another provider's first example and preset address when the provider changes", () => {
+  it("takes another provider's preset address, and no model but Anthropic's, when the provider changes", () => {
     const form: CoachForm = { provider: "openai", model: "gpt-5", baseUrl: "http://gpu.lan/v1", apiKey: "" };
-    expect(withProvider(form, "ollama")).toEqual({
-      provider: "ollama",
-      model: "llama3.1",
+    expect(withProvider(form, "ollama")).toEqual({ provider: "ollama", model: "", baseUrl: "", apiKey: "" });
+    expect(withProvider(form, "openrouter").model).toBe("");
+    expect(withProvider(form, "anthropic").model).toBe("claude-sonnet-5-5");
+  });
+
+  it("drops a key typed for one provider when another is chosen, and keeps it when the same one is", () => {
+    const typed: CoachForm = {
+      provider: "anthropic",
+      model: "claude-opus-5-5",
       baseUrl: "",
-      apiKey: "",
-    });
-    expect(withProvider(form, "openrouter").model).toMatch(/^[\w-]+\/[\w.-]+$/);
+      apiKey: "sk-ant-typed",
+    };
+    for (const provider of ["openai", "openrouter", "ollama"] as const) {
+      expect(withProvider(typed, provider).apiKey).toBe("");
+      // Not even listing its models: nothing to send it with.
+      expect(modelsBody(withProvider(typed, provider))).not.toHaveProperty("apiKey");
+    }
+    expect(withProvider(typed, "anthropic")).toEqual(typed);
+  });
+
+  it("knows the address the models were listed from, whatever its last slash", () => {
+    const form: CoachForm = { provider: "openai", model: "", baseUrl: "http://gpu.lan/v1", apiKey: "" };
+    expect(destinationKey({ ...form, baseUrl: "http://gpu.lan/v1/ " })).toBe(destinationKey(form));
+    expect(destinationKey({ ...form, baseUrl: "http://gpu.lan/v2" })).not.toBe(destinationKey(form));
+    expect(destinationKey({ ...form, provider: "ollama" })).not.toBe(destinationKey(form));
+    expect(destinationKey({ ...form, provider: "anthropic" })).toBe(
+      destinationKey({ ...form, provider: "anthropic", baseUrl: "" }),
+    );
+    // The preset's address written out is the preset, as the server judges it.
+    expect(destinationKey({ ...form, baseUrl: "https://api.openai.com/v1/" })).toBe(
+      destinationKey({ ...form, baseUrl: "" }),
+    );
   });
 
   it("sends the key only when one is typed, so the saved one is kept, and no base URL for Anthropic", () => {
@@ -127,6 +167,69 @@ describe("the coach's form", () => {
     });
   });
 
+  it("sends a key typed only to the address it was typed for, clearing it once the form points elsewhere", () => {
+    const a: CoachForm = {
+      provider: "openai",
+      model: "gpt-5",
+      baseUrl: "http://a.example/v1",
+      apiKey: "sk-for-a",
+    };
+    const typedFor = destinationKey(a);
+    // Typed for A, still A, the model changed: kept, and sent.
+    expect(keepKeyFor({ ...a, model: "gpt-5-mini" }, typedFor)).toEqual({
+      form: { ...a, model: "gpt-5-mini" },
+      keyTypedFor: typedFor,
+      cleared: false,
+    });
+    expect(coachBody(sendableForm(a, typedFor)).apiKey).toBe("sk-for-a");
+    // Moved to B: cleared at once, and said; back at A, not there again.
+    const atB = keepKeyFor({ ...a, baseUrl: "http://b.example/v1" }, typedFor);
+    expect(atB).toEqual({
+      form: { ...a, baseUrl: "http://b.example/v1", apiKey: "" },
+      keyTypedFor: null,
+      cleared: true,
+    });
+    const backAtA = keepKeyFor({ ...atB.form, baseUrl: a.baseUrl }, atB.keyTypedFor);
+    expect(backAtA).toEqual({ form: { ...a, apiKey: "" }, keyTypedFor: null, cleared: false });
+    expect(coachBody(sendableForm(backAtA.form, backAtA.keyTypedFor))).not.toHaveProperty("apiKey");
+    // Another provider: cleared too.
+    expect(keepKeyFor({ ...a, provider: "openrouter" }, typedFor).form.apiKey).toBe("");
+    // Only spaces: nothing to say.
+    expect(keepKeyFor({ ...a, apiKey: "   ", baseUrl: "http://b.example/v1" }, typedFor)).toMatchObject({
+      form: { apiKey: "" },
+      cleared: false,
+    });
+    // Never sent elsewhere, even should the form still hold it.
+    for (const send of [coachBody, modelsBody])
+      expect(send(sendableForm({ ...a, baseUrl: "http://b.example/v1" }, typedFor))).not.toHaveProperty(
+        "apiKey",
+      );
+  });
+
+  it("keeps a key typed over a saved one while the address stays, and drops it, field hidden, on going back", () => {
+    // A key saved for OpenAI's preset; another address, where a key is typed for it.
+    const preset = coachFormOf(OPENAI_SAVED);
+    const b = { ...preset, baseUrl: "http://b.example/v1" };
+    expect(addressChanged(OPENAI_SAVED, b)).toBe(true);
+    const typed = keepKeyFor({ ...b, apiKey: "sk-for-b" }, destinationKey(b));
+    expect(typed).toEqual({
+      form: { ...b, apiKey: "sk-for-b" },
+      keyTypedFor: destinationKey(b),
+      cleared: false,
+    });
+    // The preset again: the saved key's place, its field hidden; B's key is gone, and Save sends none.
+    const back = keepKeyFor({ ...typed.form, baseUrl: "" }, typed.keyTypedFor);
+    expect(addressChanged(OPENAI_SAVED, back.form)).toBe(false);
+    expect(back).toMatchObject({ form: { apiKey: "" }, cleared: true });
+    expect(coachBody(sendableForm(back.form, back.keyTypedFor))).toEqual({
+      provider: "openai",
+      model: "gpt-5",
+    });
+    // A key typed over the saved one, the address the same: kept.
+    const replacing = keepKeyFor({ ...preset, apiKey: "sk-new" }, destinationKey(preset));
+    expect(coachBody(sendableForm(replacing.form, replacing.keyTypedFor)).apiKey).toBe("sk-new");
+  });
+
   it("asks for the key again when the provider or the address changes, as the server would", () => {
     const form = coachFormOf(OPENAI_SAVED);
     expect(coachErrors(OPENAI_SAVED, form)).toEqual({});
@@ -138,7 +241,7 @@ describe("the coach's form", () => {
       expect(coachErrors(OPENAI_SAVED, changed).apiKey).toBe(
         "Enter the API key again: the provider or address changed.",
       );
-      expect(coachErrors(OPENAI_SAVED, { ...changed, apiKey: "sk-new" })).toEqual({});
+      expect(coachErrors(OPENAI_SAVED, { ...changed, model: "m", apiKey: "sk-new" })).toEqual({});
     }
     // Ollama, or a server of its own, needs no key, but the saved one doesn't go there: enter
     // one, or remove it.
@@ -150,19 +253,19 @@ describe("the coach's form", () => {
 
   it("needs a key for Anthropic, OpenAI and OpenRouter, none for Ollama, and a model and an http address", () => {
     for (const provider of ["anthropic", "openai", "openrouter"] as const)
-      expect(coachErrors(NONE, withProvider(coachFormOf(NONE), provider))).toEqual({
+      expect(coachErrors(NONE, { ...withProvider(coachFormOf(NONE), provider), model: "m" })).toEqual({
         apiKey: "Enter the API key: this provider needs one.",
       });
     // OpenAI's own address, written out, needs a key as much as the default does.
-    const openai = withProvider(coachFormOf(NONE), "openai");
+    const openai = { ...withProvider(coachFormOf(NONE), "openai"), model: "m" };
     expect(coachErrors(NONE, { ...openai, baseUrl: "https://api.openai.com/v1/" }).apiKey).toBe(
       "Enter the API key: this provider needs one.",
     );
     expect(coachErrors(NONE, { ...openai, baseUrl: "http://localhost:1234/v1" })).toEqual({});
-    const ollama = withProvider(coachFormOf(NONE), "ollama");
+    const ollama = { ...withProvider(coachFormOf(NONE), "ollama"), model: "llama3.1" };
     expect(coachErrors(NONE, ollama)).toEqual({});
     expect(coachErrors(NONE, { ...ollama, model: " ", baseUrl: "localhost:11434" })).toEqual({
-      model: "Enter the model's name, or choose an example from the list.",
+      model: "Enter the model's name, or choose one from the list.",
       baseUrl: "Enter a full address starting with http:// or https://, or leave it empty.",
     });
     // A key the server can't read is no key.
@@ -423,5 +526,217 @@ describe("the allowlist's field", () => {
       "c@x.org wasn't added: the list holds at most 1000 entries.",
     ]);
     expect(allowlistFieldAfter(result)).toBe("typo");
+  });
+});
+
+describe("the coach's key field", () => {
+  it("hides the key by default, behind a button that shows it, not pressed", () => {
+    const html = page({});
+    const [field] = passwordFields(html);
+    expect(field).toMatch(/name="api-key"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Show key"[^>]*>/);
+    const toggle = html.match(/<button[^>]*aria-label="Show key"[^>]*>/)?.[0];
+    expect(toggle).toMatch(/aria-pressed="false"/);
+  });
+
+  it("gives an example of each provider's keys, and none for Ollama, which needs none", () => {
+    const placeholder = (provider: LlmView["provider"]) =>
+      passwordFields(page({ llm: { provider, model: "m" } }))[0]?.match(/placeholder="([^"]*)"/)?.[1];
+    expect(placeholder("anthropic")).toBe("sk-ant-…");
+    expect(placeholder("openai")).toBe("sk-…");
+    expect(placeholder("openrouter")).toBe("sk-or-…");
+    expect(placeholder("ollama")).toBeUndefined();
+  });
+});
+
+describe("Test connection's result", () => {
+  const result = (props: Parameters<typeof TestResult>[0]) =>
+    renderToStaticMarkup(createElement(TestResult, props));
+
+  it("shows a check beside the words when the model answered, the words carrying the meaning", () => {
+    const html = result({ result: { ok: true, model: "m" }, failure: null, notice: null });
+    expect(html).toMatch(/^<p role="status"/);
+    expect(html).toContain("Connected: the model answered.");
+    expect(html).toMatch(
+      /<span class="[^"]*text-success[^"]*"><svg(?=[^>]*aria-hidden="true")(?=[^>]*lucide-circle-check)/,
+    );
+    expect(html).not.toContain("text-warning");
+  });
+
+  it("shows a warning beside the words when it failed, or nothing before it is tried", () => {
+    for (const html of [
+      result({ result: { ok: false, error: "authentication" }, failure: null, notice: null }),
+      result({ result: undefined, failure: "Couldn't reach the server.", notice: null }),
+    ]) {
+      expect(html).toMatch(
+        /<span class="[^"]*text-warning[^"]*"><svg(?=[^>]*aria-hidden="true")(?=[^>]*lucide-circle-alert)/,
+      );
+      expect(html).not.toContain("circle-check");
+    }
+    expect(result({ result: undefined, failure: null, notice: null })).toBe(
+      '<p role="status" class="m-0"></p>',
+    );
+  });
+
+  it("says the form's notice before a test, and the test's result after", () => {
+    const notice = "The key was cleared because the address changed. Enter it again.";
+    expect(result({ result: undefined, failure: null, notice })).toBe(
+      `<p role="status" class="m-0">${notice}</p>`,
+    );
+    expect(result({ result: { ok: true, model: "m" }, failure: null, notice })).not.toContain(notice);
+  });
+});
+
+describe("the coach's model", () => {
+  const field = (over: Partial<Parameters<typeof ModelField>[0]>) =>
+    renderToStaticMarkup(
+      createElement(ModelField, {
+        fieldRef: { current: null },
+        value: "b",
+        onChange: () => {},
+        errorMessage: undefined,
+        models: ["a", "b"],
+        typing: false,
+        onTyping: () => {},
+        note: null,
+        ...over,
+      }),
+    );
+  const retry: ModelNote = {
+    text: "Couldn't reach the provider to list its models. Type a name instead.",
+    button: { label: "Try again", pending: false, keepFocus: false, onPress: () => {} },
+  };
+
+  it("is chosen from the provider's list once it's read, searchable", () => {
+    expect(field({})).toMatch(/<input[^>]*role="combobox"[^>]*value="b"/);
+  });
+
+  it("keeps a model the list doesn't have, rather than blanking it", () => {
+    expect(field({ value: "my-own-model" })).toMatch(/<input[^>]*role="combobox"[^>]*value="my-own-model"/);
+  });
+
+  it("is typed, with the reason and Try again, when the list couldn't be read", () => {
+    const html = field({ models: null, value: "llama3", note: retry });
+    expect(html).not.toContain('role="combobox"');
+    expect(html).toMatch(/<input[^>]*type="text"[^>]*value="llama3"/);
+    expect(html).toContain("Couldn&#x27;t reach the provider to list its models. Type a name instead.");
+    expect(html).toMatch(/<button[^>]*>Try again<\/button>/);
+  });
+
+  it("is typed after Other…, with a way back to the list", () => {
+    const html = field({ typing: true, value: "fine-tuned-1" });
+    expect(html).not.toContain('role="combobox"');
+    expect(html).toMatch(/<input[^>]*value="fine-tuned-1"/);
+    expect(html).toContain("Choose from the list");
+  });
+
+  it("says why there's no list, and offers to load it or try again when that helps", () => {
+    const idle = { pending: false, data: undefined, failure: null, askedBy: null } as const;
+    const anthropic = coachFormOf(NONE);
+    expect(modelsNote(NONE, anthropic, idle)).toEqual({
+      text: "Enter the API key to choose from the provider's models, or type a name.",
+      button: null,
+    });
+    expect(modelsNote(NONE, { ...anthropic, apiKey: "sk-typed" }, idle)?.button).toBe("load");
+    expect(modelsNote(NONE, anthropic, { ...idle, pending: true, askedBy: "retry" })).toEqual({
+      text: "Loading the provider's models…",
+      button: "retry",
+    });
+    expect(modelsNote(NONE, anthropic, { ...idle, data: { ok: true, models: ["m"] } })).toBeNull();
+    expect(modelsNote(NONE, anthropic, { ...idle, data: { ok: true, models: [] } })).toEqual({
+      text: "The provider listed no models. Type a name instead.",
+      button: "retry",
+    });
+    for (const [error, text] of [
+      ["authentication", /^The key was rejected, so the models couldn't be listed\./],
+      ["rate limited", /limiting requests/],
+      ["API error 404", /^The provider answered with API error 404,/],
+      ["unreachable", /^Couldn't reach the provider to list its models\./],
+    ] as const) {
+      const note = modelsNote(NONE, anthropic, { ...idle, data: { ok: false, error } });
+      expect(note?.text).toMatch(text);
+      expect(note?.button).toBe("retry");
+    }
+    expect(modelsNote(NONE, anthropic, { ...idle, failure: "Something went wrong." })?.button).toBe("retry");
+  });
+
+  it("is listed for Ollama with no key, and for a saved key only where it was saved for", () => {
+    const ollama = withProvider(coachFormOf(NONE), "ollama");
+    expect(modelsBlocker(NONE, ollama)).toBeNull();
+    expect(modelsBody(ollama)).toEqual({ provider: "ollama" });
+    expect(modelsBlocker(OPENAI_SAVED, coachFormOf(OPENAI_SAVED))).toBeNull();
+    expect(modelsBlocker(OPENAI_SAVED, withProvider(coachFormOf(OPENAI_SAVED), "openrouter"))).toBe("key");
+    expect(modelsBlocker(NONE, { ...ollama, baseUrl: "localhost:11434" })).toBe("baseUrl");
+  });
+
+  it("is listed unasked only with no key typed, or from the key's field for the address it was typed for", () => {
+    const ollama = { ...withProvider(coachFormOf(NONE), "ollama"), baseUrl: "https://models.example/v1" };
+    expect(canAutoList(ollama, null)).toBe(true);
+    const typed = { ...ollama, apiKey: "sk-typed" };
+    // Chosen a provider, left the base URL's field: never with a key typed.
+    expect(canAutoList(typed, null)).toBe(false);
+    // Left the key's field: where it was typed for, whatever the last slash, and nowhere else.
+    expect(canAutoList(typed, destinationKey(typed))).toBe(true);
+    expect(canAutoList({ ...typed, baseUrl: "https://models.example/v1/" }, destinationKey(typed))).toBe(
+      true,
+    );
+    expect(canAutoList({ ...typed, baseUrl: "https://models.example.co/v1" }, destinationKey(typed))).toBe(
+      false,
+    );
+    // Typed for another provider, or only spaces.
+    const anthropic: CoachForm = { provider: "anthropic", model: "m", baseUrl: "", apiKey: "sk-ant-typed" };
+    expect(canAutoList({ ...anthropic, provider: "openai" }, destinationKey(anthropic))).toBe(false);
+    expect(canAutoList({ ...ollama, apiKey: "   " }, null)).toBe(true);
+  });
+
+  it("is asked for again on coming back to an address whose list went", () => {
+    const at = coachFormOf(OPENAI_SAVED);
+    const listedAt = destinationKey(at);
+    expect(addressLeft(OPENAI_SAVED, at, listedAt)).toEqual({ list: "keep", listedAt });
+    // Elsewhere, the saved key doesn't go: the list goes, known as gone there.
+    const elsewhere = { ...at, baseUrl: "http://gpu.lan/v1" };
+    const left = addressLeft(OPENAI_SAVED, elsewhere, listedAt);
+    expect(left).toEqual({ list: "forget", listedAt: destinationKey(elsewhere) });
+    expect(addressLeft(OPENAI_SAVED, at, left.listedAt)).toEqual({ list: "ask", listedAt });
+    // With a key typed, the list goes, and comes only with Load models pressed.
+    const typed = { ...elsewhere, apiKey: "sk-typed" };
+    expect(addressLeft(OPENAI_SAVED, typed, listedAt).list).toBe("forget");
+  });
+
+  it("is listed with the key typed, sent once and kept out of the cache", async () => {
+    const KEY = "sk-typed-not-real-0123456789";
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      sent.push(`${url} ${String(init?.body)}`);
+      return Response.json({ ok: true, models: ["m"] });
+    });
+    const form: CoachForm = { provider: "openrouter", model: "", baseUrl: "", apiKey: ` ${KEY} ` };
+    try {
+      expect(
+        await runMutation(
+          llmModelsMutation(() => modelsBody(form)),
+          undefined,
+        ),
+      ).toEqual({
+        ok: true,
+        models: ["m"],
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(sent).toEqual([
+      `/api/admin/instance/llm/models ${JSON.stringify({ provider: "openrouter", apiKey: KEY })}`,
+    ]);
+    const cached = JSON.stringify([
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .map((q) => [q.queryKey, q.state]),
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => m.state),
+    ]);
+    expect(cached).not.toContain(KEY);
   });
 });

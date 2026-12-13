@@ -9,10 +9,11 @@ import {
   allowlistEntriesOf,
   allowlistEntryOf,
   LLM_DEFAULT_BASE_URLS,
-  LLM_MODEL_EXAMPLES,
   llmKeyRequired,
   type AllowlistAddResponse,
   type InstanceSettingsResponse,
+  type LlmModelsBody,
+  type LlmModelsResponse,
   type LlmProvider,
   type LlmSettingsBody,
   type LlmTestResponse,
@@ -38,28 +39,41 @@ export interface CoachForm {
   apiKey: string;
 }
 
-/** The form as the settings stand: an unset model is the provider's first example (UX-18). */
+/**
+ * The model a new Anthropic coach starts with (UX-18). Other providers' models are chosen from
+ * their own list, with none chosen for the admin: no name is known to be there.
+ */
+const ANTHROPIC_MODEL = "claude-sonnet-5-5";
+const firstModel = (provider: LlmProvider) => (provider === "anthropic" ? ANTHROPIC_MODEL : "");
+
+/** The form as the settings stand. */
 export function coachFormOf(llm: LlmView): CoachForm {
   const provider = llm.provider ?? "anthropic";
-  return {
-    provider,
-    model: llm.model ?? LLM_MODEL_EXAMPLES[provider][0] ?? "",
-    baseUrl: llm.baseUrl ?? "",
-    apiKey: "",
-  };
+  return { provider, model: llm.model ?? firstModel(provider), baseUrl: llm.baseUrl ?? "", apiKey: "" };
 }
 
-/** Another provider: its own first example model and its preset address, as another provider's model and URL won't do. */
-export const withProvider = (form: CoachForm, provider: LlmProvider): CoachForm => ({
-  ...form,
-  provider,
-  model: LLM_MODEL_EXAMPLES[provider][0] ?? "",
-  baseUrl: "",
-});
+/**
+ * Another provider: its preset address, and no model but Anthropic's, as another provider's won't
+ * do. A key typed is for the provider it was typed for: it goes, so it is never sent to another
+ * (as the arrow keys pass over each provider on the way to one), and is entered again.
+ */
+export const withProvider = (form: CoachForm, provider: LlmProvider): CoachForm =>
+  provider === form.provider ? form : { provider, model: firstModel(provider), baseUrl: "", apiKey: "" };
+
+/** An example of each provider's keys, as the key field's placeholder; Ollama needs none. */
+export const KEY_PLACEHOLDER: Record<LlmProvider, (() => string) | null> = {
+  anthropic: m.settings_key_placeholder_anthropic,
+  openai: m.settings_key_placeholder_openai,
+  openrouter: m.settings_key_placeholder_openrouter,
+  ollama: null,
+};
 
 const trimmedUrl = (url: string) => url.trim().replace(/\/+$/, "");
 
-/** Where the model's requests, and so the key, go, as the server judges it (`destinationOf` in the API). */
+/**
+ * Where the model's requests, and so the key, go, as the server judges it (`destinationOf` in the
+ * API). The web sends the base URL trimmed, so the server's string and this one match.
+ */
 function destinationOf(provider: LlmProvider | null, baseUrl: string | null): string | null {
   if (!provider || provider === "anthropic") return provider;
   return `${provider}:${baseUrl ? trimmedUrl(baseUrl) : LLM_DEFAULT_BASE_URLS[provider]}`;
@@ -72,6 +86,66 @@ function destinationOf(provider: LlmProvider | null, baseUrl: string | null): st
 export const addressChanged = (llm: LlmView, form: CoachForm): boolean =>
   llm.keySet &&
   destinationOf(llm.provider, llm.baseUrl) !== destinationOf(form.provider, form.baseUrl.trim() || null);
+
+/**
+ * Where the form's requests, and so a key typed, go, as the server judges it: to know when it
+ * changed. The preset's address written out is the preset.
+ */
+export const destinationKey = (form: CoachForm): string =>
+  destinationOf(form.provider, form.baseUrl.trim() || null) ?? form.provider;
+
+/**
+ * Whether the provider's models may be listed without a button pressed: a key typed leaves the
+ * browser only when the admin presses one (Load models, Try again, Test connection, Save), to the
+ * address shown. One exception: leaving the key's own field, which lists with it when the address
+ * is still the one it was typed for (`keyTypedFor`, its `destinationKey`), so not on the way to
+ * another. Anywhere else (a provider chosen, the base URL's field left) passes null.
+ */
+export const canAutoList = (form: CoachForm, keyTypedFor: string | null): boolean =>
+  !form.apiKey.trim() || keyTypedFor === destinationKey(form);
+
+/** Whether the key typed is for where the form now sends: the one place it may go. */
+const keyIsFor = (form: CoachForm, keyTypedFor: string | null): boolean =>
+  !!form.apiKey.trim() && keyTypedFor === destinationKey(form);
+
+/**
+ * The form as Save, Test connection and Load models send it: with the key typed only where it
+ * was typed for, else none, so the server's rule for the saved key applies (it refuses a moved
+ * one with `llm_key_required`). `keepKeyFor` clears such a key already; this holds should it not.
+ */
+export const sendableForm = (form: CoachForm, keyTypedFor: string | null): CoachForm =>
+  keyIsFor(form, keyTypedFor) ? form : { ...form, apiKey: "" };
+
+/**
+ * The form after a change, and the address its key is typed for (`keyTypedFor`, which the key's
+ * field sets to the form's own as it's typed). A key typed for one address is cleared as soon as
+ * the form points elsewhere, the field showing or not, so it is never sent there, nor there again
+ * once the form is back; `cleared` says so, for the page to tell the admin (none for spaces).
+ */
+export function keepKeyFor(
+  next: CoachForm,
+  keyTypedFor: string | null,
+): { form: CoachForm; keyTypedFor: string | null; cleared: boolean } {
+  if (!next.apiKey) return { form: next, keyTypedFor: null, cleared: false };
+  if (keyIsFor(next, keyTypedFor)) return { form: next, keyTypedFor, cleared: false };
+  return { form: { ...next, apiKey: "" }, keyTypedFor: null, cleared: !!next.apiKey.trim() };
+}
+
+/**
+ * What leaving the base URL's field does to the provider's list, and the address it is then
+ * known for (`listedAt`): nothing while the address is the one listed; else the list goes, known
+ * as gone for this address, so that coming back asks again, and is asked for again at once when
+ * that sends no key typed and nothing stands in the way.
+ */
+export function addressLeft(
+  llm: LlmView,
+  form: CoachForm,
+  listedAt: string,
+): { list: "keep" | "forget" | "ask"; listedAt: string } {
+  const here = destinationKey(form);
+  if (here === listedAt) return { list: "keep", listedAt };
+  return { list: canAutoList(form, null) && !modelsBlocker(llm, form) ? "ask" : "forget", listedAt: here };
+}
 
 /** Whether the form's provider and address need a key at all. */
 export const keyRequired = (form: CoachForm): boolean =>
@@ -110,16 +184,67 @@ export function coachErrors(llm: LlmView, form: CoachForm): CoachErrors {
 export const hasErrors = (errors: CoachErrors | AllowanceErrors | AllowlistErrors): boolean =>
   Object.keys(errors).length > 0;
 
-/** What Save and Test connection send: the key only when one was typed, so the saved one is kept. */
-export function coachBody(form: CoachForm): LlmSettingsBody {
+/** What listing the provider's models sends: the key only when one was typed, so the saved one is used. */
+export function modelsBody(form: CoachForm): LlmModelsBody {
   const baseUrl = form.provider === "anthropic" ? "" : form.baseUrl.trim();
   const apiKey = form.apiKey.trim();
-  return {
-    provider: form.provider,
-    model: form.model.trim(),
-    ...(baseUrl ? { baseUrl } : {}),
-    ...(apiKey ? { apiKey } : {}),
-  };
+  return { provider: form.provider, ...(baseUrl ? { baseUrl } : {}), ...(apiKey ? { apiKey } : {}) };
+}
+
+/** What Save and Test connection send: as `modelsBody`, with the model. */
+export const coachBody = (form: CoachForm): LlmSettingsBody => ({
+  ...modelsBody(form),
+  model: form.model.trim(),
+});
+
+/**
+ * Why the provider's models can't be listed as the form stands, or null when they can: the key
+ * or the address it would need, as for Test connection (`coachErrors`).
+ */
+export function modelsBlocker(llm: LlmView, form: CoachForm): "key" | "baseUrl" | null {
+  const errors = coachErrors(llm, form);
+  if (errors.baseUrl) return "baseUrl";
+  return errors.apiKey ? "key" : null;
+}
+
+/** Where the list of the provider's models stands, as the page's request for it says. */
+export interface ModelsRequest {
+  pending: boolean;
+  /** The answer, once there is one. */
+  data: LlmModelsResponse | undefined;
+  /** The request's own failure (the server's, or the network's), in words; null if none. */
+  failure: string | null;
+  /** The button that asked for it, if one did. */
+  askedBy: "load" | "retry" | null;
+}
+
+/**
+ * What the model's field says of the list under it, and the button that asks for it: none once
+ * there is a list; otherwise why not, in plain words, as there is a text field instead.
+ */
+export function modelsNote(
+  llm: LlmView,
+  form: CoachForm,
+  request: ModelsRequest,
+): { text: string; button: "load" | "retry" | null } | null {
+  if (request.pending) return { text: m.settings_models_loading(), button: request.askedBy };
+  const { data } = request;
+  if (data?.ok) return data.models.length ? null : { text: m.settings_models_empty(), button: "retry" };
+  if (data) return { text: modelsFailureText(data.error), button: "retry" };
+  if (request.failure) return { text: request.failure, button: "retry" };
+  const blocker = modelsBlocker(llm, form);
+  if (blocker === "key") return { text: m.settings_models_need_key(), button: null };
+  if (blocker === "baseUrl") return { text: m.settings_models_need_base_url(), button: null };
+  return { text: m.settings_models_load_prompt(), button: "load" };
+}
+
+/** Why the provider's models couldn't be listed, in plain words, with what to do instead (UX-14). */
+export function modelsFailureText(error: string): string {
+  if (error === "authentication") return m.settings_models_authentication();
+  if (error === "rate limited") return m.settings_models_rate_limited();
+  const status = /^API error (\d+)$/.exec(error)?.[1];
+  if (status) return m.settings_models_status({ status });
+  return m.settings_models_unreachable();
 }
 
 /** Test connection's answer, in plain words (UX-14). */

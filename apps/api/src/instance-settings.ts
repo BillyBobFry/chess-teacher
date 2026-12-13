@@ -8,6 +8,7 @@ import {
   LLM_DEFAULT_BASE_URLS,
   llmKeyRequired,
   type InstanceSettingsResponse,
+  type LlmModelsBody,
   type LlmProvider,
   type LlmSettingsBody,
   type SignupMode,
@@ -16,7 +17,7 @@ import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { instanceSettings, signupAllowlist, user } from "./db/schema.ts";
 import { settingsSecretIsDefault, type Env } from "./env.ts";
-import type { LlmConfig, ResolvedLlm } from "./llm-config.ts";
+import type { LlmConfig, LlmConnection, ResolvedLlm } from "./llm-config.ts";
 import type { SecretBox } from "./secret-box.ts";
 import { isAllowlisted } from "./signup-allowlist.ts";
 
@@ -161,16 +162,22 @@ async function storedLlmOf(row: InstanceSettings | null, box: SecretBox): Promis
   };
 }
 
+/** The connection settings make: a key where the provider needs one (`llmKeyRequired`), else null. */
+function connectionOf(stored: Omit<StoredLlm, "keySet" | "model">): LlmConnection | null {
+  const { provider, baseUrl, apiKey } = stored;
+  if (!provider) return null;
+  if (provider === "anthropic") return apiKey ? { provider, apiKey } : null;
+  if (!apiKey && llmKeyRequired(provider, baseUrl)) return null;
+  return { provider, ...(apiKey ? { apiKey } : {}), ...(baseUrl ? { baseUrl } : {}) };
+}
+
 /**
- * The model the stored settings make: a model, and a key where the provider needs one
- * (`llmKeyRequired`). Otherwise null, as with a key that can't be decrypted.
+ * The model the stored settings make: a model, and a connection (`connectionOf`). Otherwise
+ * null, as with a key that can't be decrypted.
  */
 function configOf(stored: Omit<StoredLlm, "keySet">): LlmConfig | null {
-  const { provider, model, baseUrl, apiKey } = stored;
-  if (!model || !provider) return null;
-  if (provider === "anthropic") return apiKey ? { provider, model, apiKey } : null;
-  if (!apiKey && llmKeyRequired(provider, baseUrl)) return null;
-  return { provider, model, ...(apiKey ? { apiKey } : {}), ...(baseUrl ? { baseUrl } : {}) };
+  const connection = connectionOf(stored);
+  return stored.model && connection ? { ...connection, model: stored.model } : null;
 }
 
 /** The model the instance's stored settings make, or null: read on every request (`createLlmResolver`). */
@@ -192,7 +199,7 @@ export function storedLlmIsOn(settings: InstanceSettings | null): boolean {
 }
 
 /** An http or https URL as stored: with no trailing slash. */
-const baseUrlOf = (body: LlmSettingsBody): string | null =>
+const baseUrlOf = (body: LlmModelsBody): string | null =>
   body.provider !== "anthropic" && body.baseUrl ? body.baseUrl.replace(/\/+$/, "") : null;
 
 /**
@@ -210,26 +217,25 @@ const destinationOf = (provider: LlmProvider | null, baseUrl: string | null) =>
  * saved for, so an admin's request, or a stolen admin session, can't send it to a server of its
  * choosing.
  */
-const needsNewKey = (settings: InstanceSettings | null, body: LlmSettingsBody): boolean =>
+const needsNewKey = (settings: InstanceSettings | null, body: LlmModelsBody): boolean =>
   body.apiKey === undefined &&
   !!settings?.llmApiKeyEnc &&
   destinationOf(settings.llmProvider, settings.llmBaseUrl) !== destinationOf(body.provider, baseUrlOf(body));
 
 /**
- * The model an admin's request asks for, to try before saving: its key, or else the stored one
- * when it goes where that was saved for ("llm_key_required" otherwise). Null when it makes none
- * (Anthropic with no key).
+ * The connection an admin's request asks for, to try a model or list the models before saving:
+ * its key, or else the stored one when it goes where that was saved for ("llm_key_required"
+ * otherwise). Null when it makes none (Anthropic with no key).
  */
-export async function candidateLlmConfig(
+export async function candidateLlmConnection(
   db: Db,
   box: SecretBox,
-  body: LlmSettingsBody,
-): Promise<LlmConfig | null | "llm_key_required"> {
+  body: LlmModelsBody,
+): Promise<LlmConnection | null | "llm_key_required"> {
   const settings = await readInstanceSettings(db);
   if (needsNewKey(settings, body)) return "llm_key_required";
-  return configOf({
+  return connectionOf({
     provider: body.provider,
-    model: body.model,
     baseUrl: baseUrlOf(body),
     apiKey: body.apiKey ?? (await storedLlmOf(settings, box)).apiKey,
   });

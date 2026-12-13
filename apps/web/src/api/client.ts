@@ -20,6 +20,8 @@ import type {
   GameRecord,
   GameSummary,
   InstanceSettingsResponse,
+  LlmModelsBody,
+  LlmModelsResponse,
   LlmSettingsBody,
   LlmTestResponse,
   MeResponse,
@@ -133,6 +135,8 @@ export const api = {
     request<InstanceSettingsResponse>("/admin/instance/llm/key", { method: "DELETE" }),
   testInstanceLlm: (body: LlmSettingsBody) =>
     request<LlmTestResponse>("/admin/instance/llm/test", { method: "POST", json: body }),
+  instanceLlmModels: (body: LlmModelsBody) =>
+    request<LlmModelsResponse>("/admin/instance/llm/models", { method: "POST", json: body }),
   saveInstanceCoachedGames: (body: CoachedGamesSettingsBody) =>
     request<InstanceSettingsResponse>("/admin/instance/coached-games", { method: "PUT", json: body }),
   saveInstanceSignup: (body: SignupSettingsBody) =>

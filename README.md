@@ -82,8 +82,8 @@ Both hosts read the same variables:
 The coach's model and the monthly coached games allowance are set in the app, never in the
 environment. Sign up: the first account is the instance's admin. Open Instance settings in the
 account menu, choose a provider (Anthropic, OpenAI, OpenRouter, Ollama, or any server that speaks
-OpenAI's chat completions, as OpenAI with a base URL), pick or type a model, paste the API key,
-then Test connection and Save. Until then the coach is off and players get the template
+OpenAI's chat completions, as OpenAI with a base URL), paste the API key, pick a model from the
+provider's list (or type one), then Test connection and Save. Until then the coach is off and players get the template
 explanations. The key is encrypted with `LLM_SETTINGS_SECRET` (default `BETTER_AUTH_SECRET`):
 changing that secret means entering the key again. `ANTHROPIC_API_KEY`, `LLM_PROVIDER`,
 `LLM_MODEL`, `LLM_BASE_URL`, `LLM_API_KEY` and `FREE_COACHED_GAMES_PER_MONTH` are no longer
