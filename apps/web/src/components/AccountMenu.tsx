@@ -8,8 +8,8 @@ import { Button } from "../ui/Button.tsx";
 import { Menu, MenuItem, MenuRadioSection, MenuSection, MenuSectionTitle, MenuTrigger } from "../ui/Menu.tsx";
 
 /**
- * The header's account button: practice, the theme, past games, progress, licences and signing
- * out, last.
+ * The header's account button: practice, the theme, past games, progress, the instance's
+ * settings (for its admin), licences and signing out, last.
  */
 export function AccountMenu({ userName, me }: { userName: string; me: MeResponse | null }) {
   const [theme, setTheme] = useTheme();
@@ -57,6 +57,10 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
         >
           <MenuItem href={hrefOf({ page: "games" })}>{m.account_games()}</MenuItem>
           <MenuItem href={hrefOf({ page: "progress" })}>{m.account_progress()}</MenuItem>
+          {/* Only the admin has settings to change: no one else is shown the way there (UX-54). */}
+          {me?.isAdmin && (
+            <MenuItem href={hrefOf({ page: "settings" })}>{m.account_instance_settings()}</MenuItem>
+          )}
           <MenuItem href={hrefOf({ page: "licences" })}>{m.footer_licences()}</MenuItem>
           {/* Always the last item, where people look for it. A full load of the app's home:
               nothing of this account's state stays behind. */}

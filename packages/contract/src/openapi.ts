@@ -30,6 +30,7 @@ import {
   GameSummarySchema,
   InstanceSettingsResponseSchema,
   LISTED_OPENING_FAMILIES,
+  LLM_DEFAULT_BASE_URLS,
   LlmSettingsBody,
   LlmTestResponseSchema,
   MeResponseSchema,
@@ -87,6 +88,11 @@ const BODIES = {
 } as const;
 export type BodyName = keyof typeof BODIES;
 
+/** The OpenAI-compatible providers' default base URLs, as a body's note lists them. */
+const presets = Object.entries(LLM_DEFAULT_BASE_URLS)
+  .map(([provider, url]) => `"${provider}": \`${url}\``)
+  .join(", ");
+
 const BODY_NOTES: Partial<Record<string, string>> = {
   CreateGameBody:
     "A game played here, or an imported one. An imported game's `playedAt` is in the year 1000 or later; " +
@@ -97,7 +103,8 @@ const BODY_NOTES: Partial<Record<string, string>> = {
     '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
   LlmSettingsBody:
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
-    'slash, for "openai" only: it is ignored for "anthropic".',
+    `slash; it is ignored for "anthropic", and unset is the provider's preset (${presets}). "ollama" needs ` +
+    'no key, nor "openai" at a `baseUrl` of its own.',
 };
 
 /** Responses, by the name of their component: as the server sends them. */

@@ -15,6 +15,7 @@ describe("routes", () => {
     { page: "principle", source: "diagnosis", id: "lost_time" },
     { page: "principle", source: "rule", id: "chess-teacher/opening/early_queen" },
     { page: "licences" },
+    { page: "settings" },
     { page: "opening", id: "italian" },
     { page: "opening", id: "queens-gambit" },
   ];
@@ -34,6 +35,7 @@ describe("routes", () => {
     "/progress/x",
     "/practice/x",
     "/import/x",
+    "/settings/x",
     "/progress/principle/not-a-principle",
     "/progress/concept/hanging",
     "/progress/rule/hanging",

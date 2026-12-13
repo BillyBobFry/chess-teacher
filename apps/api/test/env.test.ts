@@ -66,6 +66,14 @@ describe("readEnv", () => {
     expect(readEnv({ LLM_PROVIDER: "" }).llmProvider).toBe("anthropic");
   });
 
+  it("takes OpenRouter and Ollama as providers, with no default model", () => {
+    for (const provider of ["openrouter", "ollama"] as const) {
+      const env = readEnv({ LLM_PROVIDER: provider });
+      expect([env.llmProvider, env.llmModel]).toEqual([provider, undefined]);
+      expect(validateEnv({ LLM_PROVIDER: provider })).toEqual([]);
+    }
+  });
+
   it("refuses an LLM_PROVIDER it doesn't know, or an LLM_BASE_URL that isn't http or https, naming the variable", () => {
     for (const [name, value] of [
       ["LLM_PROVIDER", "gemini"],

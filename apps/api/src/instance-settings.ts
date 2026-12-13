@@ -4,13 +4,18 @@
  * a setting the host makes there is "managed by the host", and the stored one is ignored.
  */
 
-import type { InstanceSettingsResponse, LlmSettingsBody } from "@chess-teacher/contract";
+import {
+  LLM_DEFAULT_BASE_URLS,
+  llmKeyRequired,
+  type InstanceSettingsResponse,
+  type LlmProvider,
+  type LlmSettingsBody,
+} from "@chess-teacher/contract";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { instanceSettings, user } from "./db/schema.ts";
 import { DEFAULT_COACHED_GAMES, settingsSecretIsDefault, type Env } from "./env.ts";
 import { envLlmConfig, type LlmConfig, type ResolvedLlm } from "./llm-config.ts";
-import { OPENAI_BASE_URL } from "./llm-provider.ts";
 import type { SecretBox } from "./secret-box.ts";
 
 /** The one row's id; a check in the database refuses any other. */
@@ -117,17 +122,15 @@ async function storedLlmOf(row: InstanceSettings | null, box: SecretBox): Promis
 }
 
 /**
- * The model the stored settings make, by the environment's rules: Anthropic needs a key, an
- * OpenAI-compatible server a model and a key or its own URL. Otherwise null, as with a key that
- * can't be decrypted.
+ * The model the stored settings make, by the environment's rules: a model, and a key where the
+ * provider needs one (`llmKeyRequired`). Otherwise null, as with a key that can't be decrypted.
  */
 function configOf(stored: Omit<StoredLlm, "keySet">): LlmConfig | null {
   const { provider, model, baseUrl, apiKey } = stored;
-  if (!model) return null;
+  if (!model || !provider) return null;
   if (provider === "anthropic") return apiKey ? { provider, model, apiKey } : null;
-  if (provider === "openai" && (apiKey || baseUrl))
-    return { provider, model, ...(apiKey ? { apiKey } : {}), ...(baseUrl ? { baseUrl } : {}) };
-  return null;
+  if (!apiKey && llmKeyRequired(provider, baseUrl)) return null;
+  return { provider, model, ...(apiKey ? { apiKey } : {}), ...(baseUrl ? { baseUrl } : {}) };
 }
 
 /** The model the instance's stored settings make, or null: read on every request (`createLlmResolver`). */
@@ -144,19 +147,22 @@ export async function storedLlmConfig(
  * admin is told about it (`keyReadable`).
  */
 export function storedLlmIsOn(settings: InstanceSettings | null): boolean {
-  if (!settings?.llmModel) return false;
-  const keySet = settings.llmApiKeyEnc !== null;
-  if (settings.llmProvider === "anthropic") return keySet;
-  return settings.llmProvider === "openai" && (keySet || settings.llmBaseUrl !== null);
+  if (!settings?.llmModel || !settings.llmProvider) return false;
+  return settings.llmApiKeyEnc !== null || !llmKeyRequired(settings.llmProvider, settings.llmBaseUrl);
 }
 
 /** An http or https URL as stored: with no trailing slash, as the environment's LLM_BASE_URL. */
 const baseUrlOf = (body: LlmSettingsBody): string | null =>
-  body.provider === "openai" && body.baseUrl ? body.baseUrl.replace(/\/+$/, "") : null;
+  body.provider !== "anthropic" && body.baseUrl ? body.baseUrl.replace(/\/+$/, "") : null;
 
-/** Where a model's requests, and so its key, go: Anthropic's API, or the server at the base URL. */
-const destinationOf = (provider: string | null, baseUrl: string | null) =>
-  provider === "anthropic" ? "anthropic" : `${provider}:${baseUrl ?? OPENAI_BASE_URL}`;
+/**
+ * Where a model's requests, and so its key, go: Anthropic's API, or a provider's server at the
+ * base URL, else at the provider's preset (so its default, written out, is the same place).
+ */
+const destinationOf = (provider: LlmProvider | null, baseUrl: string | null) =>
+  !provider || provider === "anthropic"
+    ? provider
+    : `${provider}:${baseUrl ?? LLM_DEFAULT_BASE_URLS[provider]}`;
 
 /**
  * Whether a request with no key of its own sends the model's requests somewhere the stored key
@@ -266,7 +272,7 @@ export async function instanceSettingsView(
         managedByHost: true,
         provider: fromEnv.provider,
         model: fromEnv.model,
-        baseUrl: fromEnv.provider === "openai" ? (fromEnv.baseUrl ?? null) : null,
+        baseUrl: fromEnv.provider === "anthropic" ? null : (fromEnv.baseUrl ?? null),
         keySet: !!fromEnv.apiKey,
         keyHint: null,
         keyReadable: true,

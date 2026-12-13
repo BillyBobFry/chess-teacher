@@ -495,6 +495,119 @@ describe("the coach's model the admin sets", () => {
   });
 });
 
+describe("the providers' presets", () => {
+  const PRESETS = [
+    ["openai", "gpt-5", "https://api.openai.com/v1/chat/completions"],
+    ["openrouter", "openai/gpt-5", "https://openrouter.ai/api/v1/chat/completions"],
+    ["ollama", "llama3.1", "http://localhost:11434/v1/chat/completions"],
+  ] as const;
+
+  it("send each provider's requests to its own address when no base URL is given", async () => {
+    for (const [provider, model, url] of PRESETS) {
+      const network = fakeServer({ model });
+      const { call, admin, server } = await setup({ fetch: network.fetch });
+      const cookie = await admin();
+      const json = { provider, model, ...(provider === "ollama" ? {} : { apiKey: KEY }) };
+      const tried = await call("/api/admin/instance/llm/test", { method: "POST", cookie, json });
+      expect([provider, LlmTestResponseSchema.parse(await tried.json())]).toEqual([
+        provider,
+        { ok: true, model },
+      ]);
+      expect((await call("/api/admin/instance/llm", { method: "PUT", cookie, json })).status).toBe(200);
+      const resolved = await server.resolveLlm();
+      expect(resolved).toMatchObject({ source: "db", model });
+      await resolved?.client.complete({ model, system: "s", user: "u", schema: {}, maxTokens: 1 });
+      expect(network.seen.map((s) => [s.url, s.authorization])).toEqual([
+        [url, provider === "ollama" ? null : `Bearer ${KEY}`],
+        [url, provider === "ollama" ? null : `Bearer ${KEY}`],
+      ]);
+    }
+  });
+
+  it("need a key for OpenAI and OpenRouter, and none for Ollama", async () => {
+    const network = fakeServer();
+    const { call, admin, settings } = await setup({ fetch: network.fetch });
+    const cookie = await admin();
+    for (const [provider, model] of PRESETS) {
+      const json = { provider, model };
+      const tried = await call("/api/admin/instance/llm/test", { method: "POST", cookie, json });
+      expect([provider, tried.status]).toEqual([provider, provider === "ollama" ? 200 : 400]);
+      await call("/api/admin/instance/llm", { method: "PUT", cookie, json });
+      expect([provider, (await settings(cookie)).llm.source]).toEqual([
+        provider,
+        provider === "ollama" ? "db" : "none",
+      ]);
+      expect([provider, (await (await call("/api/config")).json()).llmEnabled]).toEqual([
+        provider,
+        provider === "ollama",
+      ]);
+    }
+    // OpenAI's own address, written out, is still OpenAI's: it needs a key there too.
+    const ownAddress = { provider: "openai", model: "gpt-5", baseUrl: "https://api.openai.com/v1/" };
+    const tried = await call("/api/admin/instance/llm/test", { method: "POST", cookie, json: ownAddress });
+    expect(tried.status).toBe(400);
+    await call("/api/admin/instance/llm", { method: "PUT", cookie, json: ownAddress });
+    expect((await settings(cookie)).llm.source).toBe("none");
+    expect((await (await call("/api/config")).json()).llmEnabled).toBe(false);
+    expect(network.seen.map((s) => s.url)).toEqual(["http://localhost:11434/v1/chat/completions"]);
+  });
+
+  it("keep the key for the preset's own address written out, and never take it to another provider", async () => {
+    const network = fakeServer();
+    const { call, admin, settings } = await setup({ fetch: network.fetch });
+    const cookie = await admin();
+    const put = (json: object) => call("/api/admin/instance/llm", { method: "PUT", cookie, json });
+    const test = (json: object) => call("/api/admin/instance/llm/test", { method: "POST", cookie, json });
+    expect((await put({ provider: "openai", model: "gpt-5", apiKey: KEY })).status).toBe(200);
+    // The preset's default, written out, is the same address: the key goes with it.
+    expect(
+      (await put({ provider: "openai", model: "gpt-5-mini", baseUrl: "https://api.openai.com/v1" })).status,
+    ).toBe(200);
+    expect((await settings(cookie)).llm).toMatchObject({ model: "gpt-5-mini", keySet: true });
+
+    // Another provider, even at an address it shares with no one, with no key sent: refused.
+    network.seen.length = 0;
+    for (const json of [
+      { provider: "openrouter", model: "openai/gpt-5" },
+      { provider: "openrouter", model: "openai/gpt-5", baseUrl: "https://api.openai.com/v1" },
+      { provider: "ollama", model: "llama3.1" },
+    ])
+      for (const send of [test, put]) {
+        const res = await send(json);
+        expect([json, res.status, await res.json()]).toEqual([json, 400, { error: "llm_key_required" }]);
+      }
+    expect(network.seen).toEqual([]);
+    expect((await settings(cookie)).llm).toMatchObject({ provider: "openai", keySet: true });
+
+    // With the stored key saved for Ollama's preset, its address written out is the same one.
+    expect((await put({ provider: "ollama", model: "llama3.1", apiKey: OTHER_KEY })).status).toBe(200);
+    expect(
+      (await test({ provider: "ollama", model: "llama3.1", baseUrl: "http://localhost:11434/v1" })).status,
+    ).toBe(200);
+    expect(network.seen.map((s) => [s.url, s.authorization])).toEqual([
+      ["http://localhost:11434/v1/chat/completions", `Bearer ${OTHER_KEY}`],
+    ]);
+  });
+
+  it('still make a model of a row saved as "openai" at a server of its own, with no key', async () => {
+    const network = fakeServer();
+    const { admin, server } = await setup({ fetch: network.fetch });
+    await admin();
+    await server.db.update(instanceSettings).set({
+      llmProvider: "openai",
+      llmModel: "llama3",
+      llmBaseUrl: "http://localhost:11434/v1",
+      llmApiKeyEnc: null,
+    });
+    const resolved = await server.resolveLlm();
+    expect(resolved).toMatchObject({ source: "db", model: "llama3" });
+    await resolved?.client.complete({ model: "llama3", system: "s", user: "u", schema: {}, maxTokens: 1 });
+    expect(network.seen.map((s) => [s.url, s.authorization])).toEqual([
+      ["http://localhost:11434/v1/chat/completions", null],
+    ]);
+  });
+});
+
 describe("trying a coach's model", () => {
   const test = async (call: Awaited<ReturnType<typeof setup>>["call"], cookie: string, json: object) => {
     const res = await call("/api/admin/instance/llm/test", { method: "POST", cookie, json });

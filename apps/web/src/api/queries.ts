@@ -9,6 +9,8 @@ import type {
   FeedbackBody,
   GameExplanationResponse,
   GameSummary,
+  InstanceSettingsResponse,
+  LlmSettingsBody,
   PlayerName,
   PrincipleSource,
   SaveGameBody,
@@ -57,6 +59,51 @@ export const configQuery = queryOptions({
 });
 
 export const meQuery = queryOptions({ queryKey: ["me"], queryFn: api.me });
+
+/** The instance's settings, for its admin (D21). Never holds the coach's key: the server never sends it. */
+export const instanceSettingsQuery = queryOptions({
+  queryKey: ["admin", "instance"],
+  queryFn: api.instanceSettings,
+});
+
+/**
+ * The settings an admin's change left: shown at once, and what depends on them read again. The
+ * coach being on (`/config`, otherwise read once per session) and the allowance (`/me`) apply
+ * from the next request, with no reload.
+ */
+function settingsSaved(settings: InstanceSettingsResponse) {
+  queryClient.setQueryData(instanceSettingsQuery.queryKey, settings);
+  for (const queryKey of [configQuery.queryKey, meQuery.queryKey])
+    void queryClient.invalidateQueries({ queryKey });
+}
+
+/**
+ * Saving the coach's model. The body, with the key the admin typed, is read when the request is
+ * sent rather than passed as the mutation's variables, which would show it in the cache; and the
+ * mutation, whose function still reaches the form it was made with, leaves the cache as soon as
+ * it settles and nothing shows it (`gcTime: 0`), not minutes later.
+ */
+export const saveLlmMutation = (body: () => LlmSettingsBody) => ({
+  mutationFn: () => api.saveInstanceLlm(body()),
+  onSuccess: settingsSaved,
+  gcTime: 0,
+});
+
+/** Trying the coach's model as the form has it, without saving; the key as in `saveLlmMutation`. */
+export const testLlmMutation = (body: () => LlmSettingsBody) => ({
+  mutationFn: () => api.testInstanceLlm(body()),
+  gcTime: 0,
+});
+
+export const deleteLlmKeyMutation = {
+  mutationFn: () => api.deleteInstanceLlmKey(),
+  onSuccess: settingsSaved,
+};
+
+export const saveCoachedGamesMutation = {
+  mutationFn: (limit: number | null) => api.saveInstanceCoachedGames({ limit }),
+  onSuccess: settingsSaved,
+};
 
 export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });
 

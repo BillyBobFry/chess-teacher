@@ -2812,7 +2812,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": ["anthropic", "openai"]
+                    "enum": ["anthropic", "openai", "openrouter", "ollama"]
                   },
                   {
                     "type": "null"
@@ -2894,12 +2894,12 @@
         "additionalProperties": {}
       },
       "LlmSettingsBody": {
-        "description": "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing slash, for \"openai\" only: it is ignored for \"anthropic\".",
+        "description": "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing slash; it is ignored for \"anthropic\", and unset is the provider's preset (\"openai\": `https://api.openai.com/v1`, \"openrouter\": `https://openrouter.ai/api/v1`, \"ollama\": `http://localhost:11434/v1`). \"ollama\" needs no key, nor \"openai\" at a `baseUrl` of its own.",
         "type": "object",
         "properties": {
           "provider": {
             "type": "string",
-            "enum": ["anthropic", "openai"]
+            "enum": ["anthropic", "openai", "openrouter", "ollama"]
           },
           "model": {
             "type": "string",
