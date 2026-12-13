@@ -134,6 +134,13 @@
       "when": 1796855639571,
       "tag": "0018_game_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797173518830,
+      "tag": "0019_instance_settings",
+      "breakpoints": true
     }
   ]
 }

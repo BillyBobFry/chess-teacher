@@ -1711,6 +1711,426 @@
           }
         }
       }
+    },
+    "/admin/instance": {
+      "get": {
+        "operationId": "getInstanceSettings",
+        "summary": "The instance's settings, for its admin: the coach's model and the coached games allowance",
+        "description": "The API key is never sent, only whether one is set and its last four characters. A setting the host's environment makes is `managedByHost`, and the stored one is ignored.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/llm": {
+      "put": {
+        "operationId": "setInstanceLlm",
+        "summary": "Set the instance's coach's model; without `apiKey`, the stored key is kept",
+        "description": "The stored key is kept only for the same provider and base URL: changing either needs `apiKey` (`llm_key_required`), and the new key replaces the stored one. `managed_by_host` when the host's environment sets the model.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmSettingsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings, as saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request` or `llm_key_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request", "llm_key_required"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fails with `managed_by_host`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["managed_by_host"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/llm/key": {
+      "delete": {
+        "operationId": "deleteInstanceLlmKey",
+        "summary": "Forget the instance's stored API key",
+        "description": "`managed_by_host` when the host's environment sets the model.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings, as saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fails with `managed_by_host`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["managed_by_host"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/llm/test": {
+      "post": {
+        "operationId": "testInstanceLlm",
+        "summary": "Try a coach's model with one small request, without saving it",
+        "description": "Without `apiKey`, the stored key is used, but only with the provider and base URL it was saved for (`llm_key_required` otherwise). `managed_by_host` when the host's environment sets the model.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmSettingsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the model answered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request` or `llm_key_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request", "llm_key_required"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fails with `managed_by_host`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["managed_by_host"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/coached-games": {
+      "put": {
+        "operationId": "setInstanceCoachedGames",
+        "summary": "Set the instance's monthly allowance of coached games per player; null for no limit",
+        "description": "`managed_by_host` when the host's environment sets the allowance.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachedGamesSettingsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings, as saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fails with `managed_by_host`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["managed_by_host"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1734,7 +2154,10 @@
               "user_not_found",
               "upstream_rate_limited",
               "upstream_unavailable",
-              "coach_failed"
+              "coach_failed",
+              "forbidden",
+              "managed_by_host",
+              "llm_key_required"
             ]
           },
           "stateVersion": {
@@ -1819,6 +2242,24 @@
         },
         "required": ["headline", "note", "moveIndex", "move"],
         "additionalProperties": false
+      },
+      "CoachedGamesSettingsBody": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["limit"]
       },
       "ConfigResponse": {
         "type": "object",
@@ -1972,9 +2413,16 @@
             "type": "string"
           },
           "coachedGamesRemaining": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "canRetry": {
             "type": "boolean"
@@ -2088,9 +2536,16 @@
             }
           },
           "coachedGamesRemaining": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "canRegenerate": {
             "type": "boolean"
@@ -2340,6 +2795,91 @@
           }
         }
       },
+      "InstanceSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "llm": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": ["env", "db", "none"]
+              },
+              "managedByHost": {
+                "type": "boolean"
+              },
+              "provider": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["anthropic", "openai"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "model": {
+                "type": ["string", "null"]
+              },
+              "baseUrl": {
+                "type": ["string", "null"]
+              },
+              "keySet": {
+                "type": "boolean"
+              },
+              "keyHint": {
+                "type": ["string", "null"]
+              },
+              "keyReadable": {
+                "type": "boolean"
+              },
+              "secretIsDefault": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "managedByHost",
+              "provider",
+              "model",
+              "baseUrl",
+              "keySet",
+              "keyHint",
+              "keyReadable",
+              "secretIsDefault"
+            ],
+            "additionalProperties": false
+          },
+          "coachedGames": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unlimited": {
+                "type": "boolean"
+              },
+              "managedByHost": {
+                "type": "boolean"
+              }
+            },
+            "required": ["limit", "unlimited", "managedByHost"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["llm", "coachedGames"],
+        "additionalProperties": false
+      },
       "Lesson": {
         "description": "The core's Lesson, as the server brought it up to date. Only its id is described here; its other fields are sent too, and the client reads it as the core's Lesson.",
         "type": "object",
@@ -2352,6 +2892,64 @@
         },
         "required": ["id"],
         "additionalProperties": {}
+      },
+      "LlmSettingsBody": {
+        "description": "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing slash, for \"openai\" only: it is ignored for \"anthropic\".",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["anthropic", "openai"]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "baseUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["provider", "model"]
+      },
+      "LlmTestResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": ["ok", "model"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": ["ok", "error"],
+            "additionalProperties": false
+          }
+        ]
       },
       "MeResponse": {
         "type": "object",
@@ -2384,24 +2982,41 @@
                 "maximum": 9007199254740991
               },
               "limit": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "remaining": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": ["enabled", "used", "limit", "remaining"],
             "additionalProperties": false
           },
+          "isAdmin": {
+            "type": "boolean"
+          },
           "hasLessons": {
             "type": "boolean"
           }
         },
-        "required": ["user", "coachedGames", "hasLessons"],
+        "required": ["user", "coachedGames", "isAdmin", "hasLessons"],
         "additionalProperties": false
       },
       "OkResponse": {

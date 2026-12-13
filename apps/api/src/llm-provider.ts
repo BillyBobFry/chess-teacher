@@ -65,8 +65,11 @@ const ANTHROPIC_STOPS: Record<string, LlmReply["stop"]> = {
   max_tokens: "max_tokens",
 };
 
-export function createLlmClient(apiKey: string): LlmClient {
-  return anthropicClient(new Anthropic({ apiKey, baseURL: "https://api.anthropic.com" }));
+/** `fetch`: tests only, the network under the SDK. */
+export function createLlmClient(apiKey: string, fetch?: typeof globalThis.fetch): LlmClient {
+  return anthropicClient(
+    new Anthropic({ apiKey, baseURL: "https://api.anthropic.com", ...(fetch ? { fetch } : {}) }),
+  );
 }
 
 export function anthropicClient(sdk: AnthropicMessages): LlmClient {

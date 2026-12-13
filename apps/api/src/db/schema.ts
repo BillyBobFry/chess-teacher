@@ -9,11 +9,13 @@ import type {
   GameMode,
   GameOutcome,
   GameSource,
+  LlmProvider,
   PlayerService,
 } from "@chess-teacher/contract";
 import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -370,4 +372,25 @@ export const practiceItems = pgTable(
     uniqueIndex("practice_items_game_lesson_idx").on(t.gameId, t.lessonId),
     index("practice_items_user_due_idx").on(t.userId, t.dueAt),
   ],
+);
+
+/**
+ * The instance's own settings (D21): one row, `id` "instance". Who its admin is (the first user to
+ * sign up), and the coach's model and the coached games allowance the admin sets, each used only
+ * where the environment doesn't set it. The API key is stored encrypted (`secret-box.ts`).
+ */
+export const instanceSettings = pgTable(
+  "instance_settings",
+  {
+    id: text("id").primaryKey().default("instance"),
+    adminUserId: text("admin_user_id").references(() => user.id, { onDelete: "set null" }),
+    llmProvider: text("llm_provider").$type<LlmProvider>(),
+    llmModel: text("llm_model"),
+    llmBaseUrl: text("llm_base_url"),
+    llmApiKeyEnc: text("llm_api_key_enc"),
+    coachedGamesPerMonth: integer("coached_games_per_month"),
+    coachedGamesUnlimited: boolean("coached_games_unlimited").notNull().default(false),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [check("instance_settings_singleton", sql`${t.id} = 'instance'`)],
 );

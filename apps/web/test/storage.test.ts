@@ -53,6 +53,7 @@ const me: MeResponse = {
   user: { id: "u", name: "U", email: "u@example.com" },
   coachedGames: { enabled: false, used: 0, limit: 0, remaining: 0 },
   hasLessons: false,
+  isAdmin: false,
 };
 
 /** A saver starting from `version`, collecting what it saved and the errors it reported. */

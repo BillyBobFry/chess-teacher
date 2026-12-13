@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   ApiErrorSchema,
   CheckImportedBody,
+  CoachedGamesSettingsBody,
   CheckImportedResponseSchema,
   CoachNoteSchema,
   ConfigResponseSchema,
@@ -27,7 +28,10 @@ import {
   GamesQuery,
   GameRecordSchema,
   GameSummarySchema,
+  InstanceSettingsResponseSchema,
   LISTED_OPENING_FAMILIES,
+  LlmSettingsBody,
+  LlmTestResponseSchema,
   MeResponseSchema,
   OkResponseSchema,
   OpeningFamiliesResponseSchema,
@@ -78,6 +82,8 @@ const BODIES = {
   ExplanationBody,
   GameExplanationBody,
   FeedbackBody,
+  LlmSettingsBody,
+  CoachedGamesSettingsBody,
 } as const;
 export type BodyName = keyof typeof BODIES;
 
@@ -89,6 +95,9 @@ const BODY_NOTES: Partial<Record<string, string>> = {
     "`username` is trimmed, then must be 1 to 40 characters, each a letter, a digit, `_` or `-`.",
   PlayerNameBody:
     '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
+  LlmSettingsBody:
+    "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
+    'slash, for "openai" only: it is ignored for "anthropic".',
 };
 
 /** Responses, by the name of their component: as the server sends them. */
@@ -110,6 +119,8 @@ const RESPONSES = {
   SaveGameResponse: SaveGameResponseSchema,
   ExplanationResponse: ExplanationResponseSchema,
   GameExplanationResponse: GameExplanationResponseSchema,
+  InstanceSettingsResponse: InstanceSettingsResponseSchema,
+  LlmTestResponse: LlmTestResponseSchema,
 } as const;
 export type ResponseName = keyof typeof RESPONSES;
 
@@ -179,7 +190,7 @@ const SHARED_INPUT: Record<string, Component> = {
 };
 
 type Method = "get" | "post" | "put" | "delete";
-type ErrorStatus = 400 | 404 | 409 | 413 | 429 | 502 | 504;
+type ErrorStatus = 400 | 403 | 404 | 409 | 413 | 429 | 502 | 504;
 
 interface Parameter {
   name: string;
@@ -553,6 +564,66 @@ export const API_ROUTES: readonly ApiRoute[] = [
       schema: "GameExplanationResponse",
     },
     errors: { 400: ["invalid_request"], 404: ["not_found"], 502: ["coach_failed"] },
+  },
+  {
+    method: "get",
+    path: "/admin/instance",
+    operationId: "getInstanceSettings",
+    summary: "The instance's settings, for its admin: the coach's model and the coached games allowance",
+    description:
+      "The API key is never sent, only whether one is set and its last four characters. A setting the " +
+      "host's environment makes is `managedByHost`, and the stored one is ignored.",
+    signedIn: true,
+    success: { status: 200, description: "The settings.", schema: "InstanceSettingsResponse" },
+    errors: { 403: ["forbidden"] },
+  },
+  {
+    method: "put",
+    path: "/admin/instance/llm",
+    operationId: "setInstanceLlm",
+    summary: "Set the instance's coach's model; without `apiKey`, the stored key is kept",
+    description:
+      "The stored key is kept only for the same provider and base URL: changing either needs `apiKey` " +
+      "(`llm_key_required`), and the new key replaces the stored one. `managed_by_host` when the " +
+      "host's environment sets the model.",
+    signedIn: true,
+    body: "LlmSettingsBody",
+    success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
+    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"], 409: ["managed_by_host"] },
+  },
+  {
+    method: "delete",
+    path: "/admin/instance/llm/key",
+    operationId: "deleteInstanceLlmKey",
+    summary: "Forget the instance's stored API key",
+    description: "`managed_by_host` when the host's environment sets the model.",
+    signedIn: true,
+    success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
+    errors: { 403: ["forbidden"], 409: ["managed_by_host"] },
+  },
+  {
+    method: "post",
+    path: "/admin/instance/llm/test",
+    operationId: "testInstanceLlm",
+    summary: "Try a coach's model with one small request, without saving it",
+    description:
+      "Without `apiKey`, the stored key is used, but only with the provider and base URL it was saved " +
+      "for (`llm_key_required` otherwise). `managed_by_host` when the host's environment sets the model.",
+    signedIn: true,
+    body: "LlmSettingsBody",
+    success: { status: 200, description: "Whether the model answered.", schema: "LlmTestResponse" },
+    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"], 409: ["managed_by_host"] },
+  },
+  {
+    method: "put",
+    path: "/admin/instance/coached-games",
+    operationId: "setInstanceCoachedGames",
+    summary: "Set the instance's monthly allowance of coached games per player; null for no limit",
+    description: "`managed_by_host` when the host's environment sets the allowance.",
+    signedIn: true,
+    body: "CoachedGamesSettingsBody",
+    success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
+    errors: { 400: ["invalid_request"], 403: ["forbidden"], 409: ["managed_by_host"] },
   },
 ];
 

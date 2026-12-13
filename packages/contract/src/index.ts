@@ -507,8 +507,8 @@ export const ExplanationResponseSchema = z.object({
   parts: ExplanationPartsSchema.optional(),
   /** Plain-text explanation (stored before structured explanations). */
   text: z.string().optional(),
-  /** Coached games left this month (D13). */
-  coachedGamesRemaining: count,
+  /** Coached games left this month (D13); null when the instance has no limit. */
+  coachedGamesRemaining: count.nullable(),
   /**
    * On a failed explanation ("error" or "rejected"): whether asking again (POST) writes it
    * again. False once it has failed too many times; the facts then stand alone.
@@ -555,8 +555,8 @@ export const GameExplanationResponseSchema = z.object({
   lessons: z.array(z.object({ lessonId: z.number().int(), parts: ExplanationPartsSchema })),
   /** In the order of the moves. */
   notes: z.array(CoachNoteSchema),
-  /** Coached games left this month (D13). */
-  coachedGamesRemaining: count,
+  /** Coached games left this month (D13); null when the instance has no limit. */
+  coachedGamesRemaining: count.nullable(),
   /** Whether asking again (POST with `regenerate` once it's ready) writes it again. */
   canRegenerate: z.boolean(),
 });
@@ -564,8 +564,18 @@ export type GameExplanationResponse = z.infer<typeof GameExplanationResponseSche
 
 export const MeResponseSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
-  /** The monthly allowance of coached games: games with an AI explanation (D13). */
-  coachedGames: z.object({ enabled: z.boolean(), used: count, limit: count, remaining: count }),
+  /**
+   * The monthly allowance of coached games: games with an AI explanation (D13). `limit` and
+   * `remaining` are null when the instance has no limit; `used` is counted all the same.
+   */
+  coachedGames: z.object({
+    enabled: z.boolean(),
+    used: count,
+    limit: count.nullable(),
+    remaining: count.nullable(),
+  }),
+  /** Whether the user is the instance's admin (the first to sign up, D21). */
+  isAdmin: z.boolean(),
   /**
    * Whether a finished game of the user's has a lesson, so there is something to practise: the
    * app offers practice only then.
@@ -599,6 +609,15 @@ export const API_ERROR_CODES = [
   "upstream_unavailable",
   /** The coach failed to write a game's explanation again: the one it had is kept. */
   "coach_failed",
+  /** Signed in, but not allowed: an admin's route asked by someone else. */
+  "forbidden",
+  /** A setting the host's environment sets, which the app can't change (D21). */
+  "managed_by_host",
+  /**
+   * The coach's provider or address changed with no API key sent: the stored key is only ever
+   * sent where it was saved for, so it must be entered again (D21).
+   */
+  "llm_key_required",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -750,3 +769,73 @@ export const PracticeResultResponseSchema = z.object({
   dueAt: instant,
 });
 export type PracticeResultResponse = z.infer<typeof PracticeResultResponseSchema>;
+
+/** Who serves the coach's model: Anthropic, or any server that speaks OpenAI's chat completions. */
+export const LLM_PROVIDERS = ["anthropic", "openai"] as const;
+export type LlmProvider = (typeof LLM_PROVIDERS)[number];
+
+/**
+ * The coach's model an admin sets for the instance (D21). `baseUrl` is for "openai" only (unset:
+ * OpenAI's own API); it is the admin's to choose, so a server on the admin's own network
+ * (Ollama on localhost) is allowed. `apiKey` left out keeps the key stored; given, it replaces it.
+ */
+export const LlmSettingsBody = z.object({
+  provider: z.enum(LLM_PROVIDERS),
+  model: z.string().trim().min(1).max(200),
+  baseUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(500)
+    .optional(),
+  apiKey: z.string().trim().min(1).max(1000).optional(),
+});
+export type LlmSettingsBody = z.infer<typeof LlmSettingsBody>;
+
+/** The instance's monthly allowance of coached games per player: null for no limit. */
+export const CoachedGamesSettingsBody = z.object({
+  limit: z.number().int().min(0).max(100_000).nullable(),
+});
+export type CoachedGamesSettingsBody = z.infer<typeof CoachedGamesSettingsBody>;
+
+/**
+ * The instance's settings, as its admin sees them. The API key is never sent: only whether one
+ * is set, its last four characters, and whether the server can still read it.
+ */
+export const InstanceSettingsResponseSchema = z.object({
+  llm: z.object({
+    /** Where the coach's model comes from: the host's environment, the admin's settings, or nowhere. */
+    source: z.enum(["env", "db", "none"]),
+    /** The environment sets the model: the admin's settings are ignored and can't be changed. */
+    managedByHost: z.boolean(),
+    provider: z.enum(LLM_PROVIDERS).nullable(),
+    model: z.string().nullable(),
+    baseUrl: z.string().nullable(),
+    keySet: z.boolean(),
+    /** The stored key's last four characters; never for the environment's key. */
+    keyHint: z.string().nullable(),
+    /** False when a stored key can't be decrypted (the secret changed): it must be entered again. */
+    keyReadable: z.boolean(),
+    /**
+     * The key is encrypted with the public development secret (no LLM_SETTINGS_SECRET and no
+     * BETTER_AUTH_SECRET): anyone with the database can read it.
+     */
+    secretIsDefault: z.boolean(),
+  }),
+  coachedGames: z.object({
+    /** Per player per month; null for no limit. */
+    limit: count.nullable(),
+    unlimited: z.boolean(),
+    /** The environment sets the allowance (FREE_COACHED_GAMES_PER_MONTH). */
+    managedByHost: z.boolean(),
+  }),
+});
+export type InstanceSettingsResponse = z.infer<typeof InstanceSettingsResponseSchema>;
+
+/**
+ * Trying a coach's model with one small request, without saving it: the model that answered, or
+ * why it failed ("authentication", "rate limited", "API error <status>", "unreachable").
+ */
+export const LlmTestResponseSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), model: z.string() }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+export type LlmTestResponse = z.infer<typeof LlmTestResponseSchema>;

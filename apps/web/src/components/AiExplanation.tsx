@@ -155,7 +155,12 @@ function AiExplanation({
 
   const text = (t: string) => <MoveText text={t} known={known} orientation={orientation} />;
   const foot = (
-    <div className="text-xs text-fg-muted">{m.ai_foot({ remaining: result.coachedGamesRemaining })}</div>
+    <div className="text-xs text-fg-muted">
+      {/* With no limit on the instance, there is no allowance to count down. */}
+      {result.coachedGamesRemaining === null
+        ? m.ai_foot_unlimited()
+        : m.ai_foot({ remaining: result.coachedGamesRemaining })}
+    </div>
   );
   if (!result.parts) {
     // Explanations stored before they were structured: one paragraph.

@@ -1,0 +1,292 @@
+/**
+ * The instance's own settings (D21), one row in `instance_settings`: who its admin is, and the
+ * coach's model and the coached games allowance the admin sets. The environment wins over each:
+ * a setting the host makes there is "managed by the host", and the stored one is ignored.
+ */
+
+import type { InstanceSettingsResponse, LlmSettingsBody } from "@chess-teacher/contract";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { Db } from "./db/client.ts";
+import { instanceSettings, user } from "./db/schema.ts";
+import { DEFAULT_COACHED_GAMES, settingsSecretIsDefault, type Env } from "./env.ts";
+import { envLlmConfig, type LlmConfig, type ResolvedLlm } from "./llm-config.ts";
+import { OPENAI_BASE_URL } from "./llm-provider.ts";
+import type { SecretBox } from "./secret-box.ts";
+
+/** The one row's id; a check in the database refuses any other. */
+const INSTANCE = "instance";
+const thisInstance = eq(instanceSettings.id, INSTANCE);
+
+export type InstanceSettings = typeof instanceSettings.$inferSelect;
+
+/** Makes the row if it isn't there: the migration makes it, but nothing else should count on that. */
+async function ensureRow(db: Db): Promise<void> {
+  await db.insert(instanceSettings).values({ id: INSTANCE }).onConflictDoNothing();
+}
+
+/**
+ * The settings, or null before the row is made: read once per request and handed to whatever
+ * needs them there (the allowance, the admin check, the coach's model).
+ */
+export async function readInstanceSettings(db: Db): Promise<InstanceSettings | null> {
+  const [row] = await db.select().from(instanceSettings).where(thisInstance);
+  return row ?? null;
+}
+
+/** The databases whose missing admin has been warned about: once per process, not on every sign-up. */
+const warnedNoAdmin = new WeakSet<Db>();
+
+/**
+ * Makes `userId` the admin if the instance has none and they are its earliest user (by creation,
+ * then id): called after each user is created, by email or Google, so the first one becomes the
+ * admin. One statement: of two first sign-ups at once, both created before either's call, only
+ * the earlier is. Once the admin is deleted no one becomes it by signing up, or a stranger could
+ * take the instance over: the operator names the next one in the database (D21).
+ */
+export async function claimAdmin(db: Db, userId: string): Promise<void> {
+  await ensureRow(db);
+  const claimed = await db
+    .update(instanceSettings)
+    .set({ adminUserId: userId })
+    .where(
+      and(
+        thisInstance,
+        isNull(instanceSettings.adminUserId),
+        sql`${userId} = (select ${user.id} from ${user} order by ${user.createdAt}, ${user.id} limit 1)`,
+      ),
+    )
+    .returning({ id: instanceSettings.id });
+  if (claimed.length || warnedNoAdmin.has(db) || (await readInstanceSettings(db))?.adminUserId !== null)
+    return;
+  warnedNoAdmin.add(db);
+  console.warn(
+    "The instance has no admin, and a user who isn't its first doesn't become it by signing up. " +
+      "To make a user the admin: UPDATE instance_settings SET admin_user_id = '<user id>';",
+  );
+}
+
+export const isAdmin = (settings: InstanceSettings | null, userId: string): boolean =>
+  settings?.adminUserId === userId;
+
+// ------------------------------------------------------------------ coached games
+
+interface CoachedGamesCap {
+  /** Per player per month; null for no limit. */
+  limit: number | null;
+  managedByHost: boolean;
+}
+
+/** FREE_COACHED_GAMES_PER_MONTH when the host sets it; else no limit, or the admin's, else 30. */
+function capOf(env: Env, row: InstanceSettings | null): CoachedGamesCap {
+  if (env.coachedGamesPerMonth !== undefined) return { limit: env.coachedGamesPerMonth, managedByHost: true };
+  if (row?.coachedGamesUnlimited) return { limit: null, managedByHost: false };
+  return { limit: row?.coachedGamesPerMonth ?? DEFAULT_COACHED_GAMES, managedByHost: false };
+}
+
+/** The monthly allowance of coached games per player, null for no limit: what every check of it reads. */
+export const coachedGamesLimit = (env: Env, settings: InstanceSettings | null): number | null =>
+  capOf(env, settings).limit;
+
+/** What a request may spend on the coach: the month's allowance, and the model, if any. */
+export interface Coaching {
+  /** Per player per month; null for no limit. */
+  limit: number | null;
+  llm: ResolvedLlm | null;
+}
+
+// ------------------------------------------------------------------ the coach's model
+
+interface StoredLlm {
+  provider: LlmConfig["provider"] | null;
+  model: string | null;
+  baseUrl: string | null;
+  keySet: boolean;
+  /** The stored key, or null when there is none or it can't be decrypted. */
+  apiKey: string | null;
+}
+
+async function storedLlmOf(row: InstanceSettings | null, box: SecretBox): Promise<StoredLlm> {
+  const sealed = row?.llmApiKeyEnc ?? null;
+  return {
+    provider: row?.llmProvider ?? null,
+    model: row?.llmModel ?? null,
+    baseUrl: row?.llmBaseUrl ?? null,
+    keySet: sealed !== null,
+    apiKey: sealed === null ? null : await box.open(sealed),
+  };
+}
+
+/**
+ * The model the stored settings make, by the environment's rules: Anthropic needs a key, an
+ * OpenAI-compatible server a model and a key or its own URL. Otherwise null, as with a key that
+ * can't be decrypted.
+ */
+function configOf(stored: Omit<StoredLlm, "keySet">): LlmConfig | null {
+  const { provider, model, baseUrl, apiKey } = stored;
+  if (!model) return null;
+  if (provider === "anthropic") return apiKey ? { provider, model, apiKey } : null;
+  if (provider === "openai" && (apiKey || baseUrl))
+    return { provider, model, ...(apiKey ? { apiKey } : {}), ...(baseUrl ? { baseUrl } : {}) };
+  return null;
+}
+
+/** The model the instance's stored settings make, or null: read on every request (`createLlmResolver`). */
+export async function storedLlmConfig(
+  settings: InstanceSettings | null,
+  box: SecretBox,
+): Promise<LlmConfig | null> {
+  return configOf(await storedLlmOf(settings, box));
+}
+
+/**
+ * Whether the stored settings make a model, by `configOf`'s rules, without decrypting the key:
+ * enough to say the coach is on (`/config`). A key that can't be decrypted still counts here; the
+ * admin is told about it (`keyReadable`).
+ */
+export function storedLlmIsOn(settings: InstanceSettings | null): boolean {
+  if (!settings?.llmModel) return false;
+  const keySet = settings.llmApiKeyEnc !== null;
+  if (settings.llmProvider === "anthropic") return keySet;
+  return settings.llmProvider === "openai" && (keySet || settings.llmBaseUrl !== null);
+}
+
+/** An http or https URL as stored: with no trailing slash, as the environment's LLM_BASE_URL. */
+const baseUrlOf = (body: LlmSettingsBody): string | null =>
+  body.provider === "openai" && body.baseUrl ? body.baseUrl.replace(/\/+$/, "") : null;
+
+/** Where a model's requests, and so its key, go: Anthropic's API, or the server at the base URL. */
+const destinationOf = (provider: string | null, baseUrl: string | null) =>
+  provider === "anthropic" ? "anthropic" : `${provider}:${baseUrl ?? OPENAI_BASE_URL}`;
+
+/**
+ * Whether a request with no key of its own sends the model's requests somewhere the stored key
+ * wasn't saved for: another provider or another address. The stored key goes only where it was
+ * saved for, so an admin's request, or a stolen admin session, can't send it to a server of its
+ * choosing.
+ */
+const needsNewKey = (settings: InstanceSettings | null, body: LlmSettingsBody): boolean =>
+  body.apiKey === undefined &&
+  !!settings?.llmApiKeyEnc &&
+  destinationOf(settings.llmProvider, settings.llmBaseUrl) !== destinationOf(body.provider, baseUrlOf(body));
+
+/**
+ * The model an admin's request asks for, to try before saving: its key, or else the stored one
+ * when it goes where that was saved for ("llm_key_required" otherwise). Null when it makes none
+ * (Anthropic with no key).
+ */
+export async function candidateLlmConfig(
+  db: Db,
+  box: SecretBox,
+  body: LlmSettingsBody,
+): Promise<LlmConfig | null | "llm_key_required"> {
+  const settings = await readInstanceSettings(db);
+  if (needsNewKey(settings, body)) return "llm_key_required";
+  return configOf({
+    provider: body.provider,
+    model: body.model,
+    baseUrl: baseUrlOf(body),
+    apiKey: body.apiKey ?? (await storedLlmOf(settings, box)).apiKey,
+  });
+}
+
+/**
+ * Saves the coach's model; the stored key stays unless the request gives a new one, and only for
+ * the same provider and address ("llm_key_required" otherwise, and nothing is saved).
+ */
+export async function saveLlmSettings(
+  db: Db,
+  box: SecretBox,
+  body: LlmSettingsBody,
+): Promise<"saved" | "llm_key_required"> {
+  const checked = await readInstanceSettings(db);
+  if (needsNewKey(checked, body)) return "llm_key_required";
+  await ensureRow(db);
+  const saved = await db
+    .update(instanceSettings)
+    .set({
+      llmProvider: body.provider,
+      llmModel: body.model,
+      llmBaseUrl: baseUrlOf(body),
+      ...(body.apiKey === undefined ? {} : { llmApiKeyEnc: await box.seal(body.apiKey) }),
+      updatedAt: new Date(),
+    })
+    .where(and(thisInstance, body.apiKey === undefined ? keyStillGoesWhereChecked(checked) : undefined))
+    .returning({ id: instanceSettings.id });
+  return saved.length ? "saved" : "llm_key_required";
+}
+
+/**
+ * Keeps a request with no key from pairing a key saved after its check (by another request
+ * between the two) with its own destination: the row must still have no key, or the key the
+ * check passed must still go where it did.
+ */
+const keyStillGoesWhereChecked = (checked: InstanceSettings | null) =>
+  checked?.llmApiKeyEnc
+    ? sql`${instanceSettings.llmProvider} is not distinct from ${checked.llmProvider} and ${instanceSettings.llmBaseUrl} is not distinct from ${checked.llmBaseUrl}`
+    : isNull(instanceSettings.llmApiKeyEnc);
+
+export async function deleteLlmKey(db: Db): Promise<void> {
+  await ensureRow(db);
+  await db.update(instanceSettings).set({ llmApiKeyEnc: null, updatedAt: new Date() }).where(thisInstance);
+}
+
+/** Saves the allowance: null for no limit. */
+export async function saveCoachedGamesLimit(db: Db, limit: number | null): Promise<void> {
+  await ensureRow(db);
+  await db
+    .update(instanceSettings)
+    .set({ coachedGamesPerMonth: limit, coachedGamesUnlimited: limit === null, updatedAt: new Date() })
+    .where(thisInstance);
+}
+
+/** Whether the environment sets the coach's model, or the allowance: the admin can't change it then. */
+export const managedByHost = (env: Env) => ({
+  llm: envLlmConfig(env) !== null,
+  coachedGames: env.coachedGamesPerMonth !== undefined,
+});
+
+/** A key's last four characters, to recognise it by; none for a key so short they'd give most of it away. */
+const hintOf = (key: string) => (key.length >= 12 ? key.slice(-4) : null);
+
+/** The settings as the admin sees them: never the key itself. */
+export async function instanceSettingsView(
+  db: Db,
+  env: Env,
+  box: SecretBox,
+): Promise<InstanceSettingsResponse> {
+  const row = await readInstanceSettings(db);
+  const cap = capOf(env, row);
+  const secretIsDefault = settingsSecretIsDefault(env);
+  const coachedGames = { limit: cap.limit, unlimited: cap.limit === null, managedByHost: cap.managedByHost };
+  const fromEnv = envLlmConfig(env);
+  if (fromEnv)
+    return {
+      llm: {
+        source: "env",
+        managedByHost: true,
+        provider: fromEnv.provider,
+        model: fromEnv.model,
+        baseUrl: fromEnv.provider === "openai" ? (fromEnv.baseUrl ?? null) : null,
+        keySet: !!fromEnv.apiKey,
+        keyHint: null,
+        keyReadable: true,
+        secretIsDefault,
+      },
+      coachedGames,
+    };
+  const stored = await storedLlmOf(row, box);
+  return {
+    llm: {
+      source: configOf(stored) ? "db" : "none",
+      managedByHost: false,
+      provider: stored.provider,
+      model: stored.model,
+      baseUrl: stored.baseUrl,
+      keySet: stored.keySet,
+      keyHint: stored.apiKey === null ? null : hintOf(stored.apiKey),
+      keyReadable: !stored.keySet || stored.apiKey !== null,
+      secretIsDefault,
+    },
+    coachedGames,
+  };
+}

@@ -11,12 +11,12 @@ import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { and, count, eq, gte, isNull, notExists, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { coachedGames, explanations, gameExplanations, type GameRow } from "./db/schema.ts";
-import type { Env } from "./env.ts";
 import { PROMPT_VERSION } from "./explain.ts";
 import { PENDING_TIMEOUT_MS } from "./explanations.ts";
 import { explainGame, mergeExplanation, NOTE_PROMPT_VERSION } from "./game-explanation.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
-import type { LlmResolver, ResolvedLlm } from "./llm-config.ts";
+import type { Coaching } from "./instance-settings.ts";
+import type { ResolvedLlm } from "./llm-config.ts";
 
 /**
  * Times one game's explanation may be written: the first, then retries of a failed one and
@@ -27,30 +27,20 @@ const MAX_GAME_ATTEMPTS = 3;
 /** What a game's explanation routes share with the rest of the app. */
 interface GameExplanationDeps {
   db: Db;
-  env: Env;
-  resolveLlm: LlmResolver;
   now: () => Date;
   periodOf: (at: Date) => string;
   startOfMonth: (at: Date) => Date;
   usedThisMonth: (userId: string) => Promise<number>;
   coachedThisMonth: (userId: string, gameId: string) => Promise<boolean>;
-  remaining: (used: number) => number;
+  /** The month's allowance and the coach's model; asked once per request. */
+  coaching: (userId: string) => Promise<Coaching>;
+  remaining: (used: number, limit: number | null) => number | null;
   ownGame: (userId: string, id: string) => Promise<GameRow | null>;
 }
 
 export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
-  const {
-    db,
-    env,
-    resolveLlm,
-    now,
-    periodOf,
-    startOfMonth,
-    usedThisMonth,
-    coachedThisMonth,
-    remaining,
-    ownGame,
-  } = deps;
+  const { db, now, periodOf, startOfMonth, usedThisMonth, coachedThisMonth, coaching, remaining, ownGame } =
+    deps;
   type GameExplanationRow = typeof gameExplanations.$inferSelect;
 
   async function gameExplanationOf(gameId: string): Promise<GameExplanationRow | null> {
@@ -58,11 +48,15 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
     return row ?? null;
   }
 
-  const nothing = (status: GameExplanationResponse["status"], used: number): GameExplanationResponse => ({
+  const nothing = (
+    status: GameExplanationResponse["status"],
+    used: number,
+    limit: number | null,
+  ): GameExplanationResponse => ({
     status,
     lessons: [],
     notes: [],
-    coachedGamesRemaining: remaining(used),
+    coachedGamesRemaining: remaining(used, limit),
     canRegenerate: false,
   });
 
@@ -72,19 +66,20 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
   const respondGame = (
     row: GameExplanationRow,
     used: number,
+    limit: number | null,
     llm: ResolvedLlm | null,
   ): GameExplanationResponse => ({
     status: row.status,
     // Hidden while it's being written again, and kept only when it's ready.
     lessons: row.status === "ready" ? row.lessons : [],
     notes: row.status === "ready" ? row.notes : [],
-    coachedGamesRemaining: remaining(used),
+    coachedGamesRemaining: remaining(used, limit),
     canRegenerate: canWriteAgain(row, llm),
   });
 
   /** Whether the user's allowance has room for this game: one already coached this month is paid for. */
-  const affordable = async (userId: string, gameId: string, used: number) =>
-    remaining(used) > 0 || (await coachedThisMonth(userId, gameId));
+  const affordable = async (userId: string, gameId: string, used: number, limit: number | null) =>
+    remaining(used, limit) !== 0 || (await coachedThisMonth(userId, gameId));
 
   /**
    * Takes the game's place in the user's allowance before the model is asked, so two games asked
@@ -96,9 +91,15 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
    * the same statement, reads a snapshot that misses a place taken at the same moment under
    * Postgres's READ COMMITTED; a place taken first is seen by every check that follows it. Two
    * games taking the last place at the same moment can each see the other's and both give theirs
-   * back: neither is written, which is safe, where both being written would go over.
+   * back: neither is written, which is safe, where both being written would go over. With no
+   * limit the place is still taken, so the month's coached games are counted all the same.
    */
-  async function reserve(userId: string, gameId: string, at: Date): Promise<"coached" | "reserved" | null> {
+  async function reserve(
+    userId: string,
+    gameId: string,
+    at: Date,
+    limit: number | null,
+  ): Promise<"coached" | "reserved" | null> {
     if (await coachedThisMonth(userId, gameId)) return "coached";
     const month = periodOf(at);
     const taken = await db
@@ -108,11 +109,12 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
       .returning({ gameId: coachedGames.gameId });
     // Taken at the same moment by a lesson's explanation of this game: it has its place.
     if (!taken.length) return "coached";
+    if (limit === null) return "reserved";
     const [taking] = await db
       .select({ places: count() })
       .from(coachedGames)
       .where(and(eq(coachedGames.userId, userId), eq(coachedGames.period, month)));
-    if ((taking?.places ?? 0) <= env.coachedGamesPerMonth) return "reserved";
+    if ((taking?.places ?? 0) <= limit) return "reserved";
     // Over the allowance: another game took a place meanwhile.
     return (await unreserve(userId, gameId, at)) ? null : "coached";
   }
@@ -158,12 +160,12 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
     const game = await ownGame(userId, c.req.param("id"));
     if (!game) return c.json(failure("not_found"), 404);
     const used = await usedThisMonth(userId);
-    const llm = await resolveLlm(userId);
+    const { limit, llm } = await coaching(userId);
     const row = await gameExplanationOf(game.id);
-    if (row) return c.json(respondGame(row, used, llm));
+    if (row) return c.json(respondGame(row, used, limit, llm));
     // A game still being played can't be explained yet (see the POST).
-    if (!llm || !game.finished) return c.json(nothing("unavailable", used));
-    return c.json(nothing((await affordable(userId, game.id, used)) ? "none" : "quota", used));
+    if (!llm || !game.finished) return c.json(nothing("unavailable", used, limit));
+    return c.json(nothing((await affordable(userId, game.id, used, limit)) ? "none" : "quota", used, limit));
   });
 
   /**
@@ -181,8 +183,8 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
     const game = await ownGame(userId, c.req.param("id"));
     if (!game) return c.json(failure("not_found"), 404);
     let used = await usedThisMonth(userId);
-    const llm = await resolveLlm(userId);
-    if (!llm) return c.json(nothing("unavailable", used));
+    const { limit, llm } = await coaching(userId);
+    if (!llm) return c.json(nothing("unavailable", used, limit));
     // A game still being played has lessons yet to be revealed: explaining them would spoil them.
     if (!game.finished) return c.json(failure("invalid_request"), 400);
 
@@ -217,12 +219,12 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
         used = await usedThisMonth(userId);
       }
       const latest = await gameExplanationOf(game.id);
-      return c.json(respondGame(latest ?? current, used, llm));
+      return c.json(respondGame(latest ?? current, used, limit, llm));
     }
     const writeAgain =
       !!current && (stale || (canWriteAgain(current, llm) && (current.status === "failed" || regenerate)));
-    if (current && !writeAgain) return c.json(respondGame(current, used, llm));
-    if (!(await affordable(userId, game.id, used))) return c.json(nothing("quota", used));
+    if (current && !writeAgain) return c.json(respondGame(current, used, limit, llm));
+    if (!(await affordable(userId, game.id, used, limit))) return c.json(nothing("quota", used, limit));
 
     // Claim the work: insert a pending row, or take over a stale, failed or regenerated one. The
     // row's locale stays the one its parts were written in until new ones are.
@@ -269,7 +271,7 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
     const [claim] = claimed;
     if (!claim) {
       const latest = await gameExplanationOf(game.id);
-      return c.json(latest ? respondGame(latest, used, llm) : nothing("pending", used));
+      return c.json(latest ? respondGame(latest, used, limit, llm) : nothing("pending", used, limit));
     }
     // Written by this claim only: once taken over as stalled, or given up on, the row isn't ours.
     const ours = and(
@@ -280,7 +282,7 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
 
     const reservedAt = now();
     const month = periodOf(reservedAt);
-    const reservation = await reserve(userId, game.id, reservedAt);
+    const reservation = await reserve(userId, game.id, reservedAt, limit);
     if (!reservation) {
       // The last place went to another game meanwhile: put the row back as it was. Its old
       // updatedAt too, deliberately: a stalled one stays stalled, to be taken over or given up on.
@@ -295,7 +297,7 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
           })
           .where(ours);
       else await db.delete(gameExplanations).where(ours);
-      return c.json(nothing("quota", await usedThisMonth(userId)));
+      return c.json(nothing("quota", await usedThisMonth(userId), limit));
     }
     if (reservation === "reserved") used += 1;
     // The place this writing gives back if nothing gets written: the one it took, or the one a
@@ -313,7 +315,7 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
       if (reservation === "reserved") await unreserve(userId, game.id, reservedAt);
       const latest = await gameExplanationOf(game.id);
       used = await usedThisMonth(userId);
-      return c.json(latest ? respondGame(latest, used, llm) : nothing("pending", used));
+      return c.json(latest ? respondGame(latest, used, limit, llm) : nothing("pending", used, limit));
     }
     // A stalled writing's place in an earlier month: nothing was written on it.
     if (inherited && periodOf(inherited) !== month) await unreserve(userId, game.id, inherited);
@@ -366,13 +368,13 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
       // took over, or gave up, settles it.
       const latest = await gameExplanationOf(game.id);
       used = await usedThisMonth(userId);
-      return c.json(latest ? respondGame(latest, used, llm) : nothing("pending", used));
+      return c.json(latest ? respondGame(latest, used, limit, llm) : nothing("pending", used, limit));
     }
     if (run.succeeded === 0 && held) {
       await unreserve(userId, game.id, held);
       used = await usedThisMonth(userId);
     }
     if (keep) return c.json(failure("coach_failed"), 502);
-    return c.json(respondGame(row, used, llm));
+    return c.json(respondGame(row, used, limit, llm));
   });
 }

@@ -75,7 +75,17 @@ import type { Env } from "./env.ts";
 import { lessonExplanationRoutes } from "./explanations.ts";
 import { gameExplanationRoutes } from "./game-explanation-routes.ts";
 import { failure, type ApiApp, type Vars, zValidator } from "./http.ts";
-import type { LlmResolver } from "./llm-config.ts";
+import { adminRoutes } from "./admin-routes.ts";
+import {
+  coachedGamesLimit,
+  isAdmin,
+  managedByHost,
+  readInstanceSettings,
+  type Coaching,
+} from "./instance-settings.ts";
+import type { LlmConfig, LlmResolver } from "./llm-config.ts";
+import type { LlmClient } from "./llm-provider.ts";
+import type { SecretBox } from "./secret-box.ts";
 import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
 
 export interface AppDeps {
@@ -84,6 +94,10 @@ export interface AppDeps {
   env: Env;
   /** The coach's model for a request; null when AI explanations are off. */
   resolveLlm: LlmResolver;
+  /** A client for a model's settings, for the admin to try one (`llmClientOf`). */
+  llmClientOf: (config: LlmConfig) => LlmClient;
+  /** Encrypts the API key the admin saves. */
+  box: SecretBox;
   now?: () => Date;
   /** How long fetching games from a site may take; tests shorten it. */
   fetchLimits?: FetchLimits;
@@ -95,7 +109,7 @@ export interface AppDeps {
 const MAX_PLAYER_NAMES = 100;
 
 export function createApp(deps: AppDeps) {
-  const { db, auth, env, resolveLlm } = deps;
+  const { db, auth, env, resolveLlm, llmClientOf, box } = deps;
   const now = deps.now ?? (() => new Date());
   const fetchLimits = deps.fetchLimits ?? FETCH_LIMITS;
   const openingBook = deps.openingBook ?? loadOpeningBook;
@@ -118,7 +132,7 @@ export function createApp(deps: AppDeps) {
   app.get("/health", (c) => c.json<OkResponse>({ ok: true }));
 
   app.get("/config", async (c) =>
-    c.json<ConfigResponse>({ googleEnabled: !!env.google, llmEnabled: !!(await resolveLlm()) }),
+    c.json<ConfigResponse>({ googleEnabled: !!env.google, llmEnabled: await resolveLlm.isOn() }),
   );
 
   // Better Auth handles everything under /api/auth.
@@ -136,6 +150,11 @@ export function createApp(deps: AppDeps) {
   app.use("/games", requireUser);
   app.use("/games/*", requireUser);
   app.use("/import/*", requireUser);
+  const requireAdmin = createMiddleware<Vars>(async (c, next) => {
+    if (!isAdmin(await readInstanceSettings(db), c.get("userId"))) return c.json(failure("forbidden"), 403);
+    await next();
+  });
+  app.use("/admin/*", requireUser, requireAdmin);
   const limit = bodyLimit({ maxSize: 512 * 1024, onError: (c) => c.json(failure("game_too_large"), 413) });
 
   // ------------------------------------------------------------------ helpers
@@ -163,7 +182,18 @@ export function createApp(deps: AppDeps) {
     return !!row;
   }
 
-  const remaining = (used: number) => Math.max(0, env.coachedGamesPerMonth - used);
+  /**
+   * The month's allowance and the coach's model for a request, from one read of the instance's
+   * settings, as the admin may change them at any moment; none when the host sets both.
+   */
+  const managed = managedByHost(env);
+  const coaching = async (userId: string): Promise<Coaching> => {
+    const settings = managed.llm && managed.coachedGames ? null : await readInstanceSettings(db);
+    return { limit: coachedGamesLimit(env, settings), llm: await resolveLlm(userId, settings) };
+  };
+  /** Coached games left this month; null when there is no limit. */
+  const remaining = (used: number, limit: number | null) =>
+    limit === null ? null : Math.max(0, limit - used);
 
   /**
    * Moves must be legal from the start position, on every line; the server can check that much.
@@ -237,20 +267,19 @@ export function createApp(deps: AppDeps) {
       .limit(PROGRESS_GAMES);
 
   app.get("/me", async (c) => {
+    const userId = c.get("userId");
+    const settings = await readInstanceSettings(db);
     const [used, lessons, llm] = await Promise.all([
-      usedThisMonth(c.get("userId")),
-      recentGames(c.get("userId")).then((rows) => practisableOf(rows).length > 0),
-      resolveLlm(c.get("userId")),
+      usedThisMonth(userId),
+      recentGames(userId).then((rows) => practisableOf(rows).length > 0),
+      resolveLlm(userId, settings),
     ]);
+    const limit = coachedGamesLimit(env, settings);
     return c.json<MeResponse>({
       user: c.get("user"),
-      coachedGames: {
-        enabled: !!llm,
-        used,
-        limit: env.coachedGamesPerMonth,
-        remaining: remaining(used),
-      },
+      coachedGames: { enabled: !!llm, used, limit, remaining: remaining(used, limit) },
       hasLessons: lessons,
+      isAdmin: isAdmin(settings, userId),
     });
   });
 
@@ -629,11 +658,11 @@ export function createApp(deps: AppDeps) {
 
   lessonExplanationRoutes(app, {
     db,
-    resolveLlm,
     now,
     period,
     usedThisMonth,
     coachedThisMonth,
+    coaching,
     remaining,
     ownGame,
   });
@@ -642,16 +671,19 @@ export function createApp(deps: AppDeps) {
 
   gameExplanationRoutes(app, {
     db,
-    env,
-    resolveLlm,
     now,
     periodOf,
     startOfMonth,
     usedThisMonth,
     coachedThisMonth,
+    coaching,
     remaining,
     ownGame,
   });
+
+  // ------------------------------------------------------------------ the instance's settings (D21)
+
+  adminRoutes(app, { db, env, box, llmClientOf });
 
   return app;
 }
