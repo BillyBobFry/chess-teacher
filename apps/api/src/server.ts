@@ -1,11 +1,12 @@
-/** Wires the API together from the environment: database, auth, LLM client. */
+/** Wires the API together from the environment: database, auth, the coach's model. */
 
 import type { OpeningBook } from "@chess-teacher/core";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { connect, MIGRATIONS } from "./db/client.ts";
 import { readEnv, type Env } from "./env.ts";
-import { createFakeLlmClient, createLlmClient, type LlmClient } from "./explain.ts";
+import type { LlmClient } from "./explain.ts";
+import { createLlmResolver } from "./llm-config.ts";
 import type { FetchLimits } from "./sites.ts";
 
 export async function createServer(
@@ -27,22 +28,15 @@ export async function createServer(
   });
   if (opts.migrate) await handle.migrate(opts.migrationsFolder ?? MIGRATIONS);
   const auth = createAuth(handle.db, env);
-  const llm =
-    opts.llm !== undefined
-      ? opts.llm
-      : env.anthropicApiKey
-        ? createLlmClient(env.anthropicApiKey)
-        : env.fakeLlm
-          ? createFakeLlmClient()
-          : null;
+  const resolveLlm = createLlmResolver(opts.llm !== undefined ? { env, llm: opts.llm } : { env });
   const app = createApp({
     db: handle.db,
     auth,
     env,
-    llm,
+    resolveLlm,
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
     ...(opts.openingBook ? { openingBook: opts.openingBook } : {}),
   });
-  return { app, env, db: handle.db, databaseKind: handle.kind, close: () => handle.close() };
+  return { app, env, resolveLlm, db: handle.db, databaseKind: handle.kind, close: () => handle.close() };
 }

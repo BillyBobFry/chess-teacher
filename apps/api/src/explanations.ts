@@ -18,9 +18,9 @@ import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { coachedGames, explanations, type GameRow, lessonFeedback } from "./db/schema.ts";
-import type { Env } from "./env.ts";
-import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts, type LlmClient } from "./explain.ts";
+import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts } from "./explain.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
+import type { LlmResolver, ResolvedLlm } from "./llm-config.ts";
 
 export const PENDING_TIMEOUT_MS = 2 * 60 * 1000;
 /**
@@ -34,8 +34,7 @@ const FAILED = ["error", "rejected"];
 /** What the lesson explanation routes share with the rest of the app. */
 interface ExplanationDeps {
   db: Db;
-  env: Env;
-  llm: LlmClient | null;
+  resolveLlm: LlmResolver;
   now: () => Date;
   period: () => string;
   usedThisMonth: (userId: string) => Promise<number>;
@@ -45,7 +44,7 @@ interface ExplanationDeps {
 }
 
 export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
-  const { db, env, llm, now, period, usedThisMonth, coachedThisMonth, remaining, ownGame } = deps;
+  const { db, resolveLlm, now, period, usedThisMonth, coachedThisMonth, remaining, ownGame } = deps;
 
   async function lessonOf(userId: string, gameId: string, lessonId: number) {
     const game = await ownGame(userId, gameId);
@@ -64,7 +63,11 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     return row ?? null;
   }
 
-  const respond = (row: typeof explanations.$inferSelect | null, used: number): ExplanationResponse => {
+  const respond = (
+    row: typeof explanations.$inferSelect | null,
+    used: number,
+    llm: ResolvedLlm | null,
+  ): ExplanationResponse => {
     if (!row) return { status: llm ? "pending" : "unavailable", coachedGamesRemaining: remaining(used) };
     if (row.status === "ready") {
       const parts = parseParts(row.text);
@@ -74,11 +77,11 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     }
     const status = row.status as ExplanationResponse["status"];
     return FAILED.includes(status)
-      ? { status, coachedGamesRemaining: remaining(used), canRetry: canRetry(row) }
+      ? { status, coachedGamesRemaining: remaining(used), canRetry: canRetry(row, llm) }
       : { status, coachedGamesRemaining: remaining(used) };
   };
 
-  const canRetry = (row: typeof explanations.$inferSelect) =>
+  const canRetry = (row: typeof explanations.$inferSelect, llm: ResolvedLlm | null) =>
     !!llm && FAILED.includes(row.status) && row.attempts < MAX_ATTEMPTS;
 
   app.get("/games/:id/lessons/:lessonId/explanation", async (c) => {
@@ -86,7 +89,7 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     const found = await lessonOf(userId, c.req.param("id"), Number(c.req.param("lessonId")));
     if (!found) return c.json(failure("not_found"), 404);
     const row = await existing(found.game.id, found.lesson.id);
-    return c.json(respond(row, await usedThisMonth(userId)));
+    return c.json(respond(row, await usedThisMonth(userId), await resolveLlm(userId)));
   });
 
   /** "Did this lesson make sense?" Rating again replaces the earlier rating. */
@@ -129,6 +132,7 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     if (!found) return c.json(failure("not_found"), 404);
     const { game, state, lesson } = found;
     let used = await usedThisMonth(userId);
+    const llm = await resolveLlm(userId);
     // A rule's lesson is taught with its pack's own text. Its pack can come from anyone, so
     // its words never go into a prompt either.
     if (!llm || lesson.source === "rule")
@@ -137,7 +141,7 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     const current = await existing(game.id, lesson.id);
     const stale =
       current?.status === "pending" && now().getTime() - current.updatedAt.getTime() > PENDING_TIMEOUT_MS;
-    if (current && !stale && !canRetry(current)) return c.json(respond(current, used));
+    if (current && !stale && !canRetry(current, llm)) return c.json(respond(current, used, llm));
     // A game already coached this month has paid for the rest of its explanations.
     if (remaining(used) <= 0 && !(await coachedThisMonth(userId, game.id))) {
       return c.json<ExplanationResponse>({ status: "quota", coachedGamesRemaining: 0 });
@@ -192,13 +196,13 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
           .onConflictDoNothing()
           .returning({ id: explanations.id, attempts: explanations.attempts });
     const [claim] = claimed;
-    if (!claim) return c.json(respond(await existing(game.id, lesson.id), used));
+    if (!claim) return c.json(respond(await existing(game.id, lesson.id), used, llm));
     const rowId = claim.id;
 
     const result =
       lesson.source === "features"
-        ? await explainLesson(llm, env.llmModel, facts(lesson), soFar, locale)
-        : await explainDiagnosis(llm, env.llmModel, diagnosisFacts(lesson), soFar, locale);
+        ? await explainLesson(llm.client, llm.model, facts(lesson), soFar, locale)
+        : await explainDiagnosis(llm.client, llm.model, diagnosisFacts(lesson), soFar, locale);
     await db
       .update(explanations)
       .set({
