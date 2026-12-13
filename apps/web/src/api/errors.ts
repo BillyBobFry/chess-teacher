@@ -41,6 +41,14 @@ export function errorText(err: unknown): string {
         return m.error_api_managed_by_host();
       case "llm_key_required":
         return m.error_api_llm_key_required();
+      case "signup_closed":
+        return m.error_api_signup_closed();
+      case "open_signups_need_a_cap":
+        return m.error_api_open_signups_need_a_cap();
+      case "unlimited_needs_invite_only":
+        return m.error_api_unlimited_needs_invite_only();
+      case "allowlist_entry_invalid":
+        return m.error_api_allowlist_entry_invalid();
     }
     return m.error_generic();
   }
@@ -65,6 +73,17 @@ export function authErrorText(error: { code?: string; status: number }): string 
       return m.auth_error_password_too_short({ min: PASSWORD_MIN_LENGTH });
     case "PASSWORD_TOO_LONG":
       return m.auth_error_password_too_long();
+    // The instance is invite-only and the email isn't on its list (D22): the API's own code.
+    case "signup_closed":
+      return m.auth_error_signup_closed();
   }
   return m.error_generic();
 }
+
+/**
+ * Why signing in with Google failed, from the `error` Better Auth's callback sends the browser
+ * back with: an invite-only instance's refusal, or anything else, which only trying again or
+ * signing in by email can get past.
+ */
+export const googleErrorText = (code: string): string =>
+  code === "signup_closed" ? m.auth_error_signup_closed() : m.auth_error_google_failed();

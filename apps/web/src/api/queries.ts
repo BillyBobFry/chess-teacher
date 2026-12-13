@@ -4,6 +4,7 @@
  */
 
 import type {
+  AllowlistResponse,
   CreateGameBody,
   ExplanationResponse,
   FeedbackBody,
@@ -14,6 +15,7 @@ import type {
   PlayerName,
   PrincipleSource,
   SaveGameBody,
+  SignupMode,
 } from "@chess-teacher/contract";
 import {
   MutationObserver,
@@ -103,6 +105,40 @@ export const deleteLlmKeyMutation = {
 export const saveCoachedGamesMutation = {
   mutationFn: (limit: number | null) => api.saveInstanceCoachedGames({ limit }),
   onSuccess: settingsSaved,
+};
+
+/** Who may sign up (D22): `/config` says so on the sign-up screen, so it is read again too. */
+export const saveSignupMutation = {
+  mutationFn: (mode: SignupMode) => api.saveInstanceSignup({ mode }),
+  onSuccess: settingsSaved,
+};
+
+/** The emails and domains that may sign up while sign-ups are invite-only (D22). */
+export const allowlistQuery = queryOptions({
+  queryKey: ["admin", "instance", "allowlist"],
+  queryFn: api.allowlist,
+});
+
+/** The list, and its count in the settings, read again: the settings' key starts the list's. */
+function allowlistChanged() {
+  void queryClient.invalidateQueries({ queryKey: instanceSettingsQuery.queryKey });
+}
+
+export const addToAllowlistMutation = {
+  mutationFn: (entry: string) => api.addToAllowlist({ entry }),
+  onSuccess: allowlistChanged,
+};
+
+/** Taken off at once, as the server took it off; the list and its count are read again. */
+export const removeFromAllowlistMutation = {
+  mutationFn: (id: string) => api.removeFromAllowlist(id),
+  onSuccess: (_: unknown, id: string) => {
+    queryClient.setQueryData<AllowlistResponse>(
+      allowlistQuery.queryKey,
+      (list) => list && { entries: list.entries.filter((e) => e.id !== id) },
+    );
+    allowlistChanged();
+  },
 };
 
 export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });

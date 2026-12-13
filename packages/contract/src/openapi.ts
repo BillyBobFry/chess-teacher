@@ -7,6 +7,12 @@
 
 import { z } from "zod";
 import {
+  ALLOWLIST_MAX_ENTRIES,
+  ALLOWLIST_PER_REQUEST,
+  AllowlistAddBody,
+  AllowlistAddResponseSchema,
+  AllowlistEntrySchema,
+  AllowlistResponseSchema,
   ApiErrorSchema,
   CheckImportedBody,
   CoachedGamesSettingsBody,
@@ -53,6 +59,7 @@ import {
   SaveGameBody,
   SaveGameResponseSchema,
   SessionStateSchema,
+  SignupSettingsBody,
   type ApiErrorCode,
 } from "./index.ts";
 
@@ -85,6 +92,8 @@ const BODIES = {
   FeedbackBody,
   LlmSettingsBody,
   CoachedGamesSettingsBody,
+  SignupSettingsBody,
+  AllowlistAddBody,
 } as const;
 export type BodyName = keyof typeof BODIES;
 
@@ -105,6 +114,10 @@ const BODY_NOTES: Partial<Record<string, string>> = {
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
     `slash; it is ignored for "anthropic", and unset is the provider's preset (${presets}). "ollama" needs ` +
     'no key, nor "openai" at a `baseUrl` of its own.',
+  AllowlistAddBody:
+    "One entry, or several separated by commas, semicolons, spaces or new lines, at most " +
+    `${ALLOWLIST_PER_REQUEST}. Each is trimmed and lower-cased, and is a full address (\`friend@example.com\`) ` +
+    "or a whole domain written `@club.org`, which matches that domain alone, not its subdomains.",
 };
 
 /** Responses, by the name of their component: as the server sends them. */
@@ -128,6 +141,8 @@ const RESPONSES = {
   GameExplanationResponse: GameExplanationResponseSchema,
   InstanceSettingsResponse: InstanceSettingsResponseSchema,
   LlmTestResponse: LlmTestResponseSchema,
+  AllowlistResponse: AllowlistResponseSchema,
+  AllowlistAddResponse: AllowlistAddResponseSchema,
 } as const;
 export type ResponseName = keyof typeof RESPONSES;
 
@@ -178,6 +193,7 @@ const SHARED_OUTPUT: Record<string, Component> = {
   PrincipleLesson: { schema: PrincipleLessonSchema },
   PrincipleGame: { schema: PrincipleGameSchema },
   PracticeItem: { schema: PracticeItemSchema },
+  AllowlistEntry: { schema: AllowlistEntrySchema },
   Lesson: {
     schema: PracticeItemSchema.shape.lesson,
     description:
@@ -258,7 +274,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     method: "get",
     path: "/config",
     operationId: "getConfig",
-    summary: "Which optional features this server has: Google sign-in, AI explanations",
+    summary: "Which optional features this server has (Google sign-in, AI explanations) and who may sign up",
     signedIn: false,
     success: { status: 200, description: "The server's features.", schema: "ConfigResponse" },
     errors: {},
@@ -576,7 +592,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     method: "get",
     path: "/admin/instance",
     operationId: "getInstanceSettings",
-    summary: "The instance's settings, for its admin: the coach's model and the coached games allowance",
+    summary:
+      "The instance's settings, for its admin: the coach's model, the coached games allowance and who may sign up",
     description:
       "The API key is never sent, only whether one is set and its last four characters. A setting the " +
       "host's environment makes is `managedByHost`, and the stored one is ignored.",
@@ -626,11 +643,72 @@ export const API_ROUTES: readonly ApiRoute[] = [
     path: "/admin/instance/coached-games",
     operationId: "setInstanceCoachedGames",
     summary: "Set the instance's monthly allowance of coached games per player; null for no limit",
-    description: "`managed_by_host` when the host's environment sets the allowance.",
+    description:
+      "`managed_by_host` when the host's environment sets the allowance. No limit needs invite-only " +
+      "sign-ups (`unlimited_needs_invite_only`): switch to invite-only first.",
     signedIn: true,
     body: "CoachedGamesSettingsBody",
     success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
-    errors: { 400: ["invalid_request"], 403: ["forbidden"], 409: ["managed_by_host"] },
+    errors: {
+      400: ["invalid_request"],
+      403: ["forbidden"],
+      409: ["managed_by_host", "unlimited_needs_invite_only"],
+    },
+  },
+  {
+    method: "put",
+    path: "/admin/instance/signup",
+    operationId: "setInstanceSignup",
+    summary: "Set who may create an account: anyone, or only the allowlist (and the first account)",
+    description:
+      "Open sign-ups need a monthly limit (`open_signups_need_a_cap`): set a limit first. Existing " +
+      "accounts sign in either way.",
+    signedIn: true,
+    body: "SignupSettingsBody",
+    success: { status: 200, description: "The settings, as saved.", schema: "InstanceSettingsResponse" },
+    errors: { 400: ["invalid_request"], 403: ["forbidden"], 409: ["open_signups_need_a_cap"] },
+  },
+  {
+    method: "get",
+    path: "/admin/instance/allowlist",
+    operationId: "getInstanceAllowlist",
+    summary: "The emails and domains that may create an account while sign-ups are invite-only",
+    description: "Newest first.",
+    signedIn: true,
+    success: { status: 200, description: "The allowlist.", schema: "AllowlistResponse" },
+    errors: { 403: ["forbidden"] },
+  },
+  {
+    method: "post",
+    path: "/admin/instance/allowlist",
+    operationId: "addInstanceAllowlist",
+    summary: "Add emails or domains to the allowlist",
+    description:
+      `An entry listed already, not an address or a domain, or past the list's ${ALLOWLIST_MAX_ENTRIES} ` +
+      "entries is skipped, with why. `allowlist_entry_invalid` when no entry sent is an address or a " +
+      `domain; \`invalid_request\` for none at all, or more than ${ALLOWLIST_PER_REQUEST}.`,
+    signedIn: true,
+    body: "AllowlistAddBody",
+    success: { status: 200, description: "What was added, and what wasn't.", schema: "AllowlistAddResponse" },
+    errors: { 400: ["invalid_request", "allowlist_entry_invalid"], 403: ["forbidden"] },
+  },
+  {
+    method: "delete",
+    path: "/admin/instance/allowlist/{id}",
+    operationId: "deleteInstanceAllowlistEntry",
+    summary: "Take an entry off the allowlist; accounts it let in stay",
+    signedIn: true,
+    parameters: [
+      {
+        name: "id",
+        in: "path",
+        required: true,
+        description: "The entry's id. One that isn't a UUID, or isn't on the list, is not found.",
+        schema: { type: "string" },
+      },
+    ],
+    success: { status: 200, description: "Taken off.", schema: "OkResponse" },
+    errors: { 403: ["forbidden"], 404: ["not_found"] },
   },
 ];
 

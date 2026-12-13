@@ -9,8 +9,10 @@ import type {
   GameMode,
   GameOutcome,
   GameSource,
+  AllowlistKind,
   LlmProvider,
   PlayerService,
+  SignupMode,
 } from "@chess-teacher/contract";
 import { sql, type SQL } from "drizzle-orm";
 import {
@@ -390,7 +392,27 @@ export const instanceSettings = pgTable(
     llmApiKeyEnc: text("llm_api_key_enc"),
     coachedGamesPerMonth: integer("coached_games_per_month"),
     coachedGamesUnlimited: boolean("coached_games_unlimited").notNull().default(false),
+    /**
+     * Who may create an account (D22). The migration that added it made it "open" on an instance
+     * that had users, and "invite_only", with no limit on coached games, on one that had none.
+     */
+    signupMode: text("signup_mode").$type<SignupMode>().notNull().default("invite_only"),
+    /**
+     * When a sign-up last claimed the first account of an invite-only instance that has none: a
+     * second one at the same moment finds it claimed (`claimFirstAccount`).
+     */
+    firstAccountClaimedAt: timestamp("first_account_claimed_at"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [check("instance_settings_singleton", sql`${t.id} = 'instance'`)],
 );
+
+/** Who may create an account while sign-ups are invite-only (D22): an email, or a whole domain. */
+export const signupAllowlist = pgTable("signup_allowlist", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Lower-case: `friend@example.com`, or `@club.org` for every address at that domain. */
+  entry: text("entry").notNull().unique(),
+  kind: text("kind").$type<AllowlistKind>().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
+});

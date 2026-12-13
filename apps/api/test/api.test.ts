@@ -61,6 +61,7 @@ import { readEnv } from "../src/env.ts";
 import { PROGRESS_GAMES } from "../src/progress.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
 import { createServer } from "../src/server.ts";
+import { openSignUps } from "./open-sign-ups.ts";
 
 const ORIGIN = "http://localhost:5173";
 const EN_GB = { locale: "en-GB" };
@@ -269,6 +270,7 @@ async function setup(
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),
     ...(opts.openingBook ? { openingBook: opts.openingBook } : {}),
   });
+  await openSignUps(server.db);
   const call = async (path: string, init: RequestInit & { cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers(init.headers);
     headers.set("origin", ORIGIN);
@@ -359,9 +361,13 @@ describe("auth", () => {
     expect(await (await call("/api/health")).json()).toEqual({ ok: true });
   });
 
-  it("reports whether Google and AI explanations are available", async () => {
+  it("reports whether Google and AI explanations are available, and who may sign up", async () => {
     const { call } = await setup({ llm: null });
-    expect(await (await call("/api/config")).json()).toEqual({ googleEnabled: false, llmEnabled: false });
+    expect(await (await call("/api/config")).json()).toEqual({
+      googleEnabled: false,
+      llmEnabled: false,
+      signupMode: "open",
+    });
   });
 });
 

@@ -1866,5 +1866,62 @@
     }
   ],
   "error_api_forbidden": "Only the instance admin can do that.",
-  "error_api_managed_by_host": "The host sets this in the server's environment, so it can't be changed here."
+  "error_api_managed_by_host": "The host sets this in the server's environment, so it can't be changed here.",
+  "sign_up_invite_only": "Sign-ups here are by invitation. If you are setting this instance up, the first account you create becomes its admin; otherwise ask the admin to add your email.",
+  "auth_error_signup_closed": "This instance is invite-only. Ask its admin to add your email, then try again.",
+  "auth_error_google_failed": "Signing in with Google didn't work. Try again, or use your email and a password.",
+  "error_api_signup_closed": "This instance is invite-only. Ask its admin to add your email, then try again.",
+  "error_api_open_signups_need_a_cap": "Open sign-ups need a monthly limit. Set a limit first.",
+  "error_api_unlimited_needs_invite_only": "An unlimited allowance needs invite-only sign-ups. Switch to invite-only first.",
+  "error_api_allowlist_entry_invalid": "Enter an email address or a domain, like friend@example.com or @club.org.",
+  "settings_signup_title": "Sign-ups",
+  "settings_signup_intro": "Who can create an account here. People who already have one can always sign in.",
+  "settings_signup_label": "Who can create an account",
+  "settings_signup_invite_only": "Invite-only",
+  "settings_signup_open": "Anyone",
+  "settings_signup_saved": "Sign-ups saved",
+  "settings_allowlist_title": "Invited emails and domains",
+  "settings_allowlist_description": "An address lets in that one person; a domain lets in every address at it, but not its subdomains. Changes apply at once. Removing an entry only stops new sign-ups: accounts already made stay, and you can add it again any time.",
+  "settings_allowlist_unused": "Not used while sign-ups are open.",
+  "settings_allowlist_add_label": "Email addresses or domains",
+  "settings_allowlist_add_description": "For example friend@example.com or @club.org. Separate several with commas, spaces or new lines.",
+  "settings_allowlist_add": "Add to list",
+  "settings_allowlist_missing": "Enter an email address or a domain, like friend@example.com or @club.org.",
+  "settings_allowlist_too_many": "Add at most {max} at a time.",
+  "settings_allowlist_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countCount = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countCount} entry on the list",
+        "countPlural=other": "{countCount} entries on the list"
+      }
+    }
+  ],
+  "settings_allowlist_empty": "Nobody is listed yet. While sign-ups are invite-only, no one else can create an account until you add them.",
+  "settings_allowlist_remove": "Remove",
+  "settings_allowlist_remove_label": "Remove {entry}",
+  "settings_allowlist_added": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countCount = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Added {countCount} entry.",
+        "countPlural=other": "Added {countCount} entries."
+      }
+    }
+  ],
+  "settings_allowlist_removed": "Removed {entry}.",
+  "settings_allowlist_skipped_duplicate": "{entry} is already on the list.",
+  "settings_allowlist_skipped_invalid": "{entry} isn't an email address or a domain like @club.org. It's still in the field to fix.",
+  "settings_allowlist_skipped_full": "{entry} wasn't added: the list holds at most {max} entries.",
+  "settings_allowlist_error": "The list couldn't be loaded. Check your connection and try again."
 }

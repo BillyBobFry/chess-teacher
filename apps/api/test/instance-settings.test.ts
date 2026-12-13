@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
+  AllowlistAddResponseSchema,
+  AllowlistResponseSchema,
   ApiErrorSchema,
   InstanceSettingsResponseSchema,
   LlmTestResponseSchema,
@@ -18,13 +20,21 @@ import { API_ROUTES } from "@chess-teacher/contract/openapi";
 import { eq } from "drizzle-orm";
 import { loadGame, enginesFor, startOf, step } from "../../../tools/sim/test/games.ts";
 import { createAuth } from "../src/auth.ts";
-import { connect, MIGRATIONS } from "../src/db/client.ts";
-import { coachedGames, instanceSettings, user } from "../src/db/schema.ts";
+import { connect, MIGRATIONS, type Db } from "../src/db/client.ts";
+import { coachedGames, instanceSettings, signupAllowlist, user } from "../src/db/schema.ts";
 import { readEnv } from "../src/env.ts";
-import { claimAdmin, saveLlmSettings } from "../src/instance-settings.ts";
+import {
+  claimAdmin,
+  mayCreateAccount,
+  saveCoachedGamesLimit,
+  saveLlmSettings,
+  saveSignupMode,
+  type InstanceSettings,
+} from "../src/instance-settings.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
 import { createSecretBox } from "../src/secret-box.ts";
 import { createServer } from "../src/server.ts";
+import { openSignUps } from "./open-sign-ups.ts";
 
 const ORIGIN = "http://localhost:5173";
 const KEY = "sk-not-a-real-key-0123456789abcd";
@@ -51,7 +61,13 @@ function fakeServer(answer: { model?: string; status?: number; down?: boolean } 
 }
 
 async function setup(
-  opts: { vars?: Record<string, string>; fetch?: typeof globalThis.fetch; llm?: LlmClient | null } = {},
+  opts: {
+    vars?: Record<string, string>;
+    fetch?: typeof globalThis.fetch;
+    llm?: LlmClient | null;
+    /** As a new instance is: invite-only, with no limit (D22). Otherwise open, with 30, as before. */
+    newInstance?: true;
+  } = {},
 ) {
   const env = { ...readEnv(opts.vars ?? {}), publicUrl: ORIGIN, trustedOrigins: [ORIGIN] };
   const server = await createServer({
@@ -60,6 +76,7 @@ async function setup(
     ...(opts.fetch ? { fetch: opts.fetch } : {}),
     ...(opts.llm !== undefined ? { llm: opts.llm } : {}),
   });
+  if (!opts.newInstance) await openSignUps(server.db);
   const call = (path: string, init: { method?: string; cookie?: string; json?: unknown } = {}) => {
     const headers = new Headers({ origin: ORIGIN });
     if (init.cookie) headers.set("cookie", init.cookie);
@@ -70,11 +87,13 @@ async function setup(
       ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
     });
   };
-  const signUp = async (email: string) => {
-    const res = await call("/api/auth/sign-up/email", {
+  const trySignUp = (email: string) =>
+    call("/api/auth/sign-up/email", {
       method: "POST",
       json: { email, password: "correct horse battery", name: email.split("@")[0] },
     });
+  const signUp = async (email: string) => {
+    const res = await trySignUp(email);
     expect(res.status).toBe(200);
     return res.headers
       .getSetCookie()
@@ -88,7 +107,7 @@ async function setup(
   /** The admin: the first to sign up. */
   const admin = () => signUp("admin@example.com");
   const adminUserId = async () => (await server.db.select().from(instanceSettings))[0]?.adminUserId;
-  return { server, env, call, signUp, me, settings, admin, adminUserId };
+  return { server, env, call, trySignUp, signUp, me, settings, admin, adminUserId };
 }
 
 /** A query builder that runs `first` before the query itself, however it is chained. */
@@ -121,6 +140,8 @@ const ADMIN_ROUTES = API_ROUTES.filter((r) => r.path.startsWith("/admin/"));
 const BODIES: Record<string, unknown> = {
   LlmSettingsBody: OLLAMA,
   CoachedGamesSettingsBody: { limit: 5 },
+  SignupSettingsBody: { mode: "invite_only" },
+  AllowlistAddBody: { entry: "friend@example.com" },
 };
 
 describe("the instance's admin", () => {
@@ -190,7 +211,7 @@ describe("the instance's admin", () => {
   });
 
   it("alone may use the admin's routes: 401 without a session, 403 for anyone else", async () => {
-    expect(ADMIN_ROUTES).toHaveLength(5);
+    expect(ADMIN_ROUTES).toHaveLength(9);
     const { call, admin, signUp } = await setup();
     await admin();
     const player = await signUp("player@example.com");
@@ -223,11 +244,16 @@ describe("migrating an instance that has users", () => {
     return dir;
   }
 
-  async function migrated(users: { id: string; createdAt: Date }[]) {
+  async function migrated(
+    users: { id: string; createdAt: Date }[],
+    before = "0019_instance_settings",
+    then: (db: Db) => Promise<unknown> = async () => {},
+  ) {
     const handle = await connect({ databaseDriver: undefined });
-    await handle.migrate(migrationsBefore("0019_instance_settings"));
+    await handle.migrate(migrationsBefore(before));
     for (const u of users)
       await handle.db.insert(user).values({ ...u, name: u.id, email: `${u.id}@example.com` });
+    await then(handle.db);
     await handle.migrate(MIGRATIONS);
     const rows = await handle.db.select().from(instanceSettings);
     await handle.close();
@@ -246,6 +272,37 @@ describe("migrating an instance that has users", () => {
   it("makes the row with no admin when there are no users", async () => {
     const rows = await migrated([]);
     expect(rows.map((r) => [r.id, r.adminUserId])).toEqual([["instance", null]]);
+  });
+
+  // D22: the sign-up mode's migration, from an instance with the settings of D21.
+  const signupDefaults = (rows: InstanceSettings[]) =>
+    rows.map((r) => ({
+      mode: r.signupMode,
+      unlimited: r.coachedGamesUnlimited,
+      perMonth: r.coachedGamesPerMonth,
+    }));
+
+  it("leaves an instance that has users open to sign-ups, its allowance as it was", async () => {
+    const at = new Date("2026-01-01T00:00:00Z");
+    const kept = await migrated([{ id: "old", createdAt: at }], "0020_signup_mode", (db) =>
+      db.update(instanceSettings).set({ coachedGamesPerMonth: 12 }),
+    );
+    expect(signupDefaults(kept)).toEqual([{ mode: "open", unlimited: false, perMonth: 12 }]);
+    const unset = await migrated([{ id: "old", createdAt: at }], "0020_signup_mode");
+    expect(signupDefaults(unset)).toEqual([{ mode: "open", unlimited: false, perMonth: null }]);
+  });
+
+  it("makes an instance with users and no limit invite-only, as the rule allows no other way", async () => {
+    const at = new Date("2026-01-01T00:00:00Z");
+    const rows = await migrated([{ id: "old", createdAt: at }], "0020_signup_mode", (db) =>
+      db.update(instanceSettings).set({ coachedGamesUnlimited: true }),
+    );
+    expect(signupDefaults(rows)).toEqual([{ mode: "invite_only", unlimited: true, perMonth: null }]);
+  });
+
+  it("makes a new instance, with no users, invite-only with no limit on coached games", async () => {
+    const rows = await migrated([], "0020_signup_mode");
+    expect(signupDefaults(rows)).toEqual([{ mode: "invite_only", unlimited: true, perMonth: null }]);
   });
 });
 
@@ -302,14 +359,14 @@ describe("the coach's model the admin sets", () => {
     const network = fakeServer();
     const { call, admin, server, settings } = await setup({ fetch: network.fetch });
     const cookie = await admin();
-    expect(await (await call("/api/config")).json()).toEqual({ googleEnabled: false, llmEnabled: false });
+    expect(await (await call("/api/config")).json()).toMatchObject({ llmEnabled: false });
     await call("/api/admin/instance/llm", { method: "PUT", cookie, json: OLLAMA });
     expect((await settings(cookie)).llm).toMatchObject({
       source: "db",
       baseUrl: "http://localhost:11434/v1",
       keySet: false,
     });
-    expect(await (await call("/api/config")).json()).toEqual({ googleEnabled: false, llmEnabled: true });
+    expect(await (await call("/api/config")).json()).toMatchObject({ llmEnabled: true });
     const first = await server.resolveLlm();
     expect(first).toMatchObject({ source: "db", model: "llama3" });
     await call("/api/admin/instance/llm", { method: "PUT", cookie, json: { ...OLLAMA, model: "qwen3" } });
@@ -676,7 +733,8 @@ describe("the coached games allowance", () => {
       unlimited: false,
       managedByHost: false,
     });
-    await set(null);
+    await call("/api/admin/instance/signup", { method: "PUT", cookie, json: { mode: "invite_only" } });
+    expect((await set(null)).status).toBe(200);
     expect((await me(cookie)).coachedGames).toMatchObject({ used: 0, limit: null, remaining: null });
     expect((await settings(cookie)).coachedGames).toEqual({
       limit: null,
@@ -754,6 +812,7 @@ describe("the coached games allowance", () => {
       expect(await explainGame(b)).toMatchObject({ status: "quota", coachedGamesRemaining: 0 });
       expect(await explainLesson(c)).toEqual({ status: "quota", coachedGamesRemaining: 0 });
 
+      await call("/api/admin/instance/signup", { method: "PUT", cookie, json: { mode: "invite_only" } });
       await call("/api/admin/instance/coached-games", { method: "PUT", cookie, json: { limit: null } });
       expect(await explainGame(b)).toMatchObject({ status: "ready", coachedGamesRemaining: null });
       expect(await explainLesson(c)).toEqual({ status: "ready", parts: PARTS, coachedGamesRemaining: null });
@@ -766,5 +825,237 @@ describe("the coached games allowance", () => {
       const counted = await server.db.select().from(coachedGames).where(eq(coachedGames.gameId, c));
       expect(counted).toHaveLength(1);
     });
+  });
+});
+
+describe("who may sign up (D22)", () => {
+  const PASSWORD = "correct horse battery";
+  const users = async (db: Db) => (await db.select({ email: user.email }).from(user)).map((u) => u.email);
+  const config = async (call: Awaited<ReturnType<typeof setup>>["call"]) =>
+    (await call("/api/config")).json() as Promise<unknown>;
+  /** Signs up the admin of a new instance, and lists `entries` (as typed) on its allowlist. */
+  async function invited(entries: string) {
+    const s = await setup({ newInstance: true });
+    const cookie = await s.admin();
+    const res = await s.call("/api/admin/instance/allowlist", {
+      method: "POST",
+      cookie,
+      json: { entry: entries },
+    });
+    expect(res.status).toBe(200);
+    return { ...s, cookie };
+  }
+  const refusal = async (res: Response) => [res.status, ((await res.json()) as { code?: string }).code];
+
+  it("is no one but its first account on a new instance, which is invite-only with no limit", async () => {
+    const { call, trySignUp, admin, settings, me, server } = await setup({ newInstance: true });
+    expect(await config(call)).toEqual({
+      googleEnabled: false,
+      llmEnabled: false,
+      signupMode: "invite_only",
+    });
+    const cookie = await admin();
+    expect((await me(cookie)).isAdmin).toBe(true);
+    expect(await refusal(await trySignUp("stranger@example.com"))).toEqual([403, "signup_closed"]);
+    expect(await users(server.db)).toEqual(["admin@example.com"]);
+    const view = await settings(cookie);
+    expect(view.signup).toEqual({ mode: "invite_only", allowlistCount: 0 });
+    expect(view.coachedGames).toEqual({ limit: null, unlimited: true, managedByHost: false });
+  });
+
+  it("lets in a listed address, and any at a listed domain, but not its subdomains or lookalikes", async () => {
+    const { trySignUp, server, settings, cookie } = await invited(" Friend@Example.com,\n@Club.ORG ");
+    expect((await settings(cookie)).signup.allowlistCount).toBe(2);
+    for (const email of ["FRIEND@example.com", "anyone@club.org", "Someone.Else@CLUB.org"])
+      expect([email, (await trySignUp(email)).status]).toEqual([email, 200]);
+    for (const email of [
+      "other@example.com",
+      "a@sub.club.org",
+      "a@club.org.evil.com",
+      "a@notclub.org",
+      "friend@example.com.evil.com",
+    ])
+      expect([email, ...(await refusal(await trySignUp(email)))]).toEqual([email, 403, "signup_closed"]);
+    expect((await users(server.db)).sort()).toEqual([
+      "admin@example.com",
+      "anyone@club.org",
+      "friend@example.com",
+      "someone.else@club.org",
+    ]);
+  });
+
+  it("refuses a stranger's Google sign-up the same way, creating no user, and lets in a listed one", async () => {
+    // The call Better Auth's OAuth callback makes for a new user (handleOAuthUserInfo), with the
+    // same hooks; the callback itself, which turns the refusal into a redirect to its error page
+    // with ?error=signup_closed, needs Google at the other end.
+    const { server, env } = await invited("@club.org");
+    const { internalAdapter } = await createAuth(server.db, env).$context;
+    const google = (email: string, accountId: string) =>
+      internalAdapter.createOAuthUser(
+        { email, name: "Google", emailVerified: true },
+        { providerId: "google", accountId },
+      );
+    await expect(google("stranger@gmail.com", "google-1")).rejects.toMatchObject({
+      body: { code: "signup_closed" },
+    });
+    await google("member@club.org", "google-2");
+    expect((await users(server.db)).sort()).toEqual(["admin@example.com", "member@club.org"]);
+  });
+
+  it("never stops an account that exists from signing in, though its entry is taken off", async () => {
+    const { call, trySignUp, cookie } = await invited("friend@example.com");
+    expect((await trySignUp("friend@example.com")).status).toBe(200);
+    const list = await (await call("/api/admin/instance/allowlist", { cookie })).json();
+    const [entry] = AllowlistResponseSchema.parse(list).entries;
+    const removed = await call(`/api/admin/instance/allowlist/${entry?.id}`, { method: "DELETE", cookie });
+    expect([removed.status, await removed.json()]).toEqual([200, { ok: true }]);
+    const signIn = await call("/api/auth/sign-in/email", {
+      method: "POST",
+      json: { email: "friend@example.com", password: PASSWORD },
+    });
+    expect(signIn.status).toBe(200);
+    // Off the list, it can't make a second account by another address there.
+    expect(await refusal(await trySignUp("friend2@example.com"))).toEqual([403, "signup_closed"]);
+  });
+
+  it("is one first account of several signing up at once, never two", async () => {
+    // PGlite runs one statement at a time, so this can't race the way Postgres could: what is
+    // relied on is that the claim is one conditional UPDATE, which a second sign-up, on Postgres,
+    // waits for and then finds claimed. The next test claims twice before any account exists.
+    const { trySignUp, server, adminUserId } = await setup({ newInstance: true });
+    const statuses = await Promise.all(
+      ["a@example.com", "b@example.com", "c@example.com"].map(async (e) => (await trySignUp(e)).status),
+    );
+    expect(statuses.sort()).toEqual([200, 403, 403]);
+    const [only] = await server.db.select().from(user);
+    expect(await users(server.db)).toHaveLength(1);
+    expect(await adminUserId()).toBe(only?.id);
+  });
+
+  it("lets only the first of two sign-ups claim the first account before either's account exists", async () => {
+    const { server } = await setup({ newInstance: true });
+    expect(await mayCreateAccount(server.db, "first@example.com")).toBe(true);
+    expect(await mayCreateAccount(server.db, "second@example.com")).toBe(false);
+    // A claim whose account was never made lapses, so a new instance can't be locked for good.
+    await server.db
+      .update(instanceSettings)
+      .set({ firstAccountClaimedAt: new Date(Date.now() - 10 * 60_000) });
+    expect(await mayCreateAccount(server.db, "retry@example.com")).toBe(true);
+  });
+
+  it("never opens sign-ups with no limit, nor sets no limit while they are open", async () => {
+    const { call, admin, settings } = await setup({ newInstance: true });
+    const cookie = await admin();
+    const mode = (m: string) =>
+      call("/api/admin/instance/signup", { method: "PUT", cookie, json: { mode: m } });
+    const limit = (l: number | null) =>
+      call("/api/admin/instance/coached-games", { method: "PUT", cookie, json: { limit: l } });
+    const answer = async (res: Response) => [res.status, await res.json()];
+    expect(await answer(await mode("open"))).toEqual([409, { error: "open_signups_need_a_cap" }]);
+    expect((await settings(cookie)).signup.mode).toBe("invite_only");
+    expect((await limit(30)).status).toBe(200);
+    expect((await mode("open")).status).toBe(200);
+    expect(await answer(await limit(null))).toEqual([409, { error: "unlimited_needs_invite_only" }]);
+    const view = await settings(cookie);
+    expect([view.signup.mode, view.coachedGames.limit]).toEqual(["open", 30]);
+    expect((await mode("closed")).status).toBe(400);
+  });
+
+  it("lets only one of two requests at once through, opening sign-ups or lifting the limit", async () => {
+    const { server, env } = await setup({ newInstance: true });
+    const row = async () => {
+      const [r] = await server.db.select().from(instanceSettings);
+      return [r?.signupMode, r?.coachedGamesUnlimited];
+    };
+    const open = (db: Db) => saveSignupMode(db, env, "open");
+    const unlimited = (db: Db) => saveCoachedGamesLimit(db, null);
+    for (const { request, meanwhile, refused, after } of [
+      { request: unlimited, meanwhile: open, refused: "unlimited_needs_invite_only", after: ["open", false] },
+      {
+        request: open,
+        meanwhile: unlimited,
+        refused: "open_signups_need_a_cap",
+        after: ["invite_only", true],
+      },
+    ]) {
+      // Invite-only with a limit: either request alone would be saved.
+      await server.db
+        .update(instanceSettings)
+        .set({ signupMode: "invite_only", coachedGamesUnlimited: false, coachedGamesPerMonth: 30 });
+      // The other request lands just before this one's write, after anything it read.
+      let landed = false;
+      const db = new Proxy(server.db, {
+        get(target, prop, receiver) {
+          if (prop !== "update" || landed) return Reflect.get(target, prop, receiver);
+          return (...args: Parameters<typeof target.update>) =>
+            runFirst(target.update(...args), async () => {
+              landed = true;
+              expect(await meanwhile(target)).toBe("saved");
+            });
+        },
+      });
+      expect(await request(db)).toBe(refused);
+      expect(landed).toBe(true);
+      expect(await row()).toEqual(after);
+    }
+  });
+
+  it("is a list of addresses and domains, trimmed and lower-cased, each once, at most 1000", async () => {
+    const { call, admin, server } = await setup({ newInstance: true });
+    const cookie = await admin();
+    const add = async (entry: string) => {
+      const res = await call("/api/admin/instance/allowlist", { method: "POST", cookie, json: { entry } });
+      return [res.status, await res.json()];
+    };
+    for (const entry of [
+      "friend",
+      "@",
+      "a@",
+      "@club",
+      "a@@club.org",
+      "*@club.org",
+      "@*.club.org",
+      "a@club_org.com",
+    ])
+      expect([entry, ...(await add(entry))]).toEqual([entry, 400, { error: "allowlist_entry_invalid" }]);
+    expect(await add("  ")).toEqual([400, { error: "invalid_request" }]);
+    const many = Array.from({ length: 51 }, (_, i) => `p${i}@example.com`).join(",");
+    expect(await add(many)).toEqual([400, { error: "invalid_request" }]);
+
+    const [status, body] = await add("A@Example.com; a@example.com\t@Sub.Club.org nonsense");
+    expect(status).toBe(200);
+    const added = AllowlistAddResponseSchema.parse(body);
+    expect(added.added.map((e) => [e.entry, e.kind])).toEqual([
+      ["a@example.com", "email"],
+      ["@sub.club.org", "domain"],
+    ]);
+    expect(added.skipped).toEqual([
+      { entry: "a@example.com", reason: "duplicate" },
+      { entry: "nonsense", reason: "invalid" },
+    ]);
+    expect(await add("@SUB.club.org")).toEqual([
+      200,
+      { added: [], skipped: [{ entry: "@SUB.club.org", reason: "duplicate" }] },
+    ]);
+
+    await server.db
+      .insert(signupAllowlist)
+      .values(
+        Array.from({ length: 997 }, (_, i) => ({ entry: `n${i}@example.com`, kind: "email" as const })),
+      );
+    const [, full] = await add("last@example.com over@example.com");
+    expect(AllowlistAddResponseSchema.parse(full)).toMatchObject({
+      added: [{ entry: "last@example.com" }],
+      skipped: [{ entry: "over@example.com", reason: "list_full" }],
+    });
+    const list = AllowlistResponseSchema.parse(
+      await (await call("/api/admin/instance/allowlist", { cookie })).json(),
+    );
+    expect(list.entries).toHaveLength(1000);
+
+    for (const id of ["not-a-uuid", "00000000-0000-4000-8000-000000000000"]) {
+      const res = await call(`/api/admin/instance/allowlist/${id}`, { method: "DELETE", cookie });
+      expect([res.status, await res.json()]).toEqual([404, { error: "not_found" }]);
+    }
   });
 });

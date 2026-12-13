@@ -1,18 +1,35 @@
-import { useState, type FormEvent } from "react";
+import type { ConfigResponse } from "@chess-teacher/contract";
+import { useEffect, useState, type FormEvent } from "react";
 import { authClient } from "../api/client.ts";
-import { authErrorText } from "../api/errors.ts";
+import { authErrorText, googleErrorText } from "../api/errors.ts";
 import { m } from "../paraglide/messages.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { TextField } from "../ui/TextField.tsx";
 
-export function SignIn({ googleEnabled }: { googleEnabled: boolean }) {
-  const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
+/** The `error` Better Auth's callback sends the browser back with when signing in with Google failed. */
+const googleError = () =>
+  typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("error");
+
+export function SignIn({ config }: { config: Pick<ConfigResponse, "googleEnabled" | "signupMode"> }) {
+  const { googleEnabled, signupMode } = config;
+  const [refused] = useState(googleError);
+  // A refused Google sign-up was one: the sign-up screen says why, and who may sign up.
+  const [mode, setMode] = useState<"signIn" | "signUp">(refused === "signup_closed" ? "signUp" : "signIn");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(refused && googleErrorText(refused));
   const [busy, setBusy] = useState(false);
+
+  // Said once: a reload, or the address shared, doesn't say it again.
+  useEffect(() => {
+    if (!refused) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("error");
+    url.searchParams.delete("error_description");
+    window.history.replaceState(window.history.state, "", url);
+  }, [refused]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -27,11 +44,17 @@ export function SignIn({ googleEnabled }: { googleEnabled: boolean }) {
   };
 
   const google = () =>
-    authClient.signIn.social({ provider: "google", callbackURL: `${window.location.origin}/app/` });
+    authClient.signIn.social({
+      provider: "google",
+      callbackURL: `${window.location.origin}/app/`,
+      // Back here when it fails, not to Better Auth's own error page, so the refusal is worded.
+      errorCallbackURL: `${window.location.origin}/app/`,
+    });
 
   return (
     <section className="sign-in">
       <h1>{mode === "signIn" ? m.sign_in_title() : m.sign_up_title()}</h1>
+      {mode === "signUp" && <SignUpNote signupMode={signupMode} />}
       <p className="muted">{mode === "signIn" ? m.sign_in_intro() : m.sign_up_intro()}</p>
 
       {googleEnabled && (
@@ -87,4 +110,12 @@ export function SignIn({ googleEnabled }: { googleEnabled: boolean }) {
       </p>
     </section>
   );
+}
+
+/**
+ * Who may create an account, said before anyone types (D22). Whether the instance has an account
+ * yet isn't public, so one sentence covers both its first visitor and later ones.
+ */
+export function SignUpNote({ signupMode }: Pick<ConfigResponse, "signupMode">) {
+  return signupMode === "invite_only" ? <p>{m.sign_up_invite_only()}</p> : null;
 }

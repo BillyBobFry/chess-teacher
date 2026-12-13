@@ -19,7 +19,11 @@ async function lessonOf(moves: string[], userColour: "w" | "b"): Promise<Lesson>
 /** A review row's text, as it reads on screen. */
 function rowText(lesson: Lesson, source: GameSource): string {
   const client = new QueryClient();
-  client.setQueryData(configQuery.queryKey, { googleEnabled: false, llmEnabled: false });
+  client.setQueryData(configQuery.queryKey, {
+    googleEnabled: false,
+    llmEnabled: false,
+    signupMode: "open",
+  });
   return renderToStaticMarkup(
     createElement(
       QueryClientProvider,

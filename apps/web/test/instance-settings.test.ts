@@ -1,15 +1,19 @@
-import type { InstanceSettingsResponse } from "@chess-teacher/contract";
+import type { AllowlistEntry, InstanceSettingsResponse } from "@chess-teacher/contract";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
+  addToAllowlistMutation,
+  allowlistQuery,
   configQuery,
   instanceSettingsQuery,
   meQuery,
   queryClient,
+  removeFromAllowlistMutation,
   saveCoachedGamesMutation,
   saveLlmMutation,
+  saveSignupMutation,
 } from "../src/api/queries.ts";
 import { HttpError } from "../src/api/client.ts";
 import { errorText } from "../src/api/errors.ts";
@@ -19,6 +23,9 @@ import {
   allowanceBody,
   allowanceErrors,
   allowanceFormOf,
+  allowlistAddedText,
+  allowlistErrors,
+  allowlistFieldAfter,
   coachBody,
   coachErrors,
   coachFormOf,
@@ -49,15 +56,23 @@ const OPENAI_SAVED: LlmView = {
   keyHint: "abcd",
 };
 const ALLOWANCE = { limit: 30, unlimited: false, managedByHost: false };
+const SIGNUP: InstanceSettingsResponse["signup"] = { mode: "invite_only", allowlistCount: 0 };
 
 const page = (
-  settings: { llm?: Partial<LlmView>; coachedGames?: Partial<InstanceSettingsResponse["coachedGames"]> },
+  settings: {
+    llm?: Partial<LlmView>;
+    coachedGames?: Partial<InstanceSettingsResponse["coachedGames"]>;
+    signup?: Partial<InstanceSettingsResponse["signup"]>;
+    allowlist?: AllowlistEntry[];
+  },
   isAdmin: boolean | null = true,
 ) => {
   queryClient.setQueryData(instanceSettingsQuery.queryKey, {
     llm: { ...NONE, ...settings.llm },
     coachedGames: { ...ALLOWANCE, ...settings.coachedGames },
+    signup: { ...SIGNUP, ...settings.signup },
   });
+  queryClient.setQueryData(allowlistQuery.queryKey, { entries: settings.allowlist ?? [] });
   return renderToStaticMarkup(
     createElement(
       QueryClientProvider,
@@ -255,13 +270,15 @@ describe("the instance settings page", () => {
       },
       coachedGames: { limit: 5, managedByHost: true },
     });
-    expect(html.match(/Set by the host/g)).toHaveLength(2);
-    expect(html).toContain("Anthropic");
-    expect(html).toContain("claude-opus-5-5");
-    expect(html).toContain("5 coached games per player a month");
-    expect(html).not.toContain("<input");
-    expect(html).not.toContain("Save");
-    expect(html).not.toContain("Test connection");
+    // The coach and the allowance; who may sign up is always the admin's (D22).
+    const cards = html.slice(0, html.indexOf("Sign-ups"));
+    expect(cards.match(/Set by the host/g)).toHaveLength(2);
+    expect(cards).toContain("Anthropic");
+    expect(cards).toContain("claude-opus-5-5");
+    expect(cards).toContain("5 coached games per player a month");
+    expect(cards).not.toContain("<input");
+    expect(cards).not.toContain("Save");
+    expect(cards).not.toContain("Test connection");
   });
 
   it("offers the allowance as unlimited or a limit, the number only for a limit", () => {
@@ -280,12 +297,18 @@ describe("saving the instance's settings", () => {
     const saved: InstanceSettingsResponse = {
       llm: OPENAI_SAVED,
       coachedGames: { limit: 5, unlimited: false, managedByHost: false },
+      signup: SIGNUP,
     };
     for (const onSuccess of [
       saveCoachedGamesMutation.onSuccess,
       saveLlmMutation(() => ({ provider: "openai", model: "m" })).onSuccess,
+      saveSignupMutation.onSuccess,
     ]) {
-      queryClient.setQueryData(configQuery.queryKey, { googleEnabled: false, llmEnabled: false });
+      queryClient.setQueryData(configQuery.queryKey, {
+        googleEnabled: false,
+        llmEnabled: false,
+        signupMode: "open",
+      });
       queryClient.setQueryData(meQuery.queryKey, {
         user: { id: "u", name: "Admin", email: "admin@example.com" },
         coachedGames: { enabled: true, used: 0, limit: 30, remaining: 30 },
@@ -305,5 +328,108 @@ describe("saving the instance's settings", () => {
     );
     expect(errorText(new HttpError(409, { error: "managed_by_host" }))).toMatch(/server's environment/);
     expect(errorText(new HttpError(400, { error: "llm_key_required" }))).toMatch(/Enter the API key again/);
+    expect(errorText(new HttpError(409, { error: "open_signups_need_a_cap" }))).toBe(
+      "Open sign-ups need a monthly limit. Set a limit first.",
+    );
+    expect(errorText(new HttpError(409, { error: "unlimited_needs_invite_only" }))).toBe(
+      "An unlimited allowance needs invite-only sign-ups. Switch to invite-only first.",
+    );
+    expect(errorText(new HttpError(400, { error: "allowlist_entry_invalid" }))).toBe(
+      "Enter an email address or a domain, like friend@example.com or @club.org.",
+    );
+  });
+
+  it("reads the allowlist and the settings' count again after an entry is added or removed", () => {
+    const entry = (id: string, text: string): AllowlistEntry => ({
+      id,
+      entry: text,
+      kind: "email",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+    queryClient.setQueryData(allowlistQuery.queryKey, {
+      entries: [entry("a", "a@x.org"), entry("b", "b@x.org")],
+    });
+    queryClient.setQueryData(instanceSettingsQuery.queryKey, {
+      llm: NONE,
+      coachedGames: ALLOWANCE,
+      signup: SIGNUP,
+    });
+    removeFromAllowlistMutation.onSuccess(undefined, "a");
+    expect(queryClient.getQueryData(allowlistQuery.queryKey)?.entries.map((e) => e.id)).toEqual(["b"]);
+    expect(queryClient.getQueryState(allowlistQuery.queryKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(instanceSettingsQuery.queryKey)?.isInvalidated).toBe(true);
+    queryClient.setQueryData(allowlistQuery.queryKey, { entries: [] });
+    addToAllowlistMutation.onSuccess();
+    expect(queryClient.getQueryState(allowlistQuery.queryKey)?.isInvalidated).toBe(true);
+  });
+});
+
+describe("the sign-ups card", () => {
+  const entry = (id: string, text: string): AllowlistEntry => ({
+    id,
+    entry: text,
+    kind: text.startsWith("@") ? "domain" : "email",
+    createdAt: "2026-12-01T00:00:00.000Z",
+  });
+
+  it("offers invite-only or anyone, with an empty list that still lets the first account in", () => {
+    const html = page({});
+    expect(html).toContain("Sign-ups");
+    expect(html).toContain("Who can create an account");
+    expect(html).toMatch(/Invite-only[\s\S]*Anyone/);
+    expect(html).toContain("Email addresses or domains");
+    expect(html).toContain("For example friend@example.com or @club.org.");
+    expect(html).toContain("Add to list");
+    expect(html).toContain(
+      "Nobody is listed yet. While sign-ups are invite-only, no one else can create an account until you add them.",
+    );
+    expect(html).not.toContain("Not used while sign-ups are open.");
+  });
+
+  it("lists each entry with its own Remove, named for it, and the count", () => {
+    const html = page({
+      signup: { allowlistCount: 2 },
+      allowlist: [entry("1", "friend@example.com"), entry("2", "@club.org")],
+    });
+    expect(html).toContain("2 entries on the list");
+    expect(html).toContain('aria-label="Remove friend@example.com"');
+    expect(html).toContain('aria-label="Remove @club.org"');
+    expect(html).not.toContain("Nobody is listed yet.");
+  });
+
+  it("says the list isn't used while sign-ups are open, and still lets it be changed", () => {
+    const html = page({ signup: { mode: "open", allowlistCount: 1 }, allowlist: [entry("1", "a@b.org")] });
+    expect(html).toContain("Not used while sign-ups are open.");
+    expect(html).toContain("Add to list");
+  });
+});
+
+describe("the allowlist's field", () => {
+  it("asks for an entry, at most 50 at a time, and at least one address or domain", () => {
+    const missing = "Enter an email address or a domain, like friend@example.com or @club.org.";
+    expect(allowlistErrors(" ")).toEqual({ entry: missing });
+    expect(allowlistErrors("friend, nonsense")).toEqual({ entry: missing });
+    expect(allowlistErrors(Array.from({ length: 51 }, (_, i) => `p${i}@x.org`).join(" "))).toEqual({
+      entry: "Add at most 50 at a time.",
+    });
+    expect(allowlistErrors("friend@example.com, @club.org, typo")).toEqual({});
+  });
+
+  it("says what was added and why the rest wasn't, keeping what wasn't an entry to fix", () => {
+    const result = {
+      added: [{ id: "1", entry: "a@x.org", kind: "email" as const, createdAt: "2026-12-01T00:00:00.000Z" }],
+      skipped: [
+        { entry: "b@x.org", reason: "duplicate" as const },
+        { entry: "typo", reason: "invalid" as const },
+        { entry: "c@x.org", reason: "list_full" as const },
+      ],
+    };
+    expect(allowlistAddedText(result, 1000)).toEqual([
+      "Added 1 entry.",
+      "b@x.org is already on the list.",
+      "typo isn't an email address or a domain like @club.org. It's still in the field to fix.",
+      "c@x.org wasn't added: the list holds at most 1000 entries.",
+    ]);
+    expect(allowlistFieldAfter(result)).toBe("typo");
   });
 });

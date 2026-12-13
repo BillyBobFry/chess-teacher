@@ -69,21 +69,21 @@ one Node process, in Docker or not, with any Postgres or an embedded one.
 
 Both hosts read the same variables:
 
-| Variable                                   | Needed              | Value                                                                                                                                                                                                            |
-| ------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                                                                                                                                  |
-| `PUBLIC_URL`                               | production          | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted                                                     |
-| `BETTER_AUTH_URL`                          | no                  | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                                                                                  |
-| `DATABASE_URL`                             | on Vercel           | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                                                                            |
-| `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                                                      |
-| `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                                                                            |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                                                                        |
-| `LLM_PROVIDER`                             | no                  | `anthropic` (default), `openai`, `openrouter` or `ollama`; the last three, or `openai` with `LLM_BASE_URL`, for any server that speaks OpenAI's chat completions (LM Studio, vLLM...)                            |
-| `LLM_MODEL`                                | not for `anthropic` | default `claude-opus-5-5` for `anthropic`; the others have none, and the coach is off without it. E.g. `gpt-5`, `anthropic/claude-sonnet-5-5` (OpenRouter), `llama3.1` (Ollama)                                  |
-| `LLM_BASE_URL`                             | no                  | not for `anthropic`: the server's URL, default `https://api.openai.com/v1` (`openai`), `https://openrouter.ai/api/v1` (`openrouter`) or `http://localhost:11434/v1` (`ollama`)                                   |
-| `LLM_API_KEY`                              | not for `ollama`    | not for `anthropic`: the server's key, sent as a bearer token. `ollama` needs none, nor `openai` at an `LLM_BASE_URL` of its own                                                                                 |
-| `FREE_COACHED_GAMES_PER_MONTH`             | no                  | games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops. Set, it wins over the admin's setting in the app; unset, the admin's setting, else `30` |
-| `LLM_SETTINGS_SECRET`                      | no                  | what the API key an admin saves in the app is encrypted with; default `BETTER_AUTH_SECRET`. Change it (or `BETTER_AUTH_SECRET` without it) and the saved key can't be read: enter it again                       |
+| Variable                                   | Needed              | Value                                                                                                                                                                                                                                                               |
+| ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                       | yes                 | a long random string: `openssl rand -base64 32`                                                                                                                                                                                                                     |
+| `PUBLIC_URL`                               | production          | your public URL, e.g. `https://chess.example.com`. Setting it marks the site as hosted: `BETTER_AUTH_SECRET` is then required and `localhost` is not trusted                                                                                                        |
+| `BETTER_AUTH_URL`                          | no                  | the public URL for sign-in, if it must differ from `PUBLIC_URL`                                                                                                                                                                                                     |
+| `DATABASE_URL`                             | on Vercel           | any Postgres connection string; self-hosted, leave it unset for the embedded Postgres                                                                                                                                                                               |
+| `DATABASE_DRIVER`                          | no                  | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                                                                                                         |
+| `ANTHROPIC_API_KEY`                        | for AI explanations | from console.anthropic.com → API Keys                                                                                                                                                                                                                               |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in  | see below                                                                                                                                                                                                                                                           |
+| `LLM_PROVIDER`                             | no                  | `anthropic` (default), `openai`, `openrouter` or `ollama`; the last three, or `openai` with `LLM_BASE_URL`, for any server that speaks OpenAI's chat completions (LM Studio, vLLM...)                                                                               |
+| `LLM_MODEL`                                | not for `anthropic` | default `claude-opus-5-5` for `anthropic`; the others have none, and the coach is off without it. E.g. `gpt-5`, `anthropic/claude-sonnet-5-5` (OpenRouter), `llama3.1` (Ollama)                                                                                     |
+| `LLM_BASE_URL`                             | no                  | not for `anthropic`: the server's URL, default `https://api.openai.com/v1` (`openai`), `https://openrouter.ai/api/v1` (`openrouter`) or `http://localhost:11434/v1` (`ollama`)                                                                                      |
+| `LLM_API_KEY`                              | not for `ollama`    | not for `anthropic`: the server's key, sent as a bearer token. `ollama` needs none, nor `openai` at an `LLM_BASE_URL` of its own                                                                                                                                    |
+| `FREE_COACHED_GAMES_PER_MONTH`             | no                  | games a player can have AI explanations in each month; a whole number, else the build (or the self-hosted server) stops. Set, it wins over the admin's setting in the app; unset, the admin's setting, else `30` (no limit on a new instance, which is invite-only) |
+| `LLM_SETTINGS_SECRET`                      | no                  | what the API key an admin saves in the app is encrypted with; default `BETTER_AUTH_SECRET`. Change it (or `BETTER_AUTH_SECRET` without it) and the saved key can't be read: enter it again                                                                          |
 
 With any provider but `anthropic`, the server must support structured outputs (`response_format` with a JSON
 schema). One that doesn't usually answers every request with an error (`API error 400`); some
@@ -158,6 +158,18 @@ save a real key in a local database (the server warns, and the settings say so).
 is sent only to the provider and address it was saved for: changing either means entering the
 key again. An admin's base URL is trusted as the admin's choice, a server on the instance's own
 network (Ollama on localhost) included.
+
+**Who can sign up:** a new instance is invite-only: its first account, the admin's, always gets
+in, and after it only an email on the instance's allowlist, or at a domain on it (`@club.org`,
+that domain alone, not its subdomains), can create an account, by email or Google. The admin
+lists them under Sign-ups in Instance settings, and can open sign-ups to anyone instead. Open
+sign-ups need a monthly limit on coached games, so a stranger can't spend the instance's key
+without end: a new instance starts with no limit, and the app refuses to open sign-ups until a
+limit is set, or to set no limit while they are open. An instance that had accounts before this
+setting stays open, its allowance as it was, unless its allowance was no limit: that one becomes
+invite-only. The list only decides who can create an account: taking an email off it doesn't
+stop that account signing in. Email addresses aren't verified, so the list is a gate, not proof
+of who someone is.
 
 If the admin's account is deleted, no one becomes the admin by signing up, or a stranger could
 take the instance over (the server logs a warning when that happens). The same holds if making

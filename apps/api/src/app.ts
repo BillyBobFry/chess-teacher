@@ -81,6 +81,7 @@ import {
   isAdmin,
   managedByHost,
   readInstanceSettings,
+  signupMode,
   type Coaching,
 } from "./instance-settings.ts";
 import type { LlmConfig, LlmResolver } from "./llm-config.ts";
@@ -131,9 +132,14 @@ export function createApp(deps: AppDeps) {
 
   app.get("/health", (c) => c.json<OkResponse>({ ok: true }));
 
-  app.get("/config", async (c) =>
-    c.json<ConfigResponse>({ googleEnabled: !!env.google, llmEnabled: await resolveLlm.isOn() }),
-  );
+  app.get("/config", async (c) => {
+    const [llmEnabled, settings] = await Promise.all([resolveLlm.isOn(), readInstanceSettings(db)]);
+    return c.json<ConfigResponse>({
+      googleEnabled: !!env.google,
+      llmEnabled,
+      signupMode: signupMode(settings),
+    });
+  });
 
   // Better Auth handles everything under /api/auth.
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
@@ -683,7 +689,7 @@ export function createApp(deps: AppDeps) {
 
   // ------------------------------------------------------------------ the instance's settings (D21)
 
-  adminRoutes(app, { db, env, box, llmClientOf });
+  adminRoutes(app, { db, env, box, llmClientOf, isUuid });
 
   return app;
 }
