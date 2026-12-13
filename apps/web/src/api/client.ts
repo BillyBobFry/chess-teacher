@@ -1,6 +1,9 @@
 /** Typed calls to the Hono API (same origin: /api). Types come from @chess-teacher/contract. */
 
 import type {
+  AllowlistAddBody,
+  AllowlistAddResponse,
+  AllowlistResponse,
   ApiError,
   CheckImportedBody,
   CheckImportedResponse,
@@ -33,6 +36,7 @@ import type {
   RememberPlayerNameResponse,
   SaveGameBody,
   SaveGameResponse,
+  SignupSettingsBody,
 } from "@chess-teacher/contract";
 import { upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { searchOf, type GameFilters } from "../lib/filters.ts";
@@ -131,4 +135,11 @@ export const api = {
     request<LlmTestResponse>("/admin/instance/llm/test", { method: "POST", json: body }),
   saveInstanceCoachedGames: (body: CoachedGamesSettingsBody) =>
     request<InstanceSettingsResponse>("/admin/instance/coached-games", { method: "PUT", json: body }),
+  saveInstanceSignup: (body: SignupSettingsBody) =>
+    request<InstanceSettingsResponse>("/admin/instance/signup", { method: "PUT", json: body }),
+  allowlist: () => request<AllowlistResponse>("/admin/instance/allowlist"),
+  addToAllowlist: (body: AllowlistAddBody) =>
+    request<AllowlistAddResponse>("/admin/instance/allowlist", { method: "POST", json: body }),
+  removeFromAllowlist: (id: string) =>
+    request<OkResponse>(`/admin/instance/allowlist/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

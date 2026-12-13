@@ -113,7 +113,11 @@ describe("a test game afterwards", () => {
     if (!lesson) throw new Error("expected a lesson");
     const row = (mode: GameMode) => {
       const client = new QueryClient();
-      client.setQueryData(configQuery.queryKey, { googleEnabled: false, llmEnabled: false });
+      client.setQueryData(configQuery.queryKey, {
+        googleEnabled: false,
+        llmEnabled: false,
+        signupMode: "open",
+      });
       return text(
         renderToStaticMarkup(
           createElement(

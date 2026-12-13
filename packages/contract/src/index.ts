@@ -584,7 +584,19 @@ export const MeResponseSchema = z.object({
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 
-export const ConfigResponseSchema = z.object({ googleEnabled: z.boolean(), llmEnabled: z.boolean() });
+/**
+ * Who may create an account (D22): anyone, or only an email on the instance's allowlist (or its
+ * first account, whoever it is). Existing accounts sign in either way.
+ */
+export const SIGNUP_MODES = ["open", "invite_only"] as const;
+export type SignupMode = (typeof SIGNUP_MODES)[number];
+
+export const ConfigResponseSchema = z.object({
+  googleEnabled: z.boolean(),
+  llmEnabled: z.boolean(),
+  /** Who may create an account; the list itself is never public. */
+  signupMode: z.enum(SIGNUP_MODES),
+});
 export type ConfigResponse = z.infer<typeof ConfigResponseSchema>;
 
 /** Shortest password Better Auth accepts (the client says so when one is too short). */
@@ -618,6 +630,21 @@ export const API_ERROR_CODES = [
    * sent where it was saved for, so it must be entered again (D21).
    */
   "llm_key_required",
+  /**
+   * The instance is invite-only and the email isn't on its allowlist (D22). Better Auth's own
+   * error for sign-up by email, and the `error` query of the page a refused Google sign-up is
+   * sent back to: never a response of the routes below /api apart from /api/auth.
+   */
+  "signup_closed",
+  /**
+   * Open sign-ups with no monthly limit would let anyone spend the instance's key (D22): set a
+   * limit first.
+   */
+  "open_signups_need_a_cap",
+  /** No monthly limit needs invite-only sign-ups, for the same reason (D22): switch to invite-only first. */
+  "unlimited_needs_invite_only",
+  /** None of the allowlist entries sent is an email address or a domain written `@club.org`. */
+  "allowlist_entry_invalid",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -857,14 +884,88 @@ export const InstanceSettingsResponseSchema = z.object({
     secretIsDefault: z.boolean(),
   }),
   coachedGames: z.object({
-    /** Per player per month; null for no limit. */
+    /** Per player per month, as in effect; null for no limit. */
     limit: count.nullable(),
     unlimited: z.boolean(),
     /** The environment sets the allowance (FREE_COACHED_GAMES_PER_MONTH). */
     managedByHost: z.boolean(),
   }),
+  signup: z.object({
+    /** Who may create an account. */
+    mode: z.enum(SIGNUP_MODES),
+    /** Entries on the allowlist, used only while sign-ups are invite-only. */
+    allowlistCount: count,
+  }),
 });
 export type InstanceSettingsResponse = z.infer<typeof InstanceSettingsResponseSchema>;
+
+/** Who may create an account on the instance (D22). */
+export const SignupSettingsBody = z.object({ mode: z.enum(SIGNUP_MODES) });
+export type SignupSettingsBody = z.infer<typeof SignupSettingsBody>;
+
+/** The most entries an allowlist holds, and the most one request adds. */
+export const ALLOWLIST_MAX_ENTRIES = 1000;
+export const ALLOWLIST_PER_REQUEST = 50;
+
+/**
+ * Entries for the allowlist, as the admin typed them: one, or several separated by commas,
+ * semicolons, spaces or new lines (`allowlistEntriesOf`), at most `ALLOWLIST_PER_REQUEST`.
+ */
+export const AllowlistAddBody = z.object({ entry: z.string().max(20_000) });
+export type AllowlistAddBody = z.infer<typeof AllowlistAddBody>;
+
+export const ALLOWLIST_KINDS = ["email", "domain"] as const;
+export type AllowlistKind = (typeof ALLOWLIST_KINDS)[number];
+
+/** An email address, or a whole domain written `@club.org`, lower-case. */
+export const AllowlistEntrySchema = z.object({
+  id: z.uuid(),
+  entry: z.string(),
+  kind: z.enum(ALLOWLIST_KINDS),
+  createdAt: instant,
+});
+export type AllowlistEntry = z.infer<typeof AllowlistEntrySchema>;
+
+export const AllowlistResponseSchema = z.object({ entries: z.array(AllowlistEntrySchema) });
+export type AllowlistResponse = z.infer<typeof AllowlistResponseSchema>;
+
+/** Why an entry sent wasn't added: listed already, not an address or a domain, or the list is full. */
+export const ALLOWLIST_SKIP_REASONS = ["duplicate", "invalid", "list_full"] as const;
+export type AllowlistSkipReason = (typeof ALLOWLIST_SKIP_REASONS)[number];
+
+export const AllowlistAddResponseSchema = z.object({
+  added: z.array(AllowlistEntrySchema),
+  /** Each entry not added, as sent, and why. */
+  skipped: z.array(z.object({ entry: z.string(), reason: z.enum(ALLOWLIST_SKIP_REASONS) })),
+});
+export type AllowlistAddResponse = z.infer<typeof AllowlistAddResponseSchema>;
+
+/** The entries in what the admin typed: separated by commas, semicolons or white space. */
+export const allowlistEntriesOf = (text: string): string[] => text.split(/[\s,;]+/).filter(Boolean);
+
+/** A host name of two labels or more, each of letters, digits and inner hyphens. */
+const DOMAIN =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+/**
+ * An address's part before the @, as RFC 5322's dot-atom allows it, with no quoting, and without
+ * `*` and `?`, which would read as a wildcard the list doesn't have.
+ */
+const LOCAL_PART = /^[a-z0-9!#$%&'+/=^_`{|}~-]+(?:\.[a-z0-9!#$%&'+/=^_`{|}~-]+)*$/;
+
+/**
+ * An allowlist entry as stored: trimmed and lower-case, a full address (`friend@example.com`)
+ * or a whole domain (`@club.org`, which matches that domain alone, not its subdomains); null for
+ * anything else.
+ */
+export function allowlistEntryOf(text: string): { entry: string; kind: AllowlistKind } | null {
+  const entry = text.trim().toLowerCase();
+  if (entry.length > 254) return null;
+  const at = entry.lastIndexOf("@");
+  const local = entry.slice(0, at);
+  if (at < 0 || !DOMAIN.test(entry.slice(at + 1))) return null;
+  if (at === 0) return { entry, kind: "domain" };
+  return local.length <= 64 && LOCAL_PART.test(local) ? { entry, kind: "email" } : null;
+}
 
 /**
  * Trying a coach's model with one small request, without saving it: the model that answered, or

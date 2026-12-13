@@ -1,19 +1,25 @@
 import {
+  ALLOWLIST_MAX_ENTRIES,
   LLM_DEFAULT_BASE_URLS,
   LLM_MODEL_EXAMPLES,
   LLM_PROVIDERS,
   type InstanceSettingsResponse,
+  type SignupMode,
 } from "@chess-teacher/contract";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { HttpError } from "../api/client.ts";
 import { errorText } from "../api/errors.ts";
 import {
+  addToAllowlistMutation,
+  allowlistQuery,
   deleteLlmKeyMutation,
   instanceSettingsQuery,
   meQuery,
+  removeFromAllowlistMutation,
   saveCoachedGamesMutation,
   saveLlmMutation,
+  saveSignupMutation,
   testLlmMutation,
 } from "../api/queries.ts";
 import type { Toast } from "../lib/game-actions.ts";
@@ -22,6 +28,9 @@ import {
   allowanceBody,
   allowanceErrors,
   allowanceFormOf,
+  allowlistAddedText,
+  allowlistErrors,
+  allowlistFieldAfter,
   coachBody,
   coachErrors,
   coachFormOf,
@@ -41,14 +50,15 @@ import { ConfirmDialog } from "../ui/Dialog.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { Select } from "../ui/Select.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+import { TextArea } from "../ui/TextArea.tsx";
 import { TextField } from "../ui/TextField.tsx";
 
 /** A card's box, shared with its skeleton. */
 const CARD = "mb-6 flex flex-col gap-4 rounded-panel border border-border p-4";
 
 /**
- * The instance's settings, for its admin (D21): the coach's model and the allowance, each its
- * own form with its own Save. Anyone else is told they can't change them; the server refuses
+ * The instance's settings, for its admin (D21): the coach's model, the allowance and who may sign
+ * up (D22), each its own form with its own Save; the sign-ups' allowlist changes at once. Anyone else is told they can't change them; the server refuses
  * them all the same.
  */
 export function InstanceSettings({
@@ -95,6 +105,7 @@ function AdminSettings({ toast }: { toast: Toast }) {
       <p className="muted">{m.settings_intro()}</p>
       <CoachCard llm={data.llm} toast={toast} />
       <AllowanceCard coachedGames={data.coachedGames} toast={toast} />
+      <SignupCard signup={data.signup} toast={toast} />
     </>
   );
 }
@@ -434,12 +445,197 @@ function AllowanceCard({
   );
 }
 
-/** The settings on their way (UX-27): the intro, and the two cards' headings and fields. */
+function SignupCard({ signup, toast }: { signup: InstanceSettingsResponse["signup"]; toast: Toast }) {
+  const [mode, setMode] = useState<SignupMode>(signup.mode);
+  const save = useMutation(saveSignupMutation);
+  const submitted = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate(mode, {
+      onSuccess: (view) => {
+        setMode(view.signup.mode);
+        toast(m.settings_signup_saved(), "success");
+      },
+    });
+  };
+  return (
+    <Card title={m.settings_signup_title()}>
+      <p className="m-0">{m.settings_signup_intro()}</p>
+      <form className="flex flex-col gap-4" onSubmit={submitted} noValidate>
+        <RadioGroup
+          label={m.settings_signup_label()}
+          variant="segmented"
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            save.reset();
+          }}
+          options={[
+            { value: "invite_only", label: m.settings_signup_invite_only() },
+            { value: "open", label: m.settings_signup_open() },
+          ]}
+        />
+        {/* The rule's refusal, as the server words it, so the reason stays in view (D22). */}
+        {save.isError && <Alert>{errorText(save.error)}</Alert>}
+        <Button className="self-start" type="submit" isPending={save.isPending}>
+          {m.settings_save()}
+        </Button>
+      </form>
+      {/* Changeable while sign-ups are open too: unused then, and harmless. */}
+      <Allowlist open={signup.mode === "open"} />
+    </Card>
+  );
+}
+
+/**
+ * The emails and domains that may sign up while sign-ups are invite-only. Adding and removing
+ * apply at once, with no Save, as removing the coach's key does; removing asks nothing first, as
+ * an entry is added again as easily, and the accounts it let in stay.
+ */
+function Allowlist({ open }: { open: boolean }) {
+  const heading = useId();
+  const list = useQuery(allowlistQuery);
+  const add = useMutation(addToAllowlistMutation);
+  const remove = useMutation(removeFromAllowlistMutation);
+  const [text, setText] = useState("");
+  const [showErrors, setShowErrors] = useState(false);
+  const [said, setSaid] = useState<string[]>([]);
+  // Each entry on its way out, so two quick removes both show pending: the mutation's own state
+  // knows only the latest.
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
+  // After Add, the field; after Remove, the next entry's Remove, else the one before, else the
+  // field: never the page, as the button pressed may be gone (UX-22).
+  const box = useRef<HTMLDivElement>(null);
+  const [focusTo, setFocusTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusTo) return;
+    const frame = requestAnimationFrame(() => {
+      const target =
+        focusTo === "field"
+          ? box.current?.querySelector<HTMLElement>("textarea")
+          : box.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(focusTo)}"]`);
+      (target ?? box.current?.querySelector<HTMLElement>("textarea"))?.focus();
+      setFocusTo(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusTo]);
+
+  const errors = allowlistErrors(text);
+  const submitted = (event: FormEvent) => {
+    event.preventDefault();
+    if (hasErrors(errors)) {
+      setShowErrors(true);
+      setFocusTo("field");
+      return;
+    }
+    add.mutate(text, {
+      onSuccess: (result) => {
+        setText(allowlistFieldAfter(result));
+        setShowErrors(false);
+        setSaid(allowlistAddedText(result, ALLOWLIST_MAX_ENTRIES));
+        setFocusTo("field");
+      },
+    });
+  };
+  const entries = list.data?.entries ?? [];
+  const removeEntry = (id: string, entry: string) => {
+    const staying = entries.filter((e) => e.id === id || !removing.has(e.id));
+    const at = staying.findIndex((e) => e.id === id);
+    const next = staying[at + 1] ?? staying[at - 1];
+    setRemoving((ids) => new Set(ids).add(id));
+    // mutateAsync, not mutate's callbacks, which run for the latest call alone.
+    remove
+      .mutateAsync(id)
+      .then(
+        () => {
+          setSaid([m.settings_allowlist_removed({ entry })]);
+          setFocusTo(next ? next.id : "field");
+        },
+        () => {},
+      )
+      .finally(() =>
+        setRemoving((ids) => {
+          const left = new Set(ids);
+          left.delete(id);
+          return left;
+        }),
+      );
+  };
+
+  return (
+    <section ref={box} className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby={heading}>
+      <h3 id={heading} className="m-0 text-lg">
+        {m.settings_allowlist_title()}
+      </h3>
+      <p className="m-0 text-fg-muted">{m.settings_allowlist_description()}</p>
+      {open && <p className="m-0 font-semibold">{m.settings_allowlist_unused()}</p>}
+      <form className="flex flex-col gap-3" onSubmit={submitted} noValidate>
+        <TextArea
+          label={m.settings_allowlist_add_label()}
+          description={m.settings_allowlist_add_description()}
+          rows={2}
+          value={text}
+          onChange={(next) => {
+            setText(next);
+            add.reset();
+          }}
+          errorMessage={showErrors ? errors.entry : undefined}
+        />
+        {add.isError && <Alert>{errorText(add.error)}</Alert>}
+        <Button className="self-start" type="submit" isPending={add.isPending}>
+          {m.settings_allowlist_add()}
+        </Button>
+      </form>
+      <div role="status" className="flex flex-col gap-1">
+        {said.map((line, i) => (
+          <p key={i} className="m-0">
+            {line}
+          </p>
+        ))}
+      </div>
+      {remove.isError && <Alert>{errorText(remove.error)}</Alert>}
+      {list.isError && !list.isFetching ? (
+        <Alert>
+          {m.settings_allowlist_error()}{" "}
+          <Button variant="link" onPress={() => void list.refetch()}>
+            {m.games_retry()}
+          </Button>
+        </Alert>
+      ) : !list.data ? (
+        <Skeleton label={m.loading()}>
+          <SkeletonBlock className="h-11 w-full rounded-control" />
+        </Skeleton>
+      ) : entries.length === 0 ? (
+        <p className="m-0">{m.settings_allowlist_empty()}</p>
+      ) : (
+        <>
+          <p className="m-0 text-fg-muted">{m.settings_allowlist_count({ count: entries.length })}</p>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {entries.map((e) => (
+              <li key={e.id} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{e.entry}</span>
+                <Button
+                  data-entry={e.id}
+                  aria-label={m.settings_allowlist_remove_label({ entry: e.entry })}
+                  isPending={removing.has(e.id)}
+                  onPress={() => removeEntry(e.id, e.entry)}
+                >
+                  {m.settings_allowlist_remove()}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The settings on their way (UX-27): the intro, and the three cards' headings and fields. */
 function SettingsSkeleton() {
   return (
     <Skeleton label={m.loading()}>
       <SkeletonText className="my-4 w-3/4" />
-      {[3, 2].map((fields, i) => (
+      {[3, 2, 2].map((fields, i) => (
         <div key={i} className={CARD}>
           <SkeletonText className="w-1/3 text-xl" />
           {Array.from({ length: fields }, (_, j) => (

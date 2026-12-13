@@ -61,7 +61,11 @@ export function App() {
   const configResult = useQuery(configQuery);
   // Without the server's answer, sign-in by email still works and the coach stays off.
   const config: ConfigResponse | null =
-    configResult.data ?? (configResult.isError ? { googleEnabled: false, llmEnabled: false } : null);
+    configResult.data ??
+    (configResult.isError
+      ? // Who may sign up unknown, the sign-up screen says nothing of it: the server decides anyway.
+        { googleEnabled: false, llmEnabled: false, signupMode: "open" }
+      : null);
   const pathname = usePathname();
   const known = routeOf(pathname);
   const isPage = known !== null;
@@ -108,7 +112,7 @@ export function App() {
     return (
       <Shell layout="page" toasts={null}>
         <main className="page">
-          <SignIn googleEnabled={config.googleEnabled} />
+          <SignIn config={config} />
         </main>
       </Shell>
     );

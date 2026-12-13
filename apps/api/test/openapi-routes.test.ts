@@ -10,7 +10,8 @@ import { API_ROUTES } from "@chess-teacher/contract/openapi";
 import { readEnv } from "../src/env.ts";
 import { createServer } from "../src/server.ts";
 
-const server = await createServer({ env: readEnv({}), llm: null });
+// Migrated: `/config` reads the instance's settings and whether it has accounts.
+const server = await createServer({ env: readEnv({}), llm: null, migrate: true });
 afterAll(() => server.close());
 
 /** `GET /games/{id}`, as the table writes a route, from Hono's `/api/games/:id`. */

@@ -1,7 +1,8 @@
 /**
  * The instance's own settings (D21), one row in `instance_settings`: who its admin is, and the
- * coach's model and the coached games allowance the admin sets. The environment wins over each:
- * a setting the host makes there is "managed by the host", and the stored one is ignored.
+ * coach's model, the coached games allowance and who may sign up (D22), which the admin sets. The
+ * environment wins over the model and the allowance: one the host makes there is "managed by the
+ * host", and the stored one is ignored.
  */
 
 import {
@@ -10,13 +11,15 @@ import {
   type InstanceSettingsResponse,
   type LlmProvider,
   type LlmSettingsBody,
+  type SignupMode,
 } from "@chess-teacher/contract";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
-import { instanceSettings, user } from "./db/schema.ts";
+import { instanceSettings, signupAllowlist, user } from "./db/schema.ts";
 import { DEFAULT_COACHED_GAMES, settingsSecretIsDefault, type Env } from "./env.ts";
 import { envLlmConfig, type LlmConfig, type ResolvedLlm } from "./llm-config.ts";
 import type { SecretBox } from "./secret-box.ts";
+import { isAllowlisted } from "./signup-allowlist.ts";
 
 /** The one row's id; a check in the database refuses any other. */
 const INSTANCE = "instance";
@@ -91,6 +94,51 @@ function capOf(env: Env, row: InstanceSettings | null): CoachedGamesCap {
 /** The monthly allowance of coached games per player, null for no limit: what every check of it reads. */
 export const coachedGamesLimit = (env: Env, settings: InstanceSettings | null): number | null =>
   capOf(env, settings).limit;
+
+// ------------------------------------------------------------------ who may sign up (D22)
+
+/** The admin's choice; invite-only before the row is made. */
+export const signupMode = (settings: InstanceSettings | null): SignupMode =>
+  settings?.signupMode ?? "invite_only";
+
+/**
+ * How long a claim of the first account holds: long enough for the sign-up that made it to create
+ * the account. If that sign-up failed after its claim, the next can claim again after this.
+ */
+const FIRST_ACCOUNT_CLAIM = "1 minute";
+
+/**
+ * Claims the first account of an instance that has none, in one statement: of two sign-ups at
+ * the same moment, the second waits for the first's update and then finds it claimed. Better
+ * Auth creates the account after this returns, in a statement of its own (the Neon driver has no
+ * transactions), so the claim, not the empty table, is what keeps a second sign-up out meanwhile.
+ */
+async function claimFirstAccount(db: Db): Promise<boolean> {
+  await ensureRow(db);
+  const claimed = await db
+    .update(instanceSettings)
+    .set({ firstAccountClaimedAt: sql`now()` })
+    .where(
+      and(
+        thisInstance,
+        sql`not exists (select 1 from ${user})`,
+        sql`(${instanceSettings.firstAccountClaimedAt} is null or ${instanceSettings.firstAccountClaimedAt} < now() - ${FIRST_ACCOUNT_CLAIM}::interval)`,
+      ),
+    )
+    .returning({ id: instanceSettings.id });
+  return claimed.length > 0;
+}
+
+/**
+ * Whether a new account may be created for `email`, by email or Google (`user.create.before`):
+ * always while sign-ups are open; while invite-only, when the email or its domain is on the
+ * allowlist, or when it is the instance's first account, so a new instance can get its admin.
+ * Accounts that exist sign in whatever this says: it is asked only when one is created.
+ */
+export async function mayCreateAccount(db: Db, email: string): Promise<boolean> {
+  if (signupMode(await readInstanceSettings(db)) === "open") return true;
+  return (await isAllowlisted(db, email)) || (await claimFirstAccount(db));
+}
 
 /** What a request may spend on the coach: the month's allowance, and the model, if any. */
 export interface Coaching {
@@ -236,16 +284,51 @@ export async function deleteLlmKey(db: Db): Promise<void> {
   await db.update(instanceSettings).set({ llmApiKeyEnc: null, updatedAt: new Date() }).where(thisInstance);
 }
 
-/** Saves the allowance: null for no limit. */
-export async function saveCoachedGamesLimit(db: Db, limit: number | null): Promise<void> {
+/**
+ * The rule (D22): open sign-ups never go with no limit, or anyone could sign up and spend the
+ * instance's key without end. Each writer of either setting keeps it in its one update, whose
+ * condition reads the other setting from the row as the update finds it: of two requests at once,
+ * one opening sign-ups and one lifting the limit, the second waits for the first and is refused.
+ */
+export async function saveCoachedGamesLimit(
+  db: Db,
+  limit: number | null,
+): Promise<"saved" | "unlimited_needs_invite_only"> {
   await ensureRow(db);
-  await db
+  const saved = await db
     .update(instanceSettings)
     .set({ coachedGamesPerMonth: limit, coachedGamesUnlimited: limit === null, updatedAt: new Date() })
-    .where(thisInstance);
+    .where(and(thisInstance, limit === null ? eq(instanceSettings.signupMode, "invite_only") : undefined))
+    .returning({ id: instanceSettings.id });
+  return saved.length ? "saved" : "unlimited_needs_invite_only";
 }
 
-/** Whether the environment sets the coach's model, or the allowance: the admin can't change it then. */
+/**
+ * Saves who may sign up: open, which the rule refuses while the allowance is no limit, or
+ * invite-only. A limit the host sets is never none, so open is always allowed under it.
+ */
+export async function saveSignupMode(
+  db: Db,
+  env: Env,
+  mode: SignupMode,
+): Promise<"saved" | "open_signups_need_a_cap"> {
+  await ensureRow(db);
+  const saved = await db
+    .update(instanceSettings)
+    .set({ signupMode: mode, updatedAt: new Date() })
+    .where(
+      and(
+        thisInstance,
+        mode === "open" && !managedByHost(env).coachedGames
+          ? eq(instanceSettings.coachedGamesUnlimited, false)
+          : undefined,
+      ),
+    )
+    .returning({ id: instanceSettings.id });
+  return saved.length ? "saved" : "open_signups_need_a_cap";
+}
+
+/** Whether the environment sets the coach's model or the allowance: the admin can't change it then. */
 export const managedByHost = (env: Env) => ({
   llm: envLlmConfig(env) !== null,
   coachedGames: env.coachedGamesPerMonth !== undefined,
@@ -263,7 +346,11 @@ export async function instanceSettingsView(
   const row = await readInstanceSettings(db);
   const cap = capOf(env, row);
   const secretIsDefault = settingsSecretIsDefault(env);
-  const coachedGames = { limit: cap.limit, unlimited: cap.limit === null, managedByHost: cap.managedByHost };
+  const [listed] = await db.select({ entries: count() }).from(signupAllowlist);
+  const shared = {
+    coachedGames: { limit: cap.limit, unlimited: cap.limit === null, managedByHost: cap.managedByHost },
+    signup: { mode: signupMode(row), allowlistCount: listed?.entries ?? 0 },
+  };
   const fromEnv = envLlmConfig(env);
   if (fromEnv)
     return {
@@ -278,7 +365,7 @@ export async function instanceSettingsView(
         keyReadable: true,
         secretIsDefault,
       },
-      coachedGames,
+      ...shared,
     };
   const stored = await storedLlmOf(row, box);
   return {
@@ -293,6 +380,6 @@ export async function instanceSettingsView(
       keyReadable: !stored.keySet || stored.apiKey !== null,
       secretIsDefault,
     },
-    coachedGames,
+    ...shared,
   };
 }

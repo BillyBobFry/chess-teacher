@@ -189,7 +189,11 @@ describe("A principle's page while it loads", () => {
 });
 
 describe("Explain this game while the stored explanation loads", () => {
-  const CONFIG: ConfigResponse = { googleEnabled: false, llmEnabled: true };
+  const CONFIG: ConfigResponse = {
+    googleEnabled: false,
+    llmEnabled: true,
+    signupMode: "open",
+  };
   const GAME_ID = GAME.id;
   const explanation = () =>
     createElement(GameExplanation, {

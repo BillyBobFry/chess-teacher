@@ -5,9 +5,13 @@
  */
 
 import {
+  ALLOWLIST_PER_REQUEST,
+  allowlistEntriesOf,
+  allowlistEntryOf,
   LLM_DEFAULT_BASE_URLS,
   LLM_MODEL_EXAMPLES,
   llmKeyRequired,
+  type AllowlistAddResponse,
   type InstanceSettingsResponse,
   type LlmProvider,
   type LlmSettingsBody,
@@ -103,7 +107,8 @@ export function coachErrors(llm: LlmView, form: CoachForm): CoachErrors {
   return errors;
 }
 
-export const hasErrors = (errors: CoachErrors | AllowanceErrors): boolean => Object.keys(errors).length > 0;
+export const hasErrors = (errors: CoachErrors | AllowanceErrors | AllowlistErrors): boolean =>
+  Object.keys(errors).length > 0;
 
 /** What Save and Test connection send: the key only when one was typed, so the saved one is kept. */
 export function coachBody(form: CoachForm): LlmSettingsBody {
@@ -141,7 +146,7 @@ export interface AllowanceErrors {
   limit?: string;
 }
 
-/** The number offered when a limit is chosen after none: a new instance's allowance (UX-18). */
+/** The number offered when a limit is chosen after none: the allowance with nothing set (UX-18). */
 const SUGGESTED_LIMIT = 30;
 
 export const allowanceFormOf = (coachedGames: InstanceSettingsResponse["coachedGames"]): AllowanceForm => ({
@@ -170,3 +175,43 @@ export function allowanceErrors(form: AllowanceForm): AllowanceErrors {
 export const allowanceBody = (form: AllowanceForm): { limit: number | null } => ({
   limit: form.unlimited ? null : limitOf(form.limit),
 });
+
+// ------------------------------------------------------------------ the allowlist (D22)
+
+export interface AllowlistErrors {
+  entry?: string;
+}
+
+/**
+ * What to fix before entries are added: none typed, more than one request takes, or none an
+ * address or a domain. Entries the server skips among good ones are said after it answers.
+ */
+export function allowlistErrors(text: string): AllowlistErrors {
+  const entries = allowlistEntriesOf(text);
+  if (entries.length === 0) return { entry: m.settings_allowlist_missing() };
+  if (entries.length > ALLOWLIST_PER_REQUEST)
+    return { entry: m.settings_allowlist_too_many({ max: ALLOWLIST_PER_REQUEST }) };
+  if (entries.every((e) => allowlistEntryOf(e) === null)) return { entry: m.settings_allowlist_missing() };
+  return {};
+}
+
+/** What adding did, in a sentence each: how many were added, and why each other one wasn't. */
+export function allowlistAddedText(result: AllowlistAddResponse, max: number): string[] {
+  const said = result.added.length ? [m.settings_allowlist_added({ count: result.added.length })] : [];
+  for (const { entry, reason } of result.skipped)
+    said.push(
+      reason === "duplicate"
+        ? m.settings_allowlist_skipped_duplicate({ entry })
+        : reason === "invalid"
+          ? m.settings_allowlist_skipped_invalid({ entry })
+          : m.settings_allowlist_skipped_full({ entry, max }),
+    );
+  return said;
+}
+
+/** What stays in the field after adding: the entries that weren't addresses or domains, to fix (UX-14). */
+export const allowlistFieldAfter = (result: AllowlistAddResponse): string =>
+  result.skipped
+    .filter((s) => s.reason === "invalid")
+    .map((s) => s.entry)
+    .join(", ");

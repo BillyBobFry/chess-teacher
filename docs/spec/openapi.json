@@ -35,7 +35,7 @@
     "/config": {
       "get": {
         "operationId": "getConfig",
-        "summary": "Which optional features this server has: Google sign-in, AI explanations",
+        "summary": "Which optional features this server has (Google sign-in, AI explanations) and who may sign up",
         "responses": {
           "200": {
             "description": "The server's features.",
@@ -1715,7 +1715,7 @@
     "/admin/instance": {
       "get": {
         "operationId": "getInstanceSettings",
-        "summary": "The instance's settings, for its admin: the coach's model and the coached games allowance",
+        "summary": "The instance's settings, for its admin: the coach's model, the coached games allowance and who may sign up",
         "description": "The API key is never sent, only whether one is set and its last four characters. A setting the host's environment makes is `managedByHost`, and the stored one is ignored.",
         "security": [
           {
@@ -2039,7 +2039,7 @@
       "put": {
         "operationId": "setInstanceCoachedGames",
         "summary": "Set the instance's monthly allowance of coached games per player; null for no limit",
-        "description": "`managed_by_host` when the host's environment sets the allowance.",
+        "description": "`managed_by_host` when the host's environment sets the allowance. No limit needs invite-only sign-ups (`unlimited_needs_invite_only`): switch to invite-only first.",
         "security": [
           {
             "session": []
@@ -2112,14 +2112,330 @@
             }
           },
           "409": {
-            "description": "Fails with `managed_by_host`.",
+            "description": "Fails with `managed_by_host` or `unlimited_needs_invite_only`.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError",
                   "properties": {
                     "error": {
-                      "enum": ["managed_by_host"]
+                      "enum": ["managed_by_host", "unlimited_needs_invite_only"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/signup": {
+      "put": {
+        "operationId": "setInstanceSignup",
+        "summary": "Set who may create an account: anyone, or only the allowlist (and the first account)",
+        "description": "Open sign-ups need a monthly limit (`open_signups_need_a_cap`): set a limit first. Existing accounts sign in either way.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupSettingsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings, as saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fails with `open_signups_need_a_cap`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["open_signups_need_a_cap"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/allowlist": {
+      "get": {
+        "operationId": "getInstanceAllowlist",
+        "summary": "The emails and domains that may create an account while sign-ups are invite-only",
+        "description": "Newest first.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The allowlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowlistResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addInstanceAllowlist",
+        "summary": "Add emails or domains to the allowlist",
+        "description": "An entry listed already, not an address or a domain, or past the list's 1000 entries is skipped, with why. `allowlist_entry_invalid` when no entry sent is an address or a domain; `invalid_request` for none at all, or more than 50.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowlistAddBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was added, and what wasn't.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowlistAddResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request` or `allowlist_entry_invalid`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request", "allowlist_entry_invalid"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/instance/allowlist/{id}": {
+      "delete": {
+        "operationId": "deleteInstanceAllowlistEntry",
+        "summary": "Take an entry off the allowlist; accounts it let in stay",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The entry's id. One that isn't a UUID, or isn't on the list, is not found.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fails with `not_found`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_found"]
                     }
                   }
                 }
@@ -2135,6 +2451,84 @@
   },
   "components": {
     "schemas": {
+      "AllowlistAddBody": {
+        "description": "One entry, or several separated by commas, semicolons, spaces or new lines, at most 50. Each is trimmed and lower-cased, and is a full address (`friend@example.com`) or a whole domain written `@club.org`, which matches that domain alone, not its subdomains.",
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "maxLength": 20000
+          }
+        },
+        "required": ["entry"]
+      },
+      "AllowlistAddResponse": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowlistEntry"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": ["duplicate", "invalid", "list_full"]
+                }
+              },
+              "required": ["entry", "reason"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["added", "skipped"],
+        "additionalProperties": false
+      },
+      "AllowlistEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "entry": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["email", "domain"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": ["id", "entry", "kind", "createdAt"],
+        "additionalProperties": false
+      },
+      "AllowlistResponse": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowlistEntry"
+            }
+          }
+        },
+        "required": ["entries"],
+        "additionalProperties": false
+      },
       "ApiError": {
         "description": "What went wrong, as a code: the client words it.",
         "type": "object",
@@ -2157,7 +2551,11 @@
               "coach_failed",
               "forbidden",
               "managed_by_host",
-              "llm_key_required"
+              "llm_key_required",
+              "signup_closed",
+              "open_signups_need_a_cap",
+              "unlimited_needs_invite_only",
+              "allowlist_entry_invalid"
             ]
           },
           "stateVersion": {
@@ -2269,9 +2667,13 @@
           },
           "llmEnabled": {
             "type": "boolean"
+          },
+          "signupMode": {
+            "type": "string",
+            "enum": ["open", "invite_only"]
           }
         },
-        "required": ["googleEnabled", "llmEnabled"],
+        "required": ["googleEnabled", "llmEnabled", "signupMode"],
         "additionalProperties": false
       },
       "CreateGameBody": {
@@ -2875,9 +3277,25 @@
             },
             "required": ["limit", "unlimited", "managedByHost"],
             "additionalProperties": false
+          },
+          "signup": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["open", "invite_only"]
+              },
+              "allowlistCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["mode", "allowlistCount"],
+            "additionalProperties": false
           }
         },
-        "required": ["llm", "coachedGames"],
+        "required": ["llm", "coachedGames", "signup"],
         "additionalProperties": false
       },
       "Lesson": {
@@ -4086,6 +4504,16 @@
         },
         "required": ["version", "startFen", "moves", "userColour", "config", "lessons", "analysis"],
         "additionalProperties": {}
+      },
+      "SignupSettingsBody": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["open", "invite_only"]
+          }
+        },
+        "required": ["mode"]
       }
     },
     "responses": {

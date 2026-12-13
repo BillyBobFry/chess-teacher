@@ -2,7 +2,8 @@
  * End-to-end smoke test of the production build (.vercel/output), served locally by
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
- *   the build's routes for a page of the app, its script and a missing file → landing page → create an account → play 1. e4 → play 2. Nf3 by keyboard alone →
+ *   the build's routes for a page of the app, its script and a missing file → landing page → create an account, the
+ *   new instance's first, so its admin → sign-ups opened, after a limit is set, as an instance from before invite-only → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox → choose an opening, with a link to read
  *   more in a new tab → reload and resume →
@@ -32,7 +33,9 @@
  *   the admin's instance settings, from the account menu: Ollama's preset, a model typed or
  *   picked from the examples, an address that isn't one, Test connection against a fake model,
  *   and the allowance saved and shown in the account menu; a second player sees neither →
- *   phone layout, and a game's row showing its "…" with no hover → the coach saved as Ollama
+ *   phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
+ *   open, the admin switches to invite-only, lists a domain and an address and removes one, focus
+ *   following, and the sign-up screen says so, refuses a stranger and lets in the domain → the coach saved as Ollama
  *   and read back, a key saved, shown by its last four, replaced and removed, focus following →
  *   the instance settings on a 320 and 390px phone: nothing past the edge, the provider a list.
  * Fails on any console error. Screenshots go to the directory given.
@@ -435,6 +438,45 @@ try {
     await page.getByRole("button", { name: "Create account" }).click();
     await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor({ timeout: 30_000 });
   });
+
+  await step(
+    "the admin opens sign-ups, after setting a limit, as an instance from before invite-only",
+    async () => {
+      // A new instance is invite-only with no limit (D22); the steps below sign up a second player
+      // and count on 30 coached games, as before. Open sign-ups need a limit first: the rule.
+      await page.goto(`${BASE}/app/settings`);
+      await page.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor({ timeout: 30_000 });
+      const unlimited = page
+        .getByRole("region", { name: "Allowance" })
+        .getByRole("radio", { name: "Unlimited" });
+      const inviteOnly = page
+        .getByRole("region", { name: "Sign-ups" })
+        .getByRole("radio", { name: "Invite-only" });
+      await eventually(
+        async () => (await unlimited.isChecked()) && (await inviteOnly.isChecked()),
+        "a new instance's settings don't show Unlimited and Invite-only selected",
+      );
+      await page.goto(`${BASE}/app/`);
+      await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor({ timeout: 30_000 });
+      const put = async (path: string, data: object) => {
+        const res = await page.request.put(`${BASE}/api/admin/instance/${path}`, {
+          headers: { origin: BASE },
+          data,
+        });
+        return { status: res.status(), body: await res.text() };
+      };
+      const refused = await put("signup", { mode: "open" });
+      if (refused.status !== 409 || !refused.body.includes("open_signups_need_a_cap"))
+        throw new Error(`opening sign-ups with no limit answered ${refused.status} ${refused.body}`);
+      for (const [path, data] of [
+        ["coached-games", { limit: 30 }],
+        ["signup", { mode: "open" }],
+      ] as const) {
+        const res = await put(path, data);
+        if (res.status !== 200) throw new Error(`PUT ${path} answered ${res.status} ${res.body}`);
+      }
+    },
+  );
 
   await step("start a game and play 1. e4", async () => {
     // A new player's opponent starts at the default rating.
@@ -2666,6 +2708,92 @@ try {
   };
 
   await step(
+    "the admin switches to invite-only, lists a domain, and the sign-up screen says so",
+    async () => {
+      const seen = errors.length;
+      await page.goto(`${BASE}/app/settings`);
+      const allowance = page.getByRole("region", { name: "Allowance" });
+      const signups = page.getByRole("region", { name: "Sign-ups" });
+      // No limit while sign-ups are open: refused, with the reason and the fix.
+      await allowance.getByRole("radio", { name: "Unlimited" }).check({ force: true });
+      await allowance.getByRole("button", { name: "Save" }).click();
+      await allowance
+        .getByText("An unlimited allowance needs invite-only sign-ups. Switch to invite-only first.")
+        .waitFor();
+      await eventually(
+        () => signups.getByRole("radio", { name: "Anyone" }).isChecked(),
+        "sign-ups don't read as open",
+      );
+      await signups.getByText("Not used while sign-ups are open.").waitFor();
+      await signups.getByRole("radio", { name: "Invite-only" }).check({ force: true });
+      await signups.getByRole("button", { name: "Save" }).click();
+      await page.getByText("Sign-ups saved").first().waitFor();
+      await eventually(
+        async () => (await signups.getByText("Not used while sign-ups are open.").count()) === 0,
+        "the list still says it isn't used, with sign-ups invite-only",
+      );
+
+      // Two at once, written any case: both listed, as typed in lower case, focus back in the field.
+      await signups
+        .getByText(
+          "Nobody is listed yet. While sign-ups are invite-only, no one else can create an account until you add them.",
+        )
+        .waitFor();
+      const field = signups.getByLabel("Email addresses or domains");
+      await field.fill("@Club.org, Friend@Example.com");
+      await signups.getByRole("button", { name: "Add to list" }).click();
+      await signups.getByRole("status").filter({ hasText: "Added 2 entries." }).waitFor();
+      await signups.getByText("2 entries on the list").waitFor();
+      await eventually(async () => (await field.inputValue()) === "", "the field still holds what was added");
+      await focusOn(field, "Add didn't leave focus in the field");
+      const removeFriend = signups.getByRole("button", { name: "Remove friend@example.com" });
+      const removeClub = signups.getByRole("button", { name: "Remove @club.org" });
+      await removeClub.waitFor();
+      await removeFriend.click();
+      await signups.getByRole("status").filter({ hasText: "Removed friend@example.com." }).waitFor();
+      await eventually(async () => (await removeFriend.count()) === 0, "the removed entry is still listed");
+      await focusOn(removeClub, "Remove didn't move focus to the entry left");
+      await shot("8c-sign-ups", true);
+
+      // Someone new: told before typing; a stranger refused, in words; the domain let in.
+      const visitor = await browser.newContext({ locale: "en-GB" });
+      try {
+        const v = await visitor.newPage();
+        v.on("pageerror", (e) => errors.push(e.message));
+        // The stranger's refused sign-up is the one console error expected here.
+        v.on("console", (c) => {
+          const text = `${c.text()} ${c.location().url}`;
+          if (c.type() === "error" && !/status of 403 .*\/api\/auth\/sign-up\/email$/.test(text))
+            errors.push(text);
+        });
+        await v.goto(`${BASE}/app/`);
+        await v.getByRole("button", { name: "Create an account" }).click();
+        await v
+          .getByText(
+            "Sign-ups here are by invitation. If you are setting this instance up, the first account you create becomes its admin; otherwise ask the admin to add your email.",
+          )
+          .waitFor();
+        await v.getByLabel("Email").fill("stranger@example.com");
+        await v.getByLabel("Password").fill(PASSWORD);
+        await v.getByRole("button", { name: "Create account" }).click();
+        await v
+          .getByText("This instance is invite-only. Ask its admin to add your email, then try again.")
+          .waitFor();
+        await v.getByLabel("Email").fill("member@club.org");
+        await v.getByRole("button", { name: "Create account" }).click();
+        await v.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor({ timeout: 30_000 });
+      } finally {
+        await visitor.close();
+      }
+      // The refused allowance's 409 is the one error expected of the admin's page.
+      const own = errors
+        .slice(seen)
+        .filter((e) => !/status of 409 .*\/api\/admin\/instance\/coached-games$/.test(e));
+      if (own.length) throw new Error(own.join(" | "));
+    },
+  );
+
+  await step(
     "the admin saves the coach, then a key replaced and removed, focus kept on the way",
     async () => {
       // Last on the desktop: a coach saved here takes over from the fake one the steps before
@@ -2794,7 +2922,7 @@ try {
       );
       await mobile.keyboard.press("Escape");
       await mobile.getByRole("listbox").waitFor({ state: "hidden" });
-      for (const region of ["Coach", "Allowance"]) {
+      for (const region of ["Coach", "Allowance", "Sign-ups"]) {
         const save = mobile.getByRole("region", { name: region }).getByRole("button", { name: "Save" });
         await save.scrollIntoViewIfNeeded();
         const box = await save.boundingBox();
