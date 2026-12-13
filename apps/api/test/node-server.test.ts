@@ -232,13 +232,13 @@ describe("nodeServerOptions", () => {
 
   it("reports every bad variable at once", () => {
     const result = nodeServerOptions(
-      { PORT: "x", FREE_COACHED_GAMES_PER_MONTH: "lots", BETTER_AUTH_SECRET: SECRET },
+      { PORT: "x", DATABASE_DRIVER: "mysql", BETTER_AUTH_SECRET: SECRET },
       "/srv",
     );
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.problems.join("\n")).toMatch(/^PORT: /m);
-      expect(result.problems.join("\n")).toMatch(/^FREE_COACHED_GAMES_PER_MONTH: /m);
+      expect(result.problems.join("\n")).toMatch(/^DATABASE_DRIVER: /m);
     }
   });
 });

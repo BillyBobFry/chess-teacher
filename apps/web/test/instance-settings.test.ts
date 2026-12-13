@@ -38,7 +38,6 @@ type LlmView = InstanceSettingsResponse["llm"];
 
 const NONE: LlmView = {
   source: "none",
-  managedByHost: false,
   provider: null,
   model: null,
   baseUrl: null,
@@ -55,7 +54,7 @@ const OPENAI_SAVED: LlmView = {
   keySet: true,
   keyHint: "abcd",
 };
-const ALLOWANCE = { limit: 30, unlimited: false, managedByHost: false };
+const ALLOWANCE = { limit: 30, unlimited: false };
 const SIGNUP: InstanceSettingsResponse["signup"] = { mode: "invite_only", allowlistCount: 0 };
 
 const page = (
@@ -188,7 +187,7 @@ describe("the coach's form", () => {
 describe("the allowance's form", () => {
   it("sends no limit, or a whole number from 0 to 100,000", () => {
     // With no limit set, choosing one starts from a new instance's 30.
-    expect(allowanceFormOf({ limit: null, unlimited: true, managedByHost: false })).toEqual({
+    expect(allowanceFormOf({ limit: null, unlimited: true })).toEqual({
       unlimited: true,
       limit: "30",
     });
@@ -258,27 +257,21 @@ describe("the instance settings page", () => {
     expect(html).toContain('placeholder="http://localhost:11434/v1"');
   });
 
-  it("shows what the host set, read-only, with no form and no key", () => {
-    const html = page({
-      llm: {
-        ...NONE,
-        source: "env",
-        managedByHost: true,
-        provider: "anthropic",
-        model: "claude-opus-5-5",
-        keySet: true,
-      },
-      coachedGames: { limit: 5, managedByHost: true },
-    });
-    // The coach and the allowance; who may sign up is always the admin's (D22).
-    const cards = html.slice(0, html.indexOf("Sign-ups"));
-    expect(cards.match(/Set by the host/g)).toHaveLength(2);
-    expect(cards).toContain("Anthropic");
-    expect(cards).toContain("claude-opus-5-5");
-    expect(cards).toContain("5 coached games per player a month");
-    expect(cards).not.toContain("<input");
-    expect(cards).not.toContain("Save");
-    expect(cards).not.toContain("Test connection");
+  it("says the coach is off, and how to turn it on, until a model is saved; never mentions the environment", () => {
+    const off = page({});
+    expect(off).toContain(
+      "The coach is off. Choose a provider and a model, then Save, to turn on AI explanations.",
+    );
+    expect(off).toContain("Test connection");
+    expect(page({ llm: OPENAI_SAVED })).not.toContain("The coach is off");
+    for (const html of [off, page({ llm: OPENAI_SAVED })])
+      expect(html).not.toMatch(/environment|Set by the host/);
+  });
+
+  it("says only that a saved key can't be read, not also that the coach is off", () => {
+    const html = page({ llm: { ...OPENAI_SAVED, source: "none", keyHint: null, keyReadable: false } });
+    expect(html).toContain("The saved key can&#x27;t be read (the secret changed). Enter it again.");
+    expect(html).not.toContain("The coach is off");
   });
 
   it("offers the allowance as unlimited or a limit, the number only for a limit", () => {
@@ -296,7 +289,7 @@ describe("saving the instance's settings", () => {
   it("shows what was saved, and reads the coach's state and the allowance again", async () => {
     const saved: InstanceSettingsResponse = {
       llm: OPENAI_SAVED,
-      coachedGames: { limit: 5, unlimited: false, managedByHost: false },
+      coachedGames: { limit: 5, unlimited: false },
       signup: SIGNUP,
     };
     for (const onSuccess of [
@@ -326,7 +319,6 @@ describe("saving the instance's settings", () => {
     expect(errorText(new HttpError(403, { error: "forbidden" }))).toBe(
       "Only the instance admin can do that.",
     );
-    expect(errorText(new HttpError(409, { error: "managed_by_host" }))).toMatch(/server's environment/);
     expect(errorText(new HttpError(400, { error: "llm_key_required" }))).toMatch(/Enter the API key again/);
     expect(errorText(new HttpError(409, { error: "open_signups_need_a_cap" }))).toBe(
       "Open sign-ups need a monthly limit. Set a limit first.",

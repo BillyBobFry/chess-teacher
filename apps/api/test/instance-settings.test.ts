@@ -11,13 +11,14 @@ import {
   AllowlistAddResponseSchema,
   AllowlistResponseSchema,
   ApiErrorSchema,
+  ConfigResponseSchema,
   InstanceSettingsResponseSchema,
   LlmTestResponseSchema,
   MeResponseSchema,
 } from "@chess-teacher/contract";
 import type { SessionState } from "@chess-teacher/core";
 import { API_ROUTES } from "@chess-teacher/contract/openapi";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { loadGame, enginesFor, startOf, step } from "../../../tools/sim/test/games.ts";
 import { createAuth } from "../src/auth.ts";
 import { connect, MIGRATIONS, type Db } from "../src/db/client.ts";
@@ -304,6 +305,21 @@ describe("migrating an instance that has users", () => {
     const rows = await migrated([], "0020_signup_mode");
     expect(signupDefaults(rows)).toEqual([{ mode: "invite_only", unlimited: true, perMonth: null }]);
   });
+
+  // D23: with the allowance no longer the environment's, a stored "no limit" it overrode is in effect.
+  it("makes an instance left open with no limit invite-only, and leaves one open with a limit as it was", async () => {
+    const at = new Date("2026-01-01T00:00:00Z");
+    const unlimited = await migrated([{ id: "old", createdAt: at }], "0021_open_signups_have_a_cap", (db) =>
+      db.update(instanceSettings).set({ signupMode: "open", coachedGamesUnlimited: true }),
+    );
+    expect(signupDefaults(unlimited)).toEqual([{ mode: "invite_only", unlimited: true, perMonth: null }]);
+    const capped = await migrated([{ id: "old", createdAt: at }], "0021_open_signups_have_a_cap", (db) =>
+      db
+        .update(instanceSettings)
+        .set({ signupMode: "open", coachedGamesUnlimited: false, coachedGamesPerMonth: 12 }),
+    );
+    expect(signupDefaults(capped)).toEqual([{ mode: "open", unlimited: false, perMonth: 12 }]);
+  });
 });
 
 describe("the coach's model the admin sets", () => {
@@ -323,7 +339,6 @@ describe("the coach's model the admin sets", () => {
     expect(getText).not.toContain(KEY);
     expect(InstanceSettingsResponseSchema.parse(JSON.parse(getText)).llm).toEqual({
       source: "db",
-      managedByHost: false,
       provider: "anthropic",
       model: "claude-opus-5-5",
       baseUrl: null,
@@ -515,40 +530,54 @@ describe("the coach's model the admin sets", () => {
     }
   });
 
-  it("is managed by the host when the environment sets the model: reported, never changed", async () => {
-    const { call, admin, settings, server } = await setup({ vars: { ANTHROPIC_API_KEY: KEY } });
+  it("is the only place the coach is set: the variables that used to set it are ignored (D23)", async () => {
+    const vars = {
+      ANTHROPIC_API_KEY: KEY,
+      LLM_PROVIDER: "openai",
+      LLM_MODEL: "gpt-5",
+      LLM_API_KEY: KEY,
+      LLM_BASE_URL: "http://localhost:11434/v1",
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { call, admin, settings, server } = await setup({ vars, fetch: fakeServer().fetch });
+    warn.mockRestore();
     const cookie = await admin();
-    const view = await settings(cookie);
-    expect(view.llm).toEqual({
-      source: "env",
-      managedByHost: true,
-      provider: "anthropic",
-      model: "claude-opus-5-5",
-      baseUrl: null,
-      keySet: true,
-      keyHint: null,
-      keyReadable: true,
-      secretIsDefault: true,
-    });
-    expect(JSON.stringify(view)).not.toContain(KEY);
-    for (const [method, path, json] of [
-      ["PUT", "/api/admin/instance/llm", OLLAMA],
-      ["DELETE", "/api/admin/instance/llm/key", undefined],
-      ["POST", "/api/admin/instance/llm/test", OLLAMA],
-    ] as const) {
-      const res = await call(path, { method, cookie, ...(json ? { json } : {}) });
-      expect([path, res.status, await res.json()]).toEqual([path, 409, { error: "managed_by_host" }]);
-    }
-    expect((await server.resolveLlm())?.source).toBe("env");
+    const llmEnabled = async () =>
+      ConfigResponseSchema.parse(await (await call("/api/config")).json()).llmEnabled;
+    expect(await server.resolveLlm()).toBeNull();
+    expect(await llmEnabled()).toBe(false);
+    expect((await settings(cookie)).llm).toMatchObject({ source: "none", provider: null, keySet: false });
+    expect((await call("/api/admin/instance/llm", { method: "PUT", cookie, json: OLLAMA })).status).toBe(200);
+    expect(await server.resolveLlm()).toMatchObject({ source: "db", model: "llama3" });
+    expect(await llmEnabled()).toBe(true);
   });
 
-  it("is ignored while the environment sets one, though stored before the host set it", async () => {
-    const { admin, server } = await setup({ vars: { ANTHROPIC_API_KEY: KEY } });
-    await admin();
-    await server.db
-      .update(instanceSettings)
-      .set({ llmProvider: "openai", llmModel: "llama3", llmBaseUrl: "http://localhost:11434/v1" });
-    expect(await server.resolveLlm()).toMatchObject({ source: "env", model: "claude-opus-5-5" });
+  it("tells the operator once, by name and never by value, that those variables are no longer read", async () => {
+    const vars = {
+      ANTHROPIC_API_KEY: "sk-removed-key-123",
+      LLM_PROVIDER: "removed-provider-456",
+      LLM_MODEL: "removed-model-789",
+      LLM_BASE_URL: "http://removed-base-url.example",
+      LLM_API_KEY: "sk-removed-llm-key-012",
+      FREE_COACHED_GAMES_PER_MONTH: "345",
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await setup({ vars });
+    const told = warn.mock.calls.map((args) => args.join(" ")).filter((w) => w.includes("D23"));
+    expect(told).toHaveLength(1);
+    for (const name of Object.keys(vars)) expect(told[0]).toContain(name);
+    for (const value of Object.values(vars)) expect(told[0]).not.toContain(value);
+    expect(told[0]).toContain("Instance settings page");
+    expect(told[0]).toContain("The allowance is now the one saved in the app.");
+    warn.mockClear();
+    await setup({ vars: { LLM_MODEL: "removed-model-789", LLM_API_KEY: "" } });
+    expect(warn.mock.calls.map((args) => args.join(" "))).toEqual([
+      "LLM_MODEL is no longer read (D23): set the coach and the allowance on the Instance settings page.",
+    ]);
+    warn.mockClear();
+    await setup();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 
@@ -728,40 +757,31 @@ describe("the coached games allowance", () => {
     expect((await me(cookie)).coachedGames).toMatchObject({ limit: 30, remaining: 30 });
     expect((await set(3)).status).toBe(200);
     expect((await me(cookie)).coachedGames).toMatchObject({ limit: 3, remaining: 3 });
-    expect((await settings(cookie)).coachedGames).toEqual({
-      limit: 3,
-      unlimited: false,
-      managedByHost: false,
-    });
+    expect((await settings(cookie)).coachedGames).toEqual({ limit: 3, unlimited: false });
     await call("/api/admin/instance/signup", { method: "PUT", cookie, json: { mode: "invite_only" } });
     expect((await set(null)).status).toBe(200);
     expect((await me(cookie)).coachedGames).toMatchObject({ used: 0, limit: null, remaining: null });
-    expect((await settings(cookie)).coachedGames).toEqual({
-      limit: null,
-      unlimited: true,
-      managedByHost: false,
-    });
+    expect((await settings(cookie)).coachedGames).toEqual({ limit: null, unlimited: true });
     for (const limit of [-1, 1.5, 100_001, "10"])
       expect(
         (await call("/api/admin/instance/coached-games", { method: "PUT", cookie, json: { limit } })).status,
       ).toBe(400);
   });
 
-  it("is the environment's when set there: reported as managed by the host, never changed", async () => {
+  it("is the admin's alone: FREE_COACHED_GAMES_PER_MONTH is ignored (D23)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { call, admin, me, settings } = await setup({ vars: { FREE_COACHED_GAMES_PER_MONTH: "5" } });
+    warn.mockRestore();
     const cookie = await admin();
+    expect((await me(cookie)).coachedGames).toMatchObject({ limit: 30, remaining: 30 });
+    await call("/api/admin/instance/signup", { method: "PUT", cookie, json: { mode: "invite_only" } });
     const res = await call("/api/admin/instance/coached-games", {
       method: "PUT",
       cookie,
       json: { limit: null },
     });
-    expect([res.status, await res.json()]).toEqual([409, { error: "managed_by_host" }]);
-    expect((await me(cookie)).coachedGames).toMatchObject({ limit: 5, remaining: 5 });
-    expect((await settings(cookie)).coachedGames).toEqual({
-      limit: 5,
-      unlimited: false,
-      managedByHost: true,
-    });
+    expect(res.status).toBe(200);
+    expect((await settings(cookie)).coachedGames).toEqual({ limit: null, unlimited: true });
   });
 
   describe("bounds the coach", () => {
@@ -860,7 +880,7 @@ describe("who may sign up (D22)", () => {
     expect(await users(server.db)).toEqual(["admin@example.com"]);
     const view = await settings(cookie);
     expect(view.signup).toEqual({ mode: "invite_only", allowlistCount: 0 });
-    expect(view.coachedGames).toEqual({ limit: null, unlimited: true, managedByHost: false });
+    expect(view.coachedGames).toEqual({ limit: null, unlimited: true });
   });
 
   it("lets in a listed address, and any at a listed domain, but not its subdomains or lookalikes", async () => {
@@ -961,13 +981,33 @@ describe("who may sign up (D22)", () => {
     expect((await mode("closed")).status).toBe(400);
   });
 
+  it("is refused by the database too, should anything but the app write open sign-ups with no limit", async () => {
+    const { server } = await setup({ newInstance: true });
+    await expect(server.db.update(instanceSettings).set({ signupMode: "open" })).rejects.toThrow();
+    await server.db.delete(instanceSettings);
+    await expect(
+      server.db.execute(
+        sql`insert into instance_settings (id, signup_mode, coached_games_unlimited) values ('instance', 'open', true)`,
+      ),
+    ).rejects.toThrow();
+    expect(await server.db.select().from(instanceSettings)).toEqual([]);
+    // The app's writers still answer with their own refusals, never a failed write.
+    await server.db
+      .insert(instanceSettings)
+      .values({ id: "instance", signupMode: "invite_only", coachedGamesUnlimited: true });
+    expect(await saveSignupMode(server.db, "open")).toBe("open_signups_need_a_cap");
+    expect(await saveCoachedGamesLimit(server.db, 30)).toBe("saved");
+    expect(await saveSignupMode(server.db, "open")).toBe("saved");
+    expect(await saveCoachedGamesLimit(server.db, null)).toBe("unlimited_needs_invite_only");
+  });
+
   it("lets only one of two requests at once through, opening sign-ups or lifting the limit", async () => {
-    const { server, env } = await setup({ newInstance: true });
+    const { server } = await setup({ newInstance: true });
     const row = async () => {
       const [r] = await server.db.select().from(instanceSettings);
       return [r?.signupMode, r?.coachedGamesUnlimited];
     };
-    const open = (db: Db) => saveSignupMode(db, env, "open");
+    const open = (db: Db) => saveSignupMode(db, "open");
     const unlimited = (db: Db) => saveCoachedGamesLimit(db, null);
     for (const { request, meanwhile, refused, after } of [
       { request: unlimited, meanwhile: open, refused: "unlimited_needs_invite_only", after: ["open", false] },

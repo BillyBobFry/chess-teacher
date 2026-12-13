@@ -623,8 +623,6 @@ export const API_ERROR_CODES = [
   "coach_failed",
   /** Signed in, but not allowed: an admin's route asked by someone else. */
   "forbidden",
-  /** A setting the host's environment sets, which the app can't change (D21). */
-  "managed_by_host",
   /**
    * The coach's provider or address changed with no API key sent: the stored key is only ever
    * sent where it was saved for, so it must be entered again (D21).
@@ -865,15 +863,13 @@ export type CoachedGamesSettingsBody = z.infer<typeof CoachedGamesSettingsBody>;
  */
 export const InstanceSettingsResponseSchema = z.object({
   llm: z.object({
-    /** Where the coach's model comes from: the host's environment, the admin's settings, or nowhere. */
-    source: z.enum(["env", "db", "none"]),
-    /** The environment sets the model: the admin's settings are ignored and can't be changed. */
-    managedByHost: z.boolean(),
+    /** Whether the admin's settings make a model ("db"), or none yet ("none"): the coach is off then. */
+    source: z.enum(["db", "none"]),
     provider: z.enum(LLM_PROVIDERS).nullable(),
     model: z.string().nullable(),
     baseUrl: z.string().nullable(),
     keySet: z.boolean(),
-    /** The stored key's last four characters; never for the environment's key. */
+    /** The stored key's last four characters. */
     keyHint: z.string().nullable(),
     /** False when a stored key can't be decrypted (the secret changed): it must be entered again. */
     keyReadable: z.boolean(),
@@ -887,8 +883,6 @@ export const InstanceSettingsResponseSchema = z.object({
     /** Per player per month, as in effect; null for no limit. */
     limit: count.nullable(),
     unlimited: z.boolean(),
-    /** The environment sets the allowance (FREE_COACHED_GAMES_PER_MONTH). */
-    managedByHost: z.boolean(),
   }),
   signup: z.object({
     /** Who may create an account. */

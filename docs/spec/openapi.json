@@ -1716,7 +1716,7 @@
       "get": {
         "operationId": "getInstanceSettings",
         "summary": "The instance's settings, for its admin: the coach's model, the coached games allowance and who may sign up",
-        "description": "The API key is never sent, only whether one is set and its last four characters. A setting the host's environment makes is `managedByHost`, and the stored one is ignored.",
+        "description": "The API key is never sent, only whether one is set and its last four characters.",
         "security": [
           {
             "session": []
@@ -1773,7 +1773,7 @@
       "put": {
         "operationId": "setInstanceLlm",
         "summary": "Set the instance's coach's model; without `apiKey`, the stored key is kept",
-        "description": "The stored key is kept only for the same provider and base URL: changing either needs `apiKey` (`llm_key_required`), and the new key replaces the stored one. `managed_by_host` when the host's environment sets the model.",
+        "description": "The stored key is kept only for the same provider and base URL: changing either needs `apiKey` (`llm_key_required`), and the new key replaces the stored one.",
         "security": [
           {
             "session": []
@@ -1845,21 +1845,6 @@
               }
             }
           },
-          "409": {
-            "description": "Fails with `managed_by_host`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError",
-                  "properties": {
-                    "error": {
-                      "enum": ["managed_by_host"]
-                    }
-                  }
-                }
-              }
-            }
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
@@ -1870,7 +1855,7 @@
       "delete": {
         "operationId": "deleteInstanceLlmKey",
         "summary": "Forget the instance's stored API key",
-        "description": "`managed_by_host` when the host's environment sets the model.",
+        "description": "The coach is off until a key is entered again, unless its provider needs none.",
         "security": [
           {
             "session": []
@@ -1917,21 +1902,6 @@
               }
             }
           },
-          "409": {
-            "description": "Fails with `managed_by_host`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError",
-                  "properties": {
-                    "error": {
-                      "enum": ["managed_by_host"]
-                    }
-                  }
-                }
-              }
-            }
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
@@ -1942,7 +1912,7 @@
       "post": {
         "operationId": "testInstanceLlm",
         "summary": "Try a coach's model with one small request, without saving it",
-        "description": "Without `apiKey`, the stored key is used, but only with the provider and base URL it was saved for (`llm_key_required` otherwise). `managed_by_host` when the host's environment sets the model.",
+        "description": "Without `apiKey`, the stored key is used, but only with the provider and base URL it was saved for (`llm_key_required` otherwise).",
         "security": [
           {
             "session": []
@@ -2014,21 +1984,6 @@
               }
             }
           },
-          "409": {
-            "description": "Fails with `managed_by_host`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError",
-                  "properties": {
-                    "error": {
-                      "enum": ["managed_by_host"]
-                    }
-                  }
-                }
-              }
-            }
-          },
           "default": {
             "$ref": "#/components/responses/Error"
           }
@@ -2039,7 +1994,7 @@
       "put": {
         "operationId": "setInstanceCoachedGames",
         "summary": "Set the instance's monthly allowance of coached games per player; null for no limit",
-        "description": "`managed_by_host` when the host's environment sets the allowance. No limit needs invite-only sign-ups (`unlimited_needs_invite_only`): switch to invite-only first.",
+        "description": "No limit needs invite-only sign-ups (`unlimited_needs_invite_only`): switch to invite-only first.",
         "security": [
           {
             "session": []
@@ -2112,14 +2067,14 @@
             }
           },
           "409": {
-            "description": "Fails with `managed_by_host` or `unlimited_needs_invite_only`.",
+            "description": "Fails with `unlimited_needs_invite_only`.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError",
                   "properties": {
                     "error": {
-                      "enum": ["managed_by_host", "unlimited_needs_invite_only"]
+                      "enum": ["unlimited_needs_invite_only"]
                     }
                   }
                 }
@@ -2550,7 +2505,6 @@
               "upstream_unavailable",
               "coach_failed",
               "forbidden",
-              "managed_by_host",
               "llm_key_required",
               "signup_closed",
               "open_signups_need_a_cap",
@@ -3205,10 +3159,7 @@
             "properties": {
               "source": {
                 "type": "string",
-                "enum": ["env", "db", "none"]
-              },
-              "managedByHost": {
-                "type": "boolean"
+                "enum": ["db", "none"]
               },
               "provider": {
                 "anyOf": [
@@ -3242,7 +3193,6 @@
             },
             "required": [
               "source",
-              "managedByHost",
               "provider",
               "model",
               "baseUrl",
@@ -3270,12 +3220,9 @@
               },
               "unlimited": {
                 "type": "boolean"
-              },
-              "managedByHost": {
-                "type": "boolean"
               }
             },
-            "required": ["limit", "unlimited", "managedByHost"],
+            "required": ["limit", "unlimited"],
             "additionalProperties": false
           },
           "signup": {

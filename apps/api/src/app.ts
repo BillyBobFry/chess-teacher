@@ -79,7 +79,6 @@ import { adminRoutes } from "./admin-routes.ts";
 import {
   coachedGamesLimit,
   isAdmin,
-  managedByHost,
   readInstanceSettings,
   signupMode,
   type Coaching,
@@ -190,12 +189,11 @@ export function createApp(deps: AppDeps) {
 
   /**
    * The month's allowance and the coach's model for a request, from one read of the instance's
-   * settings, as the admin may change them at any moment; none when the host sets both.
+   * settings, as the admin may change them at any moment.
    */
-  const managed = managedByHost(env);
   const coaching = async (userId: string): Promise<Coaching> => {
-    const settings = managed.llm && managed.coachedGames ? null : await readInstanceSettings(db);
-    return { limit: coachedGamesLimit(env, settings), llm: await resolveLlm(userId, settings) };
+    const settings = await readInstanceSettings(db);
+    return { limit: coachedGamesLimit(settings), llm: await resolveLlm(userId, settings) };
   };
   /** Coached games left this month; null when there is no limit. */
   const remaining = (used: number, limit: number | null) =>
@@ -280,7 +278,7 @@ export function createApp(deps: AppDeps) {
       recentGames(userId).then((rows) => practisableOf(rows).length > 0),
       resolveLlm(userId, settings),
     ]);
-    const limit = coachedGamesLimit(env, settings);
+    const limit = coachedGamesLimit(settings);
     return c.json<MeResponse>({
       user: c.get("user"),
       coachedGames: { enabled: !!llm, used, limit, remaining: remaining(used, limit) },

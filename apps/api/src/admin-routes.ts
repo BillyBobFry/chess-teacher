@@ -1,8 +1,7 @@
 /**
  * The instance's settings for its admin (D21): the coach's model, with its key write-only, the
  * coached games allowance, and who may sign up, with the allowlist (D22). Behind `requireAdmin`
- * (app.ts). The model or allowance the host's environment makes can't be changed here:
- * `managed_by_host`.
+ * (app.ts). The only place the model and the allowance are set (D23).
  */
 
 import {
@@ -25,7 +24,6 @@ import {
   candidateLlmConfig,
   deleteLlmKey,
   instanceSettingsView,
-  managedByHost,
   saveCoachedGamesLimit,
   saveLlmSettings,
   saveSignupMode,
@@ -66,7 +64,6 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
   app.get("/admin/instance", async (c) => c.json<InstanceSettingsResponse>(await view()));
 
   app.put("/admin/instance/llm", zValidator("json", LlmSettingsBody), async (c) => {
-    if (managedByHost(env).llm) return c.json(failure("managed_by_host"), 409);
     const body = c.req.valid("json");
     if ((await saveLlmSettings(db, box, body)) === "llm_key_required")
       return c.json(failure("llm_key_required"), 400);
@@ -81,7 +78,6 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
   });
 
   app.delete("/admin/instance/llm/key", async (c) => {
-    if (managedByHost(env).llm) return c.json(failure("managed_by_host"), 409);
     await deleteLlmKey(db);
     return c.json<InstanceSettingsResponse>(await view());
   });
@@ -91,7 +87,6 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
    * as the coach's errors are, never with the provider's words, which may echo the key.
    */
   app.post("/admin/instance/llm/test", zValidator("json", LlmSettingsBody), async (c) => {
-    if (managedByHost(env).llm) return c.json(failure("managed_by_host"), 409);
     const config = await candidateLlmConfig(db, box, c.req.valid("json"));
     if (config === "llm_key_required") return c.json(failure(config), 400);
     if (!config) return c.json(failure("invalid_request"), 400);
@@ -104,14 +99,13 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
   });
 
   app.put("/admin/instance/coached-games", zValidator("json", CoachedGamesSettingsBody), async (c) => {
-    if (managedByHost(env).coachedGames) return c.json(failure("managed_by_host"), 409);
     const saved = await saveCoachedGamesLimit(db, c.req.valid("json").limit);
     if (saved !== "saved") return c.json(failure(saved), 409);
     return c.json<InstanceSettingsResponse>(await view());
   });
 
   app.put("/admin/instance/signup", zValidator("json", SignupSettingsBody), async (c) => {
-    const saved = await saveSignupMode(db, env, c.req.valid("json").mode);
+    const saved = await saveSignupMode(db, c.req.valid("json").mode);
     if (saved !== "saved") return c.json(failure(saved), 409);
     return c.json<InstanceSettingsResponse>(await view());
   });

@@ -123,16 +123,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A setting the host's environment makes: what it is, and why it can't be changed here. */
-function ManagedByHost({ children }: { children: ReactNode }) {
-  return (
-    <>
-      {children}
-      <p className="m-0 text-fg-muted">{m.settings_managed_by_host()}</p>
-    </>
-  );
-}
-
 /** After a submit that found errors, the first field to fix takes focus (UX-20). */
 const focusFirstInvalid = (form: RefObject<HTMLFormElement | null>) =>
   requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
@@ -162,20 +152,6 @@ function CoachCard({ llm, toast }: { llm: LlmView; toast: Toast }) {
   const save = useMutation(saveLlmMutation(() => coachBody(form)));
   const test = useMutation(testLlmMutation(() => coachBody(form)));
   const remove = useMutation(deleteLlmKeyMutation);
-
-  if (llm.managedByHost)
-    return (
-      <Card title={m.settings_coach_title()}>
-        <ManagedByHost>
-          <p className="m-0">
-            <span className="font-semibold">{m.settings_provider_label()}</span>{" "}
-            {llm.provider && PROVIDER_NAME[llm.provider]()}
-            <br />
-            <span className="font-semibold">{m.settings_model_label()}</span> {llm.model}
-          </p>
-        </ManagedByHost>
-      </Card>
-    );
 
   const errors = coachErrors(llm, form);
   const shown = showErrors ? errors : {};
@@ -214,13 +190,18 @@ function CoachCard({ llm, toast }: { llm: LlmView; toast: Toast }) {
     test.mutate();
   };
   const providers = LLM_PROVIDERS.map((p) => ({ value: p, label: PROVIDER_NAME[p]() }));
+  const keyUnreadable = llm.keySet && !llm.keyReadable;
   const removeButton = <Button onPress={() => setConfirmingRemove(true)}>{m.settings_key_remove()}</Button>;
 
   return (
     <Card title={m.settings_coach_title()}>
       <p className="m-0">{m.settings_coach_intro()}</p>
+      {/* Only the admin sees this page, and only here is the coach set (D23): how to turn it on.
+          A saved key the server can't read has its own alert instead. FAKE_LLM's stand-in is not
+          a setting, so local development says off while the fake answers. */}
+      {llm.source === "none" && !keyUnreadable && <p className="m-0">{m.settings_coach_off()}</p>}
       {llm.secretIsDefault && <Alert>{m.settings_secret_default()}</Alert>}
-      {llm.keySet && !llm.keyReadable && <Alert>{m.settings_key_unreadable()}</Alert>}
+      {keyUnreadable && <Alert>{m.settings_key_unreadable()}</Alert>}
       <form ref={formRef} className="flex flex-col gap-4" onSubmit={submitted} noValidate>
         {/* Four segments don't fit a phone's width: there, the same choice is a list (UX-56). */}
         <RadioGroup
@@ -377,19 +358,6 @@ function AllowanceCard({
   const [showErrors, setShowErrors] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const save = useMutation(saveCoachedGamesMutation);
-
-  if (coachedGames.managedByHost)
-    return (
-      <Card title={m.settings_allowance_title()}>
-        <ManagedByHost>
-          <p className="m-0">
-            {coachedGames.limit === null
-              ? m.settings_allowance_unlimited()
-              : m.settings_allowance_current({ limit: coachedGames.limit })}
-          </p>
-        </ManagedByHost>
-      </Card>
-    );
 
   const errors = allowanceErrors(form);
   const change = (next: AllowanceForm) => {

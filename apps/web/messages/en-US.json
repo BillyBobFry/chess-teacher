@@ -1802,11 +1802,11 @@
   "settings_forbidden": "Only the instance admin can change these settings.",
   "settings_error": "The settings couldn't be loaded. Check your connection and try again.",
   "settings_save": "Save",
-  "settings_managed_by_host": "Set by the host, in the server's environment, so it can't be changed here.",
   "settings_secret_default": "Keys are encrypted with a public development secret. Set LLM_SETTINGS_SECRET before storing a real key.",
   "settings_key_unreadable": "The saved key can't be read (the secret changed). Enter it again.",
   "settings_coach_title": "Coach",
   "settings_coach_intro": "The model that writes the coach's AI explanations for every player here, and the key it uses.",
+  "settings_coach_off": "The coach is off. Choose a provider and a model, then Save, to turn on AI explanations.",
   "settings_coach_saved": "Coach settings saved",
   "settings_provider_label": "Provider",
   "settings_provider_description": "Where the coach's model runs.",
@@ -1851,22 +1851,7 @@
   "settings_allowance_limit_label": "Coached games per player a month",
   "settings_allowance_invalid": "Enter a whole number from 0 to {max}.",
   "settings_allowance_saved": "Allowance saved",
-  "settings_allowance_current": [
-    {
-      "declarations": [
-        "input limit",
-        "local limitPlural = limit: plural",
-        "local limitCount = limit: number"
-      ],
-      "selectors": ["limitPlural"],
-      "match": {
-        "limitPlural=one": "{limitCount} coached game per player a month",
-        "limitPlural=other": "{limitCount} coached games per player a month"
-      }
-    }
-  ],
   "error_api_forbidden": "Only the instance admin can do that.",
-  "error_api_managed_by_host": "The host sets this in the server's environment, so it can't be changed here.",
   "sign_up_invite_only": "Sign-ups here are by invitation. If you are setting this instance up, the first account you create becomes its admin; otherwise ask the admin to add your email.",
   "auth_error_signup_closed": "This instance is invite-only. Ask its admin to add your email, then try again.",
   "auth_error_google_failed": "Signing in with Google didn't work. Try again, or use your email and a password.",
