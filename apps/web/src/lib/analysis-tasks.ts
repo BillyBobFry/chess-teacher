@@ -48,6 +48,14 @@ export function tasksAfter<T>(tasks: AnalysisTasks<T>, event: TaskEvent<T>): Ana
   return next;
 }
 
+/**
+ * The tasks running for any move but the one selected (`key`, null at the start): selecting
+ * another move stops them, as Stop does, as nothing would show where they are or stop them (UX-109).
+ */
+export function runningElsewhere<T>(tasks: AnalysisTasks<T>, key: string | null): string[] {
+  return [...tasks].flatMap(([at, task]) => (at !== key && task.status === "running" ? [at] : []));
+}
+
 /** What a task's work hears and asks: how far it has got, and whether it was stopped. */
 export interface TaskRun {
   progress: (progress: number) => void;

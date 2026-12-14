@@ -548,8 +548,9 @@ in the table becomes the arrow. If not costly, the panel says, as text, that the
 and was not costly, or that it was best, only when it was the engine's own move (UX-116), and the
 move's mark becomes the star, or none. If the engine fails, the panel says so in an alert and
 stays a candidate's, so pressing "Check it" again tries again (UX-14). Focus goes to what replaced
-the control that had it. A check goes on when another move is selected, and what it found shows
-whenever its move is selected again; it is kept while the review is open, never saved, and
+the control that had it. Selecting another move stops a check as Stop does, as nothing would
+show its progress or offer Stop, so the move is a candidate again; what a finished check found
+shows whenever its move is selected again, kept while the review is open, never saved, and
 searched again the next time.
 
 | Where                             | Copy (en-GB)                                                                                                                             |

@@ -18,13 +18,13 @@ import {
 import { moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { gameExplanationQuery } from "../api/queries.ts";
 import { getAnalyst } from "../engine/engines.ts";
 import { useAnalysisTasks } from "../game/useAnalysisTasks.ts";
 import type { Replay } from "../game/useReplay.ts";
-import { checkWork, extendWork } from "../lib/analysis-tasks.ts";
+import { checkWork, extendWork, runningElsewhere } from "../lib/analysis-tasks.ts";
 import { openingBookQuery } from "../lib/openings.ts";
 import { punishingMoves } from "../lib/replay.ts";
 import { shownVerdicts, verdictMarks, verdictTaskKey } from "../lib/verdict-marks.ts";
@@ -100,6 +100,14 @@ export function Review({
   // The searches on the device, for this page only (architecture §5.4, stage 2).
   const checks = useAnalysisTasks<MoveVerdict>();
   const extensions = useAnalysisTasks<string[]>();
+  // Selecting another move, or another line, stops the searches of the move that was selected:
+  // only its panel shows where they are and offers Stop (UX-109).
+  const selectedKey = replay.step > 0 ? verdictTaskKey(replay.line, replay.step - 1) : null;
+  const stopElsewhere = useEffectEvent((key: string | null) => {
+    for (const at of runningElsewhere(checks.tasks, key)) checks.stop(at);
+    for (const at of runningElsewhere(extensions.tasks, key)) extensions.stop(at);
+  });
+  useEffect(() => stopElsewhere(selectedKey), [selectedKey]);
   // The first lesson on each lesson's move: what its panel offers.
   const lessonOn = useMemo(() => {
     const on = new Map<number, Lesson>();

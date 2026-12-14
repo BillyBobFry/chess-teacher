@@ -1,7 +1,7 @@
 import { isImportedSource, type GameSource } from "@chess-teacher/contract";
 import { EXTEND_PLIES, fullmoveOf, type Colour, type Lesson, type MoveVerdict } from "@chess-teacher/core";
 import type { Move } from "chess.js";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { canExtend, type AnalysisTask, type AnalysisTasks } from "../lib/analysis-tasks.ts";
 import { lineMoves, moveTitle, spokenMove } from "../lib/moves.ts";
 import { verdictTaskKey, type ListedVerdict } from "../lib/verdict-marks.ts";
@@ -295,8 +295,8 @@ function CheckedSentence({ move, best }: { move: Move; best: boolean }) {
 /**
  * A candidate before it is checked: that it may be costly, with no figure and no better move, as
  * nothing is known of either yet, why, and the button to check it. While it is checked the button
- * waits, its name unchanged (UX-12), with Stop beside it; if the check fails it says so, and
- * pressing it again tries again.
+ * waits, its name unchanged (UX-12), with Stop beside it, and selecting another move stops it
+ * (`runningElsewhere`); if the check fails it says so, and pressing it again tries again.
  */
 function Candidate({
   move,
@@ -409,8 +409,8 @@ function Comparison({
  * Extending a comparison's lines: the offer, the search's progress with Stop (UX-109), and once
  * done, how far they went. Each state is laid over the others in one slot, as tall as the
  * tallest, so nothing under it moves as one gives way to the next (UX-27); focus goes with
- * the state when the control that had it goes. Selecting another move stops the search, as
- * leaving the page does (UX-109), as nothing would show where it is or stop it.
+ * the state when the control that had it goes. Selecting another move stops the search
+ * (`runningElsewhere`).
  */
 function ExtendLines({
   task,
@@ -427,10 +427,6 @@ function ExtendLines({
   const status = task?.status ?? "offered";
   const plies = task?.status === "running" ? task.progress : 0;
   const where = m.comparison_extending({ plies, total: EXTEND_PLIES });
-  const stopOnClose = useEffectEvent(() => {
-    if (task?.status === "running") onStop();
-  });
-  useEffect(() => () => stopOnClose(), []);
   const slot = useRef<HTMLDivElement>(null);
   const shown = useRef(status);
   useEffect(() => {

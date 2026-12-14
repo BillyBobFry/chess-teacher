@@ -12,6 +12,7 @@ import {
   canExtend,
   checkWork,
   extendWork,
+  runningElsewhere,
   taskRunner,
   tasksAfter,
   type Analyst,
@@ -161,6 +162,56 @@ describe("checking a candidate on the device", () => {
     searches[1]?.answer([{ move: "g1f3", score: 40, pv: ["g1f3"] }]);
     await second;
     expect(p.heard).toEqual([{ kind: "best", index: 2 }]);
+  });
+});
+
+describe("selecting another move", () => {
+  const OTHER = "verdict-0-4";
+
+  it("stops the selected move's check and extension, leaving it as it was, to be tried again", async () => {
+    const { analyst, searches } = analystOf();
+    const checks = page<MoveVerdict>();
+    const extensions = page<string[]>();
+    const check = checks.runner.start(KEY, checkWork(analyst, 3, MOVE), checks.onDone);
+    const extension = extensions.runner.start(
+      OTHER,
+      extendWork(analyst, { fenBefore: BEFORE, line: ["b1c3"] }),
+      extensions.onDone,
+    );
+    await settle();
+    // The move at 4 is selected: the check of the move at 2 stops; its extension goes on.
+    expect(runningElsewhere(checks.tasks(), OTHER)).toEqual([KEY]);
+    expect(runningElsewhere(extensions.tasks(), OTHER)).toEqual([]);
+    for (const key of runningElsewhere(checks.tasks(), OTHER)) checks.runner.stop(key);
+    expect(checks.tasks().has(KEY)).toBe(false);
+    // Back at the start, nothing is selected: the extension stops too.
+    for (const key of runningElsewhere(extensions.tasks(), null)) extensions.runner.stop(key);
+    expect(extensions.tasks().has(OTHER)).toBe(false);
+    searches[0]?.answer([C3]);
+    searches[1]?.answer([{ move: "g8f6", score: 0, pv: ["g8f6"] }]);
+    await Promise.all([check, extension]);
+    expect(checks.tasks().size).toBe(0);
+    expect(checks.heard).toEqual([]);
+    expect(extensions.heard).toEqual([]);
+
+    const again = checks.runner.start(KEY, checkWork(analyst, 3, MOVE), checks.onDone);
+    await settle();
+    searches[2]?.answer([{ move: "g1f3", score: 40, pv: ["g1f3"] }]);
+    await again;
+    expect(checks.tasks().get(KEY)).toEqual({ status: "done", result: { kind: "best", index: 2 } });
+  });
+
+  it("leaves a check that has ended, and a failed one, as they are", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { analyst, searches } = analystOf();
+    const p = page<MoveVerdict>();
+    const done = p.runner.start(KEY, checkWork(analyst, 3, MOVE), p.onDone);
+    const failed = p.runner.start(OTHER, checkWork(analyst, 3, MOVE), p.onDone);
+    await settle();
+    searches[0]?.answer([C3]);
+    searches[1]?.fail(new Error("the worker stopped"));
+    await Promise.all([done, failed]);
+    expect(runningElsewhere(p.tasks(), null)).toEqual([]);
   });
 });
 
