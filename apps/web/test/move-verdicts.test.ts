@@ -1,6 +1,7 @@
 import {
   Game,
   STANDARD_START,
+  shownLoss,
   verdictRows,
   winChance,
   type Lesson,
@@ -31,13 +32,17 @@ const MOVES = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5", "c2c3", "g8f6", "
   (uci) => game.push(uci),
 );
 
-/** 4. c3, where 4. d3 was 14 points better. */
+/**
+ * 4. c3, where 4. d3 was better: 51.84% against 37.39%, 14.45 points exactly, but said as 52%
+ * and 37%, so 15 points.
+ */
 const costly: MoveVerdict = {
   kind: "costly",
   index: 6,
-  cost: winChance(30) - winChance(-120),
-  best: { move: "d2d3", line: ["d2d3", "g8f6", "e1g1"], score: 30 },
-  score: -120,
+  cost: winChance(20) - winChance(-140),
+  shown: shownLoss(winChance(20), winChance(-140)),
+  best: { move: "d2d3", line: ["d2d3", "g8f6", "e1g1"], score: 20 },
+  score: -140,
 };
 
 /** 6. Qb3, taught by a lesson. */
@@ -100,7 +105,7 @@ describe("the list of the player's moves", () => {
     const html = render({});
     expect(rows(html)).toEqual([
       "Moves 1 to 2: best",
-      "4. c3 · 14 points lost · d3 was better",
+      "4. c3 · 15 points lost · d3 was better",
       "Move 5: not judged",
       "Move 6: best",
     ]);
@@ -113,7 +118,7 @@ describe("the list of the player's moves", () => {
     const html = render({});
     const buttons = [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, b = ""]) => heard(b));
     expect(buttons).toEqual([
-      "Move 4, pawn to c3: 14 points of winning chances lost. Pawn to d3 was better.",
+      "Move 4, pawn to c3: 15 points of winning chances lost. Pawn to d3 was better.",
     ]);
   });
 
@@ -129,6 +134,12 @@ describe("the list of the player's moves", () => {
     expect(buttons.at(-1)).toEqual("Move 6, queen to b3: 18 points of winning chances lost. See its lesson.");
   });
 
+  it("counts a lesson's figure between the whole percentages its text gives", () => {
+    // 51.8% and 37.4%, said as 52% and 37%: 15 points, where the exact loss is 14.4.
+    const html = render({ lesson: lessonAt(51.8, 37.4) });
+    expect(rows(html).at(-1)).toEqual("6. ♕b3 · 15 points lost · See its lesson");
+  });
+
   it("gives a lesson's row no figure under the threshold, never '1 points'", () => {
     const html = render({ lesson: lessonAt(99.5, 98.5) });
     expect(rows(html).at(-1)).toEqual("6. ♕b3 · See its lesson");
@@ -137,7 +148,7 @@ describe("the list of the player's moves", () => {
 });
 
 describe("a costly move's comparison", () => {
-  it("sets what happened beside the engine's line, labelled, ending on the difference", () => {
+  it("sets what happened beside the engine's line, labelled, ending on a difference that adds up", () => {
     const html = render({ open: String(verdictKey(0, 6)) });
     expect(text(html)).toContain(
       "Your line is what happened in your game. The engine's line is how d3 could have gone, as the engine predicts.",
@@ -145,7 +156,7 @@ describe("a costly move's comparison", () => {
     expect(boards.map((b) => b.label)).toEqual(["Your line", "The engine's line"]);
     expect(boards.every((b) => b.fen === MOVES[6]?.before)).toBe(true);
     expect(text(html)).toContain(
-      "With d3, the engine gave you 53% winning chances. After c3, 39%. 14 points lost.",
+      "With d3, the engine gave you 52% winning chances. After c3, 37%. 15 points lost.",
     );
   });
 

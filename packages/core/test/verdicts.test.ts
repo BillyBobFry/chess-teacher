@@ -10,6 +10,7 @@ import {
   type BestLine,
   type Branch,
   type MoveVerdict,
+  type ShownLoss,
 } from "../src/index.ts";
 
 /** 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 */
@@ -92,6 +93,7 @@ describe("move verdicts", () => {
       kind: "costly",
       index: 2,
       cost: 10,
+      shown: { before: 50, after: 40, points: 10 },
       best: engine,
       score: EXACTLY_TEN,
     });
@@ -157,6 +159,29 @@ describe("move verdicts", () => {
     expect(second?.kind).toBe("costly");
     expect(second?.kind === "costly" && second.cost).toBeCloseTo(winChance(30) - winChance(-80), 10);
   });
+
+  it("says a costly move's loss in whole percentages that add up, never under the threshold", () => {
+    const shown: ShownLoss[] = [];
+    // Scores a centipawn apart either side of even, so every rounding of both percentages occurs.
+    for (let bestScore = -400; bestScore <= 400; bestScore += 7)
+      for (let after = bestScore - 600; after <= bestScore; after += 1) {
+        const line = lineWith({ ...allBest, 2: { best: best("b1c3", bestScore), score: after } });
+        const verdict = moveVerdicts(white, line)[1];
+        if (verdict?.kind === "costly") shown.push(verdict.shown);
+      }
+    expect(shown.length).toBeGreaterThan(1000);
+    for (const s of shown) {
+      expect(s.points).toBeGreaterThanOrEqual(COSTLY_THRESHOLD);
+      expect(s.before - s.after).toBe(s.points);
+    }
+  });
+
+  it("counts a costly move's points between its whole percentages, not from its exact loss", () => {
+    // 51.84% and 37.39%: 14.45 points exactly, said as 52% and 37%, so 15 points.
+    const line = lineWith({ ...allBest, 2: { best: best("b1c3", 20), score: -140 } });
+    const verdict = moveVerdicts(white, line)[1];
+    expect(verdict?.kind === "costly" && verdict.shown).toEqual({ before: 52, after: 37, points: 15 });
+  });
 });
 
 describe("the list of verdicts", () => {
@@ -166,6 +191,7 @@ describe("the list of verdicts", () => {
     kind: "costly",
     index,
     cost: 18,
+    shown: { before: 52, after: 34, points: 18 },
     best: best("b1c3", 30),
     score: -50,
   });
@@ -236,6 +262,12 @@ describe("a lesson's own figure", () => {
   it("is its diagnosed loss of winning chances, from the threshold", () => {
     expect(lessonCost(diagnosed(62, 44))).toBe(18);
     expect(lessonCost(diagnosed(60, 50))).toBe(10);
+  });
+
+  it("is counted between the whole percentages the lesson's text gives", () => {
+    // 51.8% and 37.4% are said as 52% and 37%: 15 points, where the exact loss is 14.4.
+    expect(lessonCost(diagnosed(51.8, 37.4))).toBe(15);
+    expect(lessonCost(diagnosed(50.4, 40.4))).toBe(10);
   });
 
   it("is none under the threshold, as a missed mate's can be", () => {

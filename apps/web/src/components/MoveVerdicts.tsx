@@ -3,7 +3,6 @@ import {
   COSTLY_THRESHOLD,
   fullmoveOf,
   lessonCost,
-  winChance,
   type Colour,
   type Lesson,
   type MoveVerdict,
@@ -22,9 +21,6 @@ import { Notation } from "./Notation.tsx";
 
 /** A costly move's key in the review's group of disclosures, unique beside the lessons' ids. */
 export const verdictKey = (line: number, index: number): Key => `verdict-${line}-${index}`;
-
-/** Points of winning chances as the list says them: a whole number (UX-117). */
-const points = (cost: number) => Math.round(cost);
 
 /** The first letter in capitals, as a sentence starts: "Knight to f3 was better." */
 const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase(getLocale()) + text.slice(1);
@@ -152,7 +148,7 @@ const betterMove = (move: Move, verdict: Costly): Move | undefined =>
 function CostlySummary({ move, verdict }: { move: Move; verdict: Costly }) {
   const better = betterMove(move, verdict);
   if (!better) return null;
-  const lost = points(verdict.cost);
+  const lost = verdict.shown.points;
   return (
     <span className="flex items-start gap-2">
       <span className={MARK_BOX}>
@@ -196,14 +192,14 @@ function LessonMoveRow({ move, lesson, onPress }: { move: Move; lesson: Lesson; 
           text={
             cost === null
               ? m.verdicts_lesson_plain({ move: title })
-              : m.verdicts_lesson({ move: title, points: points(cost) })
+              : m.verdicts_lesson({ move: title, points: cost })
           }
         />
       </span>
       <span className="sr-only">
         {cost === null
           ? m.verdicts_lesson_plain_label({ moveNumber, move: words })
-          : m.verdicts_lesson_label({ moveNumber, move: words, points: points(cost) })}
+          : m.verdicts_lesson_label({ moveNumber, move: words, points: cost })}
       </span>
     </Button>
   );
@@ -251,10 +247,10 @@ function Comparison({
       }}
       end={m.comparison_difference({
         better: better.san,
-        before: Math.round(winChance(verdict.best.score)),
+        before: verdict.shown.before,
         move: move.san,
-        after: Math.round(winChance(verdict.score)),
-        points: points(verdict.cost),
+        after: verdict.shown.after,
+        points: verdict.shown.points,
       })}
     />
   );

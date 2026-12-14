@@ -12,14 +12,33 @@ import type { BestLine, Branch, SessionState } from "./session.ts";
 /** Points of winning chances a move must lose to be costly. Not a setting yet (UX-115). */
 export const COSTLY_THRESHOLD = 10;
 
+/**
+ * A loss of winning chances as the review and a lesson's text say it: whole percentages, and the
+ * points between those, so "62% ... 44% ... 18 points" always adds up. A loss of at least
+ * COSTLY_THRESHOLD never shows under it: rounding never lowers a number, and moves a number and
+ * that number plus 10 alike.
+ */
+export interface ShownLoss {
+  before: number;
+  after: number;
+  points: number;
+}
+
+export function shownLoss(winBefore: number, winAfter: number): ShownLoss {
+  const before = Math.round(winBefore);
+  const after = Math.round(winAfter);
+  return { before, after, points: before - after };
+}
+
 export type MoveVerdict =
   /** The engine's own choice: the same move, not one of equal value. */
   | { kind: "best"; index: number }
   /**
    * The move and the engine's best line, and the score after the move, as the save has them: all
-   * the comparison needs. `cost` is in points of winning chances, at least COSTLY_THRESHOLD.
+   * the comparison needs. `cost` is in points of winning chances, at least COSTLY_THRESHOLD;
+   * `shown` is how the review says it.
    */
-  | { kind: "costly"; index: number; cost: number; best: BestLine; score: number }
+  | { kind: "costly"; index: number; cost: number; shown: ShownLoss; best: BestLine; score: number }
   /** Under the threshold, or of equal value but not the engine's choice: so small it may be noise. */
   | { kind: "silent"; index: number; cost: number }
   /** The save has no best line or no score for it. */
@@ -44,10 +63,12 @@ export function moveVerdicts(
     if (best === null || score === null) verdicts.push({ kind: "notJudged", index });
     else if (best.move === line.moves[index]) verdicts.push({ kind: "best", index });
     else {
-      const cost = Math.max(0, winChance(best.score) - winChance(score));
+      const before = winChance(best.score);
+      const after = winChance(score);
+      const cost = Math.max(0, before - after);
       verdicts.push(
         cost >= COSTLY_THRESHOLD
-          ? { kind: "costly", index, cost, best, score }
+          ? { kind: "costly", index, cost, shown: shownLoss(before, after), best, score }
           : { kind: "silent", index, cost },
       );
     }
@@ -85,13 +106,13 @@ export function verdictRows(verdicts: MoveVerdict[], lessons: ReadonlySet<number
 
 /**
  * The points of winning chances a lesson's move lost, from its own deeper search (UX-117), so
- * one move has one number; null when it has no diagnosed figures (a pack's rule, a game saved
- * before diagnosis) or they differ by less than the threshold, as a missed mate's can.
+ * one move has one number, between the whole percentages the lesson's coach's note is given
+ * (`explain.ts`); null when it has no diagnosed figures (a pack's rule, a game saved before
+ * diagnosis) or they differ by less than the threshold, as a missed mate's can.
  */
 export function lessonCost(
   l: Pick<FeatureLesson | RuleLesson, "source"> | Pick<DiagnosedLesson, "source" | "winBefore" | "winAfter">,
 ): number | null {
   if (l.source !== "diagnosis") return null;
-  const cost = l.winBefore - l.winAfter;
-  return cost >= COSTLY_THRESHOLD ? cost : null;
+  return l.winBefore - l.winAfter >= COSTLY_THRESHOLD ? shownLoss(l.winBefore, l.winAfter).points : null;
 }
