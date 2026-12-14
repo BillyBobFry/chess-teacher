@@ -285,6 +285,63 @@ line). The loader reads that markup and checks each line with chess.js, so a hos
 in segments and as plain text and never parses it; the page shows bound words as a button that
 opens the line's board (`LineSpan` in `MoveButton.tsx`, the line popover `LineButton` uses).
 
+### 5.4 Move verdicts
+
+The review's list of the player's moves (concept §3, UX-115 to UX-121) is derived, not stored: a
+pure function in the core reads the replayed line's `bestLines` and `scores` (a `Branch`, from
+`lineOf`) each time the review opens. For each of the player's moves with both, the cost is
+`winChance(bestLines[i].score) - winChance(scores[i])` (`winChance` in `diagnose.ts`), clamped at
+0, and 0 when the move played is `bestLines[i].move`. A move is costly from 10 points, one named
+constant beside the function. The two scores come from different searches at the device's depth
+(the engine's top three before the move, its best line after it), so a small difference between
+them is noise: the clamp and the threshold absorb it, and nothing below the threshold is shown.
+A diagnosed lesson's move shows the lesson's own `winBefore` and `winAfter`, from depth 16
+(UX-117). Mates go through `winChance` as any score, so a slower mate costs next to nothing, as
+in diagnosis.
+
+Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
+(version 12) and `scores` are already saved with every game, and the server keeps them as the
+client sent them, checking their shape, not their chess (D4). Nothing about verdicts is saved. A
+verdict makes no lesson, levels no opponent and counts in neither practice nor progress.
+
+Stage 2 analyses more on the device, never on the server (D4 is unchanged): the analyst
+(`getAnalysis`) searches one move's positions when the player asks, for a line that ends before
+the difference shows on the board (a stored line is at most 6 plies at depth 12) and for a game
+saved before version 12, whose `bestLines` are all null. Per move on request, never the whole
+game up front; anything long shows its progress and a Stop (UX-109).
+
+The reason a costly move cost comes in stages too, because the server has no engine (D4) and the
+coach's notes (D18) are forbidden to name a better move: first no reason at all (UX-104), then
+one line built from diagnosis's probes on the device (the punishment line, the better line, the
+threat; `lesson-core-design.md` §4.1) and worded from the catalogue as a lesson's claims are, and
+only then, by a deliberate edit of D18, optional LLM wording of those checked facts.
+
+| PR  | What ships                                                                                                                                                                                                                                                                                                  | Not in it                                    |
+| :-- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------- |
+| 1   | The verdict function and its constant in the core, with tests on recorded games; the list (runs, costly rows, lesson rows), the comparison in the futures' layout from the stored line, the difference at its end, the costly mark in the move list and the legend. No list for a game without `bestLines`. | Any new engine search; old saves; any reason |
+| 2   | Deeper lines on request from the device's analyst, and verdicts for games saved before version 12                                                                                                                                                                                                           | Any reason                                   |
+| 3   | One engine-checked reason per costly move, from diagnosis's probes run on the device, worded from the catalogue                                                                                                                                                                                             | LLM text                                     |
+| 4   | Optional LLM wording of a costly move's checked reason, after William's edit of D18 (prompt, quota, guardrail)                                                                                                                                                                                              |                                              |
+
+Open questions, each a decision for William:
+
+1. **The run's words.** "Best or close" is accurate for a run that holds moves under 10 points
+   that were not the engine's choice. Keep it, or mark the moves that were the engine's own
+   choice inside a run (which makes a run more than one line)?
+2. **A coach's note on a costly move.** D18's notes fall on the same moves (10 points and 1.5
+   pawns, no lesson). Does the note move into that move's comparison, or stay in the game's
+   explanation with the note mark on the row?
+3. **Old saves in stage 2.** Rank their moves from `scores` alone (the score before the move,
+   after the opponent's last, against the score after it, as D18's notes do) and search a move
+   only when it is opened, or analyse every move of the game on request with a progress bar?
+4. **Saving deeper lines.** Are stage 2's results saved with the game (a save field and a version
+   bump) or worked out again each time?
+
+Not known yet, to measure in PR 1 on the recorded games: how often a stored line ends before the
+difference shows on the board; how often the two searches disagree by 10 points or more on a move
+the engine nearly chose; how often a lesson's move is under the threshold at depth 12. How long
+the analyst takes per position on a phone is not measured either.
+
 ## 6. The engine on the device
 
 - **Build:** Stockfish 19 WASM _lite, single-threaded_ (1.7 MB). Single-threaded avoids

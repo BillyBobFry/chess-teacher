@@ -248,6 +248,8 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | mistake           | a move with a clearly better alternative that cost, or would have cost, the player     | blunder, inaccuracy, error             |
 | missed chance     | a clearly better option the player didn't take                                         |                                        |
 | better move       | the move that would have been better                                                   | best move, engine move, correct move   |
+| winning chances   | the player's chance of winning in percent, as the engine judges it; a change is points | win probability, accuracy, eval        |
+| costly move       | a move of the player's that lost 10 or more points of winning chances (UX-115)         | inaccuracy, blunder, bad move          |
 | lesson            | one mistake or missed chance, with its explanation                                     | tip, card                              |
 | principle         | one idea from the curriculum ("Keep your king safe")                                   | rule, tip, theme                       |
 | coach             | the voice of the AI explanation ("Your coach")                                         | AI tutor, assistant, bot               |
@@ -442,6 +444,68 @@ and how far through it), and has a Stop button. Screen readers hear it at the le
 ("Analysing game 2 of 5"), not every step. Stopping keeps the work already saved. Leaving the page
 stops the task. When it ends, focus moves to the new heading, and a failure of one item never stops
 the rest or leaves the page waiting.
+
+**UX-115 The review lists the player's moves with a verdict.** Under the lessons, the review lists
+every move the player made on the line on the board (`replay.line`, as the move list does), never
+the opponent's, judged against the engine's choice before the move. A move is costly when it lost
+10 or more points of winning chances (one named constant in the core, not a setting yet); a move
+the engine chose itself is never costly. The moves of an opening the player chose to start from
+were not their choices and are left out. A game whose save has no engine lines lists nothing,
+with no placeholder (UX-54), until the device can analyse it (architecture §5.4, stage 2). The
+list is in the review panel, so on a phone it scrolls in the drawer with the rest; it holds its
+space while it is worked out (UX-27).
+
+**UX-116 Moves that cost little are one row.** Consecutive moves that are not costly collapse into
+one row with the range they cover ("Moves 4 to 9: best or close"), so the eye goes to the costly
+ones. A run is text, not a button (UX-58): nothing in it opens. A lesson's move or a costly move
+ends a run, whatever it cost. The words say "best or close", never "best" alone, because a move
+inside the threshold may not be the engine's choice, and we are never confidently wrong.
+
+**UX-117 A costly move says what it cost and what was better.** Its row is one button: the move
+(UX-106), the points of winning chances it lost, a whole number, and the better move, with the
+costly mark (UX-120). Its accessible name says all three in words. The cost is the difference in
+winning chances between the better move and the move played, never below 0, and a row is never
+shown for a cost under the threshold ("Nf3 was 0.3 points better" is noise, UX-104). One move has
+one number: a move with a diagnosed lesson shows the lesson's own figures, from its deeper search,
+everywhere it appears.
+
+| Where                             | Copy (en-GB)                                                                                |
+| :-------------------------------- | :------------------------------------------------------------------------------------------ |
+| List heading                      | "Your moves"                                                                                |
+| Intro, once, under the heading    | "A costly move lost 10 or more points of your winning chances, as the engine sees it."      |
+| A run                             | "Moves 4 to 9: best or close" / "Move 4: best or close"                                     |
+| A costly move's row               | "14. Bd3 · 18 points lost · Nf3 was better"                                                 |
+| Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. Knight to f3 was better."        |
+| A lesson's move's row             | "14. Bd3 · 18 points lost · See its lesson"                                                 |
+| The comparison's note             | "Left: what happened in your game. Right: how Nf3 could have gone, as the engine predicts." |
+| The difference, at the line's end | "With Nf3, the engine gave you 62% winning chances. After Bd3, 44%. 18 points lost."        |
+
+**UX-118 One move, one panel.** Lessons stay the teaching, and a move with a lesson is that lesson:
+its row in the list carries its lesson mark, and pressing it opens the lesson's own row, where the
+engine's comparison (its futures) already is. A costly move with no lesson opens its comparison in
+place, with no principle, concept or claim of why (UX-104). The comparisons and the lessons are
+one disclosure group, so one is open at a time, and opening one puts the replay's board just
+before its move, as opening a lesson does.
+
+**UX-119 An engine line steps like every line.** A costly move's comparison is the futures' layout
+(`Futures`): what happened after the move played beside how the better move could have gone, with
+one `Stepper` (UX-58). The better line is labelled the engine's prediction and what happened is
+labelled as what happened (UX-103). It ends on the difference in winning chances, said in text in
+a line held from the start, so nothing moves when it appears (UX-27). The difference names the
+moves it compares, not the positions at the end of the lines: those come from the searches before
+and after the move, not from the line's last position.
+
+**UX-120 Verdict marks are shapes, in the legend.** A costly move's mark is a shape no other mark
+has (a short bar), shown on its row and on the move in the move list; a run carries a tick. Neither
+is colour alone (UX-36), and each row also says its verdict in words. A move with a lesson shows
+the lesson's mark, not the costly one. The move list's legend (UX-107) lists the costly mark only
+when one is on screen ("A costly move: it lost 10 or more points of winning chances"). Each row is
+a 44px target on touch, 8px from the next (UX-23).
+
+**UX-121 An imported game's verdicts say what happened.** In an imported game (UX-108) the
+comparison's left board is the real game, labelled as what happened, and the better move's line is
+the engine's prediction for both sides. Nothing says what the real opponent, our opponent or a
+stronger player would have done.
 
 ## Known gaps
 
