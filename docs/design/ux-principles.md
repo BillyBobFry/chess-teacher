@@ -91,7 +91,8 @@ opening) is left out, unless the page's URL has it on, when it stays so it can b
 ## Forms
 
 **UX-18 Defaults and memory.** Pre-fill sensible defaults. Remember the player's choices (colour,
-opponent strength) for next time.
+opponent strength) for next time. A choice made for one game only, like stopping the think-time
+wait (UX-122), is not remembered: the next game starts from the saved settings.
 
 **UX-19 Focus on open, except on touch.** Auto-focus the first input in forms and dialogs, but not on
 touch devices, where the on-screen keyboard covers the page (check
@@ -252,6 +253,9 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | costly move       | a move of the player's that lost 10 or more points of winning chances (UX-115)         | inaccuracy, blunder, bad move          |
 | best              | in the review's list, a move of the player's that was the engine's own choice (UX-116) | correct, perfect, good                 |
 | not judged        | a move of the player's the engine has no verdict on, as its save lacks a line or score | unrated, unknown, skipped              |
+| think time        | the minimum wait before a move plays, set when a game starts (UX-122)                  | delay, timer, cooldown                 |
+| held move         | a move the player has made that waits for the think time to end                        | queued, pending, premove               |
+| stop waiting      | turn the think-time wait off while the player's lead lasts, once clearly winning       | skip, disable, cancel                  |
 | lesson            | one mistake or missed chance, with its explanation                                     | tip, card                              |
 | principle         | one idea from the curriculum ("Keep your king safe")                                   | rule, tip, theme                       |
 | coach             | the voice of the AI explanation ("Your coach")                                         | AI tutor, assistant, bot               |
@@ -379,6 +383,22 @@ a reason the analysis does not support. When unsure, say less.
 **UX-105 One interruption at a time.** A lesson is the only thing that pauses play. Other feedback
 (an error, a toast, the allowance) waits or appears in context, and never covers the board while
 it is the player's move.
+
+**UX-122 Think time can be stopped when the player is clearly winning.** With a think time set (UX-18), a held
+move waits for it. Everything about that wait is in the status line above the board (UX-102): the
+count, Cancel move and, when it applies, Stop waiting, on one 44px line on a phone (UX-23, UX-27;
+the count shrinks to the time alone beside Stop waiting). Stop waiting is a button there, never a
+dialog: nothing covers the board on the player's move (UX-105). It is offered only while the
+player can move and a later move would wait (never before the first) and the player is clearly winning: at least +500
+centipawns by the engine's score for the position on the board (a mate counts), the same score
+the review's winning chances come from (UX-59). One press turns the wait off for the rest of
+the game, or until the lead falls away (below), and plays a held move at once. It is per game, in memory only, never saved (UX-18),
+and a new game starts waiting again. The wait comes back when the score falls below +300
+centipawns, a lower line than the offer's so that a lead near the line does not switch it on and
+off; the status line says "Waiting is back" once, as a live region (UX-102). No score is ever
+shown. A take-back does not restore the wait by itself: only the score does. The words (en-GB):
+button "Stop waiting" (its visible text is its accessible name), count "Move plays in
+10s" or just "10s" beside Stop waiting, status "Your move. Waiting is back."
 
 **UX-106 Moves go through one formatter.** Moves are written in standard algebraic notation with move
 numbers ("12. Nf3", "12… Nf6"), always through one formatter, never hand-built, and shown in
