@@ -262,6 +262,11 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | resign            | end the game before it's over, as a loss; starting a new game mid-game does it too     | abandon, forfeit, end game, quit       |
 | sign in, sign out | start and end a session; a new player's button is "Create account"                     | log in, log out, register              |
 
+"Best" is a term here, distinct from "best move" in the "better move" row: that row keeps "best
+move" from naming the move that would have been better, and does not ban the word. A translation
+keeps a word for best (a move that was the engine's own choice) apart from its word for the better
+move.
+
 **UX-60 Copy mechanics.** Sentence case for every piece of UI text, buttons and headings included.
 Put the key words first in headings, links and list items. A link's text names where it goes,
 never "Learn more" or "click here". No full stop on labels, buttons, headings and other fragments;
@@ -447,15 +452,15 @@ and how far through it), and has a Stop button. Screen readers hear it at the le
 stops the task. When it ends, focus moves to the new heading, and a failure of one item never stops
 the rest or leaves the page waiting.
 
-**UX-115 The review lists the player's moves with a verdict.** Under the lessons, the review lists
-the moves the player made on the line on the board (`replay.line`, as the move list does), never
-the opponent's, judged against the engine's choice before the move. A move is costly when it lost
-10 or more points of winning chances (one named constant in the core, not a setting yet); a move
-the engine chose itself is never costly. The moves of an opening the player chose to start from
-were not their choices and are left out. A game whose save has no engine lines lists nothing,
-with no placeholder (UX-54), until the device can analyse it (architecture §5.4, stage 2). The
-list is in the review panel, so on a phone it scrolls in the drawer with the rest; it holds its
-space while it is worked out (UX-27).
+**UX-115 The review lists the player's moves with a verdict, except the silent ones.** Under the
+lessons, the review lists the moves the player made on the line on the board (`replay.line`, as the
+move list does), never the opponent's, judged against the engine's choice before the move, except a
+silent move, which it leaves out (UX-116). A move is costly when it lost 10 or more points of
+winning chances (one named constant in the core, not a setting yet); a move the engine chose itself
+is never costly. The moves of an opening the player chose to start from were not their choices and
+are left out. A game whose save has no engine lines lists nothing, with no placeholder (UX-54),
+until the device can analyse it (architecture §5.4, stage 2). The list is in the review panel, so on
+a phone it scrolls in the drawer with the rest; it holds its space while it is worked out (UX-27).
 
 **UX-116 The engine's own choices are one row; small costs are silent.** Consecutive moves that
 were the engine's own choice collapse into one row with the range they cover ("Moves 4 to 9:

@@ -290,23 +290,23 @@ opens the line's board (`LineSpan` in `MoveButton.tsx`, the line popover `LineBu
 The review's list of the player's moves (concept §3, UX-115 to UX-121) is derived, not stored: a
 pure function in the core reads the replayed line's `bestLines` and `scores` (a `Branch`, from
 `lineOf`) each time the review opens. For each of the player's moves with both, the cost is
-`winChance(bestLines[i].score) - winChance(scores[i])` (`winChance` in `diagnose.ts`), clamped at
-0, and 0 when the move played is `bestLines[i].move`. The function returns each of the player's
-moves as one of four verdicts: best, when the move played is `bestLines[i].move` (the same move,
-not one of equal value); costly, from 10 points, one named constant beside the function; silent,
-any other move (under 10 points and not the engine's choice, including a move of equal value),
-which the list does not show; or not judged (below). Runs group consecutive best moves only, and
-a silent move ends one (UX-116). The two scores come from different searches at the device's depth
-(the engine's top three before the move, its best line after it), so a small difference between
-them is noise. The working hypothesis is that the clamp and the threshold absorb that noise and
-nothing below the threshold is shown; PR 1 measures it (below). A player's move with no
-`bestLines[i]` or no `scores[i]` (a null entry in a version 12 save; a game-ending move still
-has its score) gets no cost: the function returns it as not judged, and the list shows it as
-such, never inside a run (UX-116). A diagnosed lesson's move shows the lesson's own `winBefore` and
-`winAfter`, from depth 16 (UX-117), and only when that difference reaches the threshold: a lesson
-from the missed-mate path can differ by about 1 point, and a lesson from a pack's rule has no
-diagnosed figures, so neither shows a points figure. Mates go through `winChance` as any score, so
-a slower mate costs next to nothing, as in diagnosis.
+`winChance(bestLines[i].score) - winChance(scores[i])` (`winChance` in `diagnose.ts`), clamped at 0,
+and 0 when the move played is `bestLines[i].move`. The function returns each of the player's moves
+as one of four verdicts: best, when the move played is `bestLines[i].move` (the same move, not one
+of equal value); not judged, a move with no `bestLines[i]` or no `scores[i]` (below); costly, from
+10 points, one named constant beside the function; or silent, any other judged move (under 10 points
+and not the engine's choice, including a move of equal value), which the list does not show. Runs
+group consecutive best moves only, and a silent move ends one (UX-116). The two scores come from
+different searches at the device's depth (the engine's top three before the move, its best line
+after it), so a small difference between them is noise. The working hypothesis is that the clamp and
+the threshold absorb that noise and nothing below the threshold is shown; PR 1 measures it (below).
+A player's move with no `bestLines[i]` or no `scores[i]` (a null entry in a version 12 save; a
+game-ending move still has its score) gets no cost: the function returns it as not judged, and the
+list shows it as such, never inside a run (UX-116). A diagnosed lesson's move shows the lesson's own
+`winBefore` and `winAfter`, from depth 16 (UX-117), and only when that difference reaches the
+threshold: a lesson from the missed-mate path can differ by about 1 point, and a lesson from a
+pack's rule has no diagnosed figures, so neither shows a points figure. Mates go through `winChance`
+as any score, so a slower mate costs next to nothing, as in diagnosis.
 
 Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
 (version 12) and `scores` are already saved with every game, and the server keeps them as the
@@ -345,6 +345,10 @@ Open questions, each a decision for William:
    only when it is opened, or analyse every move of the game on request with a progress bar?
 3. **Saving deeper lines.** Are stage 2's results saved with the game (a save field and a version
    bump) or worked out again each time?
+4. **The gap between two runs.** A silent move ends a run and has no row (UX-116), so two runs can
+   sit next to each other with a gap between them ("Moves 4 to 6: best", then "Moves 8 to 9: best").
+   To the player, a silent move in that gap looks the same as a move missing from the list. Does the
+   gap need words, and if so which? Undecided.
 
 Not known yet, to measure in PR 1 on the recorded games: how often a stored line ends before the
 difference shows on the board; how often the two searches disagree by 10 points or more on a move
