@@ -334,12 +334,14 @@ last line said at the end; a lesson's futures are built by `lessonFutures`. The 
 through what happened for as many plies as the engine's line. Where the stored line ends before
 the difference shows on the board (`differenceShows`, the measure below, and not at the game's
 end), it offers to extend the lines: `extendLine` asks the analyst for its line from the end of
-the stored one, search after search, by up to `EXTEND_PLIES` (10) more plies, and what happened
-is shown for as many plies as the game has. The difference said at the end is unchanged, the
-two moves' (UX-119). The review's searches are tasks by row (`analysis-tasks.ts` in
+the stored one, search after search, by up to `EXTEND_PLIES` (10) more plies (it fails if the
+analyst adds none), and what happened is shown for as many plies as the game has. The difference
+said at the end is unchanged, the two moves' (UX-119). The review's searches are tasks by row (`analysis-tasks.ts` in
 `apps/web/src/lib`, `useAnalysisTasks`): running with their progress, failed, or done, in the
-review page's state only. A search can't be interrupted in the engine, so Stop, or leaving the
-page, ignores what it ends with and starts no further search.
+review page's state only. A search can't be interrupted in the engine, so Stop, closing the
+comparison being extended, or leaving the page, ignores what it ends with and starts no further
+search. A check that finds its move costly opens the comparison only if the board still shows the
+line it was started on (`opensWhenChecked`).
 
 Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
 (version 12) and `scores` are already saved with every game, and the server keeps them as the

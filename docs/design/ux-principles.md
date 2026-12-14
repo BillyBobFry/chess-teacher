@@ -503,12 +503,13 @@ While it searches, the row waits with its name unchanged (UX-12) and shows "chec
 beside it on the same line, so the row keeps its height (UX-27, UX-109); a single search has no
 steps to count, so it has no progress bar. Stop puts the row back as it was. If the search finds
 the move costly, by the same difference and threshold as every costly move, the row becomes that
-costly move's row and its comparison opens (UX-118, UX-119). If not, the row says, as text, that
-the move was checked and was not costly, or that it was best, only when it was the engine's own
-move (UX-116). If the engine fails, the row says so in an alert under it and stays a candidate,
-so pressing it again tries again (UX-14). Focus stays on the row when the control that had it
-goes. What a search found is kept while the review is open, never saved, and searched again the
-next time.
+costly move's row and its comparison opens (UX-118, UX-119), unless the player has put another line
+on the board meanwhile: then nothing opens, and the row is a costly move's when its line is back.
+If not costly, the row says, as text as tall as the button it was, that the move was checked and was
+not costly, or that it was best, only when it was the engine's own move (UX-116). If the engine
+fails, the row says so in an alert under it and stays a candidate, so pressing it again tries
+again (UX-14). Focus stays on the row when the control that had it goes. What a search found is
+kept while the review is open, never saved, and searched again the next time.
 
 | Where                             | Copy (en-GB)                                                                                                                             |
 | :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
@@ -559,8 +560,10 @@ A saved engine line is short (architecture §5.4), and can end before the differ
 board. Then the comparison says so under the difference and offers "Extend the lines": the
 device's engine carries the engine's line on from its end, by up to 10 more moves (counted as the
 stepper counts them), with its progress in text and a progress bar and a Stop (UX-109), and what
-happened goes on beside it as far as the game went. Stop leaves the lines as they were. The
-stepper and the boards then step through the longer lines, and the same difference is said again
+happened goes on beside it as far as the game went. Stop leaves the lines as they were, and closing
+the comparison stops it as Stop does, as nothing would show its progress. If the engine adds no
+move, extending failed, and the comparison says so and offers it again. The stepper and the boards
+then step through the longer lines, and the same difference is said again
 at their new end: it is still the two moves' difference, so its numbers do not change, and nothing
 claims the longer line's last position is worth them. The offer, the progress and the line saying
 how far the lines went share one slot, as tall as the tallest, so nothing under it moves (UX-27).
