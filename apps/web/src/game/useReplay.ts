@@ -40,6 +40,11 @@ export interface Replay {
   go: (step: number) => void;
   /** Opens a lesson in the review (null closes it), and puts the board just before its mistake. */
   openLesson: (id: Key | null) => void;
+  /**
+   * Opens a row of the review that isn't a lesson (a costly move's comparison), in the same
+   * group as the lessons, and puts the board just before the move at `index` on this line.
+   */
+  openMove: (id: Key, index: number) => void;
   /** Leaves an earlier try for the game's own line, where the two part. */
   backToGame: () => void;
   /** Puts the board on the game's own line, just after its move at `index` (a coach's note's). */
@@ -93,6 +98,11 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     [state],
   );
 
+  const openMove = useCallback((id: Key, index: number) => {
+    setOpen(id);
+    setView((v) => ({ ...v, step: index, stepped: false }));
+  }, []);
+
   const backToGame = useCallback(() => {
     setView((v) => {
       const parts = whereLinesPart(lineOf(state, v.line).moves, state.moves);
@@ -118,6 +128,7 @@ export function useReplay(state: SessionState, initialLesson: number | null): Re
     open,
     go,
     openLesson,
+    openMove,
     backToGame,
     showMove,
   };

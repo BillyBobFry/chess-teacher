@@ -9,9 +9,11 @@
  *   more in a new tab → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
- *   end → resign a game and review it →
+ *   end → resign a game and review it, with the engine's verdict on its moves, and show a lesson
+ *   from it →
  *   replay it, step by step, along the balance of power and from a lesson, and read what its
  *   move list's marks mean →
+ *   review the same game with no lessons: a costly move's comparison, on a phone and dark too →
  *   a principle's lessons from the progress page, and on into a game's review →
  *   a past game's row: its "…" shown on hover or keyboard focus, with no box or tooltip →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
@@ -65,12 +67,15 @@ import {
   MISSED_CHANCE,
   fullmoveOf,
   lessonMove,
+  lessonsOnLine,
+  moveVerdicts,
   newSession,
   opponentMove,
   plyOf,
   recentUserMoves,
   startUserTurn,
   userMove,
+  verdictRows,
   type Candidate,
   type Engines,
   type SessionState,
@@ -132,6 +137,12 @@ const gameBody = (state: SessionState, reveal: object | null = null) => ({
   reveal,
   finished: false,
 });
+
+/**
+ * The triggers of the review's lessons, in their own rows (`lessonRowId`), and not the list of
+ * the player's moves, whose rows can share a lesson's move text ("15. d4" holds "5. d4").
+ */
+const LESSON_ROWS = '.review li[id^="review-lesson-"] button[aria-expanded]';
 
 /** Wait until move row `row` (from 1) has both White's and Black's moves. */
 const opponentReplied = (page: Page, row = 1) =>
@@ -801,8 +812,7 @@ try {
     // The board's side of the game layout: the first of <main>'s two parts, the panel second.
     const boardSide = page.locator("main > div").first();
     await page
-      .locator(".review")
-      .getByRole("button")
+      .locator(LESSON_ROWS)
       .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-GB")) })
       .click();
     // The lines part at the mistake: the rewind cut the game back to just before it.
@@ -839,6 +849,53 @@ try {
     await page.getByText("You resigned.").first().waitFor();
     await page.locator(".review").getByRole("button", { expanded: false }).first().click();
     await shot("5-review", true);
+
+    // The player's moves with the engine's verdict on them (UX-115 to UX-117), as the core
+    // judges the saved lines: runs of best moves, costly moves and lessons' moves.
+    const lessonsAt = new Set(lessonsOnLine(end, end.line).map((l) => l.ply - plyOf(end.startFen)));
+    const listed = verdictRows(moveVerdicts(end, end), lessonsAt);
+    const kinds = (kind: string) => listed.filter((r) => r.kind === kind).length;
+    const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
+    await yourMoves.getByText(/^A costly move lost 10 or more points/).waitFor();
+    const counted = {
+      run: await yourMoves.getByText(/^Moves? \d+( to \d+)?: best$/).count(),
+      costly: await yourMoves
+        .getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ })
+        .count(),
+      lesson: await yourMoves.getByRole("button", { name: /[Ss]ee its lesson\.$/ }).count(),
+      notJudged: await yourMoves.getByText(/^Move \d+: not judged$/).count(),
+    };
+    const expected = {
+      run: kinds("run"),
+      costly: kinds("costly"),
+      lesson: kinds("lesson"),
+      notJudged: kinds("notJudged"),
+    };
+    if (JSON.stringify(counted) !== JSON.stringify(expected))
+      throw new Error(
+        `the list of your moves has ${JSON.stringify(counted)}, not ${JSON.stringify(expected)}`,
+      );
+    // A lesson's move opens its lesson, scrolled to and focused, where it stays once the lesson
+    // open above it (the first, opened above) has closed. Its own row, which a lesson's move
+    // after the first is.
+    if (expected.lesson >= 2) {
+      await yourMoves
+        .getByRole("button", { name: /[Ss]ee its lesson\.$/ })
+        .last()
+        .click();
+      const target = page.locator(`${LESSON_ROWS}[aria-expanded="true"]`).first();
+      await target.waitFor();
+      await page.waitForTimeout(300);
+      if (!(await target.evaluate((el) => el === document.activeElement)))
+        throw new Error(`showing a lesson left focus on "${await focusedText(page)}", not its row`);
+      const panel = await page.getByRole("complementary", { name: "Game review", exact: true }).boundingBox();
+      const box = await target.boundingBox();
+      if (!panel || !box || box.y < panel.y || box.y + box.height > panel.y + panel.height)
+        throw new Error(`the lesson shown is out of view: ${JSON.stringify({ box, panel })}`);
+    } else
+      console.log(
+        `  (a lesson's move shown from the list: the game has ${expected.lesson} lessons on its line, not 2)`,
+      );
   });
 
   await step(
@@ -874,7 +931,8 @@ try {
       if ((await page.locator('.review [data-mark="full-strength"]').count()) === 0)
         throw new Error("the move list marks no move played at full strength");
       // Opening a lesson puts the board just before its mistake, and says so under it.
-      const row = page.locator(".review").getByRole("button").filter({ hasText: mistake });
+      // The lesson's own row, a disclosure, not its move's row in the list of verdicts.
+      const row = page.locator(LESSON_ROWS).filter({ hasText: mistake });
       if ((await row.getAttribute("aria-expanded")) === "true") await row.click();
       await row.click();
       await boardSide.getByText(mistake, { exact: true }).waitFor();
@@ -899,6 +957,10 @@ try {
         [MISSED_CHANCE]: ["A lesson: a chance you missed", "Your opponent's move that took that chance away"],
       };
       const fullStrength = "A move your opponent played at full strength, to punish a mistake";
+      // A costly move with no lesson has the costly mark, so the legend explains it too (UX-120).
+      const costlyMark = "A costly move: it lost 10 or more points of winning chances";
+      const lessonsAt = new Set(lessonsOnLine(end, end.line).map((l) => l.ply - plyOf(end.startFen)));
+      const costlyShown = moveVerdicts(end, end).some((v) => v.kind === "costly" && !lessonsAt.has(v.index));
       const entries = (await legend.getByRole("listitem").allTextContents()).map((t) => t.trim());
       // The lesson was revealed, so its move and the one that punished it are both marked.
       for (const expected of [...meanings[lesson.kind], fullStrength])
@@ -906,7 +968,9 @@ try {
       // The game's moves leave the opening book early, so that mark is on the move list too.
       const leftBook = "The move that left the opening book";
       if (!entries.includes(leftBook)) throw new Error(`the legend lacks "${leftBook}": ${entries}`);
-      const known = [...Object.values(meanings).flat(), fullStrength, leftBook];
+      if (costlyShown !== entries.includes(costlyMark))
+        throw new Error(`the legend ${costlyShown ? "lacks" : "has"} "${costlyMark}": ${entries}`);
+      const known = [...Object.values(meanings).flat(), fullStrength, leftBook, costlyMark];
       if (entries.some((e) => !known.includes(e)) || new Set(entries).size !== entries.length)
         throw new Error(`the legend reads ${entries}`);
       await shot("5c-move-marks-legend");
@@ -916,6 +980,91 @@ try {
         throw new Error(`closing the legend left focus on "${await focusedText(page)}", not its trigger`);
     },
   );
+
+  await step("review a game with no lessons: a costly move opens its comparison in place", async () => {
+    // The same game with no lessons, saved finished, so its costly moves are costly moves' rows
+    // and not lessons'. Deleted after, so the games list the steps after count is as it was.
+    const bare = { ...end, lessons: [], resigned: true };
+    const costlyMoves = moveVerdicts(bare, bare).filter((v) => v.kind === "costly").length;
+    if (costlyMoves === 0) throw new Error("the recorded game has no costly move to review");
+    const id = await page.evaluate(
+      async (b) => {
+        const r = await fetch("/api/games", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(b),
+        });
+        if (!r.ok) throw new Error(`POST /api/games: ${r.status}`);
+        return ((await r.json()) as { id: string }).id;
+      },
+      { ...gameBody(bare), finished: true },
+    );
+    const desktop = page.viewportSize();
+    try {
+      await page.goto(`${BASE}/app/games/${id}`);
+      await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+      const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
+      const costly = yourMoves.getByRole("button", {
+        name: /points of winning chances lost\. .+ was better\.$/,
+      });
+      await costly.first().waitFor();
+      if ((await costly.count()) !== costlyMoves)
+        throw new Error(`the list has ${await costly.count()} costly moves, not ${costlyMoves}`);
+      // What happened beside the engine's line, labelled, ending on the difference (UX-119).
+      await costly.first().click();
+      const captions = (await yourMoves.locator("figcaption").allTextContents()).map((t) => t.trim());
+      for (const caption of ["Your line", "The engine's line"])
+        if (!captions.includes(caption)) throw new Error(`the comparison lacks "${caption}": ${captions}`);
+      const difference = yourMoves.getByText(
+        /^With .+, the engine gave you \d+% winning chances\. After .+, \d+%\. \d+ points lost\.$/,
+      );
+      // Its room is kept from the start, so stepping moves nothing on the page (UX-27).
+      const lines = yourMoves.getByRole("group", { name: "Step through both lines", exact: true });
+      // Measured as the gap from the row to the move list's heading under it, both read in the
+      // same frame: clicking a step button scrolls it into view, which a row's own y would count.
+      const below = page.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
+      if ((await below.count()) !== 1) throw new Error("the review has no move list heading under its moves");
+      const gap = async () => {
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        const row = await costly.first().elementHandle();
+        if (!row) throw new Error("the costly move's row is gone");
+        return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, row);
+      };
+      const before = await gap();
+      await lines.getByRole("button", { name: "Forward", exact: true }).click();
+      await lines.getByRole("button", { name: "End", exact: true }).click();
+      await difference.waitFor();
+      const after = await gap();
+      if (before <= 0 || Math.abs(before - after) > 0.5)
+        throw new Error(
+          `stepping the comparison moved the page: the list under it went from ${before} to ${after}`,
+        );
+      // The three numbers add up: the points are the difference of the percentages shown.
+      const said = (await difference.textContent()) ?? "";
+      const [, was, now, lost] = said.match(/(\d+)% winning chances\. After .+, (\d+)%\. (\d+) points/) ?? [];
+      if (Number(was) - Number(now) !== Number(lost) || Number(lost) < 10)
+        throw new Error(`the difference doesn't add up: ${said}`);
+      await shot("5-review-costly-move", true);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("5-review-costly-move-dark", true);
+      await page.emulateMedia({ colorScheme: null });
+      // On a phone the review is a drawer, opened over the board.
+      await page.setViewportSize({ width: 375, height: 812 });
+      const handle = page.getByRole("button", { name: "Game review", exact: true });
+      if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
+      await difference.scrollIntoViewIfNeeded();
+      await shot("5-review-costly-move-phone");
+    } finally {
+      if (desktop) await page.setViewportSize(desktop);
+      await page.emulateMedia({ colorScheme: null });
+      await page.evaluate(async (gameId) => {
+        const r = await fetch(`/api/games/${gameId}`, { method: "DELETE" });
+        if (!r.ok) throw new Error(`DELETE /api/games/${gameId}: ${r.status}`);
+      }, id);
+      await page.goto(`${BASE}/app/games`);
+    }
+  });
 
   await step("account menu shows the AI allowance", async () => {
     await page.getByRole("button", { name: "Account" }).click();
@@ -1364,8 +1513,7 @@ try {
     await rows.nth(2).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
     await page
-      .locator(".review")
-      .getByRole("button")
+      .locator(LESSON_ROWS)
       .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-GB")) })
       .click();
     await page.getByText("Your coach", { exact: true }).waitFor();

@@ -1,4 +1,4 @@
-import { CONSEQUENCE, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
+import { CONSEQUENCE, COSTLY_THRESHOLD, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { BookOpen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
@@ -45,6 +45,14 @@ export const BookMark = () => (
 );
 
 /**
+ * Marks a costly move of the player's (UX-120): a short bar, a shape no other mark has (UX-36), in
+ * the colour of a mistake's consequences. Its meaning is said in words beside it.
+ */
+export const CostlyMark = () => (
+  <span aria-hidden data-mark="costly" className="h-1 w-3 shrink-0 rounded-inline bg-warning" />
+);
+
+/**
  * Marks a lesson: a hollow circle on its move, filled in on the move that punished it (took a
  * missed chance away), once that happened. A shape for each, not just a colour (UX-36); the
  * colour says which kind of lesson.
@@ -73,6 +81,8 @@ export interface MarkKinds {
   note: boolean;
   /** The move that left the opening book. */
   bookExit: boolean;
+  /** A costly move of the player's with no lesson. */
+  costly: boolean;
 }
 
 export function markKinds({
@@ -81,7 +91,8 @@ export function markKinds({
   levelled,
   notes,
   bookExit,
-}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit">): MarkKinds {
+  costly,
+}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit" | "costly">): MarkKinds {
   const kinds = new Set(lessons.values());
   const punishments = new Set(punished.values());
   return {
@@ -92,6 +103,8 @@ export function markKinds({
     fullStrength: levelled.size > 0,
     note: notes.size > 0,
     bookExit: bookExit !== null,
+    // A lesson's move shows the lesson's mark, not the costly one (UX-120).
+    costly: [...costly].some((i) => !lessons.has(i)),
   };
 }
 
@@ -107,6 +120,7 @@ export function MoveMarksLegend({
   fullStrength,
   note,
   bookExit,
+  costly,
 }: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
@@ -124,6 +138,7 @@ export function MoveMarksLegend({
       {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
       {note && item(<NoteMark />, m.moves_mark_note())}
       {bookExit && item(<BookMark />, m.moves_mark_book_exit())}
+      {costly && item(<CostlyMark />, m.moves_mark_costly({ threshold: COSTLY_THRESHOLD }))}
     </ul>
   );
 }
@@ -143,6 +158,8 @@ export interface MoveListReplay {
   notes: ReadonlySet<number>;
   /** Where the game first left the opening book, or null. */
   bookExit: NamedBookExit | null;
+  /** The player's costly moves (move verdicts, UX-120). */
+  costly: ReadonlySet<number>;
 }
 
 const NONE = new Map<number, never>();
@@ -157,6 +174,7 @@ export const plainReplay = (step: number, onStep: (step: number) => void): MoveL
   levelled: NOTHING,
   notes: NOTHING,
   bookExit: null,
+  costly: NOTHING,
 });
 
 /**
@@ -216,6 +234,7 @@ export function MoveList({
     const levelled = replay.levelled.has(i);
     const noted = replay.notes.has(i);
     const leftBook = replay.bookExit?.ply === i ? replay.bookExit : null;
+    const costly = !lesson && replay.costly.has(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
     return (
@@ -244,8 +263,10 @@ export function MoveList({
           )}
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
           {noted && <span className="sr-only"> {m.moves_note()}</span>}
+          {costly && <span className="sr-only"> {m.moves_costly()}</span>}
         </Button>
         {lesson && <LessonMark kind={lesson} mark="mistake" />}
+        {costly && <CostlyMark />}
         {punished && <LessonMark kind={punished} mark="punished" />}
         {levelled && <FullStrengthMark />}
         {noted && <NoteMark />}

@@ -19,7 +19,7 @@ import { useState } from "react";
 import type { ExplanationQuery } from "../api/queries.ts";
 import { lessonMoves, lineMoves, moveTitle } from "../lib/moves.ts";
 import { LessonExplanation } from "./AiExplanation.tsx";
-import { Futures } from "./Futures.tsx";
+import { Futures, lessonFutures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
 import { Board, orientationOf } from "./Board.tsx";
 import { moveMarkup } from "./MoveButton.tsx";
@@ -138,7 +138,7 @@ export function Reveal({
             lesson={lesson}
             played={playedLine(state, lesson)}
           />
-          <Futures lesson={lesson} played={playedLine(state, lesson)} />
+          <Futures {...lessonFutures(lesson, playedLine(state, lesson))} end={null} />
           <LessonFeedback gameId={gameId} lessonId={lesson.id} />
           <div className="actions">
             <Button variant="primary" onPress={onRewind}>

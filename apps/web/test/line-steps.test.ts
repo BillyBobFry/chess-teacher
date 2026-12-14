@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type * as BoardModule from "../src/components/Board.tsx";
 import type { Board } from "../src/components/Board.tsx";
-import { Futures } from "../src/components/Futures.tsx";
+import { Futures, lessonFutures } from "../src/components/Futures.tsx";
 import { LineButton } from "../src/components/MoveButton.tsx";
 import type * as PopoverModule from "../src/ui/Popover.tsx";
 
@@ -85,7 +85,10 @@ describe("the futures, stepped", () => {
 
   /** Each line's board at `step`: yours, then the better one. */
   const futures = (step: number, bestLine: string[]) => {
-    const boards = boardsAt(step, createElement(Futures, { lesson: lesson(bestLine) }));
+    const boards = boardsAt(
+      step,
+      createElement(Futures, { ...lessonFutures(lesson(bestLine), []), end: null }),
+    );
     return ["yours-1", "better-1"].map((id) => {
       const board = boards.find((b) => b.id === id);
       return board && seen(board);

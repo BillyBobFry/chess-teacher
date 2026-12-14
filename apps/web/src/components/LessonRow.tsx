@@ -16,7 +16,7 @@ import { getLocale } from "../paraglide/runtime.js";
 import { Disclosure, DisclosureSkeleton, type Key } from "../ui/Disclosure.tsx";
 import { SkeletonText } from "../ui/Skeleton.tsx";
 import { LessonExplanation } from "./AiExplanation.tsx";
-import { Futures } from "./Futures.tsx";
+import { Futures, lessonFutures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
 import { Notation } from "./Notation.tsx";
 
@@ -125,7 +125,7 @@ function LessonBody({ lesson, played, gameId }: { lesson: Lesson; played: string
         lesson={lesson}
         played={played}
       />
-      <Futures lesson={lesson} played={played} />
+      <Futures {...lessonFutures(lesson, played)} end={null} />
       <LessonFeedback gameId={gameId} lessonId={lesson.id} />
     </>
   );
