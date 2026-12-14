@@ -496,7 +496,7 @@ try {
     await page.getByRole("button", { name: "Create an account" }).click();
     await page.getByLabel("Name").fill("Smoke");
     await page.getByLabel("Email").fill(EMAIL);
-    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await shot("1-sign-up");
     await page.getByRole("button", { name: "Create account" }).click();
     await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor({ timeout: 30_000 });
@@ -1474,10 +1474,24 @@ try {
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await page.getByRole("heading", { name: "Welcome back" }).waitFor({ timeout: 30_000 });
     await page.getByLabel("Email").fill(EMAIL);
-    await page.getByLabel("Password").fill("wrong password!");
+    // An empty password, refused by the browser's own check: the box round the field and its
+    // button turns the warning colour, not just the borderless input inside it.
+    await page.getByRole("button", { name: "Sign in" }).click();
+    const passwordBox = page.getByLabel("Password", { exact: true }).locator("..");
+    const boxBorder = await passwordBox.evaluate((box) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-warning)";
+      document.body.append(probe);
+      const warning = getComputedStyle(probe).color;
+      probe.remove();
+      return { border: getComputedStyle(box).borderTopColor, warning };
+    });
+    if (boxBorder.border !== boxBorder.warning)
+      throw new Error(`invalid password box border: ${boxBorder.border}, not ${boxBorder.warning}`);
+    await page.getByLabel("Password", { exact: true }).fill("wrong password!");
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("alert").waitFor();
-    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
     // Back to the most recent unfinished game (the rewound one).
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 60_000 });
@@ -3111,7 +3125,7 @@ try {
           )
           .waitFor();
         await v.getByLabel("Email").fill("stranger@example.com");
-        await v.getByLabel("Password").fill(PASSWORD);
+        await v.getByLabel("Password", { exact: true }).fill(PASSWORD);
         await v.getByRole("button", { name: "Create account" }).click();
         await v
           .getByText("This instance is invite-only. Ask its admin to add your email, then try again.")

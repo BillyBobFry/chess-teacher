@@ -7,6 +7,19 @@ import { SignIn, SignUpNote } from "../src/components/SignIn.tsx";
 const note = (signupMode: "open" | "invite_only") =>
   renderToStaticMarkup(createElement(SignUpNote, { signupMode }));
 
+describe("the sign-in screen", () => {
+  it("hides the password as typed, lets a browser fill it in, and offers a button to show it", () => {
+    const signIn = renderToStaticMarkup(
+      createElement(SignIn, { config: { googleEnabled: false, signupMode: "open" } }),
+    );
+    const password = signIn.match(/<input[^>]*type="password"[^>]*>/)?.[0];
+    expect(password).toContain('autoComplete="current-password"');
+    expect(password).toContain("required");
+    expect(password).toContain('minLength="8"');
+    expect(signIn).toMatch(/<button[^>]*aria-label="Show password"/);
+  });
+});
+
 describe("the sign-up screen on an invite-only instance (D22)", () => {
   it("says sign-ups are by invitation, and that a new instance's first account becomes its admin, before anyone types", () => {
     expect(note("invite_only")).toBe(

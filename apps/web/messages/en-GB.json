@@ -215,6 +215,7 @@
   "field_name": "Name",
   "field_email": "Email",
   "field_password": "Password",
+  "field_password_show": "Show password",
   "error_generic": "Something went wrong. Try again.",
   "sign_in_submit": "Sign in",
   "sign_up_submit": "Create account",
