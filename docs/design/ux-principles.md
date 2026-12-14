@@ -458,8 +458,13 @@ move list does), never the opponent's, judged against the engine's choice before
 silent move, which it leaves out (UX-116). A move is costly when it lost 10 or more points of
 winning chances (one named constant in the core, not a setting yet); a move the engine chose itself
 is never costly. The moves of an opening the player chose to start from were not their choices and
-are left out. A game whose save has no engine lines lists nothing, with no placeholder (UX-54),
-until the device can analyse it (architecture §5.4, stage 2). A game in which every move is silent
+are left out. A game whose save has no engine lines (saved before they were kept) lists only its
+candidates: the player's moves its saved scores alone show may be costly, by the rule that picks a
+coach's note's moves (D18: 150 centipawns and 10 points of winning chances), each checked by the
+device's engine when the player presses it (UX-117). Nothing else: no runs of best moves and no
+moves not judged, as nothing has judged them, and nothing for a silent move; a candidate that is a
+lesson's move is its lesson's row (UX-116). Such a game with no
+candidate lists nothing, with no placeholder (UX-54). A game in which every move is silent
 lists nothing either (William's decision, Dec 2026): a heading over no rows would be a placeholder
 (UX-54). The list is in the review panel, so on a phone it scrolls in the drawer with the rest; it
 holds its space while it is worked out (UX-27).
@@ -491,6 +496,21 @@ figures differ by the threshold or more. A lesson from the missed-mate path can 
 point, and a lesson from a pack's rule has no diagnosed figures; both rows show the move and "See
 its lesson" with no figure, so no row ever says "1 points".
 
+A candidate (UX-115) is a button with the move, that it may be costly, and "Check it": no figure
+and no better move, because no search has found either yet. Pressing it has the device's engine
+search the position the move was played from, once, at the device's depth (architecture §5.4).
+While it searches, the row waits with its name unchanged (UX-12) and shows "checking", with Stop
+beside it on the same line, so the row keeps its height (UX-27, UX-109); a single search has no
+steps to count, so it has no progress bar. Stop puts the row back as it was. If the search finds
+the move costly, by the same difference and threshold as every costly move, the row becomes that
+costly move's row and its comparison opens (UX-118, UX-119), unless the player has put another line
+on the board meanwhile: then nothing opens, and the row is a costly move's when its line is back.
+If not costly, the row says, as text as tall as the button it was, that the move was checked and was
+not costly, or that it was best, only when it was the engine's own move (UX-116). If the engine
+fails, the row says so in an alert under it and stays a candidate, so pressing it again tries
+again (UX-14). Focus stays on the row when the control that had it goes. What a search found is
+kept while the review is open, never saved, and searched again the next time.
+
 | Where                             | Copy (en-GB)                                                                                                                             |
 | :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
 | List heading                      | "Your moves"                                                                                                                             |
@@ -507,6 +527,19 @@ its lesson" with no figure, so no row ever says "1 points".
 | The comparison's note             | "Your line is what happened in your game. The engine's line is how Nf3 could have gone, as the engine predicts."                         |
 | The note, in an imported game     | "Your line is what happened in this game. The engine's line is how Nf3 could have gone, as the engine predicts the moves of both sides." |
 | The difference, at the line's end | "With Nf3, the engine gave you 62% winning chances. After Bd3, 44%. 18 points lost."                                                     |
+| Old save's note, under the intro  | "This game was saved before the review kept the engine's better moves. The engine checks a move when you press it."                      |
+| A candidate's row                 | "14. Bd3 · may be costly · Check it"                                                                                                     |
+| Its accessible name               | "Move 14, bishop to d3: may be costly. Check it with the engine."                                                                        |
+| A candidate being checked         | "14. Bd3 · checking…", its accessible name unchanged, beside "Stop checking"                                                             |
+| A check that failed               | "The engine stopped before it finished checking move 14. Check it again."                                                                |
+| A checked move, not costly        | "14. Bd3 · checked: not costly"                                                                                                          |
+| Its accessible name               | "Move 14, bishop to d3: checked, not costly."                                                                                            |
+| A checked move, the engine's own  | "14. Bd3 · checked: best"                                                                                                                |
+| Its accessible name               | "Move 14, bishop to d3: checked, best."                                                                                                  |
+| Offer to extend a comparison      | "The lines end before the difference shows in the pieces on the board." and "Extend the lines"                                           |
+| Extending                         | "Extending the lines: move 4 of 10", over a progress bar, and "Stop extending"                                                           |
+| Extending failed                  | "The engine stopped before it finished extending the lines. Try again."                                                                  |
+| Extended                          | "The engine's line goes 10 moves further. Your line goes as far as the game did."                                                        |
 
 **UX-118 One move, one panel.** Lessons stay the teaching, and a move with a lesson is that lesson:
 its row in the list carries its lesson mark, and pressing it opens the lesson's own row, where the
@@ -522,6 +555,19 @@ labelled as what happened (UX-103). It ends on the difference in winning chances
 a line held from the start, so nothing moves when it appears (UX-27). The difference names the
 moves it compares, not the positions at the end of the lines: those come from the searches before
 and after the move, not from the line's last position.
+
+A saved engine line is short (architecture §5.4), and can end before the difference shows on the
+board. Then the comparison says so under the difference and offers "Extend the lines": the
+device's engine carries the engine's line on from its end, by up to 10 more moves (counted as the
+stepper counts them), with its progress in text and a progress bar and a Stop (UX-109), and what
+happened goes on beside it as far as the game went. Stop leaves the lines as they were, and closing
+the comparison stops it as Stop does, as nothing would show its progress. If the engine adds no
+move, extending failed, and the comparison says so and offers it again. The stepper and the boards
+then step through the longer lines, and the same difference is said again
+at their new end: it is still the two moves' difference, so its numbers do not change, and nothing
+claims the longer line's last position is worth them. The offer, the progress and the line saying
+how far the lines went share one slot, as tall as the tallest, so nothing under it moves (UX-27).
+The longer lines are kept while the review is open, never saved.
 
 **UX-120 Verdict marks are shapes, in the legend.** A costly move's mark is a shape no other mark
 has (a short bar), shown on its row and on the move in the move list. A run carries no mark: a

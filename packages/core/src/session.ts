@@ -255,9 +255,17 @@ function recordScore(s: SessionState, score: number, pv: string[]): void {
 function recordBestLine(s: SessionState, fen: string, best: Candidate | undefined): void {
   const index = s.moves.length - 1;
   while (s.bestLines.length < index) s.bestLines.push(null);
+  s.bestLines[index] = best ? bestLineOf(fen, best) : null;
+}
+
+/**
+ * The engine's best move from `fen` as a save keeps it: its line's legal start, at most
+ * BEST_LINE_PLIES; null if not even the move is legal.
+ */
+export function bestLineOf(fen: string, best: Candidate): BestLine | null {
   // The line starts with the move it is the line of, whatever a stale line says.
-  const line = best ? cleanLine(fen, best.pv[0] === best.move ? best.pv : [best.move], BEST_LINE_PLIES) : [];
-  s.bestLines[index] = best && line.length ? { move: best.move, line, score: best.score } : null;
+  const line = cleanLine(fen, best.pv[0] === best.move ? best.pv : [best.move], BEST_LINE_PLIES);
+  return line.length ? { move: best.move, line, score: best.score } : null;
 }
 
 /**

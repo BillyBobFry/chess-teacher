@@ -379,11 +379,40 @@
   "verdicts_lesson_plain": "{move} · See its lesson",
   "verdicts_lesson_plain_label": "Move {moveNumber}, {move}: see its lesson.",
   "verdicts_not_judged": "Move {moveNumber}: not judged",
+  "verdicts_old_note": "This game was saved before the review kept the engine's better moves. The engine checks a move when you press it.",
+  "verdicts_candidate": "{move} · may be costly · Check it",
+  "verdicts_candidate_label": "Move {moveNumber}, {move}: may be costly. Check it with the engine.",
+  "verdicts_checking": "{move} · checking…",
+  "verdicts_stop_checking": "Stop checking",
+  "verdicts_check_failed": "The engine stopped before it finished checking move {moveNumber}. Check it again.",
+  "verdicts_checked_best": "{move} · checked: best",
+  "verdicts_checked_best_label": "Move {moveNumber}, {move}: checked, best.",
+  "verdicts_checked_not_costly": "{move} · checked: not costly",
+  "verdicts_checked_not_costly_label": "Move {moveNumber}, {move}: checked, not costly.",
   "comparison_yours": "Your line",
   "comparison_engine": "The engine's line",
   "comparison_note": "Your line is what happened in your game. The engine's line is how {better} could have gone, as the engine predicts.",
   "comparison_note_imported": "Your line is what happened in this game. The engine's line is how {better} could have gone, as the engine predicts the moves of both sides.",
   "comparison_difference": "With {better}, the engine gave you {before}% winning chances. After {move}, {after}%. {points} points lost.",
+  "comparison_extend_note": "The lines end before the difference shows in the pieces on the board.",
+  "comparison_extend": "Extend the lines",
+  "comparison_extending": "Extending the lines: move {plies} of {total}",
+  "comparison_stop_extending": "Stop extending",
+  "comparison_extend_failed": "The engine stopped before it finished extending the lines. Try again.",
+  "comparison_extended": [
+    {
+      "declarations": [
+        "input plies",
+        "local pliesPlural = plies: plural",
+        "local pliesCount = plies: number"
+      ],
+      "selectors": ["pliesPlural"],
+      "match": {
+        "pliesPlural=one": "The engine's line goes {pliesCount} move further. Your line goes as far as the game did.",
+        "pliesPlural=other": "The engine's line goes {pliesCount} moves further. Your line goes as far as the game did."
+      }
+    }
+  ],
   "stepper_start": "Start",
   "stepper_back": "Back",
   "stepper_forward": "Forward",

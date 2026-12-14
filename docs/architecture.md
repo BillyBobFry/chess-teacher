@@ -314,10 +314,34 @@ comparison say are counted between the whole percentages they show (`shownLoss`)
 are between the whole percentages its coach's note is given, so "62% ... 44% ... 18 points" always
 adds up, and a costly move never says fewer than 10.
 
+A game saved before version 12 has no `bestLines`, so no verdicts: `moveCandidates`, beside
+`moveVerdicts`, picks its candidates from `scores` alone, the player's moves where the score before
+the move (after the opponent's last, which is the best move's score) against the score after it
+lost 150 centipawns, a mate counted as 1000, and 10 points of winning chances: the rule D18's
+coach's notes are picked by (`noteCandidates` in `apps/api/src/game-explanation.ts`). The core
+repeats that rule's constants (`CANDIDATE_MIN_LOSS_CP`, `CANDIDATE_MIN_WIN_DROP`) rather than move
+it, and a test in `apps/api/test` checks the two pick the same moves. A candidate has no verdict
+until the player presses it: `checkMove` searches the position it was played from once, as the
+game's own search before a move (the device's depth, the game's `analysisMultipv`), and gives the
+verdict `moveVerdicts` would from that search's best line (`bestLineOf`, as a save keeps it) and
+the saved score after the move: best only when the move played is the search's own, costly from
+the threshold, silent otherwise. `verdictRows` lists candidates as rows of their own, and a
+lesson's move as its lesson's row, as it does verdicts.
+
 The web app shows the list in `MoveVerdicts.tsx`, under the lessons. A costly move's comparison is
 `Futures`, which takes two lines and their labels (`FuturesLines`, `FuturesText`) and an optional
 last line said at the end; a lesson's futures are built by `lessonFutures`. The comparison steps
-through what happened for as many plies as the engine's stored line.
+through what happened for as many plies as the engine's line. Where the stored line ends before
+the difference shows on the board (`differenceShows`, the measure below, and not at the game's
+end), it offers to extend the lines: `extendLine` asks the analyst for its line from the end of
+the stored one, search after search, by up to `EXTEND_PLIES` (10) more plies (it fails if the
+analyst adds none), and what happened is shown for as many plies as the game has. The difference
+said at the end is unchanged, the two moves' (UX-119). The review's searches are tasks by row (`analysis-tasks.ts` in
+`apps/web/src/lib`, `useAnalysisTasks`): running with their progress, failed, or done, in the
+review page's state only. A search can't be interrupted in the engine, so Stop, closing the
+comparison being extended, or leaving the page, ignores what it ends with and starts no further
+search. A check that finds its move costly opens the comparison only if the board still shows the
+line it was started on (`opensWhenChecked`).
 
 Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
 (version 12) and `scores` are already saved with every game, and the server keeps them as the
@@ -325,10 +349,12 @@ client sent them, checking their shape, not their chess (D4). Nothing about verd
 verdict makes no lesson, levels no opponent and counts in neither practice nor progress.
 
 Stage 2 analyses more on the device, never on the server (D4 is unchanged): the analyst
-(`getAnalysis`) searches one move's positions when the player asks, for a line that ends before
+(`getAnalyst`, the analyst `getAnalysis` has, without starting the opponent) searches one move's positions when the player asks, for a line that ends before
 the difference shows on the board (a stored line is at most 6 plies at depth 12) and for a game
 saved before version 12, whose `bestLines` are all null. Per move on request, never the whole
-game up front; anything long shows its progress and a Stop (UX-109).
+game up front; anything long shows its progress and a Stop (UX-109). As built, stage 2 too needs
+no schema, contract or server change: what its searches find is worked out again each time the
+review opens and never saved, so a game's save and version are as they were.
 
 The reason a costly move cost comes in stages too, because the server has no engine (D4) and the
 coach's notes (D18) know no better move: first no reason at all (UX-104), then one line built
@@ -339,7 +365,7 @@ then, by a deliberate edit of D18, optional LLM wording of those checked facts.
 | PR  | What ships                                                                                                                                                                                                                                                                                                                                                                                                                                             | Not in it                                    |
 | :-- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------- |
 | 1   | The verdict function and its constant in the core, with tests on recorded games; the list (runs of best moves, costly rows, lesson rows, not-judged rows; no row for a silent move), the comparison in the futures' layout from the stored line (`Futures` takes two lines and their labels, a lesson's built by `lessonFutures`), the difference at its end, the costly mark in the move list and the legend. No list for a game without `bestLines`. | Any new engine search; old saves; any reason |
-| 2   | Deeper lines on request from the device's analyst, and verdicts for games saved before version 12                                                                                                                                                                                                                                                                                                                                                      | Any reason                                   |
+| 2   | Deeper lines on request from the device's analyst (`extendLine`, offered where `differenceShows` says the stored line ends too soon), and for games saved before version 12, candidates from `scores` alone by D18's rule (`moveCandidates`), each checked by one search when pressed (`checkMove`); none of it saved                                                                                                                                  | Any reason; saving what the searches find    |
 | 3   | One engine-checked reason per costly move, from diagnosis's probes run on the device, worded from the catalogue                                                                                                                                                                                                                                                                                                                                        | LLM text                                     |
 | 4   | Optional LLM wording of a costly move's checked reason, after William's edit of D18 (prompt, quota, guardrail)                                                                                                                                                                                                                                                                                                                                         |                                              |
 
@@ -351,15 +377,14 @@ Open questions, each a decision for William:
    note may quote winning chances from `scores[i-1]` and `scores[i]`, the verdict from
    `bestLines[i].score` and `scores[i]`, so "one move has one number" (UX-117) does not yet hold
    for a move with a note. Which figure does the move show?
-2. **Old saves in stage 2.** Rank their moves from `scores` alone (the score before the move,
-   after the opponent's last, against the score after it, as D18's notes do) and search a move
-   only when it is opened, or analyse every move of the game on request with a progress bar?
-3. **Saving deeper lines.** Are stage 2's results saved with the game (a save field and a version
-   bump) or worked out again each time?
-4. **The gap between two runs.** A silent move ends a run and has no row (UX-116), so two runs can
+2. **The gap between two runs.** A silent move ends a run and has no row (UX-116), so two runs can
    sit next to each other with a gap between them ("Moves 4 to 6: best", then "Moves 8 to 9: best").
    To the player, a silent move in that gap looks the same as a move missing from the list. Does the
    gap need words, and if so which? Undecided.
+
+Decided by William (Dec 2026), and built in PR 2: an old save's moves are ranked from `scores`
+alone, as D18's notes are, and a move is searched only when the player opens it, never the whole
+game; and stage 2's results are worked out again each time, not saved with the game.
 
 Measured in PR 1 (`tools/sim/src/verdict-rates.ts`) on the eight recorded games in
 `tools/sim/games`, where a weak Stockfish "student" plays the player's side, not a real player,
@@ -371,8 +396,11 @@ stored lines end before the difference shows on the board, taking "shows" to mea
 material balance at the end of the engine's line is a pawn or more better for the player than after
 as many plies of what was played, or either line ends in mate (the recordings keep no evaluation of
 a line's last position). Of the 32 diagnosed lessons' moves, 10 are under the threshold by the
-verdict's scores and 11 by the lesson's own deeper figures. Still not measured: these figures on
-real players' games and at depth 12, and how long the analyst takes per position on a phone.
+verdict's scores and 11 by the lesson's own deeper figures. Taking their best lines away, as a game
+saved before version 12, the same games' scores make 16 candidates (PR 2, the same script): all 16
+are costly by their verdicts, and 8 of the 24 costly moves are not candidates, as they lost under
+150 centipawns. Still not measured: these figures on real players' games and at depth 12, and how
+long the analyst takes per position on a phone.
 
 ## 6. The engine on the device
 

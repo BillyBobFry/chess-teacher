@@ -5,6 +5,7 @@ import {
   verdictRows,
   winChance,
   type Lesson,
+  type MoveCandidate,
   type MoveVerdict,
 } from "@chess-teacher/core";
 import { createElement } from "react";
@@ -13,6 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import type * as BoardModule from "../src/components/Board.tsx";
 import type { Board } from "../src/components/Board.tsx";
 import { MoveVerdicts, verdictKey } from "../src/components/MoveVerdicts.tsx";
+import type { AnalysisTasks } from "../src/lib/analysis-tasks.ts";
 import { shownLesson } from "./lesson-fixture.ts";
 
 type BoardProps = Parameters<typeof Board>[0];
@@ -76,15 +78,21 @@ function render({
   lesson = null,
   open = null,
   source = "played",
+  listed = verdicts,
+  checks = new Map(),
+  extensions = new Map(),
 }: {
   lesson?: Lesson | null;
   open?: string | null;
   source?: "played" | "pgn";
+  listed?: (MoveVerdict | MoveCandidate)[];
+  checks?: AnalysisTasks<MoveVerdict>;
+  extensions?: AnalysisTasks<string[]>;
 }) {
   boards.length = 0;
   return renderToStaticMarkup(
     createElement(MoveVerdicts, {
-      rows: verdictRows(verdicts, new Set(lesson ? [10] : [])),
+      rows: verdictRows(listed, new Set(lesson ? [10] : [])),
       line: 0,
       moves: MOVES,
       userColour: "w",
@@ -93,6 +101,14 @@ function render({
       open,
       onOpen: () => {},
       onShowLesson: () => {},
+      searches: {
+        checks,
+        onCheck: () => {},
+        onStopCheck: () => {},
+        extensions,
+        onExtend: () => {},
+        onStopExtend: () => {},
+      },
     }),
   );
 }
@@ -169,5 +185,136 @@ describe("a costly move's comparison", () => {
   it("is built only while it is open", () => {
     render({});
     expect(boards).toEqual([]);
+  });
+});
+
+/** The page as shown: the layers of a held slot that are hidden left out too (`invisible`). */
+const visible = (html: string) =>
+  shown(html.replace(/<div class="[^"]*\binvisible\b[^"]*"[^>]*>.*?<\/div>/g, ""));
+const buttonsOf = (html: string) => [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)];
+
+describe("a game saved before best lines", () => {
+  // 4. c3 and 5. d4: the candidates, as their scores alone show them.
+  const candidates: MoveCandidate[] = [
+    { kind: "candidate", index: 6 },
+    { kind: "candidate", index: 8 },
+  ];
+  const key = String(verdictKey(0, 6));
+  const checked = (verdict: MoveVerdict) => new Map([[key, { status: "done" as const, result: verdict }]]);
+
+  it("lists only its candidates, with no figure and no better move, and says why", () => {
+    const html = render({ listed: candidates });
+    expect(rows(html)).toEqual(["4. c3 · may be costly · Check it", "5. d4 · may be costly · Check it"]);
+    expect(text(html)).toContain(
+      "This game was saved before the review kept the engine's better moves. The engine checks a move when you press it.",
+    );
+    expect(buttonsOf(html).map(([, , b = ""]) => heard(b))).toEqual([
+      "Move 4, pawn to c3: may be costly. Check it with the engine.",
+      "Move 5, pawn to d4: may be costly. Check it with the engine.",
+    ]);
+  });
+
+  it("waits while a candidate is checked, its name unchanged, with Stop beside it", () => {
+    const html = render({
+      listed: candidates,
+      checks: new Map([[key, { status: "running", run: 1, progress: 0 }]]),
+    });
+    expect(rows(html)[0]).toEqual("4. c3 · checking… Stop checking");
+    const [row, stop] = buttonsOf(html);
+    expect(heard(row?.[2] ?? "")).toEqual("Move 4, pawn to c3: may be costly. Check it with the engine.");
+    expect(row?.[1]).toContain('data-pending="true"');
+    expect(shown(stop?.[2] ?? "")).toEqual("Stop checking");
+  });
+
+  it("says when a check failed, and the candidate can be pressed again", () => {
+    const html = render({ listed: candidates, checks: new Map([[key, { status: "failed" }]]) });
+    expect(rows(html)[0]).toEqual(
+      "4. c3 · may be costly · Check it The engine stopped before it finished checking move 4. Check it again.",
+    );
+    expect(html).toContain('role="alert"');
+    expect(buttonsOf(html)[0]?.[1]).not.toContain("data-pending");
+  });
+
+  it("turns a candidate found costly into a costly move's row", () => {
+    const html = render({ listed: candidates, checks: checked(costly) });
+    expect(rows(html)).toEqual([
+      "4. c3 · 15 points lost · d3 was better",
+      "5. d4 · may be costly · Check it",
+    ]);
+    expect(buttonsOf(html)[0]?.[1]).toContain("aria-expanded");
+  });
+
+  it("opens a candidate found costly as a costly move's comparison", () => {
+    render({ listed: candidates, checks: checked(costly), open: key });
+    expect(boards.map((b) => b.label)).toEqual(["Your line", "The engine's line"]);
+  });
+
+  it("says a candidate found not costly was checked, as text", () => {
+    const html = render({ listed: candidates, checks: checked({ kind: "silent", index: 6, cost: 4 }) });
+    expect(rows(html)[0]).toEqual("4. c3 · checked: not costly");
+    expect(heard(html.match(/<li[^>]*>(.*?)<\/li>/)?.[1] ?? "")).toEqual(
+      "Move 4, pawn to c3: checked, not costly.",
+    );
+    expect(buttonsOf(html).length).toBe(1);
+  });
+
+  it("calls a checked candidate best only when it was the search's own move", () => {
+    const html = render({ listed: candidates, checks: checked({ kind: "best", index: 6 }) });
+    expect(rows(html)[0]).toEqual("4. c3 · checked: best");
+  });
+
+  it("gives a lesson's move its lesson's row, not a candidate's", () => {
+    const html = render({
+      listed: [...candidates, { kind: "candidate", index: 10 }],
+      lesson: lessonAt(62, 44),
+    });
+    expect(rows(html).at(-1)).toEqual("6. ♕b3 · 18 points lost · See its lesson");
+  });
+});
+
+describe("extending a costly move's lines", () => {
+  const key = String(verdictKey(0, 6));
+  // After 4. d3 Nf6 5. O-O, the engine's line goes on 5...O-O 6. Bg5.
+  const longer = ["d2d3", "g8f6", "e1g1", "e8g8", "c1g5"];
+  /** The moves each board's line lists, by board. */
+  const lines = (html: string) =>
+    [...html.matchAll(/<ol class="line">(.*?)<\/ol>/g)].map(([, line = ""]) => shown(line).split(" "));
+
+  it("is offered when the stored line ends before the difference shows on the board", () => {
+    const html = render({ open: key });
+    expect(visible(html)).toContain(
+      "The lines end before the difference shows in the pieces on the board. Extend the lines",
+    );
+  });
+
+  it("shows its progress and Stop while the engine searches", () => {
+    const html = render({
+      open: key,
+      extensions: new Map([[key, { status: "running", run: 1, progress: 4 }]]),
+    });
+    expect(visible(html)).toContain("Extending the lines: move 4 of 10 Stop extending");
+    expect(html).toMatch(/<progress value="4" max="10" aria-label="Extending the lines: move 4 of 10"/);
+    expect(visible(html)).not.toContain("Extend the lines");
+  });
+
+  it("steps both lines further and restates the same difference at their end", () => {
+    const html = render({ open: key, extensions: new Map([[key, { status: "done", result: longer }]]) });
+    expect(lines(html)).toEqual([
+      ["c3", "♘f6", "d4", "♗b6", "♕b3"],
+      ["d3", "♘f6", "O-O", "O-O", "♗g5"],
+    ]);
+    expect(text(html)).toContain(
+      "With d3, the engine gave you 52% winning chances. After c3, 37%. 15 points lost.",
+    );
+    expect(visible(html)).toContain(
+      "The engine's line goes 2 moves further. Your line goes as far as the game did.",
+    );
+  });
+
+  it("says when extending failed, and offers it again", () => {
+    const html = render({ open: key, extensions: new Map([[key, { status: "failed" }]]) });
+    expect(visible(html)).toContain(
+      "The engine stopped before it finished extending the lines. Try again. The lines end before the difference shows in the pieces on the board. Extend the lines",
+    );
   });
 });
