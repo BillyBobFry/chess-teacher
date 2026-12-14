@@ -534,11 +534,12 @@ move only:
 The panel is a region ("About this move") under the table, set apart from its last row by a gap
 and a divider, as a group of its own (UX-49). The table is a bounded box in the review (20rem)
 that scrolls itself, so the panel is never more than that below the move pressed. Pressing a move
-in the table scrolls the review at once (UX-26), only as far as it takes to show the panel and
-never so far that the move pressed leaves the view; stepping with the keys, the stepper or the
-graph changes the panel without scrolling the review, so a lesson being read stays put. The panel
-keeps the tallest height it has had on the line, so selecting a move with less to say, or none,
-never shortens the review under the table and pulls the table under the pointer (UX-27).
+in the table scrolls the review at once, as a list's navigation doesn't animate (UX-25), only as
+far as it takes to show the panel and never so far that the move pressed leaves the view;
+stepping with the keys, the stepper or the graph changes the panel without scrolling the review,
+so a lesson being read stays put. The panel keeps the tallest height it has had on the line, so
+selecting a move with less to say, or none, never shortens the review under the table and pulls
+the table under the pointer (UX-27).
 
 Pressing "Check it" has the device's engine search the position the move was played from, once,
 at the device's depth (architecture §5.4). While it searches, the button waits with its name

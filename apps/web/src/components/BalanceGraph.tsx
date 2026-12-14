@@ -136,12 +136,13 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
             />
           </svg>
           {/* Marks in HTML, so they keep their shape however the graph is stretched: the move
-              list's own, placed on the line after the move each marks, on a disc of the graph's
-              background, so the line doesn't cross them. */}
+              list's own, placed on the line after the move each marks. A halo of the graph's
+              background around their strokes keeps the line off them, without the disc a
+              lesson's shaded span or the filled share would show around each. */}
           {marks.map(({ key, kind, mark, step }) => (
             <span
               key={key}
-              className="absolute flex -translate-1/2 rounded-full bg-canvas p-0.5"
+              className="absolute flex -translate-1/2 [filter:drop-shadow(0_0_1px_var(--color-canvas))_drop-shadow(0_0_1px_var(--color-canvas))]"
               style={{ left: pct(step), top: top(step) }}
             >
               <LessonMark kind={kind} mark={mark} />

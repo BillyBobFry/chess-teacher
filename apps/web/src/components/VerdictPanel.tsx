@@ -177,9 +177,10 @@ function Panel({
  * Where the panel sits, under the move table. It keeps the tallest height its panel has had, so
  * selecting a move with less to say, or nothing, never shortens the review under the table: a
  * review scrolled to its end would pull the table down under the pointer (UX-27). `reveal`
- * changes when a move is pressed in the table (`table`): then the review scrolls, at once
- * (UX-26), just enough to show the panel, but never so far that the move pressed leaves the view.
- * Give it a `key` per line, so another line starts with no height held.
+ * changes when a move is pressed in the table (`table`): then the review scrolls, at once, as a
+ * list's navigation doesn't animate (UX-25), just enough to show the panel, but never so far that
+ * the move pressed leaves the view. Give it a `key` per line, so another line starts with no
+ * height held.
  */
 export function VerdictSlot({
   reveal,
