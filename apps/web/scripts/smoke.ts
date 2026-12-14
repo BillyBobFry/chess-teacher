@@ -1092,13 +1092,16 @@ try {
    * in the same frame, once nothing is animating: what moves if the list grows or shrinks.
    */
   const gapUnder = async (row: Locator) => {
-    const below = page.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
+    const on = row.page();
+    const below = on.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
     if ((await below.count()) !== 1) throw new Error("the review has no move list heading under its moves");
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
     const handle = await row.elementHandle();
     if (!handle) throw new Error("the row is gone");
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
   };
+  /** The engine's script, which a worker loads when the page first searches. */
+  const ENGINE_SCRIPT = "**/stockfish/stockfish-19-lite-single.js";
   /** The engine's first search on the device starts its worker and measures it: allow for that. */
   const SEARCH_TIMEOUT = 180_000;
 
@@ -1114,7 +1117,6 @@ try {
     const candidates = moveCandidates(old, old).length;
     if (candidates === 0) throw new Error("the recorded game's scores make no candidate to check");
     const id = await postFinished(gameBody(old));
-    const desktop = page.viewportSize();
     try {
       await page.goto(`${BASE}/app/games/${id}`);
       await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
@@ -1186,14 +1188,86 @@ try {
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
       await shot("5b-review-old-save-dark", true);
       await page.emulateMedia({ colorScheme: null });
-      // On a phone the review is a drawer, opened over the board.
-      await page.setViewportSize({ width: 375, height: 812 });
-      const handle = page.getByRole("button", { name: "Game review", exact: true });
-      if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
-      await row.scrollIntoViewIfNeeded();
-      await shot("5b-review-old-save-phone");
+
+      // On a 375px touch phone, where the review is a drawer over the board and a row's button
+      // is a 44px target, a fresh page checks each candidate again (nothing was saved): no row
+      // moves the list under it while it is checked, nor once it is (UX-27). A checked row is
+      // text as tall as the button; a costly one is measured closed.
+      const phone = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        deviceScaleFactor: scale,
+        isMobile: true,
+        hasTouch: true,
+        locale: "en-GB",
+        storageState: await context.storageState(),
+      });
+      try {
+        const mobile = await phone.newPage();
+        mobile.on("pageerror", (e) => errors.push(e.message));
+        mobile.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+        await mobile.goto(`${BASE}/app/games/${id}`);
+        const handle = mobile.getByRole("button", { name: "Game review", exact: true });
+        await handle.waitFor({ timeout: 30_000 });
+        if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
+        const list = mobile.getByRole("region", { name: "Your moves", exact: true });
+        const pressable = list.getByRole("button", { name: /: may be costly\. Check it with the engine\.$/ });
+        await pressable.first().waitFor();
+        const numbers = (await pressable.allTextContents()).map((t) => t.match(/Move (\d+),/)?.[1]);
+        let stopSeen = 0;
+        for (const n of numbers) {
+          if (!n) throw new Error(`a candidate's name has no move number: ${numbers}`);
+          const at = list.locator("ol > li", { hasText: new RegExp(`Move ${n}, `) });
+          const button = at.getByRole("button", { name: /: may be costly\. Check it with the engine\.$/ });
+          await at.scrollIntoViewIfNeeded();
+          const was = await gapUnder(at);
+          const tall = (await button.boundingBox())?.height;
+          await button.tap();
+          const stopping = at.getByRole("button", { name: "Stop checking", exact: true });
+          const waiting = await stopping
+            .waitFor({ timeout: 5_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (waiting) {
+            stopSeen++;
+            const during = await gapUnder(at);
+            if (Math.abs(was - during) > 0.5)
+              throw new Error(
+                `on a phone, checking move ${n} moved the list under it from ${was} to ${during}`,
+              );
+          }
+          const found = at.getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ });
+          const done = at.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
+          const alert = at.getByRole("alert");
+          await found.or(done).or(alert).waitFor({ timeout: SEARCH_TIMEOUT });
+          if (await alert.count())
+            throw new Error(`on a phone, the check failed: ${await alert.textContent()}`);
+          if (await found.count()) {
+            // Its comparison opens, which moves the list on purpose. Closed, its button is as tall
+            // as the candidate's was (its closed panel keeps its padding, as every closed row's does).
+            if ((await found.getAttribute("aria-expanded")) !== "true")
+              throw new Error(`on a phone, move ${n} found costly didn't open its comparison`);
+            await found.tap();
+            await at.locator("figcaption").first().waitFor({ state: "detached" });
+            const closed = (await found.boundingBox())?.height;
+            if (tall === undefined || closed === undefined || Math.abs(tall - closed) > 0.5)
+              throw new Error(`on a phone, move ${n} found costly is ${closed}px tall, not ${tall}px`);
+            console.log(`  · phone: move ${n} found costly`);
+          } else {
+            const after = await gapUnder(at);
+            if (Math.abs(was - after) > 0.5)
+              throw new Error(
+                `on a phone, move ${n} once checked moved the list under it from ${was} to ${after}`,
+              );
+            console.log(`  · phone: move ${n}: ${await done.textContent()}`);
+          }
+        }
+        console.log(`  · phone: ${stopSeen} of ${numbers.length} checks measured while Stop showed`);
+        await mobile.getByRole("region", { name: "Your moves", exact: true }).scrollIntoViewIfNeeded();
+        await mobile.screenshot({ path: join(outDir, "5b-review-old-save-phone.png") });
+      } finally {
+        await phone.close();
+      }
     } finally {
-      if (desktop) await page.setViewportSize(desktop);
       await page.emulateMedia({ colorScheme: null });
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
@@ -1207,7 +1281,7 @@ try {
     const { end: recorded } = await recordedStates("game-08.json");
     const bare = { ...recorded, lessons: [], resigned: true };
     const costlyMoves = moveVerdicts(bare, bare).flatMap((v) => (v.kind === "costly" ? [v] : []));
-    const short = costlyMoves.findIndex((v) => {
+    const short = costlyMoves.find((v) => {
       const fen = new Game(bare.startFen, bare.moves.slice(0, v.index)).fen;
       const played = bare.moves.slice(v.index, v.index + v.best.line.length);
       return (
@@ -1215,26 +1289,47 @@ try {
         !differenceShows(fen, bare.userColour, v.best.line, played)
       );
     });
-    const stored = costlyMoves[short]?.best.line.length;
-    if (stored === undefined) {
-      console.log("  · NOT EXERCISED: no costly move in game-08 has a line that ends too soon");
-      return;
-    }
+    if (!short) throw new Error("no costly move in game-08 has a line that ends too soon");
+    const stored = short.best.line.length;
+    const moveNumber = fullmoveOf(new Game(bare.startFen, bare.moves.slice(0, short.index)).fen);
     const id = await postFinished(gameBody(bare));
+    // The engine's script is held from the page's start (it starts its engines as it loads) until
+    // the comparison is closed and opened again below, so the search can't finish first.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    await context.route(ENGINE_SCRIPT, async (route) => {
+      asked++;
+      await held;
+      await route.continue();
+    });
     try {
       await page.goto(`${BASE}/app/games/${id}`);
       await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
       const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
-      const costly = yourMoves.getByRole("button", {
-        name: /points of winning chances lost\. .+ was better\.$/,
+      // The row by its move's button, by move number. A locator in `has` is looked for inside
+      // each row, so it starts from the page, not from the list the rows are in.
+      const costly = page.getByRole("button", {
+        name: new RegExp(`^Move ${moveNumber}, .+: \\d+ points of winning chances lost\\. .+ was better\\.$`),
       });
-      await costly.first().waitFor();
-      const row = yourMoves.locator("ol > li", { has: costly.nth(short) });
-      await costly.nth(short).click();
+      const row = yourMoves.locator("ol > li", { has: costly });
+      await costly.click();
       await row
         .getByText("The lines end before the difference shows in the pieces on the board.", { exact: true })
         .waitFor();
-      await row.getByRole("button", { name: "Extend the lines", exact: true }).click();
+      // Closing the comparison while its lines are extended stops that, as Stop does (UX-109,
+      // UX-119): opened again, it offers to extend them, as before.
+      const extend = row.getByRole("button", { name: "Extend the lines", exact: true });
+      await extend.click();
+      await row.getByRole("button", { name: "Stop extending", exact: true }).waitFor({ timeout: 10_000 });
+      await costly.click();
+      await row.locator("figcaption").first().waitFor({ state: "detached" });
+      await costly.click();
+      if (!(await extend.isVisible()) || (await row.getByRole("progressbar").isVisible()))
+        throw new Error("closing a comparison while its lines were extended didn't stop extending them");
+      if (asked === 0) throw new Error("the engine's script was not held: the search may have ended first");
+      release();
+      await extend.click();
       await row
         .getByText(/^The engine's line goes \d+ moves? further\. Your line goes as far as the game did\.$/)
         .waitFor({ timeout: SEARCH_TIMEOUT });
@@ -1258,6 +1353,8 @@ try {
         );
       await shot("5c-review-extended-lines", true);
     } finally {
+      release();
+      await context.unroute(ENGINE_SCRIPT);
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
     }
