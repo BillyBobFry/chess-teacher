@@ -426,8 +426,9 @@ mark components as the place it explains, `aria-hidden`, beside words that carry
 (UX-36), and lists only the kinds of mark on screen. The replay graph uses the move list's lesson
 marks, and no two meanings share a shape: a lesson's move and the move that punished it (or took the
 chance away) are two shapes, the cap then the swords, with colour telling a mistake from a missed
-chance; a full-strength move is another shape. On the graph each sits on a disc of the graph's
-background, so its line doesn't cross it. The move that left the opening book has a book: the
+chance; a full-strength move is another shape. On the graph each has a thin halo of the graph's
+background around its strokes, so its line doesn't cross it, with no disc to show over a shaded
+span. The move that left the opening book has a book: the
 one mark that is itself pressed, because what it explains (the book's moves there) belongs to that
 move alone. Its popover says it in one line, naming the opening the game had reached before it
 when the table names one ("Left the Italian Game here. Book moves: Nc6, e6.", the name a link
