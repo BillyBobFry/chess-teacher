@@ -459,8 +459,10 @@ silent move, which it leaves out (UX-116). A move is costly when it lost 10 or m
 winning chances (one named constant in the core, not a setting yet); a move the engine chose itself
 is never costly. The moves of an opening the player chose to start from were not their choices and
 are left out. A game whose save has no engine lines lists nothing, with no placeholder (UX-54),
-until the device can analyse it (architecture §5.4, stage 2). The list is in the review panel, so on
-a phone it scrolls in the drawer with the rest; it holds its space while it is worked out (UX-27).
+until the device can analyse it (architecture §5.4, stage 2). A game in which every move is silent
+lists nothing either (William's decision, Dec 2026): a heading over no rows would be a placeholder
+(UX-54). The list is in the review panel, so on a phone it scrolls in the drawer with the rest; it
+holds its space while it is worked out (UX-27).
 
 **UX-116 The engine's own choices are one row; small costs are silent.** Consecutive moves that
 were the engine's own choice collapse into one row with the range they cover ("Moves 4 to 9:
@@ -489,19 +491,22 @@ figures differ by the threshold or more. A lesson from the missed-mate path can 
 point, and a lesson from a pack's rule has no diagnosed figures; both rows show the move and "See
 its lesson" with no figure, so no row ever says "1 points".
 
-| Where                             | Copy (en-GB)                                                                                                     |
-| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
-| List heading                      | "Your moves"                                                                                                     |
-| Intro, once, under the heading    | "A costly move lost 10 or more points of your winning chances, as the engine sees it."                           |
-| A run                             | "Moves 4 to 9: best" / "Move 4: best"                                                                            |
-| A costly move's row               | "14. Bd3 · 18 points lost · Nf3 was better"                                                                      |
-| Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. Knight to f3 was better."                             |
-| A lesson's move's row             | "14. Bd3 · 18 points lost · See its lesson"                                                                      |
-| A lesson's row, no figure         | "14. Bd3 · See its lesson"                                                                                       |
-| A move not judged                 | "Move 15: not judged"                                                                                            |
-| The comparison's board labels     | "Your line" / "The engine's line"                                                                                |
-| The comparison's note             | "Your line is what happened in your game. The engine's line is how Nf3 could have gone, as the engine predicts." |
-| The difference, at the line's end | "With Nf3, the engine gave you 62% winning chances. After Bd3, 44%. 18 points lost."                             |
+| Where                             | Copy (en-GB)                                                                                                                             |
+| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| List heading                      | "Your moves"                                                                                                                             |
+| Intro, once, under the heading    | "A costly move lost 10 or more points of your winning chances, as the engine sees it."                                                   |
+| A run                             | "Moves 4 to 9: best" / "Move 4: best"                                                                                                    |
+| A costly move's row               | "14. Bd3 · 18 points lost · Nf3 was better"                                                                                              |
+| Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. Knight to f3 was better."                                                     |
+| A lesson's move's row             | "14. Bd3 · 18 points lost · See its lesson"                                                                                              |
+| Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. See its lesson."                                                              |
+| A lesson's row, no figure         | "14. Bd3 · See its lesson"                                                                                                               |
+| Its accessible name               | "Move 14, bishop to d3: see its lesson."                                                                                                 |
+| A move not judged                 | "Move 15: not judged"                                                                                                                    |
+| The comparison's board labels     | "Your line" / "The engine's line"                                                                                                        |
+| The comparison's note             | "Your line is what happened in your game. The engine's line is how Nf3 could have gone, as the engine predicts."                         |
+| The note, in an imported game     | "Your line is what happened in this game. The engine's line is how Nf3 could have gone, as the engine predicts the moves of both sides." |
+| The difference, at the line's end | "With Nf3, the engine gave you 62% winning chances. After Bd3, 44%. 18 points lost."                                                     |
 
 **UX-118 One move, one panel.** Lessons stay the teaching, and a move with a lesson is that lesson:
 its row in the list carries its lesson mark, and pressing it opens the lesson's own row, where the
