@@ -1143,6 +1143,11 @@ try {
         await panel.getByText(COSTLY_SAID).waitFor();
         if (!(await inPanelView(sentence)))
           throw new Error("the costly move's panel is out of view once selected");
+        // Set apart from the table, a group of its own (UX-49).
+        const tableEnd = await table.evaluate((el) => el.getBoundingClientRect().bottom);
+        const panelTop = (await panel.boundingBox())?.y ?? tableEnd;
+        if (panelTop - tableEnd < 16)
+          throw new Error(`the panel sits ${panelTop - tableEnd}px under the move table, not 16px or more`);
         const captions = (await panel.locator("figcaption").allTextContents()).map((t) => t.trim());
         for (const caption of ["Your line", "The engine's line"])
           if (!captions.includes(caption)) throw new Error(`the comparison lacks "${caption}": ${captions}`);

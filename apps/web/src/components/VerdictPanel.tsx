@@ -143,9 +143,10 @@ export function VerdictPanel({
 }
 
 /**
- * The panel's box. `status` is a candidate's check's, if any: when a check ends, focus goes to
- * what replaced the control that had it (UX-22), the panel's sentence, or, if it failed or was
- * stopped, the button to check it again.
+ * The panel's box, under a divider that sets it apart from the table (UX-49). `status` is a
+ * candidate's check's, if any: when a check ends, focus goes to what replaced the control that
+ * had it (UX-22), the panel's sentence, or, if it failed or was stopped, the button to check it
+ * again.
  */
 function Panel({
   status,
@@ -166,7 +167,7 @@ function Panel({
     box.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }, [status]);
   return (
-    <section ref={box} aria-label={m.verdicts_panel()} className="pb-4">
+    <section ref={box} aria-label={m.verdicts_panel()} className="border-t border-border pt-4 pb-4">
       {children}
     </section>
   );
@@ -217,8 +218,9 @@ export function VerdictSlot({
     const room = pressed.getBoundingClientRect().top - view.top;
     if (below > 0 && room > 0) scroller.scrollBy({ top: Math.min(below, room), behavior: "instant" });
   }, [reveal, table]);
+  // The gap above is the slot's, kept whatever it holds: a margin on the panel would leave with it.
   return (
-    <div ref={slot}>
+    <div ref={slot} className="mt-4">
       <div ref={content}>{children}</div>
     </div>
   );
