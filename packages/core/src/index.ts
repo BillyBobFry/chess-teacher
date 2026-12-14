@@ -22,3 +22,4 @@ export * from "./session.ts";
 export * from "./validate.ts";
 export * from "./text.ts";
 export * from "./review.ts";
+export * from "./verdicts.ts";
