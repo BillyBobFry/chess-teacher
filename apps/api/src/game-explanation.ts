@@ -3,9 +3,10 @@
  * imported game's lessons were never revealed, so never got one), and coach's notes on the
  * player's worst moves that no lesson covers. Lessons go through the same prompts and guardrail
  * as at the reveal (explain.ts). A note is riskier, as no lesson's facts stand behind it: the
- * coach gets only what the game saved (the evaluations before and after the move, which the
- * server can't check and never computes, having no engine (D4), and the moves really played),
- * and a note that names a move or square the position doesn't have is dropped.
+ * coach gets only what the game saved (the evaluations the move's verdict compares, or for a game
+ * saved before best lines those before and after the move, which the server can't check and never
+ * computes, having no engine (D4), and the moves really played), and a note that names a move or
+ * square the position doesn't have is dropped.
  */
 
 import { CoachNotePartsSchema, type CoachNote, type CoachNoteParts } from "@chess-teacher/contract";
@@ -20,8 +21,10 @@ import {
   plyOf,
   reviewLessons,
   sanOf,
+  shownLoss,
   variationSan,
   winChance,
+  type BestLine,
   type Lesson,
   type SessionState,
 } from "@chess-teacher/core";
@@ -38,8 +41,11 @@ import {
 } from "./explain.ts";
 import type { LlmClient } from "./llm-provider.ts";
 
-/** 1: the first coach's notes. Lessons are written with explain.ts's prompts (`PROMPT_VERSION`). */
-export const NOTE_PROMPT_VERSION = 1;
+/**
+ * 1: the first coach's notes. 2: a note on a move with a best line quotes its verdict's figures.
+ * Lessons are written with explain.ts's prompts (`PROMPT_VERSION`).
+ */
+export const NOTE_PROMPT_VERSION = 2;
 
 /**
  * Bounds on one game's explanation, so one request has a bounded cost: at most this many
@@ -63,25 +69,47 @@ const MATE_LINE_PLIES = 8;
 /** What note selection reads of a game. */
 export type NotedGame = Pick<
   SessionState,
-  "startFen" | "moves" | "userColour" | "line" | "scores" | "mateLines"
+  "startFen" | "moves" | "userColour" | "line" | "scores" | "mateLines" | "bestLines"
 > & { lessons: readonly Pick<Lesson, "ply" | "line">[] };
+
+/**
+ * What a note's figures compare the evaluation after the move with: the engine's best move's
+ * (`bestLines`), as the move's verdict does, or the evaluation before the move.
+ */
+export type NoteBasis = { kind: "bestLine"; score: number } | { kind: "scores" };
 
 /** A move that may get a note: its index in the game's moves, and the evaluations either side. */
 export interface NoteCandidate {
   moveIndex: number;
   move: string;
-  /** The player's evaluation before the move and after it (`SessionState.scores`). */
+  /** The player's evaluation before the move and after it (`SessionState.scores`), which pick it. */
   before: number;
   after: number;
+  basis: NoteBasis;
 }
 
 const capped = (score: number) => Math.max(-LOSS_CAP_CP, Math.min(LOSS_CAP_CP, score));
 const lossOf = (c: NoteCandidate) => capped(c.before) - capped(c.after);
 
 /**
+ * What a note on `move` compares, so one move has one number (UX-117): its best line's score, as
+ * its verdict does (`moveVerdicts`). Not where the move is the engine's own choice, which its
+ * verdict calls best with no figure, nor where the best line gives fewer winning chances than the
+ * move played: a save's best lines are the client's (D4), and such a line measures no loss. Then,
+ * and in a game saved before best lines, the evaluation before the move, so a later check on the
+ * device (`checkMove`) can show another figure than the note.
+ */
+function basisOf(best: BestLine | null, move: string, after: number): NoteBasis {
+  return best !== null && best.move !== move && winChance(best.score) >= winChance(after)
+    ? { kind: "bestLine", score: best.score }
+    : { kind: "scores" };
+}
+
+/**
  * The player's moves on the line being played that lost the most, with no lesson on them: at
  * most `max`, the biggest losses, in the order they were played. Only where the game saved an
- * evaluation on both sides of the move.
+ * evaluation on both sides of the move. Picked by those evaluations alone, as a game saved before
+ * best lines has nothing else.
  */
 export function noteCandidates(
   game: NotedGame,
@@ -97,7 +125,13 @@ export function noteCandidates(
     const before = game.scores[i - 1];
     const after = game.scores[i];
     if (before === undefined || before === null || after === undefined || after === null) return;
-    const candidate = { moveIndex: i, move, before, after };
+    const candidate = {
+      moveIndex: i,
+      move,
+      before,
+      after,
+      basis: basisOf(game.bestLines[i] ?? null, move, after),
+    };
     if (lossOf(candidate) >= NOTE_MIN_LOSS_CP && winChance(before) - winChance(after) >= NOTE_MIN_WIN_DROP)
       found.push(candidate);
   });
@@ -119,9 +153,13 @@ function evaluation(score: number): string {
   return `the student is ${pawns} ${pawns === 1 ? "pawn" : "pawns"} ${b.pawns > 0 ? "ahead" : "behind"}`;
 }
 
-/** A note's facts as the model sees them, worded in en-GB, and the positions either side of the move. */
+/**
+ * A note's facts as the model sees them, worded in en-GB, what its figures compare, and the
+ * positions either side of the move.
+ */
 export interface NoteFacts {
   prompt: ReturnType<typeof notePrompt>;
+  basis: NoteBasis["kind"];
   fenBefore: string;
   fenAfter: string;
 }
@@ -132,19 +170,33 @@ function notePrompt(game: NotedGame, c: NoteCandidate, fenBefore: string, fenAft
     const line = cleanLine(fen, game.mateLines[index] ?? [], MATE_LINE_PLIES);
     return line.length ? variationSan(fen, line) : null;
   };
-  const chances = (score: number) => Math.round(winChance(score));
-  return {
+  const played = {
     move_played: sanOf(fenBefore, c.move),
     move_number: fullmoveOf(fenBefore),
     player_colour: game.userColour === "w" ? "White" : "Black",
     position_before_the_move: fenBefore,
+  };
+  const real = variationSan(fenBefore, game.moves.slice(c.moveIndex, c.moveIndex + NOTE_PLIES));
+  if (c.basis.kind === "bestLine") {
+    // The verdict's figures, and words from the same score: the saved mating line before the
+    // move is another search's, and would start with the best move, which no note names.
+    const shown = shownLoss(winChance(c.basis.score), winChance(c.after));
+    return {
+      ...played,
+      evaluation_with_the_engines_best_move: evaluation(c.basis.score),
+      evaluation_after_the_move: evaluation(c.after),
+      winning_chances: `${shown.before}% with the engine's best move, ${shown.after}% after the move played: ${shown.points} ${shown.points === 1 ? "point" : "points"} lost`,
+      moves_played_in_the_game: real,
+      predicted_mate_after_the_move: mateLine(c.moveIndex, fenAfter),
+    };
+  }
+  const chances = (score: number) => Math.round(winChance(score));
+  return {
+    ...played,
     evaluation_before_the_move: evaluation(c.before),
     evaluation_after_the_move: evaluation(c.after),
     winning_chances: `${chances(c.before)}% before the move, ${chances(c.after)}% after it`,
-    moves_played_in_the_game: variationSan(
-      fenBefore,
-      game.moves.slice(c.moveIndex, c.moveIndex + NOTE_PLIES),
-    ),
+    moves_played_in_the_game: real,
     predicted_mate_before_the_move: mateLine(c.moveIndex - 1, fenBefore),
     predicted_mate_after_the_move: mateLine(c.moveIndex, fenAfter),
   };
@@ -155,7 +207,7 @@ export function noteFacts(game: NotedGame, c: NoteCandidate): NoteFacts {
   const fenBefore = replay.fen;
   replay.push(c.move);
   const fenAfter = replay.fen;
-  return { prompt: notePrompt(game, c, fenBefore, fenAfter), fenBefore, fenAfter };
+  return { prompt: notePrompt(game, c, fenBefore, fenAfter), basis: c.basis.kind, fenBefore, fenAfter };
 }
 
 /**
@@ -208,25 +260,49 @@ export function checkNote(note: CoachNoteParts, f: NoteFacts): string | null {
   return invented.length ? `moves not in the position: ${invented.join(", ")}` : null;
 }
 
-const NOTE_PROMPT = `You are a friendly chess coach. Your student knows how the pieces move but \
+const NOTE_COACH = `You are a friendly chess coach. Your student knows how the pieces move but \
 not the strategy (rated about 600 to 1400). You will receive one of their moves from a finished \
-game, the position before it, and what a chess engine measured during the game: how the \
-evaluation and the student's winning chances changed with the move. Every fact is correct. No \
-lesson covers this move, so you are writing a short note on it, not a lesson.
+game,`;
 
-- "moves_played_in_the_game" are the real moves, starting with "move_played": describe them as \
-events in the game.
+const NOTE_REAL_MOVES = `- "moves_played_in_the_game" are the real moves, starting with \
+"move_played": describe them as events in the game.`;
+
+const NOTE_PARTS = `Fill in two short parts:
+- "headline": what the move did, in at most 10 words. No move sequences.
+- "note": 1–2 sentences, at most 45 words.
+Do not mention any move or square that isn't in the facts or on the board. Mention at most one \
+short sequence of up to three moves. Plain text in each part: no markdown.`;
+
+/** The instructions for a note, by what its figures compare (`NoteBasis`). */
+const NOTE_PROMPTS: Record<NoteBasis["kind"], string> = {
+  bestLine: `${NOTE_COACH} the position it was played from, and what a chess engine measured \
+during the game: the evaluation and the student's winning chances the engine's best move would \
+have given, those after the move played, and the points of winning chances lost between them. \
+Every fact is correct. No lesson covers this move, so you are writing a short note on it, not a \
+lesson.
+
+${NOTE_REAL_MOVES}
+- "predicted_mate_after_the_move", when present, is the engine's prediction: any of its moves \
+that isn't in the real game has NOT happened, so describe it conditionally.
+- "evaluation_with_the_engines_best_move" and the first figure of "winning_chances" are what the \
+student would have had after the engine's best move, to compare with the move played. The best \
+move itself is not given. Don't name or guess it, and don't claim a reason the facts don't show: \
+say what the move cost and, only if the moves played show it plainly, what it allowed.
+
+${NOTE_PARTS}`,
+  scores: `${NOTE_COACH} the position before it, and what a chess engine measured during the \
+game: how the evaluation and the student's winning chances changed with the move. Every fact is \
+correct. No lesson covers this move, so you are writing a short note on it, not a lesson.
+
+${NOTE_REAL_MOVES}
 - "predicted_mate_before_the_move" and "predicted_mate_after_the_move", when present, are the \
 engine's predictions: any of their moves that isn't in the real game has NOT happened, so \
 describe it conditionally.
 - No better move is given. Don't name one, and don't claim a reason the facts don't show: say \
 what the move cost and, only if the moves played show it plainly, what it allowed.
 
-Fill in two short parts:
-- "headline": what the move did, in at most 10 words. No move sequences.
-- "note": 1–2 sentences, at most 45 words.
-Do not mention any move or square that isn't in the facts or on the board. Mention at most one \
-short sequence of up to three moves. Plain text in each part: no markdown.`;
+${NOTE_PARTS}`,
+};
 
 const NOTE_SCHEMA = {
   type: "object",
@@ -253,7 +329,7 @@ async function explainNote(
   return callModel(
     client,
     model,
-    inLanguage(NOTE_PROMPT, locale),
+    inLanguage(NOTE_PROMPTS[f.basis], locale),
     `Facts about the move:\n${JSON.stringify(f.prompt, null, 2)}`,
     NOTE_SCHEMA,
     parseNote,

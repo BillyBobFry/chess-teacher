@@ -491,7 +491,10 @@ costly mark (UX-120). Its accessible name says all three in words. The cost is t
 winning chances between the better move and the move played, never below 0, and a costly row is
 never shown for a cost under the threshold ("Nf3 was 0.3 points better" is noise, UX-104). One
 move has one number: a move with a diagnosed lesson shows the lesson's own figures, from its
-deeper search, everywhere it appears. A lesson's row shows a points figure only when those
+deeper search, everywhere it appears, and a coach's note on a move (D18) quotes the figures of its
+verdict. The one exception is a move whose save has no engine line for it (a game saved before they
+were kept): its note quotes the evaluations before and after the move, and checking it on the
+device can show another figure. A lesson's row shows a points figure only when those
 figures differ by the threshold or more. A lesson from the missed-mate path can differ by about 1
 point, and a lesson from a pack's rule has no diagnosed figures; both rows show the move and "See
 its lesson" with no figure, so no row ever says "1 points".
