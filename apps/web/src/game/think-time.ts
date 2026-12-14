@@ -6,7 +6,7 @@
  * whose timers run late never makes the wait shorter.
  */
 
-import { Game, gameOf, type SessionState } from "@chess-teacher/core";
+import { Game, gameOf, isUserTurn, type Candidate, type SessionState } from "@chess-teacher/core";
 import { betterMoveOf } from "../lib/practice.ts";
 
 /** The think times offered, in seconds; 0 is none. */
@@ -57,3 +57,43 @@ export function playsAt(
 
 /** The whole seconds until `at`, counting a part second as one, so 0 only once it has come. */
 export const secondsLeft = (at: number, now: number): number => Math.max(0, Math.ceil((at - now) / 1000));
+
+/**
+ * The player's score (centipawns, from their side) at or above which they are clearly winning, and
+ * may stop the wait for the rest of the game: the wait is for looking before a move matters, and
+ * by then the game is all but won. A mate for them is far above it.
+ */
+export const SKIP_OFFER_CP = 500;
+
+/**
+ * The score below which a stopped wait comes back: well under `SKIP_OFFER_CP`, so a lead that
+ * wavers round it doesn't turn the wait on and off from one move to the next.
+ */
+export const REENABLE_CP = 300;
+
+/**
+ * Whether this game's wait is in force (`waiting`), may be stopped (`offered`), or was stopped
+ * (`skipped`). Only this device's game loop knows it, for the game on the board: never saved.
+ */
+export type WaitSkip = "waiting" | "offered" | "skipped";
+
+/**
+ * The wait's state once the player's turn has been analysed, from their score there (null when
+ * the engine gave none, which neither offers the stop nor brings the wait back).
+ */
+export function nextWaitSkip(skip: WaitSkip, scoreCp: number | null): WaitSkip {
+  if (skip === "skipped") return scoreCp !== null && scoreCp < REENABLE_CP ? "waiting" : "skipped";
+  return scoreCp !== null && scoreCp >= SKIP_OFFER_CP ? "offered" : "waiting";
+}
+
+/** Whether stopping the wait is offered: only when a later move would wait, so not before the first. */
+export const offersSkip = (
+  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
+  thinkTime: ThinkTime,
+  skip: WaitSkip,
+): boolean => thinkTime > 0 && skip === "offered" && hasUserMoved(s);
+
+/** The engine's moves in the position on the board, once it is the player's turn and analysed. */
+export function turnAnalysis(s: SessionState): Candidate[] | null {
+  return isUserTurn(s) && s.analysis?.fen === gameOf(s).fen ? s.analysis.candidates : null;
+}

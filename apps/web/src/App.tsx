@@ -8,7 +8,7 @@ import { AccountMenu } from "./components/AccountMenu.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
 import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
-import { HeldMove } from "./components/HeldMove.tsx";
+import { HeldMove, StatusLineButton } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
 import { InstanceSettings } from "./components/InstanceSettings.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
@@ -400,12 +400,19 @@ function GameApp({
       : g.busy
         ? BUSY_TEXT[g.busy]()
         : isUserTurn(state)
-          ? m.status_your_move()
+          ? g.waitBack
+            ? m.status_your_move_wait_back()
+            : m.status_your_move()
           : "…";
 
-  // With a think time, the status line has room for Cancel move all game, so the board never
-  // moves when a move is held (UX-27).
+  // With a think time, the status line has room for Cancel move and Stop waiting all game, so the
+  // board never moves when a move is held or the wait may be stopped (UX-27).
   const statusLineKind: StatusLine = g.thinkTime > 0 && !saved.finished ? "tall" : "line";
+  // Cancelled, played or stopped, a status line button goes: focus goes back to the board, not the page.
+  const focusBoard = () =>
+    boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus();
+  // Offered only while the player can move: not while their turn is being got ready.
+  const offerSkip = g.skipOffered && canMove;
   const statusLine = (
     <div className={STATUS_LINE[statusLineKind].row}>
       <div className={canMove ? "text-primary" : ""} role="status" aria-live="polite">
@@ -416,15 +423,23 @@ function GameApp({
           status
         )}
       </div>
-      {g.candidate && (
-        <HeldMove
-          playsAt={g.candidate.playsAt}
-          onCancel={g.cancelCandidate}
-          // Cancelled or played, the button goes: focus goes back to the board, not the page.
-          focusAfter={() =>
-            boardBox.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus()
-          }
-        />
+      {(g.candidate || offerSkip) && (
+        // 8px between Cancel move and Stop waiting (UX-23).
+        <div className="flex items-center gap-2">
+          {g.candidate && (
+            <HeldMove
+              playsAt={g.candidate.playsAt}
+              brief={offerSkip}
+              onCancel={g.cancelCandidate}
+              focusAfter={focusBoard}
+            />
+          )}
+          {offerSkip && (
+            <StatusLineButton onPress={g.skipWait} focusAfter={focusBoard}>
+              {m.game_stop_waiting()}
+            </StatusLineButton>
+          )}
+        </div>
       )}
     </div>
   );

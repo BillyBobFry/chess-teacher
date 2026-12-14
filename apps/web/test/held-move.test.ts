@@ -8,6 +8,7 @@ describe("a held move's countdown", () => {
     const html = renderToStaticMarkup(
       createElement(HeldMove, {
         playsAt: performance.now() + 7_000,
+        brief: false,
         onCancel: () => {},
         focusAfter: () => {},
       }),
@@ -16,5 +17,18 @@ describe("a held move's countdown", () => {
     expect(html).toMatch(/<button[^>]*>Cancel move<\/button>/);
     // One line: the count, then the button.
     expect(html.indexOf("Move plays in")).toBeLessThan(html.indexOf("Cancel move"));
+  });
+
+  it("shows the time alone when brief, so the line has room for Stop waiting too", () => {
+    const html = renderToStaticMarkup(
+      createElement(HeldMove, {
+        playsAt: performance.now() + 7_000,
+        brief: true,
+        onCancel: () => {},
+        focusAfter: () => {},
+      }),
+    );
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*>7s<\/span>/);
+    expect(html).toMatch(/<button[^>]*>Cancel move<\/button>/);
   });
 });

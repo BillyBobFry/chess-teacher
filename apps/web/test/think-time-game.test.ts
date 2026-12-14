@@ -9,7 +9,7 @@ import {
 import type * as core from "@chess-teacher/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedGame } from "../src/game/storage.ts";
-import type { ThinkTime } from "../src/game/think-time.ts";
+import { REENABLE_CP, type ThinkTime } from "../src/game/think-time.ts";
 import { useGame } from "../src/game/useGame.ts";
 import { shownLesson } from "./lesson-fixture.ts";
 
@@ -88,6 +88,12 @@ vi.mock("@chess-teacher/core", async (importOriginal) => ({
 function ready(moves: string[]): SessionState {
   const s: SessionState = { ...newSession({ userColour: "w" }), moves };
   return { ...s, analysis: { fen: gameOf(s).fen, candidates: [] } };
+}
+
+/** As `ready`, with the player's score there, from their side, as the engine saw it. */
+function scored(moves: string[], score: number): SessionState {
+  const s = ready(moves);
+  return { ...s, analysis: { fen: gameOf(s).fen, candidates: [{ move: "a2a3", score, pv: ["a2a3"] }] } };
 }
 
 const savedGame = (state: SessionState): SavedGame => ({
@@ -291,5 +297,143 @@ describe("think time before a move plays", () => {
     expect(render(10).candidate).toBeNull();
     await wait(20_000);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+  });
+});
+
+describe("stopping the wait for the rest of the game", () => {
+  /** A game in progress where the player has a lead the engine scores at `score`. */
+  async function ahead(score: number) {
+    server.active = savedGame(scored(GAME, score));
+    render(10);
+    await wait();
+  }
+
+  it("is offered while the player is clearly winning and the turn's time runs, and not after", async () => {
+    await ahead(600);
+    expect(render(10).skipOffered).toBe(true);
+    await wait(10_000);
+    expect(render(10).skipOffered).toBe(false);
+  });
+
+  it("is not offered while the game is close, or with no think time", async () => {
+    await ahead(400);
+    expect(render(10).skipOffered).toBe(false);
+    render(10).move("d2d4");
+    expect(render(10).skipOffered).toBe(false);
+  });
+
+  it("plays a held move at once, and the moves after it too", async () => {
+    await ahead(600);
+    await wait(2_000);
+    render(10).move("d2d4");
+    expect(render(10).skipOffered).toBe(true);
+    render(10).skipWait();
+    expect(render(10).candidate).toBeNull();
+    expect(render(10).skipOffered).toBe(false);
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "d2d4", expect.anything());
+    vi.mocked(userMove).mockImplementationOnce((s, uci) =>
+      Promise.resolve({ state: scored([...s.moves, uci, "g8f6"], REENABLE_CP + 100), events: [] }),
+    );
+    // The reply is on the board, and the engine has given no score there: the wait stays off.
+    expect(render(10).move("f1c4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(2);
+    // Still ahead, if no longer clearly winning: the wait stays off.
+    expect(render(10).error).toBeNull();
+    vi.mocked(userMove).mockImplementationOnce((s, uci) =>
+      Promise.resolve({ state: ready([...s.moves, uci, "h7h6"]), events: [] }),
+    );
+    expect(render(10).move("b1c3")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(3);
+    expect(render(10).game?.state.moves).toEqual([...GAME, "d2d4", "d7d5", "f1c4", "g8f6", "b1c3", "h7h6"]);
+  });
+
+  it("is not reset by a take-back", async () => {
+    await ahead(600);
+    render(10).skipWait();
+    // Taken back to a position the player still leads in, if not clearly. Taken back to one
+    // under REENABLE_CP, the wait comes back and "Waiting is back" is said, as for any turn:
+    // the hysteresis at work, not a reset.
+    vi.mocked(takeBack).mockImplementationOnce((s) => scored(s.moves.slice(0, -2), REENABLE_CP + 50));
+    render(10).undo();
+    await wait();
+    expect(render(10).game?.state.moves).toEqual(GAME.slice(0, 2));
+    expect(render(10).waitBack).toBe(false);
+    expect(render(10).move("d2d4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+  });
+
+  it("says the wait is back once, not again when a move held in that turn is cancelled", async () => {
+    await ahead(600);
+    render(10).skipWait();
+    vi.mocked(userMove).mockImplementationOnce((s, uci) =>
+      Promise.resolve({ state: scored([...s.moves, uci, "d7d5"], REENABLE_CP - 200), events: [] }),
+    );
+    render(10).move("d2d4");
+    await wait();
+    expect(render(10).waitBack).toBe(true);
+    render(10).move("f1c4");
+    expect(render(10).waitBack).toBe(false);
+    render(10).cancelCandidate();
+    expect(render(10).waitBack).toBe(false);
+  });
+
+  it("with nothing held, lets the next move play at once", async () => {
+    await ahead(600);
+    render(10).skipWait();
+    expect(render(10).skipOffered).toBe(false);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
+    expect(render(10).move("d2d4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+  });
+
+  it("comes back, and says so once, when the player's lead falls away", async () => {
+    await ahead(600);
+    render(10).skipWait();
+    vi.mocked(userMove).mockImplementationOnce((s, uci) =>
+      Promise.resolve({ state: scored([...s.moves, uci, "d7d5"], 100), events: [] }),
+    );
+    render(10).move("d2d4");
+    await wait();
+    expect(render(10).waitBack).toBe(true);
+    expect(render(10).skipOffered).toBe(false);
+    vi.mocked(userMove).mockImplementationOnce((s, uci) =>
+      Promise.resolve({ state: ready([...s.moves, uci, "g8f6"]), events: [] }),
+    );
+    // Moved once the time is up, so it plays at once and nothing held clears the line.
+    await wait(10_000);
+    expect(render(10).move("f1c4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    expect(render(10).waitBack).toBe(true);
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(2);
+    // Said for the turn it came back in, not the next, though the wait is still on there.
+    expect(render(10).waitBack).toBe(false);
+    expect(render(10).move("b1c3")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("b1c3");
+  });
+
+  it("is reset by a new game", async () => {
+    await ahead(600);
+    render(10).skipWait();
+    await render(10).newGame({
+      colour: "w",
+      opponentRating: 1500,
+      easy: false,
+      openingChoice: null,
+      thinkTime: 10,
+      mode: "standard",
+    });
+    await wait();
+    render(10).move("e2e4");
+    await wait();
+    // The player's second move of the new game waits again.
+    expect(render(10).move("g1f3")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("g1f3");
   });
 });
