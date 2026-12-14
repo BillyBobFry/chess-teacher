@@ -22,6 +22,7 @@ import {
   noteFacts,
   type NotedGame,
 } from "../src/game-explanation.ts";
+import { inLanguage } from "../src/explain.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
 
 // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2, played as White.
@@ -254,6 +255,15 @@ describe("the figures a coach's note quotes", () => {
     );
   });
 
+  it("say a mate with no count worth saying when a best line's score is past any real mate", () => {
+    const g = withBestLine(8, best("e5g4", 2_000_000_000));
+    const nxf7 = noteCandidates(g).find((c) => c.moveIndex === 8);
+    if (!nxf7) throw new Error("expected a note");
+    expect(noteFacts(g, nxf7).prompt).toMatchObject({
+      evaluation_with_the_engines_best_move: "the student has a forced mate",
+    });
+  });
+
   it("count a mate the engine's best move had as winning chances, and say it in words", () => {
     const g = withBestLine(8, best("e5g4", MATE_SCORE - 3));
     const nxf7 = noteCandidates(g).find((c) => c.moveIndex === 8);
@@ -344,6 +354,40 @@ describe("what the coach is asked for a note", () => {
       expect(req.user).not.toMatch(/evaluation_before|% before the move/);
       expect(req.user).toMatch(/with the engine's best move/);
     }
+  });
+
+  it("tells the coach a small loss is not a blunder, where the figures are the verdict's", async () => {
+    const small = /A small loss is not a blunder/;
+    const withBest = await requests({ bestLines: BEST_LINES });
+    const oldSave = await requests({ bestLines: MOVES.map(() => null) });
+    expect(withBest.every((req) => small.test(req.system))).toBe(true);
+    expect(oldSave.some((req) => small.test(req.system))).toBe(false);
+  });
+
+  it("asks for a game saved before best lines' notes exactly as before", async () => {
+    // Note prompt version 1, as it was before notes quoted their verdict's figures.
+    const v1 = `You are a friendly chess coach. Your student knows how the pieces move but \
+not the strategy (rated about 600 to 1400). You will receive one of their moves from a finished \
+game, the position before it, and what a chess engine measured during the game: how the \
+evaluation and the student's winning chances changed with the move. Every fact is correct. No \
+lesson covers this move, so you are writing a short note on it, not a lesson.
+
+- "moves_played_in_the_game" are the real moves, starting with "move_played": describe them as \
+events in the game.
+- "predicted_mate_before_the_move" and "predicted_mate_after_the_move", when present, are the \
+engine's predictions: any of their moves that isn't in the real game has NOT happened, so \
+describe it conditionally.
+- No better move is given. Don't name one, and don't claim a reason the facts don't show: say \
+what the move cost and, only if the moves played show it plainly, what it allowed.
+
+Fill in two short parts:
+- "headline": what the move did, in at most 10 words. No move sequences.
+- "note": 1–2 sentences, at most 45 words.
+Do not mention any move or square that isn't in the facts or on the board. Mention at most one \
+short sequence of up to three moves. Plain text in each part: no markdown.`;
+    const seen = await requests({ bestLines: MOVES.map(() => null) });
+    expect(seen.length).toEqual(2);
+    for (const req of seen) expect(req.system).toEqual(inLanguage(v1, "en-GB"));
   });
 
   it("calls a game saved before best lines' figures the evaluations before and after the move", async () => {

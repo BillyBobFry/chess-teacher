@@ -492,9 +492,13 @@ winning chances between the better move and the move played, never below 0, and 
 never shown for a cost under the threshold ("Nf3 was 0.3 points better" is noise, UX-104). One
 move has one number: a move with a diagnosed lesson shows the lesson's own figures, from its
 deeper search, everywhere it appears, and a coach's note on a move (D18) quotes the figures of its
-verdict. The one exception is a move whose save has no engine line for it (a game saved before they
-were kept): its note quotes the evaluations before and after the move, and checking it on the
-device can show another figure. A lesson's row shows a points figure only when those
+verdict. Four exceptions quote the evaluations before and after the move instead, a number the
+move's row does not show: a game saved before engine lines were kept (checking a move on the device
+can show another figure); a move with no engine line in a newer save; the engine's own move, which
+its row calls best with no figure while its note can say winning chances fell (a known
+inconsistency awaiting William's call; architecture §5.4); and a move whose engine line gives fewer
+winning chances than the move played. A note can also quote under the threshold for a move whose
+row is silent; it calls that a small loss, not a blunder. A lesson's row shows a points figure only when those
 figures differ by the threshold or more. A lesson from the missed-mate path can differ by about 1
 point, and a lesson from a pack's rule has no diagnosed figures; both rows show the move and "See
 its lesson" with no figure, so no row ever says "1 points".

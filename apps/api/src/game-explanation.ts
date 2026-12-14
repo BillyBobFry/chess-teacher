@@ -43,6 +43,9 @@ import type { LlmClient } from "./llm-provider.ts";
 
 /**
  * 1: the first coach's notes. 2: a note on a move with a best line quotes its verdict's figures.
+ * Stamped on a game's explanation when it is written, and read by nothing: it is the version
+ * current at that write, not which prompt wrote each note, as a regeneration keeps the notes it
+ * couldn't write again (`mergeExplanation`) and an old save's notes use the unchanged prompt.
  * Lessons are written with explain.ts's prompts (`PROMPT_VERSION`).
  */
 export const NOTE_PROMPT_VERSION = 2;
@@ -145,6 +148,8 @@ export function noteCandidates(
 function evaluation(score: number): string {
   const b = balanceOf(score);
   if (b.kind === "mate") {
+    // A save's scores are the client's (D4): a score past any real mate gives no count worth saying.
+    if (Math.abs(b.moves) > 100) return `${b.winning ? "the student" : "the opponent"} has a forced mate`;
     if (b.moves === 0) return b.winning ? "the student has checkmated" : "the student is checkmated";
     return `${b.winning ? "the student" : "the opponent"} can force mate in ${b.moves}`;
   }
@@ -288,6 +293,8 @@ that isn't in the real game has NOT happened, so describe it conditionally.
 student would have had after the engine's best move, to compare with the move played. The best \
 move itself is not given. Don't name or guess it, and don't claim a reason the facts don't show: \
 say what the move cost and, only if the moves played show it plainly, what it allowed.
+- A small loss is not a blunder: under 10 points lost, say plainly that the move cost a little, \
+don't call it bad, and never invent a reason for it.
 
 ${NOTE_PARTS}`,
   scores: `${NOTE_COACH} the position before it, and what a chess engine measured during the \
