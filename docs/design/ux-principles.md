@@ -250,6 +250,7 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | better move       | the move that would have been better                                                   | best move, engine move, correct move   |
 | winning chances   | the player's chance of winning in percent, as the engine judges it; a change is points | win probability, accuracy, eval        |
 | costly move       | a move of the player's that lost 10 or more points of winning chances (UX-115)         | inaccuracy, blunder, bad move          |
+| best              | in the review's list, a move of the player's that was the engine's own choice (UX-116) | correct, perfect, good                 |
 | not judged        | a move of the player's the engine has no verdict on, as its save lacks a line or score | unrated, unknown, skipped              |
 | lesson            | one mistake or missed chance, with its explanation                                     | tip, card                              |
 | principle         | one idea from the curriculum ("Keep your king safe")                                   | rule, tip, theme                       |
@@ -456,15 +457,21 @@ with no placeholder (UX-54), until the device can analyse it (architecture §5.4
 list is in the review panel, so on a phone it scrolls in the drawer with the rest; it holds its
 space while it is worked out (UX-27).
 
-**UX-116 Moves that cost little are one row.** Consecutive moves that are not costly collapse into
-one row with the range they cover ("Moves 4 to 9: best or close"), so the eye goes to the costly
-ones. A run is text, not a button (UX-58): nothing in it opens. A lesson's move or a costly move
-ends a run, whatever it cost. The words say "best or close", never "best" alone, because a move
-inside the threshold may not be the engine's choice, and we are never confidently wrong. A move
-the engine has no verdict on (a null engine line or score for it in its save) is never in a run:
-it has its own row, text and not a button, that says it was not judged, and it ends a run as a
-costly move does. A lesson's move is its lesson's row (UX-118) even when it is not judged: a
-lesson from a pack's rule needs no engine line.
+**UX-116 The engine's own choices are one row; small costs are silent.** Consecutive moves that
+were the engine's own choice collapse into one row with the range they cover ("Moves 4 to 9:
+best"), so the eye goes to the costly ones. A move is the engine's choice when it is the same move
+as the engine's best line before it (`bestLines[i].move`), and only then does the list call it
+best. A move that is not the engine's choice and cost under the threshold is silent: it is in no
+run and has no row, label or claim, because so small a cost may be noise (architecture §5.4) and
+we are never confidently wrong. A move the engine judged equal in value to its choice, but not
+the same move, is silent too: it is not named best. A silent move ends a run and is never absorbed
+into one, so two runs can sit next to each other with a gap between them ("Moves 4 to 6: best",
+then "Moves 8 to 9: best", move 7 silent). The move list and the board still show a silent move
+as a normal move. A run is text, not a button (UX-58): nothing in it opens. A lesson's move or a
+costly move ends a run too. A move the engine has no verdict on (a null engine line or score for
+it in its save) is never in a run: it has its own row, text and not a button, that says it was
+not judged, and it ends a run as a costly move does. A lesson's move is its lesson's row (UX-118)
+even when it is not judged or silent: a lesson from a pack's rule needs no engine line.
 
 **UX-117 A costly move says what it cost and what was better.** Its row is one button: the move
 (UX-106), the points of winning chances it lost, a whole number, and the better move, with the
@@ -481,7 +488,7 @@ its lesson" with no figure, so no row ever says "1 points".
 | :-------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
 | List heading                      | "Your moves"                                                                                                     |
 | Intro, once, under the heading    | "A costly move lost 10 or more points of your winning chances, as the engine sees it."                           |
-| A run                             | "Moves 4 to 9: best or close" / "Move 4: best or close"                                                          |
+| A run                             | "Moves 4 to 9: best" / "Move 4: best"                                                                            |
 | A costly move's row               | "14. Bd3 · 18 points lost · Nf3 was better"                                                                      |
 | Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. Knight to f3 was better."                             |
 | A lesson's move's row             | "14. Bd3 · 18 points lost · See its lesson"                                                                      |
@@ -508,11 +515,12 @@ and after the move, not from the line's last position.
 
 **UX-120 Verdict marks are shapes, in the legend.** A costly move's mark is a shape no other mark
 has (a short bar), shown on its row and on the move in the move list. A run carries no mark: a
-tick would read as "correct", which "best or close" is not (UX-116). The mark is not colour alone
-(UX-36), and each row also says its verdict in words. A move with a lesson shows the lesson's
-mark, not the costly one. The move list's legend (UX-107) lists the costly mark, the only verdict
-mark, only when one is on screen ("A costly move: it lost 10 or more points of winning chances").
-Each row that is a button is a 44px target on touch, 8px from the next (UX-23).
+tick would read as "correct", more than "the engine's choice" says (UX-116), and a silent move has
+no mark anywhere. The mark is not colour alone (UX-36), and each row also says its verdict in
+words. A move with a lesson shows the lesson's mark, not the costly one. The move list's legend
+(UX-107) lists the costly mark, the only verdict mark, only when one is on screen ("A costly move:
+it lost 10 or more points of winning chances"). Each row that is a button is a 44px target on
+touch, 8px from the next (UX-23).
 
 **UX-121 An imported game's verdicts say what happened.** In an imported game (UX-108) the
 comparison's board for the move played is the real game, labelled as what happened, and the

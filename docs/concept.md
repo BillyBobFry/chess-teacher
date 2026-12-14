@@ -84,11 +84,13 @@ be revealed eight moves later.
 The review has two layers. **Lessons** are the teaching: a mistake worth learning from, its
 cause, its consequence and the principle behind it. **Move verdicts** are the ledger: the moves
 the player chose on the line on the board, judged against the engine's choice where the saved
-analysis allows. The player glances over the moves that were best or close to it (it is good to
-see them), but comes for the moves that cost something: for each, the move played, how many
-points of winning chances it lost, and the better move. Pressing one steps through the better
-move's line, the engine's prediction, beside what really happened after the move played, and ends
-on the difference in winning chances.
+analysis allows. The player glances over the runs of moves that were the engine's own choice,
+called best (it is good to see them). A move that was not the engine's choice but cost little is
+not mentioned at all, as so small a cost may be noise in the engine's analysis. The player comes
+for the moves that cost something: for each, the move played, how many points of winning chances
+it lost, and the better move. Pressing one steps through the better move's line, the engine's
+prediction, beside what really happened after the move played, and ends on the difference in
+winning chances.
 
 The two layers never compete. A move with a lesson is its lesson, and the engine's comparison is
 inside it. A costly move with no lesson shows the comparison and claims no principle: the engine
