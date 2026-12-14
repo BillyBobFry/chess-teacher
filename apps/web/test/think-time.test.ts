@@ -1,4 +1,5 @@
 import {
+  MATE_SCORE,
   gameOf,
   newSession,
   openingChoice,
@@ -11,7 +12,17 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { NewGame, newGameStart } from "../src/components/NewGame.tsx";
 import { DEFAULT_NEW_GAME_SETTINGS } from "../src/game/new-game-settings.ts";
-import { hasUserMoved, playsAt, secondsLeft, type ThinkTime } from "../src/game/think-time.ts";
+import {
+  REENABLE_CP,
+  SKIP_OFFER_CP,
+  hasUserMoved,
+  nextWaitSkip,
+  offersSkip,
+  playsAt,
+  secondsLeft,
+  turnAnalysis,
+  type ThinkTime,
+} from "../src/game/think-time.ts";
 import { shownLesson } from "./lesson-fixture.ts";
 import { withRegistry } from "./opening-registry.ts";
 
@@ -116,6 +127,65 @@ describe("think time", () => {
     expect(secondsLeft(10_000, 9_999)).toBe(1);
     expect(secondsLeft(10_000, 10_000)).toBe(0);
     expect(secondsLeft(10_000, 60_000)).toBe(0);
+  });
+});
+
+describe("stopping the wait for the rest of a game", () => {
+  it("offers it once the player is clearly winning, and not before", () => {
+    expect(nextWaitSkip("waiting", SKIP_OFFER_CP)).toBe("offered");
+    expect(nextWaitSkip("waiting", 900)).toBe("offered");
+    expect(nextWaitSkip("waiting", SKIP_OFFER_CP - 1)).toBe("waiting");
+    expect(nextWaitSkip("waiting", -900)).toBe("waiting");
+  });
+
+  it("takes the offer back when the player is no longer clearly winning", () => {
+    expect(nextWaitSkip("offered", SKIP_OFFER_CP)).toBe("offered");
+    expect(nextWaitSkip("offered", SKIP_OFFER_CP - 1)).toBe("waiting");
+  });
+
+  it("counts a mate for the player as winning, and one against them as losing", () => {
+    expect(nextWaitSkip("waiting", MATE_SCORE - 5)).toBe("offered");
+    expect(nextWaitSkip("skipped", MATE_SCORE - 5)).toBe("skipped");
+    expect(nextWaitSkip("waiting", -(MATE_SCORE - 5))).toBe("waiting");
+    expect(nextWaitSkip("skipped", -(MATE_SCORE - 5))).toBe("waiting");
+  });
+
+  it("stays stopped while the player is still well ahead, between the two thresholds too", () => {
+    expect(nextWaitSkip("skipped", SKIP_OFFER_CP)).toBe("skipped");
+    expect(nextWaitSkip("skipped", SKIP_OFFER_CP - 1)).toBe("skipped");
+    expect(nextWaitSkip("skipped", REENABLE_CP)).toBe("skipped");
+  });
+
+  it("brings the wait back once the lead falls away, and offers it again when it returns", () => {
+    const back = nextWaitSkip("skipped", REENABLE_CP - 1);
+    expect(back).toBe("waiting");
+    expect(nextWaitSkip(back, SKIP_OFFER_CP - 1)).toBe("waiting");
+    expect(nextWaitSkip(back, SKIP_OFFER_CP)).toBe("offered");
+  });
+
+  it("neither offers it nor brings the wait back without a score", () => {
+    expect(nextWaitSkip("waiting", null)).toBe("waiting");
+    expect(nextWaitSkip("offered", null)).toBe("waiting");
+    expect(nextWaitSkip("skipped", null)).toBe("skipped");
+  });
+
+  it("offers it only with a think time, and not before the player's first move, which never waits", () => {
+    expect(offersSkip(after(["e2e4", "e7e5"]), 10, "offered")).toBe(true);
+    expect(offersSkip(after(["e2e4", "e7e5"]), 0, "offered")).toBe(false);
+    expect(offersSkip(after(["e2e4", "e7e5"]), 10, "waiting")).toBe(false);
+    expect(offersSkip(after(["e2e4", "e7e5"]), 10, "skipped")).toBe(false);
+    expect(offersSkip(after([]), 10, "offered")).toBe(false);
+    expect(offersSkip(after(["e2e4"], "b"), 10, "offered")).toBe(false);
+  });
+
+  it("reads the player's score only from the analysis of the position on the board, on their turn", () => {
+    const s = after(["e2e4", "e7e5"]);
+    const candidates = [{ move: "g1f3", score: 600, pv: ["g1f3"] }];
+    expect(turnAnalysis({ ...s, analysis: { fen: gameOf(s).fen, candidates } })).toEqual(candidates);
+    expect(turnAnalysis({ ...s, analysis: null })).toBeNull();
+    expect(turnAnalysis({ ...s, analysis: { fen: gameOf(after(["e2e4"])).fen, candidates } })).toBeNull();
+    const theirs = after(["e2e4"]);
+    expect(turnAnalysis({ ...theirs, analysis: { fen: gameOf(theirs).fen, candidates } })).toBeNull();
   });
 });
 

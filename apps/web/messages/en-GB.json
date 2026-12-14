@@ -72,6 +72,7 @@
   "game_back_to_current": "Back to the current game",
   "status_paused": "Game paused",
   "status_your_move": "Your move",
+  "status_your_move_wait_back": "Your move. Waiting is back.",
   "status_move_held": [
     {
       "declarations": [
@@ -88,6 +89,7 @@
   ],
   "game_move_held_countdown": "Move plays in {time}",
   "game_cancel_move": "Cancel move",
+  "game_stop_waiting": "Stop waiting",
   "panel_moves": "Moves",
   "panel_lesson": "Lesson",
   "panel_play_hint": "Play normally. If a mistake comes back to bite you, the game will pause so you can find out why.",

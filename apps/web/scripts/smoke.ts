@@ -31,7 +31,10 @@
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
  *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
- *   with the drawer open, the count and Cancel move still show, and the choice is remembered →
+ *   with the drawer open, the count and Cancel move still show; clearly winning, Stop waiting
+ *   shows beside them, the count short, on one line down to 320px and the board unmoved, plays
+ *   the held move at once (focus back on the board) and the next too; and the choice is
+ *   remembered →
  *   the admin's instance settings, from the account menu: the coach off until set, a key typed for
  *   Anthropic dropped, and sent nowhere, as the arrow keys pass the other providers, Ollama's preset,
  *   its models unlisted at a closed port with the reason, an address that isn't one, the fake
@@ -3041,6 +3044,126 @@ try {
       await page.getByRole("gridcell", { name: /^a8, black rook/ }).waitFor();
       if ((await moves.count()) !== 5) throw new Error("Cancel move on the phone didn't take the move back");
       if (desktop) await page.setViewportSize(desktop);
+
+      // Clearly winning, a queen and a rook up, the player may stop the wait for the rest of the
+      // game. Posted with the engine's view of it, and loaded with this device's think time, here
+      // the longest, so a slow machine can't run it out before the checks are done. Held on a
+      // phone, with the drawer open, Stop waiting shows beside Cancel move, the count short so
+      // the line fits; pressed, the held move plays at once, and so does the next.
+      const winning = "7k/8/8/8/8/8/5PPP/R2Q2K1 w - - 0 1";
+      const won = (played: string[]) => new Game(winning, played).fen;
+      const lines: Record<string, Candidate[]> = {
+        [winning]: [{ move: "h2h3", score: 1400, pv: ["h2h3"] }],
+        [won(["h2h3"])]: [{ move: "h8g8", score: -1400, pv: ["h8g8"] }],
+        [won(["h2h3", "h8g8"])]: [{ move: "d1d5", score: 1400, pv: ["d1d5"] }],
+      };
+      const engine = {
+        analyse: (fen: string) => Promise.resolve(lines[fen] ?? []),
+        play: () => Promise.resolve("h8g8"),
+      };
+      const engines: Engines = { analyst: engine, opponent: engine };
+      let ahead = newSession({ userColour: "w", startFen: winning });
+      ahead = (await userMove(ahead, "h2h3", engines)).state;
+      ahead = (await opponentMove(ahead, engines)).state;
+      ahead = (await startUserTurn(ahead, engines)).state;
+      await postGame(page, gameBody(ahead));
+      // THINK_TIMES' longest, and NEW_GAME_SETTINGS_KEY: the modules they are in pull in the
+      // engines, which this script's TypeScript config can't type.
+      const longest = 30;
+      const NEW_GAME_SETTINGS_KEY = "chess-teacher.new-game-settings.v1";
+      const remembered = await page.evaluate((k) => localStorage.getItem(k), NEW_GAME_SETTINGS_KEY);
+      await page.evaluate(
+        ([k, t]) =>
+          localStorage.setItem(
+            k,
+            JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? "{}"), thinkTime: t }),
+          ),
+        [NEW_GAME_SETTINGS_KEY, longest] as const,
+      );
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`${BASE}/app/`);
+      const stopWaiting = page.getByRole("button", { name: "Stop waiting", exact: true });
+      const briefCount = page.getByText(/^\d+s$/);
+      // Offered while the turn's time runs, before a move is made.
+      await stopWaiting.waitFor({ timeout: 10_000 });
+      const boardOffered = await board.boundingBox();
+      await page.locator("#main-square-d1").click();
+      await page.locator("#main-square-d5").click();
+      await cancel.or(moves.nth(2)).first().waitFor({ timeout: 10_000 });
+      if (!(await cancel.isVisible())) throw new Error("the move played at once while winning");
+      // The status line kept room for all of it, so the board didn't move (UX-27).
+      if (boardOffered?.y !== (await board.boundingBox())?.y)
+        throw new Error("the board moved on a phone when the move was held with Stop waiting offered");
+      if (await countdown.isVisible()) throw new Error("the count isn't short beside Stop waiting");
+      await handle.click();
+      if ((await handle.getAttribute("aria-expanded")) !== "true")
+        throw new Error("the moves drawer didn't open");
+      await shot("9d-think-time-stop-waiting-phone");
+      // On the smallest phone too: all of the line on one line, in view and uncovered.
+      for (const width of [375, 320]) {
+        await page.setViewportSize({ width, height: 812 });
+        for (const [name, el] of [
+          ["the count", briefCount],
+          ["Cancel move", cancel],
+          ["Stop waiting", stopWaiting],
+        ] as const) {
+          const box = await el.boundingBox();
+          if (!box || box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > 812)
+            throw new Error(`${name} isn't in view on a ${width}px phone while a move is held`);
+          const onTop = await el.evaluate((node) => {
+            const r = node.getBoundingClientRect();
+            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return !!top && (node === top || node.contains(top));
+          });
+          if (!onTop) throw new Error(`${name} is covered on a ${width}px phone while a move is held`);
+        }
+        // On Cancel move's line, after it, 8px or more from it (UX-23), and the count on it too.
+        const [heldCount, heldCancel, heldStop] = await Promise.all([
+          briefCount.boundingBox(),
+          cancel.boundingBox(),
+          stopWaiting.boundingBox(),
+        ]);
+        const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
+        if (
+          !heldCount ||
+          !heldCancel ||
+          !heldStop ||
+          heldStop.x < heldCancel.x + heldCancel.width + 8 ||
+          Math.abs(middle(heldStop) - middle(heldCancel)) > 4 ||
+          Math.abs(middle(heldCount) - middle(heldCancel)) > 4
+        )
+          throw new Error(`Stop waiting isn't beside Cancel move, on one line with the count, at ${width}px`);
+      }
+      if (desktop) await page.setViewportSize(desktop);
+      // Pressed from the keyboard, the held move plays at once, and focus goes back to the board.
+      await stopWaiting.focus({ timeout: 2_000 }).catch(() => {
+        throw new Error(
+          `the held move played before Stop waiting was pressed: the checks took ${longest} seconds`,
+        );
+      });
+      await page.keyboard.press("Enter");
+      await stopWaiting.waitFor({ state: "detached" });
+      await cancel.waitFor({ state: "detached", timeout: 1_000 });
+      if ((await page.evaluate(() => document.activeElement?.getAttribute("role"))) !== "gridcell")
+        throw new Error("focus didn't go back to the board after Stop waiting");
+      await moves.nth(2).waitFor({ timeout: 5_000 });
+      await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
+      if (await carryOn.isVisible()) {
+        await carryOn.click();
+        await yourMove.waitFor({ timeout: 30_000 });
+      }
+      // Still far ahead, the next move plays at once, and Stop waiting isn't offered again. The
+      // rook can go to a2 whatever Black's king did.
+      if (await stopWaiting.isVisible()) throw new Error("Stop waiting is offered again once pressed");
+      await page.locator("#main-square-a1").click();
+      await page.locator("#main-square-a2").click();
+      await cancel.or(moves.nth(4)).first().waitFor({ timeout: 60_000 });
+      if (await cancel.isVisible()) throw new Error("a move was held after Stop waiting");
+      // Back to the think time chosen in the form, which the next game is checked to remember.
+      await page.evaluate(
+        ([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)),
+        [NEW_GAME_SETTINGS_KEY, remembered] as const,
+      );
 
       // Remembered for the next game; set back to off, so the steps after play as before.
       await page.getByRole("button", { name: "New game" }).first().click();
