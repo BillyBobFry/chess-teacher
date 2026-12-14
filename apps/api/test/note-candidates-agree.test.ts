@@ -30,10 +30,10 @@ describe("move verdicts' candidates and coach's notes", () => {
           line: 0,
           scores: [0, before, after],
           mateLines: [],
+          bestLines: [null, null, null],
           lessons: [],
         };
-        const oldSave = { moves: MOVES, scores: game.scores, bestLines: [null, null, null] };
-        picked.push([noteCandidates(game, Infinity).length > 0, moveCandidates(game, oldSave).length > 0]);
+        picked.push([noteCandidates(game, Infinity).length > 0, moveCandidates(game, game).length > 0]);
       }
     expect(picked.filter(([noted, candidate]) => noted !== candidate)).toEqual([]);
     // Both kinds occur, so the agreement is about something.

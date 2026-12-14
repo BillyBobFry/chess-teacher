@@ -85,6 +85,9 @@ async function importedState(): Promise<SessionState> {
   const moves = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
   const at = (n: number) => new Game(STANDARD_START, moves.slice(0, n)).fen;
   const lines: Record<string, { move: string; score: number; pv: string[] }[]> = {
+    // Not 2... Nc6, which the analyst would otherwise pick as its choice: a move that was the
+    // engine's own choice is never noted, and the note tests below need 2... Nc6 to be noted.
+    [at(3)]: [{ move: "g8f6", score: 0, pv: ["g8f6"] }],
     [at(5)]: [{ move: "g7g6", score: -30, pv: ["g7g6", "h5f3", "g8f6"] }],
     [at(6)]: [{ move: "h5f7", score: MATE_SCORE - 1, pv: ["h5f7"] }],
   };
