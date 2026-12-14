@@ -52,6 +52,16 @@ it as mandatory; don't load everything up front.
 - **Every PR targets `main`**, the trunk. Branch from `origin/main` and merge back into it; never
   base a PR on another feature branch. Work that needs an unmerged PR waits for it to merge.
   `main` requires a linear history, so merge with squash or rebase.
+- **Clean up after a merge**, in the same turn, whoever merges, since the next job starts from
+  what is left:
+  delete the PR's remote branch (read the PR's `head.ref` first: deleting a branch closes any PR
+  that uses it) and the local branch, remove its worktree (`git worktree remove --force`, then
+  `git worktree prune`), and delete what the job left behind: prompts, logs, diffs, screenshots,
+  backups, scratch databases (`chess-teacher-smoke-*` in the temp dir) and any dev or smoke server
+  it started (kill it by its own pid). Check `git status` is clean, `package.json` is unmodified
+  (a smoke run may have swapped `packageManager`), and `git worktree list` shows only what is
+  still in use. Only remove what you created, and never a branch with commits that are not on
+  `origin` or in an open PR.
 
 ## Conventions
 
