@@ -18,6 +18,7 @@ import { moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
+import { flushSync } from "react-dom";
 import { gameExplanationQuery } from "../api/queries.ts";
 import type { Replay } from "../game/useReplay.ts";
 import { openingBookQuery } from "../lib/openings.ts";
@@ -147,7 +148,8 @@ export function Review({
             key !== null && index !== null ? replay.openMove(key, index) : setOpen(key)
           }
           onShowLesson={(lesson) => {
-            setOpen(lesson.id);
+            // Committed first: a lesson open above it closes, and the row would move after the scroll.
+            flushSync(() => setOpen(lesson.id));
             // Instant, so nothing moves under reduced motion (UX-26); focus follows, for the keyboard.
             const row = document.getElementById(lessonRowId(lesson.id));
             row?.scrollIntoView({ block: "start" });
