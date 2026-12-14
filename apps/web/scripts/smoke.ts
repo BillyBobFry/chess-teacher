@@ -1201,9 +1201,11 @@ try {
   });
 
   await step("extend a costly move's lines on the device", async () => {
-    // The same game with no lessons, so its costly moves are costly moves' rows. The first whose
-    // stored line ends before the difference shows on the board offers to extend it.
-    const bare = { ...end, lessons: [], resigned: true };
+    // A recorded game whose costly moves' stored lines end before the difference shows on the
+    // board (game-07's don't), with no lessons, so they are costly moves' rows. The first such
+    // offers to extend its lines.
+    const { end: recorded } = await recordedStates("game-08.json");
+    const bare = { ...recorded, lessons: [], resigned: true };
     const costlyMoves = moveVerdicts(bare, bare).flatMap((v) => (v.kind === "costly" ? [v] : []));
     const short = costlyMoves.findIndex((v) => {
       const fen = new Game(bare.startFen, bare.moves.slice(0, v.index)).fen;
@@ -1215,7 +1217,7 @@ try {
     });
     const stored = costlyMoves[short]?.best.line.length;
     if (stored === undefined) {
-      console.log("  · NOT EXERCISED: no costly move in the recorded game has a line that ends too soon");
+      console.log("  · NOT EXERCISED: no costly move in game-08 has a line that ends too soon");
       return;
     }
     const id = await postFinished(gameBody(bare));
