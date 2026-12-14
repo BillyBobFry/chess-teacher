@@ -890,6 +890,21 @@ try {
     const expected = { best, costly, stars: best, arrows: costly };
     if (JSON.stringify(counted) !== JSON.stringify(expected))
       throw new Error(`the move table marks ${JSON.stringify(counted)}, not ${JSON.stringify(expected)}`);
+    // With the totals right, each mark on its own move makes them land exactly where judged.
+    for (const v of judged) {
+      if (v.kind !== "best" && v.kind !== "costly") continue;
+      const cell = tableMove(page, end.startFen, v.index).locator("xpath=..");
+      if ((await cell.locator(`[data-mark="${v.kind}"]`).count()) !== 1)
+        throw new Error(`move ${v.index} in the table lacks its ${v.kind} mark: ${await cell.innerHTML()}`);
+    }
+    // A mark never makes its row taller: every row is as tall as a row with none.
+    const heights = await table
+      .locator("li")
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    if (Math.max(...heights) - Math.min(...heights) > 0.5)
+      throw new Error(
+        `the move table's rows are from ${Math.min(...heights)} to ${Math.max(...heights)}px tall`,
+      );
     // A lesson's move, selected in the table, offers its lesson under it, which opens scrolled
     // to and focused, where it stays once the lesson open above it (the first, opened above)
     // has closed. Its own row, which a lesson's move after the first is.
