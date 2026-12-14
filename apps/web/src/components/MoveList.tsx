@@ -1,9 +1,10 @@
 import { CONSEQUENCE, COSTLY_THRESHOLD, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { BookOpen } from "lucide-react";
+import { ArrowDown, BookOpen, Search, Star } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
 import { bookMovesText, type NamedBookExit } from "../lib/openings.ts";
+import type { VerdictMark } from "../lib/verdict-marks.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
@@ -45,12 +46,33 @@ export const BookMark = () => (
 );
 
 /**
- * Marks a costly move of the player's (UX-120): a short bar, a shape no other mark has (UX-36), in
- * the colour of a mistake's consequences. Its meaning is said in words beside it.
+ * Marks a move of the player's that was the engine's own choice (UX-120): a star, as a chess book
+ * marks a good move, in the coach's colour (success). Its meaning is said in words beside it.
+ */
+export const BestMark = () => (
+  <Star aria-hidden data-mark="best" className="size-3 shrink-0 fill-current text-success" />
+);
+
+/**
+ * Marks a costly move of the player's (UX-120): an arrow pointing down, as the player's winning
+ * chances went, in the colour of a mistake's consequences. Its meaning is said in words beside it.
  */
 export const CostlyMark = () => (
-  <span aria-hidden data-mark="costly" className="h-1 w-3 shrink-0 rounded-inline bg-warning" />
+  <ArrowDown aria-hidden data-mark="costly" className="size-3 shrink-0 text-warning" />
 );
+
+/**
+ * Marks a move of a game saved before best lines that may be costly (UX-120): a magnifying glass,
+ * as the engine's search is what tells, in the muted text colour, as nothing is known yet. Its
+ * meaning is said in words beside it.
+ */
+export const CandidateMark = () => (
+  <Search aria-hidden data-mark="candidate" className="size-3 shrink-0 text-fg-muted" />
+);
+
+/** The mark for a verdict (`VerdictMark`). */
+export const VerdictMarkIcon = ({ mark }: { mark: VerdictMark }) =>
+  mark === "best" ? <BestMark /> : mark === "costly" ? <CostlyMark /> : <CandidateMark />;
 
 /**
  * Marks a lesson: a hollow circle on its move, filled in on the move that punished it (took a
@@ -81,8 +103,12 @@ export interface MarkKinds {
   note: boolean;
   /** The move that left the opening book. */
   bookExit: boolean;
+  /** A move of the player's that was the engine's own choice, with no lesson. */
+  best: boolean;
   /** A costly move of the player's with no lesson. */
   costly: boolean;
+  /** A move of the player's that may be costly, in a game saved before best lines. */
+  candidate: boolean;
 }
 
 export function markKinds({
@@ -91,8 +117,8 @@ export function markKinds({
   levelled,
   notes,
   bookExit,
-  costly,
-}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit" | "costly">): MarkKinds {
+  verdicts,
+}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit" | "verdicts">): MarkKinds {
   const kinds = new Set(lessons.values());
   const punishments = new Set(punished.values());
   return {
@@ -103,9 +129,14 @@ export function markKinds({
     fullStrength: levelled.size > 0,
     note: notes.size > 0,
     bookExit: bookExit !== null,
-    // A lesson's move shows the lesson's mark, not the costly one (UX-120).
-    costly: [...costly].some((i) => !lessons.has(i)),
+    // A lesson's move shows the lesson's mark, not its verdict's (UX-118).
+    ...verdictKinds(lessons, verdicts),
   };
+}
+
+function verdictKinds(lessons: ReadonlyMap<number, LessonKind>, verdicts: ReadonlyMap<number, VerdictMark>) {
+  const shown = new Set([...verdicts].flatMap(([i, mark]) => (lessons.has(i) ? [] : [mark])));
+  return { best: shown.has("best"), costly: shown.has("costly"), candidate: shown.has("candidate") };
 }
 
 /**
@@ -120,7 +151,9 @@ export function MoveMarksLegend({
   fullStrength,
   note,
   bookExit,
+  best,
   costly,
+  candidate,
 }: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
@@ -138,7 +171,9 @@ export function MoveMarksLegend({
       {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
       {note && item(<NoteMark />, m.moves_mark_note())}
       {bookExit && item(<BookMark />, m.moves_mark_book_exit())}
+      {best && item(<BestMark />, m.moves_mark_best())}
       {costly && item(<CostlyMark />, m.moves_mark_costly({ threshold: COSTLY_THRESHOLD }))}
+      {candidate && item(<CandidateMark />, m.moves_mark_candidate())}
     </ul>
   );
 }
@@ -158,11 +193,18 @@ export interface MoveListReplay {
   notes: ReadonlySet<number>;
   /** Where the game first left the opening book, or null. */
   bookExit: NamedBookExit | null;
-  /** The player's costly moves (move verdicts, UX-120). */
-  costly: ReadonlySet<number>;
+  /** The verdict mark on each of the player's moves that has one, by index (UX-120). */
+  verdicts: ReadonlyMap<number, VerdictMark>;
 }
 
 const NONE = new Map<number, never>();
+
+/** What a verdict's mark says, after the move, for screen readers. */
+const VERDICT_SPOKEN: Record<VerdictMark, () => string> = {
+  best: m.moves_best,
+  costly: m.moves_costly,
+  candidate: m.moves_candidate,
+};
 const NOTHING = new Set<number>();
 
 /** A replay with nothing to mark: a line of moves to step through, on `step`. */
@@ -174,7 +216,7 @@ export const plainReplay = (step: number, onStep: (step: number) => void): MoveL
   levelled: NOTHING,
   notes: NOTHING,
   bookExit: null,
-  costly: NOTHING,
+  verdicts: NONE,
 });
 
 /**
@@ -234,7 +276,8 @@ export function MoveList({
     const levelled = replay.levelled.has(i);
     const noted = replay.notes.has(i);
     const leftBook = replay.bookExit?.ply === i ? replay.bookExit : null;
-    const costly = !lesson && replay.costly.has(i);
+    // A lesson's move shows its lesson's mark, not its verdict's (UX-118).
+    const verdict = lesson ? undefined : replay.verdicts.get(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
     return (
@@ -263,10 +306,10 @@ export function MoveList({
           )}
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
           {noted && <span className="sr-only"> {m.moves_note()}</span>}
-          {costly && <span className="sr-only"> {m.moves_costly()}</span>}
+          {verdict && <span className="sr-only"> {VERDICT_SPOKEN[verdict]()}</span>}
         </Button>
         {lesson && <LessonMark kind={lesson} mark="mistake" />}
-        {costly && <CostlyMark />}
+        {verdict && <VerdictMarkIcon mark={verdict} />}
         {punished && <LessonMark kind={punished} mark="punished" />}
         {levelled && <FullStrengthMark />}
         {noted && <NoteMark />}

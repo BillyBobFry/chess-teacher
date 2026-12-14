@@ -10,7 +10,6 @@ import {
   playedLine,
   reviewLessons,
   reviewTree,
-  verdictRows,
   type Lesson,
   type MoveVerdict,
   type ReviewLine,
@@ -19,21 +18,22 @@ import {
 import { moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { gameExplanationQuery } from "../api/queries.ts";
 import { getAnalyst } from "../engine/engines.ts";
 import { useAnalysisTasks } from "../game/useAnalysisTasks.ts";
 import type { Replay } from "../game/useReplay.ts";
-import { checkWork, extendWork, opensWhenChecked } from "../lib/analysis-tasks.ts";
+import { checkWork, extendWork } from "../lib/analysis-tasks.ts";
 import { openingBookQuery } from "../lib/openings.ts";
 import { punishingMoves } from "../lib/replay.ts";
+import { shownVerdicts, verdictMarks, verdictTaskKey } from "../lib/verdict-marks.ts";
 import type { Key } from "../ui/Disclosure.tsx";
 import { orientationOf } from "./Board.tsx";
 import { GameExplanation, shownNotes } from "./GameExplanation.tsx";
 import { LessonRow } from "./LessonRow.tsx";
 import { MoveList } from "./MoveList.tsx";
-import { MoveVerdicts, verdictKey } from "./MoveVerdicts.tsx";
+import { VerdictPanel, VerdictSlot } from "./VerdictPanel.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -48,9 +48,10 @@ export const lessonRowId = (lessonId: Key) => `review-lesson-${lessonId}`;
 /**
  * Post-game review: every lesson, with its explanations and futures on demand. Where the player
  * went back and played on differently, what they played first hangs off the move they went
- * back to, indented, with its own lessons: a tree of the lines they played. Then the player's
- * moves on the line on the replay's board, with the engine's verdict on them (`MoveVerdicts`),
- * and all its moves, each of which puts the board there.
+ * back to, indented, with its own lessons: a tree of the lines they played. Then the moves of the
+ * line on the replay's board, each of which puts the board there, the player's marked with the
+ * engine's verdict on them, and under them what the engine says of the move selected
+ * (`VerdictPanel`).
  */
 export function Review({
   gameId,
@@ -90,36 +91,33 @@ export function Review({
   const lineMoves = shownLine.moves;
   // A game saved before best lines has candidates instead (none otherwise), checked on request.
   const verdicts = useMemo(
-    () => [...moveVerdicts(state, shownLine), ...moveCandidates(state, shownLine)],
+    () =>
+      new Map(
+        [...moveVerdicts(state, shownLine), ...moveCandidates(state, shownLine)].map((v) => [v.index, v]),
+      ),
     [state, shownLine],
   );
   // The searches on the device, for this page only (architecture §5.4, stage 2).
   const checks = useAnalysisTasks<MoveVerdict>();
   const extensions = useAnalysisTasks<string[]>();
-  // The line on the board when a check ends, which may not be the one it started on.
-  const lineOnBoard = useRef(replay.line);
-  useEffect(() => {
-    lineOnBoard.current = replay.line;
-  }, [replay.line]);
-  // The first lesson on each lesson's move: its row in the list of verdicts.
+  // The first lesson on each lesson's move: what its panel offers.
   const lessonOn = useMemo(() => {
     const on = new Map<number, Lesson>();
     for (const { lesson, at } of replay.lessons) if (!on.has(at)) on.set(at, lesson);
     return on;
   }, [replay.lessons]);
-  const rows = useMemo(() => verdictRows(verdicts, new Set(lessonOn.keys())), [verdicts, lessonOn]);
-  const costly = useMemo(
+  const marks = useMemo(
     () =>
-      new Set(
-        verdicts.flatMap((v) => {
-          if (v.kind === "costly") return [v.index];
-          const check =
-            v.kind === "candidate" ? checks.tasks.get(String(verdictKey(replay.line, v.index))) : null;
-          return check?.status === "done" && check.result.kind === "costly" ? [v.index] : [];
-        }),
+      verdictMarks(
+        shownVerdicts([...verdicts.values()], checks.tasks, replay.line),
+        new Set(lessonOn.keys()),
       ),
-    [verdicts, checks.tasks, replay.line],
+    [verdicts, checks.tasks, replay.line, lessonOn],
   );
+  // Counts the moves pressed in the table, so the panel under it shows what it says of each.
+  const [pressed, setPressed] = useState(0);
+  const table = useRef<HTMLDivElement>(null);
+  const tableBox = useCallback(() => table.current, []);
   const lessonAt = useMemo(
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
     [replay.lessons],
@@ -159,19 +157,37 @@ export function Review({
           </DisclosureGroup>
         </>
       )}
-      {/* Nothing when every move was silent, nor for a game saved before best lines with no candidate. */}
-      {rows.length > 0 && (
-        <MoveVerdicts
-          rows={rows}
+      <h3 className="mt-0 mb-2 text-base">{m.panel_moves()}</h3>
+      <div ref={table}>
+        <MoveList
+          startFen={state.startFen}
+          moves={lineMoves}
+          orientation={orientationOf(state.userColour)}
+          replay={{
+            step: replay.step,
+            onStep: (step) => {
+              setPressed((n) => n + 1);
+              replay.go(step);
+            },
+            lessons: lessonAt,
+            punished,
+            levelled,
+            notes,
+            bookExit: replay.bookExit,
+            verdicts: marks,
+          }}
+        />
+      </div>
+      {/* What the engine says of the move selected, under the table (UX-117). */}
+      <VerdictSlot key={replay.line} reveal={pressed} table={tableBox}>
+        <VerdictPanel
           line={replay.line}
           moves={replay.moves}
+          selected={replay.step > 0 ? replay.step - 1 : null}
+          verdicts={verdicts}
+          lessons={lessonOn}
           userColour={state.userColour}
           source={source}
-          lessons={lessonOn}
-          open={open}
-          onOpen={(key, index) =>
-            key !== null && index !== null ? replay.openMove(key, index) : setOpen(key)
-          }
           searches={{
             checks: checks.tasks,
             onCheck: (index) => {
@@ -179,28 +195,24 @@ export function Review({
               const played = shownLine.moves[index];
               const score = shownLine.scores[index];
               if (!move || played === undefined || score === undefined || score === null) return;
-              const checkedOn = replay.line;
-              const key = verdictKey(checkedOn, index);
               const work = checkWork(getAnalyst, state.config.analysisMultipv, {
                 fenBefore: move.before,
                 index,
                 played,
                 score,
               });
-              // A costly move opens its comparison, as pressing a costly move's row does.
-              void checks.start(String(key), work, (verdict) => {
-                if (opensWhenChecked(verdict, checkedOn, lineOnBoard.current)) replay.openMove(key, index);
-              });
+              // What it finds shows in the panel whenever its move is selected.
+              void checks.start(verdictTaskKey(replay.line, index), work, () => {});
             },
-            onStopCheck: (index) => checks.stop(String(verdictKey(replay.line, index))),
+            onStopCheck: (index) => checks.stop(verdictTaskKey(replay.line, index)),
             extensions: extensions.tasks,
             onExtend: (index, line) => {
               const move = replay.moves[index];
               if (!move) return;
               const work = extendWork(getAnalyst, { fenBefore: move.before, line });
-              void extensions.start(String(verdictKey(replay.line, index)), work, () => {});
+              void extensions.start(verdictTaskKey(replay.line, index), work, () => {});
             },
-            onStopExtend: (index) => extensions.stop(String(verdictKey(replay.line, index))),
+            onStopExtend: (index) => extensions.stop(verdictTaskKey(replay.line, index)),
           }}
           onShowLesson={(lesson) => {
             // Committed first: a lesson open above it closes, and the row would move after the scroll.
@@ -211,23 +223,7 @@ export function Review({
             row?.querySelector("button")?.focus({ preventScroll: true });
           }}
         />
-      )}
-      <h3 className="mt-0 mb-2 text-base">{m.panel_moves()}</h3>
-      <MoveList
-        startFen={state.startFen}
-        moves={lineMoves}
-        orientation={orientationOf(state.userColour)}
-        replay={{
-          step: replay.step,
-          onStep: replay.go,
-          lessons: lessonAt,
-          punished,
-          levelled,
-          notes,
-          bookExit: replay.bookExit,
-          costly,
-        }}
-      />
+      </VerdictSlot>
       <div className="actions">
         {/* With a game in progress, a new game would resign it; the way on is back to that game. */}
         <Button variant="primary" onPress={onBackToGame ?? onNewGame}>

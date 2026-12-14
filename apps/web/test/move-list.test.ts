@@ -52,17 +52,23 @@ const review: MoveListReplay = {
   levelled: new Set(),
   notes: new Set(),
   bookExit: null,
-  costly: new Set(),
+  verdicts: new Map(),
 };
+
+/** A mark, a shape or an icon, by its `data-mark` and its classes, in either order. */
+const MARK =
+  /<(?:span|svg)\b(?=[^>]*aria-hidden="true")(?=[^>]*data-mark="([^"]*)")(?=[^>]*class="([^"]*)")/g;
 
 /** Each mark a move's cell shows, by its shape and colour, by move. */
 const marksOf = (html: string) =>
   [
     ...html
       .slice(html.indexOf("<ol>"))
-      .matchAll(/<button[^>]*>.*?<\/button>((?:<span aria-hidden="true"[^>]*><\/span>)*)/g),
+      .matchAll(
+        /<button[^>]*>.*?<\/button>((?:<span aria-hidden="true"[^>]*><\/span>|<svg[^>]*>.*?<\/svg>)*)/g,
+      ),
   ].map(([, marks = ""]) =>
-    [...marks.matchAll(/data-mark="([^"]*)" class="([^"]*)"/g)].map(
+    [...marks.matchAll(MARK)].map(
       ([, mark, cls = ""]) => `${mark} ${cls.includes("chance") ? "chance" : "warning"}`,
     ),
   );
@@ -172,23 +178,68 @@ describe("MoveList in the review", () => {
     expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([[], [], ["note"]]);
   });
 
-  it("says which of the player's moves were costly, and marks them with a bar, not over a lesson's mark", () => {
-    const html = list(START, GAME.slice(0, 3), {
+  it("says which of the player's moves were best, costly or may be costly, each with its own mark", () => {
+    const html = list(START, GAME.slice(0, 7), {
       ...review,
-      lessons: new Map([[0, CONSEQUENCE]] as const),
-      costly: new Set([0, 2]),
+      verdicts: new Map([
+        [2, "best"],
+        [4, "costly"],
+        [6, "candidate"],
+      ] as const),
+    });
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4)",
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+      "(best move)",
+      "(Black's move 2: knight to c6)",
+      "(White's move 3: bishop to b5)",
+      "(a costly move)",
+      "(Black's move 3: pawn to a6)",
+      "(White's move 4: bishop takes knight on c6)",
+      "(may be costly)",
+    ]);
+    expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([
+      [],
+      [],
+      ["best"],
+      [],
+      ["costly"],
+      [],
+      ["candidate"],
+    ]);
+  });
+
+  it("marks a lesson's move with its lesson's mark only, whatever its verdict", () => {
+    const html = list(START, GAME.slice(0, 5), {
+      ...review,
+      lessons: new Map([
+        [0, CONSEQUENCE],
+        [2, MISSED_CHANCE],
+        [4, CONSEQUENCE],
+      ] as const),
+      verdicts: new Map([
+        [0, "costly"],
+        [2, "best"],
+        [4, "candidate"],
+      ] as const),
     });
     expect(spoken(html)).toEqual([
       "(White's move 1: pawn to e4)",
       "(a lesson: a mistake)",
       "(Black's move 1: pawn to e5)",
       "(White's move 2: knight to f3)",
-      "(a costly move)",
+      "(a lesson: a missed chance)",
+      "(Black's move 2: knight to c6)",
+      "(White's move 3: bishop to b5)",
+      "(a lesson: a mistake)",
     ]);
     expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([
       ["mistake"],
       [],
-      ["costly"],
+      ["mistake"],
+      [],
+      ["mistake"],
     ]);
   });
 
@@ -217,7 +268,8 @@ describe("MoveList in the review", () => {
     expect(
       text(list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4"], opening: null } })),
     ).toContain(about);
-    expect(text(list(START, GAME, { ...review, costly: new Set([2]) }))).toContain(about);
+    for (const mark of ["best", "costly", "candidate"] as const)
+      expect(text(list(START, GAME, { ...review, verdicts: new Map([[2, mark]]) }))).toContain(about);
     expect(text(list(START, GAME, review))).not.toContain(about);
     expect(text(list(START, GAME, null))).not.toContain(about);
   });
@@ -232,7 +284,9 @@ describe("markKinds", () => {
     fullStrength: false,
     note: false,
     bookExit: false,
+    best: false,
     costly: false,
+    candidate: false,
   };
 
   it("finds the kinds of lesson among the game's lessons", () => {
@@ -267,10 +321,24 @@ describe("markKinds", () => {
     });
   });
 
-  it("finds the player's costly moves, unless a lesson marks them", () => {
-    expect(markKinds({ ...review, costly: new Set([2]) })).toEqual({ ...none, costly: true });
-    const lessons = new Map([[2, CONSEQUENCE]] as const);
-    expect(markKinds({ ...review, lessons, costly: new Set([2]) })).toEqual({ ...none, mistake: true });
+  it("finds the kinds of verdict mark on the player's moves, but for a lesson's move", () => {
+    const verdicts = new Map([
+      [0, "best"],
+      [2, "costly"],
+      [4, "best"],
+      [6, "candidate"],
+    ] as const);
+    expect(markKinds({ ...review, verdicts })).toEqual({
+      ...none,
+      best: true,
+      costly: true,
+      candidate: true,
+    });
+    const lessons = new Map([
+      [2, CONSEQUENCE],
+      [6, CONSEQUENCE],
+    ] as const);
+    expect(markKinds({ ...review, lessons, verdicts })).toEqual({ ...none, mistake: true, best: true });
   });
 
   it("finds no marks in a game without lessons", () => {
@@ -292,7 +360,9 @@ describe("MoveMarksLegend", () => {
     fullStrength: true,
     note: true,
     bookExit: true,
+    best: true,
     costly: true,
+    candidate: true,
   };
 
   it("says what each mark in the list means, in words", () => {
@@ -304,7 +374,9 @@ describe("MoveMarksLegend", () => {
       "A move your opponent played at full strength, to punish a mistake",
       "A move with a coach's note",
       "The move that left the opening book",
+      "Best: the engine's own choice",
       "A costly move: it lost 10 or more points of winning chances",
+      "A move that may be costly: the engine checks it when you ask",
     ]);
   });
 
@@ -323,7 +395,9 @@ describe("MoveMarksLegend", () => {
       ["full-strength", expect.stringContaining("bg-warning")],
       ["note", expect.stringContaining("bg-success")],
       ["book-exit", expect.stringContaining("text-fg-muted")],
-      ["costly", expect.stringContaining("bg-warning")],
+      ["best", expect.stringContaining("text-success")],
+      ["costly", expect.stringContaining("text-warning")],
+      ["candidate", expect.stringContaining("text-fg-muted")],
     ]);
   });
 
@@ -337,9 +411,27 @@ describe("MoveMarksLegend", () => {
         fullStrength: false,
         note: false,
         bookExit: false,
+        best: false,
         costly: false,
+        candidate: false,
       }),
     ).toEqual(["A lesson: a chance you missed"]);
+    expect(
+      legend({
+        ...all,
+        mistake: false,
+        punished: false,
+        chance: false,
+        chanceGone: false,
+        fullStrength: false,
+        note: false,
+        bookExit: false,
+        candidate: false,
+      }),
+    ).toEqual([
+      "Best: the engine's own choice",
+      "A costly move: it lost 10 or more points of winning chances",
+    ]);
   });
 });
 

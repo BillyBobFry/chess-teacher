@@ -287,8 +287,8 @@ opens the line's board (`LineSpan` in `MoveButton.tsx`, the line popover `LineBu
 
 ### 5.4 Move verdicts
 
-The review's list of the player's moves (concept §3, UX-115 to UX-121) is derived, not stored: a
-pure function in the core (`moveVerdicts` in `packages/core/src/verdicts.ts`) reads the replayed
+The verdicts on the player's moves in the review (concept §3, UX-115 to UX-121) are derived, not
+stored: a pure function in the core (`moveVerdicts` in `packages/core/src/verdicts.ts`) reads the replayed
 line's `bestLines` and `scores` (a `Branch`, from `lineOf`) each time the review opens. For each of
 the player's moves with both, the cost is `winChance(bestLines[i].score) - winChance(scores[i])`
 (`winChance` in `diagnose.ts`), clamped at 0, and 0 when the move played is `bestLines[i].move`. The
@@ -296,20 +296,18 @@ function returns each of the player's moves as one of four verdicts: best, when 
 `bestLines[i].move` (the same move, not one of equal value); not judged, a move with no
 `bestLines[i]` or no `scores[i]` (below); costly, from 10 points, one named constant beside the
 function (`COSTLY_THRESHOLD`); or silent, any other judged move (under 10 points and not the
-engine's choice, including a move of equal value), which the list does not show. Runs group
-consecutive best moves only, and a silent move ends one (UX-116): `verdictRows` makes the list's
-rows from the verdicts and the lessons' moves, and lists nothing when every move is silent. The two
+engine's choice, including a move of equal value), which the review does not show. The two
 scores come from different searches at the device's depth (the engine's top three before the move,
 its best line after it), so a small difference between them is noise. The working hypothesis is that
 the clamp and the threshold absorb that noise and nothing below the threshold is shown; PR 1
 measures it (below). A player's move with no `bestLines[i]` or no `scores[i]` (a null entry in a
 version 12 save; a game-ending move still has its score) gets no cost: the function returns it as
-not judged, and the list shows it as such, never inside a run (UX-116). A diagnosed lesson's move
-shows the lesson's own `winBefore` and `winAfter`, from depth 16 (UX-117), and only when that
-difference reaches the threshold (`lessonCost`): a lesson from the missed-mate path can differ by
-about 1 point, and a lesson from a pack's rule has no diagnosed figures, so neither shows a points
-figure. Mates go through `winChance` as any score, so a slower mate costs next to nothing, as in
-diagnosis. Whether a move is costly is decided on the exact difference; the points the list and the
+not judged, and the review shows no mark and no panel for it (UX-116). A lesson's move shows no
+verdict: its lesson's own figures, from depth 16, are in the lesson. `lessonCost` gives a
+diagnosed lesson's points only when they reach the threshold (a lesson from the missed-mate path
+can differ by about 1 point, and a lesson from a pack's rule has no diagnosed figures); the
+review no longer shows it, and `tools/sim/src/verdict-rates.ts` measures with it. Mates go through `winChance` as any score, so a slower mate costs next to nothing, as in
+diagnosis. Whether a move is costly is decided on the exact difference; the points the panel and the
 comparison say are counted between the whole percentages they show (`shownLoss`), as a lesson's
 are between the whole percentages its coach's note is given, so "62% ... 44% ... 18 points" always
 adds up, and a costly move never says fewer than 10.
@@ -325,23 +323,32 @@ until the player presses it: `checkMove` searches the position it was played fro
 game's own search before a move (the device's depth, the game's `analysisMultipv`), and gives the
 verdict `moveVerdicts` would from that search's best line (`bestLineOf`, as a save keeps it) and
 the saved score after the move: best only when the move played is the search's own, costly from
-the threshold, silent otherwise. `verdictRows` lists candidates as rows of their own, and a
-lesson's move as its lesson's row, as it does verdicts.
+the threshold, silent otherwise.
 
-The web app shows the list in `MoveVerdicts.tsx`, under the lessons. A costly move's comparison is
-`Futures`, which takes two lines and their labels (`FuturesLines`, `FuturesText`) and an optional
-last line said at the end; a lesson's futures are built by `lessonFutures`. The comparison steps
-through what happened for as many plies as the engine's line. Where the stored line ends before
-the difference shows on the board (`differenceShows`, the measure below, and not at the game's
-end), it offers to extend the lines: `extendLine` asks the analyst for its line from the end of
-the stored one, search after search, by up to `EXTEND_PLIES` (10) more plies (it fails if the
-analyst adds none), and what happened is shown for as many plies as the game has. The difference
-said at the end is unchanged, the two moves' (UX-119). The review's searches are tasks by row (`analysis-tasks.ts` in
-`apps/web/src/lib`, `useAnalysisTasks`): running with their progress, failed, or done, in the
-review page's state only. A search can't be interrupted in the engine, so Stop, closing the
-comparison being extended, or leaving the page, ignores what it ends with and starts no further
-search. A check that finds its move costly opens the comparison only if the board still shows the
-line it was started on (`opensWhenChecked`).
+The web app marks the player's moves in the review's move table (`MoveList`, its `verdicts` by
+index): `shownVerdicts` and `verdictMarks` in `apps/web/src/lib/verdict-marks.ts` give each
+move's mark from the verdicts and candidates, a candidate's taking its check's result once it has
+one, and none on a lesson's move, which keeps its lesson's mark (UX-118). Under the table,
+`VerdictPanel.tsx` says what the engine says of the move selected (the move the replay's board
+has just played, `replay.step - 1`), and nothing for a move with no verdict to show (UX-117). Its
+slot (`VerdictSlot`) keeps the tallest height its panel has had on the line, measured with a
+`ResizeObserver`, so the review under the table never shortens as the selection changes, and when
+a move is pressed in the table it scrolls the review, at once, just enough to show the panel
+without scrolling the move pressed out of view. The table itself stays a box of at most 20rem
+that scrolls on its own, so the panel is at most that far under the move pressed. A costly move's
+comparison is `Futures`, which takes two lines and their labels (`FuturesLines`, `FuturesText`)
+and an optional last line said at the end; a lesson's futures are built by `lessonFutures`. The
+comparison steps through what happened for as many plies as the engine's line. Where the stored
+line ends before the difference shows on the board (`differenceShows`, the measure below, and not
+at the game's end), it offers to extend the lines: `extendLine` asks the analyst for its line from
+the end of the stored one, search after search, by up to `EXTEND_PLIES` (10) more plies (it fails
+if the analyst adds none), and what happened is shown for as many plies as the game has. The
+difference said at the end is unchanged, the two moves' (UX-119). The review's searches are tasks
+by move (`analysis-tasks.ts` in `apps/web/src/lib`, keyed by `verdictTaskKey`, `useAnalysisTasks`):
+running with their progress, failed, or done, in the review page's state only. A search can't be
+interrupted in the engine, so Stop, selecting another move while a comparison's lines are
+extended, or leaving the page, ignores what it ends with and starts no further search. A check
+goes on when another move is selected, and its result shows whenever its move is selected again.
 
 Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
 (version 12) and `scores` are already saved with every game, and the server keeps them as the
@@ -373,18 +380,19 @@ Open questions, each a decision for William:
 
 1. **A coach's note on a costly move.** D18's notes fall on the same moves (10 points and 1.5
    pawns, no lesson). Does the note move into that move's comparison, or stay in the game's
-   explanation with the note mark on the row? Either way the two can disagree on the number: a
+   explanation with the note mark on the move? Either way the two can disagree on the number: a
    note may quote winning chances from `scores[i-1]` and `scores[i]`, the verdict from
    `bestLines[i].score` and `scores[i]`, so "one move has one number" (UX-117) does not yet hold
    for a move with a note. Which figure does the move show?
-2. **The gap between two runs.** A silent move ends a run and has no row (UX-116), so two runs can
-   sit next to each other with a gap between them ("Moves 4 to 6: best", then "Moves 8 to 9: best").
-   To the player, a silent move in that gap looks the same as a move missing from the list. Does the
-   gap need words, and if so which? Undecided.
+   Decided by William (Dec 2026), and built in PR 2: an old save's moves are ranked from `scores`
+   alone, as D18's notes are, and a move is searched only when the player asks, never the whole
+   game; and stage 2's results are worked out again each time, not saved with the game.
 
-Decided by William (Dec 2026), and built in PR 2: an old save's moves are ranked from `scores`
-alone, as D18's notes are, and a move is searched only when the player opens it, never the whole
-game; and stage 2's results are worked out again each time, not saved with the game.
+Decided by William (Dec 2026), after trying PRs 1 and 2, and built after them: no separate list
+of the player's moves. The verdict is a mark on the move in the move table (a star for best, an
+arrow pointing down for costly), and what the engine says of a move shows in a panel under the
+table when the move is selected. Runs of best moves, rows for moves not judged and the list's
+heading went with the list, and with them the open question of the gap between two runs.
 
 Measured in PR 1 (`tools/sim/src/verdict-rates.ts`) on the eight recorded games in
 `tools/sim/games`, where a weak Stockfish "student" plays the player's side, not a real player,

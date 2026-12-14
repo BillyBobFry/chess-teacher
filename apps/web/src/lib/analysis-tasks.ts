@@ -9,10 +9,10 @@ import {
 } from "@chess-teacher/core";
 
 /**
- * The review's searches on the device (architecture §5.4, stage 2), each for one row of the
- * list of the player's moves, by its key: checking a candidate, or extending a comparison's
- * lines. Kept for the review page only, never saved. A row with no task has none running and
- * none done: a candidate not checked, lines not extended.
+ * The review's searches on the device (architecture §5.4, stage 2), each for one of the player's
+ * moves, by its key (`verdictTaskKey`): checking a candidate, or extending a comparison's lines.
+ * Kept for the review page only, never saved. A move with no task has none running and none
+ * done: a candidate not checked, lines not extended.
  */
 export type AnalysisTask<T> =
   /** `run` tells this search from one stopped before it; `progress` is how far it has got. */
@@ -25,7 +25,7 @@ export type TaskEvent<T> =
   | { type: "progress"; key: string; run: number; progress: number }
   | { type: "done"; key: string; run: number; result: T }
   | { type: "fail"; key: string; run: number }
-  /** The player stopped it: the row is as it was before it started. */
+  /** The player stopped it: the move is as it was before it started. */
   | { type: "stop"; key: string };
 
 /** The tasks after `event`. What a search stopped or started again says once it ends is ignored. */
@@ -112,15 +112,6 @@ export const checkWork =
     const { engine, depth } = await analyst();
     return checkMove(engine, { depth, multipv }, move);
   };
-
-/**
- * Whether a finished check opens its move's comparison, as pressing a costly move's row does:
- * only if it found the move costly and the board still shows the line it was checked on
- * (`checkedOn`), as a comparison on another line would close what is open there for a move
- * that isn't on the board.
- */
-export const opensWhenChecked = (verdict: MoveVerdict, checkedOn: number, onBoard: number): boolean =>
-  verdict.kind === "costly" && checkedOn === onBoard;
 
 /** Extending an engine's line from its end (`extendLine`), its progress in plies added. */
 export const extendWork =

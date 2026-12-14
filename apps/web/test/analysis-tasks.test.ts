@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canExtend,
   checkWork,
-  opensWhenChecked,
   extendWork,
   taskRunner,
   tasksAfter,
@@ -162,29 +161,6 @@ describe("checking a candidate on the device", () => {
     searches[1]?.answer([{ move: "g1f3", score: 40, pv: ["g1f3"] }]);
     await second;
     expect(p.heard).toEqual([{ kind: "best", index: 2 }]);
-  });
-});
-
-describe("what a finished check opens", () => {
-  const costly: MoveVerdict = {
-    kind: "costly",
-    index: 2,
-    cost: 20,
-    shown: shownLoss(winChance(0), winChance(-150)),
-    best: { move: "b1c3", line: ["b1c3"], score: 0 },
-    score: -150,
-  };
-
-  it("opens a costly move's comparison on the line it was checked on", () => {
-    expect(opensWhenChecked(costly, 1, 1)).toBe(true);
-  });
-
-  it("opens nothing once the board shows another line", () => {
-    expect(opensWhenChecked(costly, 1, 0)).toBe(false);
-  });
-
-  it("opens nothing for a move that was not costly", () => {
-    expect(opensWhenChecked({ kind: "best", index: 2 }, 0, 0)).toBe(false);
   });
 });
 

@@ -13,14 +13,12 @@ import {
   lessonCost,
   moveCandidates,
   moveVerdicts,
-  verdictRows,
   winChance,
   type AnalyseOptions,
   type BestLine,
   type Branch,
   type Candidate,
   type Engine,
-  type MoveVerdict,
   type ShownLoss,
 } from "../src/index.ts";
 
@@ -195,74 +193,6 @@ describe("move verdicts", () => {
   });
 });
 
-describe("the list of verdicts", () => {
-  const verdict = (index: number, kind: "best" | "silent" | "notJudged"): MoveVerdict =>
-    kind === "silent" ? { kind, index, cost: 3 } : { kind, index };
-  const costly = (index: number): MoveVerdict => ({
-    kind: "costly",
-    index,
-    cost: 18,
-    shown: { before: 52, after: 34, points: 18 },
-    best: best("b1c3", 30),
-    score: -50,
-  });
-
-  it("groups consecutive best moves into one run", () => {
-    expect(
-      verdictRows(
-        [0, 2, 4].map((i) => verdict(i, "best")),
-        new Set(),
-      ),
-    ).toEqual([{ kind: "run", from: 0, to: 4 }]);
-  });
-
-  it("ends a run at a silent move, which has no row", () => {
-    const verdicts = [verdict(0, "best"), verdict(2, "best"), verdict(4, "silent"), verdict(6, "best")];
-    expect(verdictRows(verdicts, new Set())).toEqual([
-      { kind: "run", from: 0, to: 2 },
-      { kind: "run", from: 6, to: 6 },
-    ]);
-  });
-
-  it("gives a costly move and a move not judged their own rows, ending runs", () => {
-    const verdicts = [
-      verdict(0, "best"),
-      costly(2),
-      verdict(4, "best"),
-      verdict(6, "notJudged"),
-      verdict(8, "best"),
-    ];
-    expect(verdictRows(verdicts, new Set())).toEqual([
-      { kind: "run", from: 0, to: 0 },
-      costly(2),
-      { kind: "run", from: 4, to: 4 },
-      { kind: "notJudged", index: 6 },
-      { kind: "run", from: 8, to: 8 },
-    ]);
-  });
-
-  it("makes a lesson's move its lesson's row, whatever its verdict", () => {
-    const verdicts = [
-      verdict(0, "best"),
-      costly(2),
-      verdict(4, "notJudged"),
-      verdict(6, "silent"),
-      verdict(8, "best"),
-    ];
-    expect(verdictRows(verdicts, new Set([2, 4, 6]))).toEqual([
-      { kind: "run", from: 0, to: 0 },
-      { kind: "lesson", index: 2 },
-      { kind: "lesson", index: 4 },
-      { kind: "lesson", index: 6 },
-      { kind: "run", from: 8, to: 8 },
-    ]);
-  });
-
-  it("lists nothing when every move is silent", () => {
-    expect(verdictRows([verdict(0, "silent"), verdict(2, "silent")], new Set())).toEqual([]);
-  });
-});
-
 describe("a lesson's own figure", () => {
   const diagnosed = (winBefore: number, winAfter: number) => ({
     source: "diagnosis" as const,
@@ -386,17 +316,6 @@ describe("a game saved before best lines: its candidates, from the scores alone"
     const line = at2(0, -400);
     line.bestLines = MOVES.map((m, i) => (i === 0 ? best(m, 30) : null));
     expect(moveCandidates(white, line)).toEqual([]);
-  });
-
-  it("gives each candidate its own row, and a lesson's move its lesson's row", () => {
-    const candidates = [
-      { kind: "candidate" as const, index: 2 },
-      { kind: "candidate" as const, index: 6 },
-    ];
-    expect(verdictRows(candidates, new Set([6]))).toEqual([
-      { kind: "candidate", index: 2 },
-      { kind: "lesson", index: 6 },
-    ]);
   });
 });
 
