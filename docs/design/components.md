@@ -73,6 +73,26 @@ no hand-drawn SVG, and no emoji or symbol glyphs standing in for icons (UX-31).
   own.
 - **Size:** `size-5` (20px) inside a control, with `shrink-0` so a long label never squeezes it.
 
+## Secrets and long lists
+
+- **`SecretField`** is a field for a secret that isn't a password to remember, such as an API key:
+  dots, with a show/hide `ToggleButton` at its end. It only ever shows what was typed in this
+  session, never a saved value (a saved secret is never sent to the browser: show that it is saved
+  and its last few characters, with Replace and Remove). The toggle's name stays the same and its
+  state is `aria-pressed` (a toggle's name shouldn't change with its state). `autocomplete="off"`:
+  `new-password` makes browsers offer to generate and save it. A placeholder is an example of the
+  form, never something that looks saved.
+- **A typed secret only leaves the browser on an explicit press** (Save, Test connection, Load
+  models), and only to the address it was typed for; a blur, a provider change or a load on mount
+  never sends it, and changing the address clears it with a note. The instance settings page keeps
+  this in pure, unit-tested functions (`canAutoList`, `keepKeyFor`, `sendableForm` in
+  `lib/instance-settings.ts`).
+- **`SearchableSelect`** is one choice from a long list of names (UX-56): typing filters, the arrow
+  keys move through it, and what is typed is never the value. The list is virtualised with fixed
+  44px rows, and a value that isn't in the list is kept and shown first, not blanked. A name not
+  in the list goes through its last entry, "Other...", which the caller turns into a plain text
+  field. React Aria keys must stay plain text (no control characters).
+
 ## Skeletons
 
 Content on its way is a skeleton shaped like it (UX-11, UX-27), from `ui/Skeleton`:
