@@ -1132,11 +1132,13 @@ try {
         await shot("5-review-costly-move-dark", true);
         await page.emulateMedia({ colorScheme: null });
 
-        // A best move: its star, and one line, with no figure and nothing to step (UX-116).
-        const top = await tableTop(page);
+        // A best move: its star, and one line, with no figure and nothing to step (UX-116). The
+        // table's place is read once the move is in view, as a click first scrolls it there.
         const bestMove = tableMove(page, bare.startFen, bestAt);
         if (!/\(best move\)$/.test((await bestMove.textContent()) ?? ""))
           throw new Error(`move ${bestAt} in the table isn't named best: ${await bestMove.textContent()}`);
+        await bestMove.scrollIntoViewIfNeeded();
+        const top = await tableTop(page);
         await bestMove.click();
         await panel.getByText(/^Move \d+, .+: best, the engine's own choice\.$/).waitFor();
         if (
@@ -1155,10 +1157,12 @@ try {
         const silentMove = tableMove(page, bare.startFen, silentAt);
         if (/\((best move|a costly move|may be costly)\)$/.test((await silentMove.textContent()) ?? ""))
           throw new Error(`a silent move is named with a verdict: ${await silentMove.textContent()}`);
+        await silentMove.scrollIntoViewIfNeeded();
+        const still = await tableTop(page);
         await silentMove.click();
         await panel.waitFor({ state: "detached" });
-        if (Math.abs((await tableTop(page)) - top) > 0.5)
-          throw new Error(`selecting a silent move moved the table from ${top} to ${await tableTop(page)}`);
+        if (Math.abs((await tableTop(page)) - still) > 0.5)
+          throw new Error(`selecting a silent move moved the table from ${still} to ${await tableTop(page)}`);
 
         // On a phone the review is a drawer, opened over the board; selecting the costly move
         // again shows its panel in the drawer's view.
