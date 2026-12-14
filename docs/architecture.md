@@ -296,9 +296,9 @@ constant beside the function. The two scores come from different searches at the
 (the engine's top three before the move, its best line after it), so a small difference between
 them is noise. The working hypothesis is that the clamp and the threshold absorb that noise and
 nothing below the threshold is shown; PR 1 measures it (below). A player's move with no
-`bestLines[i]` or no `scores[i]` (one null in a version 12 save, or a game that ended on the
-move) gets no cost: the function returns it as not judged, and the list shows it as such, never
-inside a run (UX-116). A diagnosed lesson's move shows the lesson's own `winBefore` and
+`bestLines[i]` or no `scores[i]` (a null entry in a version 12 save; a game-ending move still
+has its score) gets no cost: the function returns it as not judged, and the list shows it as
+such, never inside a run (UX-116). A diagnosed lesson's move shows the lesson's own `winBefore` and
 `winAfter`, from depth 16 (UX-117), and only when that difference reaches the threshold: a lesson
 from the missed-mate path can differ by about 1 point, and a lesson from a pack's rule has no
 diagnosed figures, so neither shows a points figure. Mates go through `winChance` as any score, so
@@ -349,7 +349,8 @@ Not known yet, to measure in PR 1 on the recorded games: how often a stored line
 difference shows on the board; how often the two searches disagree by 10 points or more on a move
 the engine nearly chose (which tests the hypothesis that the clamp and threshold absorb their
 noise); how many of the player's moves are not judged; how often a lesson's move is under the
-threshold at depth 12. How long the analyst takes per position on a phone is not measured either.
+threshold at depth 12, and how often at depth 16, which decides how often "See its lesson" shows
+with no figure. How long the analyst takes per position on a phone is not measured either.
 
 ## 6. The engine on the device
 
