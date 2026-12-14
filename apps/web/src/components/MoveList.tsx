@@ -349,10 +349,12 @@ export function MoveList({
           </PopoverTrigger>
         </p>
       )}
-      {/* In the review the list scrolls on its own, so stepping never scrolls a lesson being read. */}
+      {/* In the review the list scrolls on its own, so stepping never scrolls a lesson being read.
+          Positioned, so the moves' words for screen readers (absolute) are clipped with the rows
+          scrolled out of it: else they'd lengthen the review under it with empty space. */}
       <div
         ref={list}
-        className={replay ? "moves max-h-80 overflow-y-auto overscroll-contain" : "moves"}
+        className={replay ? "moves relative max-h-80 overflow-y-auto overscroll-contain" : "moves"}
         aria-label={m.panel_moves()}
       >
         {rows.length === 0 && <p className="muted">{m.moves_empty()}</p>}

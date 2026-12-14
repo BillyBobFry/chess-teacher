@@ -1075,6 +1075,9 @@ try {
     });
     if (!(await move.evaluate((el) => el === document.activeElement)))
       throw new Error(`${what} could not be focused`);
+    // At its end the review shows its last part, with no empty space after it to scroll into.
+    if (!(await inPanelView(on.locator(".review .actions"))))
+      throw new Error("scrolled to its end, the review shows empty space, not its actions");
     const top = await tableTop(on);
     await on.keyboard.press("Enter");
     await shows();
