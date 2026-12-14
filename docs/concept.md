@@ -72,7 +72,7 @@ the engine's evaluation after every move (the balance of power) shows each lesso
 (a hollow circle) to the move that punished it (a filled one): the evaluation usually drops at the
 mistake, not when the cost shows on the board, which is the lesson of credit assignment in a
 picture. Under the lessons, the player's own moves are listed with the engine's verdict on each
-(move verdicts, below): the complete ledger, where the lessons are the teaching. Finished games
+(move verdicts, below): a ledger of the game, where the lessons are the teaching. Finished games
 and their reviews stay in the player's account, under "Your games".
 
 Because the rule is simply _"reveal when the consequence lands"_, tactics and strategy
@@ -82,18 +82,19 @@ be revealed eight moves later.
 ### Move verdicts
 
 The review has two layers. **Lessons** are the teaching: a mistake worth learning from, its
-cause, its consequence and the principle behind it. **Move verdicts** are the ledger: every move
-the player made on the line on the board, judged against the engine's choice. The player glances
-over the moves that were best or close to it (it is good to see them), but comes for the moves
-that cost something: for each, the move played, how many points of winning chances it lost, and
-the better move. Pressing one steps through the better move's line, the engine's prediction,
-beside what really happened after the move played, and ends on the difference in winning chances.
+cause, its consequence and the principle behind it. **Move verdicts** are the ledger: the moves
+the player chose on the line on the board, judged against the engine's choice where the saved
+analysis allows. The player glances over the moves that were best or close to it (it is good to
+see them), but comes for the moves that cost something: for each, the move played, how many
+points of winning chances it lost, and the better move. Pressing one steps through the better
+move's line, the engine's prediction, beside what really happened after the move played, and ends
+on the difference in winning chances.
 
 The two layers never compete. A move with a lesson is its lesson, and the engine's comparison is
 inside it. A costly move with no lesson shows the comparison and claims no principle: the engine
 says how much it cost and how the better move goes on, and the app does not yet say why.
 
-Every other review tool lists moves this way, so the list alone is table stakes. What makes this
+Chess.com and Lichess list moves this way, so the list alone is table stakes. What makes this
 one ours is the first layer, and later a measured reason for each costly move: one line, taken
 from the same probes diagnosis runs (§5.1) and checked by the engine, before any LLM wording
 (architecture §5.4). A verdict never says more than the engine measured, because the player

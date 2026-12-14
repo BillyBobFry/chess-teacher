@@ -446,7 +446,7 @@ stops the task. When it ends, focus moves to the new heading, and a failure of o
 the rest or leaves the page waiting.
 
 **UX-115 The review lists the player's moves with a verdict.** Under the lessons, the review lists
-every move the player made on the line on the board (`replay.line`, as the move list does), never
+the moves the player made on the line on the board (`replay.line`, as the move list does), never
 the opponent's, judged against the engine's choice before the move. A move is costly when it lost
 10 or more points of winning chances (one named constant in the core, not a setting yet); a move
 the engine chose itself is never costly. The moves of an opening the player chose to start from
@@ -459,7 +459,10 @@ space while it is worked out (UX-27).
 one row with the range they cover ("Moves 4 to 9: best or close"), so the eye goes to the costly
 ones. A run is text, not a button (UX-58): nothing in it opens. A lesson's move or a costly move
 ends a run, whatever it cost. The words say "best or close", never "best" alone, because a move
-inside the threshold may not be the engine's choice, and we are never confidently wrong.
+inside the threshold may not be the engine's choice, and we are never confidently wrong. A move
+the engine has no verdict on (its save has no engine line or no score for it) is never in a run:
+it has its own row, text and not a button, that says it was not judged, and it ends a run as a
+costly move does.
 
 **UX-117 A costly move says what it cost and what was better.** Its row is one button: the move
 (UX-106), the points of winning chances it lost, a whole number, and the better move, with the
@@ -467,18 +470,24 @@ costly mark (UX-120). Its accessible name says all three in words. The cost is t
 winning chances between the better move and the move played, never below 0, and a row is never
 shown for a cost under the threshold ("Nf3 was 0.3 points better" is noise, UX-104). One move has
 one number: a move with a diagnosed lesson shows the lesson's own figures, from its deeper search,
-everywhere it appears.
+everywhere it appears. A lesson's row shows a points figure only when those figures differ by the
+threshold or more. A lesson from the missed-mate path can differ by about 1 point, and a lesson
+from a pack's rule has no diagnosed figures; both rows show the move and "See its lesson" with no
+figure, so no row ever says "1 points".
 
-| Where                             | Copy (en-GB)                                                                                |
-| :-------------------------------- | :------------------------------------------------------------------------------------------ |
-| List heading                      | "Your moves"                                                                                |
-| Intro, once, under the heading    | "A costly move lost 10 or more points of your winning chances, as the engine sees it."      |
-| A run                             | "Moves 4 to 9: best or close" / "Move 4: best or close"                                     |
-| A costly move's row               | "14. Bd3 · 18 points lost · Nf3 was better"                                                 |
-| Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. Knight to f3 was better."        |
-| A lesson's move's row             | "14. Bd3 · 18 points lost · See its lesson"                                                 |
-| The comparison's note             | "Left: what happened in your game. Right: how Nf3 could have gone, as the engine predicts." |
-| The difference, at the line's end | "With Nf3, the engine gave you 62% winning chances. After Bd3, 44%. 18 points lost."        |
+| Where                             | Copy (en-GB)                                                                                                     |
+| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| List heading                      | "Your moves"                                                                                                     |
+| Intro, once, under the heading    | "A costly move lost 10 or more points of your winning chances, as the engine sees it."                           |
+| A run                             | "Moves 4 to 9: best or close" / "Move 4: best or close"                                                          |
+| A costly move's row               | "14. Bd3 · 18 points lost · Nf3 was better"                                                                      |
+| Its accessible name               | "Move 14, bishop to d3: 18 points of winning chances lost. Knight to f3 was better."                             |
+| A lesson's move's row             | "14. Bd3 · 18 points lost · See its lesson"                                                                      |
+| A lesson's row, under 10 points   | "14. Bd3 · See its lesson"                                                                                       |
+| A move not judged                 | "Move 15: not judged, the engine has no line for it"                                                             |
+| The comparison's board labels     | "Your line" / "The engine's line"                                                                                |
+| The comparison's note             | "Your line is what happened in your game. The engine's line is how Nf3 could have gone, as the engine predicts." |
+| The difference, at the line's end | "With Nf3, the engine gave you 62% winning chances. After Bd3, 44%. 18 points lost."                             |
 
 **UX-118 One move, one panel.** Lessons stay the teaching, and a move with a lesson is that lesson:
 its row in the list carries its lesson mark, and pressing it opens the lesson's own row, where the
@@ -496,16 +505,17 @@ moves it compares, not the positions at the end of the lines: those come from th
 and after the move, not from the line's last position.
 
 **UX-120 Verdict marks are shapes, in the legend.** A costly move's mark is a shape no other mark
-has (a short bar), shown on its row and on the move in the move list; a run carries a tick. Neither
-is colour alone (UX-36), and each row also says its verdict in words. A move with a lesson shows
-the lesson's mark, not the costly one. The move list's legend (UX-107) lists the costly mark only
-when one is on screen ("A costly move: it lost 10 or more points of winning chances"). Each row is
-a 44px target on touch, 8px from the next (UX-23).
+has (a short bar), shown on its row and on the move in the move list. A run carries no mark: a
+tick would read as "correct", which "best or close" is not (UX-116). The mark is not colour alone
+(UX-36), and each row also says its verdict in words. A move with a lesson shows the lesson's
+mark, not the costly one. The move list's legend (UX-107) lists the costly mark, the only verdict
+mark, only when one is on screen ("A costly move: it lost 10 or more points of winning chances").
+Each row that is a button is a 44px target on touch, 8px from the next (UX-23).
 
 **UX-121 An imported game's verdicts say what happened.** In an imported game (UX-108) the
-comparison's left board is the real game, labelled as what happened, and the better move's line is
-the engine's prediction for both sides. Nothing says what the real opponent, our opponent or a
-stronger player would have done.
+comparison's board for the move played is the real game, labelled as what happened, and the
+better move's line is the engine's prediction for both sides. Nothing says what the real
+opponent, our opponent or a stronger player would have done.
 
 ## Known gaps
 

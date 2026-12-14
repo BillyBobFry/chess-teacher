@@ -294,10 +294,15 @@ pure function in the core reads the replayed line's `bestLines` and `scores` (a 
 0, and 0 when the move played is `bestLines[i].move`. A move is costly from 10 points, one named
 constant beside the function. The two scores come from different searches at the device's depth
 (the engine's top three before the move, its best line after it), so a small difference between
-them is noise: the clamp and the threshold absorb it, and nothing below the threshold is shown.
-A diagnosed lesson's move shows the lesson's own `winBefore` and `winAfter`, from depth 16
-(UX-117). Mates go through `winChance` as any score, so a slower mate costs next to nothing, as
-in diagnosis.
+them is noise. The working hypothesis is that the clamp and the threshold absorb that noise and
+nothing below the threshold is shown; PR 1 measures it (below). A player's move with no
+`bestLines[i]` or no `scores[i]` (one null in a version 12 save, or a game that ended on the
+move) gets no cost: the function returns it as not judged, and the list shows it as such, never
+inside a run (UX-116). A diagnosed lesson's move shows the lesson's own `winBefore` and
+`winAfter`, from depth 16 (UX-117), and only when that difference reaches the threshold: a lesson
+from the missed-mate path can differ by about 1 point, and a lesson from a pack's rule has no
+diagnosed figures, so neither shows a points figure. Mates go through `winChance` as any score, so
+a slower mate costs next to nothing, as in diagnosis.
 
 Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
 (version 12) and `scores` are already saved with every game, and the server keeps them as the
@@ -311,17 +316,17 @@ saved before version 12, whose `bestLines` are all null. Per move on request, ne
 game up front; anything long shows its progress and a Stop (UX-109).
 
 The reason a costly move cost comes in stages too, because the server has no engine (D4) and the
-coach's notes (D18) are forbidden to name a better move: first no reason at all (UX-104), then
-one line built from diagnosis's probes on the device (the punishment line, the better line, the
-threat; `lesson-core-design.md` §4.1) and worded from the catalogue as a lesson's claims are, and
-only then, by a deliberate edit of D18, optional LLM wording of those checked facts.
+coach's notes (D18) know no better move: first no reason at all (UX-104), then one line built
+from diagnosis's probes on the device (the punishment line, the better line, the threat;
+`lesson-core-design.md` §4.1) and worded from the catalogue as a lesson's claims are, and only
+then, by a deliberate edit of D18, optional LLM wording of those checked facts.
 
-| PR  | What ships                                                                                                                                                                                                                                                                                                  | Not in it                                    |
-| :-- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------- |
-| 1   | The verdict function and its constant in the core, with tests on recorded games; the list (runs, costly rows, lesson rows), the comparison in the futures' layout from the stored line, the difference at its end, the costly mark in the move list and the legend. No list for a game without `bestLines`. | Any new engine search; old saves; any reason |
-| 2   | Deeper lines on request from the device's analyst, and verdicts for games saved before version 12                                                                                                                                                                                                           | Any reason                                   |
-| 3   | One engine-checked reason per costly move, from diagnosis's probes run on the device, worded from the catalogue                                                                                                                                                                                             | LLM text                                     |
-| 4   | Optional LLM wording of a costly move's checked reason, after William's edit of D18 (prompt, quota, guardrail)                                                                                                                                                                                              |                                              |
+| PR  | What ships                                                                                                                                                                                                                                                                                                                                                                                                                   | Not in it                                    |
+| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------- |
+| 1   | The verdict function and its constant in the core, with tests on recorded games; the list (runs, costly rows, lesson rows, not-judged rows), the comparison in the futures' layout from the stored line (`Futures` takes a `lesson` prop today, so a costly move with no lesson needs a new prop shape), the difference at its end, the costly mark in the move list and the legend. No list for a game without `bestLines`. | Any new engine search; old saves; any reason |
+| 2   | Deeper lines on request from the device's analyst, and verdicts for games saved before version 12                                                                                                                                                                                                                                                                                                                            | Any reason                                   |
+| 3   | One engine-checked reason per costly move, from diagnosis's probes run on the device, worded from the catalogue                                                                                                                                                                                                                                                                                                              | LLM text                                     |
+| 4   | Optional LLM wording of a costly move's checked reason, after William's edit of D18 (prompt, quota, guardrail)                                                                                                                                                                                                                                                                                                               |                                              |
 
 Open questions, each a decision for William:
 
@@ -330,7 +335,10 @@ Open questions, each a decision for William:
    choice inside a run (which makes a run more than one line)?
 2. **A coach's note on a costly move.** D18's notes fall on the same moves (10 points and 1.5
    pawns, no lesson). Does the note move into that move's comparison, or stay in the game's
-   explanation with the note mark on the row?
+   explanation with the note mark on the row? Either way the two can disagree on the number: a
+   note may quote winning chances from `scores[i-1]` and `scores[i]`, the verdict from
+   `bestLines[i].score` and `scores[i]`, so "one move has one number" (UX-117) does not yet hold
+   for a move with a note. Which figure does the move show?
 3. **Old saves in stage 2.** Rank their moves from `scores` alone (the score before the move,
    after the opponent's last, against the score after it, as D18's notes do) and search a move
    only when it is opened, or analyse every move of the game on request with a progress bar?
@@ -339,8 +347,9 @@ Open questions, each a decision for William:
 
 Not known yet, to measure in PR 1 on the recorded games: how often a stored line ends before the
 difference shows on the board; how often the two searches disagree by 10 points or more on a move
-the engine nearly chose; how often a lesson's move is under the threshold at depth 12. How long
-the analyst takes per position on a phone is not measured either.
+the engine nearly chose (which tests the hypothesis that the clamp and threshold absorb their
+noise); how many of the player's moves are not judged; how often a lesson's move is under the
+threshold at depth 12. How long the analyst takes per position on a phone is not measured either.
 
 ## 6. The engine on the device
 
