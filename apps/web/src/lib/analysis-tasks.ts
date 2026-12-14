@@ -98,7 +98,7 @@ export function taskRunner<T>(dispatch: (event: TaskEvent<T>) => void) {
   };
 }
 
-/** The device's analyst, at the depth it uses everywhere (`getAnalysis`). */
+/** The device's analyst, at the depth it uses everywhere (`getAnalyst`). */
 export type Analyst = () => Promise<{ engine: Engine; depth: number }>;
 
 /**

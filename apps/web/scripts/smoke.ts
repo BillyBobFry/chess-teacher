@@ -63,11 +63,13 @@ import { join } from "node:path";
 import {
   CONSEQUENCE,
   Game,
+  differenceShows,
   MATE_SCORE,
   MISSED_CHANCE,
   fullmoveOf,
   lessonMove,
   lessonsOnLine,
+  moveCandidates,
   moveVerdicts,
   newSession,
   opponentMove,
@@ -1062,6 +1064,199 @@ try {
         const r = await fetch(`/api/games/${gameId}`, { method: "DELETE" });
         if (!r.ok) throw new Error(`DELETE /api/games/${gameId}: ${r.status}`);
       }, id);
+      await page.goto(`${BASE}/app/games`);
+    }
+  });
+
+  /** Saves `body` as a finished game, and returns its id, to review it and delete it after. */
+  const postFinished = (body: object) =>
+    page.evaluate(
+      async (b) => {
+        const r = await fetch("/api/games", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(b),
+        });
+        if (!r.ok) throw new Error(`POST /api/games: ${r.status}`);
+        return ((await r.json()) as { id: string }).id;
+      },
+      { ...body, finished: true },
+    );
+  const deleteGame = (id: string) =>
+    page.evaluate(async (gameId) => {
+      const r = await fetch(`/api/games/${gameId}`, { method: "DELETE" });
+      if (!r.ok) throw new Error(`DELETE /api/games/${gameId}: ${r.status}`);
+    }, id);
+  /**
+   * The gap from `row` to the move list's heading under the list of the player's moves, both read
+   * in the same frame, once nothing is animating: what moves if the list grows or shrinks.
+   */
+  const gapUnder = async (row: Locator) => {
+    const below = page.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
+    if ((await below.count()) !== 1) throw new Error("the review has no move list heading under its moves");
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const handle = await row.elementHandle();
+    if (!handle) throw new Error("the row is gone");
+    return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
+  };
+  /** The engine's first search on the device starts its worker and measures it: allow for that. */
+  const SEARCH_TIMEOUT = 180_000;
+
+  await step("review a game saved before best lines: a candidate move is checked on the device", async () => {
+    // The game with no lessons and no best lines, as a save from before version 12 has them.
+    const old = {
+      ...end,
+      lessons: [],
+      resigned: true,
+      bestLines: end.bestLines.map(() => null),
+      branches: end.branches.map((b) => ({ ...b, bestLines: b.bestLines.map(() => null) })),
+    };
+    const candidates = moveCandidates(old, old).length;
+    if (candidates === 0) throw new Error("the recorded game's scores make no candidate to check");
+    const id = await postFinished(gameBody(old));
+    const desktop = page.viewportSize();
+    try {
+      await page.goto(`${BASE}/app/games/${id}`);
+      await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+      const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
+      await yourMoves
+        .getByText(
+          "This game was saved before the review kept the engine's better moves. The engine checks a move when you press it.",
+          { exact: true },
+        )
+        .waitFor();
+      const candidate = yourMoves.getByRole("button", {
+        name: /: may be costly\. Check it with the engine\.$/,
+      });
+      if ((await candidate.count()) !== candidates)
+        throw new Error(`the list has ${await candidate.count()} candidates, not ${candidates}`);
+      // Only candidates: no figure, no better move, no runs and nothing not judged (UX-115, UX-117).
+      const rowsText = (await yourMoves.locator("ol > li").allTextContents()).join(" | ");
+      if (/points lost|was better|: best|not judged/.test(rowsText))
+        throw new Error(`an old save's list says more than its candidates: ${rowsText}`);
+
+      // The first candidate's row, by its move number, which stays as it changes.
+      const name = (await candidate.first().textContent()) ?? "";
+      const moveNumber = name.match(/Move (\d+),/)?.[1];
+      if (!moveNumber) throw new Error(`the candidate's name has no move number: ${name}`);
+      const row = yourMoves.locator("ol > li", { hasText: new RegExp(`Move ${moveNumber}, `) });
+      const before = await gapUnder(row);
+      await candidate.first().click();
+      // The row waits with Stop beside it, on the same line, so nothing under it moves (UX-27).
+      const stop = row.getByRole("button", { name: "Stop checking", exact: true });
+      const seen = await stop
+        .waitFor({ timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (seen) {
+        const during = await gapUnder(row);
+        if (Math.abs(before - during) > 0.5)
+          throw new Error(`checking a move moved the list under it from ${before} to ${during}`);
+      } else console.log("  · the check ended before its Stop could be measured");
+
+      const costly = row.getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ });
+      const checked = row.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
+      const failed = row.getByRole("alert");
+      await costly.or(checked).or(failed).waitFor({ timeout: SEARCH_TIMEOUT });
+      if (await failed.count()) throw new Error(`the check failed: ${await failed.textContent()}`);
+      if (await costly.count()) {
+        // A costly move's row, its comparison open, ending on a difference that adds up (UX-119).
+        if ((await costly.getAttribute("aria-expanded")) !== "true")
+          throw new Error("the move found costly didn't open its comparison");
+        const captions = (await row.locator("figcaption").allTextContents()).map((t) => t.trim());
+        for (const caption of ["Your line", "The engine's line"])
+          if (!captions.includes(caption)) throw new Error(`the comparison lacks "${caption}": ${captions}`);
+        const said =
+          (await row.getByText(/^With .+, the engine gave you \d+% winning chances\./).textContent()) ?? "";
+        const [, was, now, lost] =
+          said.match(/(\d+)% winning chances\. After .+, (\d+)%\. (\d+) points/) ?? [];
+        if (Number(was) - Number(now) !== Number(lost) || Number(lost) < 10)
+          throw new Error(`the difference doesn't add up: ${said}`);
+        console.log(`  · move ${moveNumber} was checked and found costly`);
+      } else {
+        // Checked, as text: nothing to press, and the same height as the candidate it was.
+        if (await row.getByRole("button").count()) throw new Error("a checked move's row is still a button");
+        const after = await gapUnder(row);
+        if (Math.abs(before - after) > 0.5)
+          throw new Error(`the checked row moved the list under it from ${before} to ${after}`);
+        console.log(`  · move ${moveNumber}: ${await checked.textContent()}`);
+      }
+      await shot("5b-review-old-save", true);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      await shot("5b-review-old-save-dark", true);
+      await page.emulateMedia({ colorScheme: null });
+      // On a phone the review is a drawer, opened over the board.
+      await page.setViewportSize({ width: 375, height: 812 });
+      const handle = page.getByRole("button", { name: "Game review", exact: true });
+      if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
+      await row.scrollIntoViewIfNeeded();
+      await shot("5b-review-old-save-phone");
+    } finally {
+      if (desktop) await page.setViewportSize(desktop);
+      await page.emulateMedia({ colorScheme: null });
+      await deleteGame(id);
+      await page.goto(`${BASE}/app/games`);
+    }
+  });
+
+  await step("extend a costly move's lines on the device", async () => {
+    // The same game with no lessons, so its costly moves are costly moves' rows. The first whose
+    // stored line ends before the difference shows on the board offers to extend it.
+    const bare = { ...end, lessons: [], resigned: true };
+    const costlyMoves = moveVerdicts(bare, bare).flatMap((v) => (v.kind === "costly" ? [v] : []));
+    const short = costlyMoves.findIndex((v) => {
+      const fen = new Game(bare.startFen, bare.moves.slice(0, v.index)).fen;
+      const played = bare.moves.slice(v.index, v.index + v.best.line.length);
+      return (
+        !new Game(fen, v.best.line).isGameOver() &&
+        !differenceShows(fen, bare.userColour, v.best.line, played)
+      );
+    });
+    const stored = costlyMoves[short]?.best.line.length;
+    if (stored === undefined) {
+      console.log("  · NOT EXERCISED: no costly move in the recorded game has a line that ends too soon");
+      return;
+    }
+    const id = await postFinished(gameBody(bare));
+    try {
+      await page.goto(`${BASE}/app/games/${id}`);
+      await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+      const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
+      const costly = yourMoves.getByRole("button", {
+        name: /points of winning chances lost\. .+ was better\.$/,
+      });
+      await costly.first().waitFor();
+      const row = yourMoves.locator("ol > li", { has: costly.nth(short) });
+      await costly.nth(short).click();
+      await row
+        .getByText("The lines end before the difference shows in the pieces on the board.", { exact: true })
+        .waitFor();
+      await row.getByRole("button", { name: "Extend the lines", exact: true }).click();
+      await row
+        .getByText(/^The engine's line goes \d+ moves? further\. Your line goes as far as the game did\.$/)
+        .waitFor({ timeout: SEARCH_TIMEOUT });
+      // The longer lines step like every line, and end on the same difference, held (UX-27).
+      const lines = row.getByRole("group", { name: "Step through both lines", exact: true });
+      const before = await gapUnder(row);
+      await lines.getByRole("button", { name: "Forward", exact: true }).click();
+      await lines.getByRole("button", { name: "End", exact: true }).click();
+      const total = Number(
+        (await lines.getByText(/^Move \d+ of \d+$/).textContent())?.match(/of (\d+)/)?.[1],
+      );
+      if (!(total > stored))
+        throw new Error(`the extended lines have ${total} moves, no more than the ${stored} stored`);
+      await row
+        .getByText(/^With .+, the engine gave you \d+% winning chances\. After .+, \d+%\. \d+ points lost\.$/)
+        .waitFor();
+      const after = await gapUnder(row);
+      if (before <= 0 || Math.abs(before - after) > 0.5)
+        throw new Error(
+          `stepping the extended lines moved the page: the list under them went from ${before} to ${after}`,
+        );
+      await shot("5c-review-extended-lines", true);
+    } finally {
+      await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
     }
   });

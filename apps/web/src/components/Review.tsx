@@ -22,7 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import { gameExplanationQuery } from "../api/queries.ts";
-import { getAnalysis } from "../engine/engines.ts";
+import { getAnalyst } from "../engine/engines.ts";
 import { useAnalysisTasks } from "../game/useAnalysisTasks.ts";
 import type { Replay } from "../game/useReplay.ts";
 import { checkWork, extendWork } from "../lib/analysis-tasks.ts";
@@ -175,7 +175,7 @@ export function Review({
               const score = shownLine.scores[index];
               if (!move || played === undefined || score === undefined || score === null) return;
               const key = verdictKey(replay.line, index);
-              const work = checkWork(getAnalysis, state.config.analysisMultipv, {
+              const work = checkWork(getAnalyst, state.config.analysisMultipv, {
                 fenBefore: move.before,
                 index,
                 played,
@@ -191,7 +191,7 @@ export function Review({
             onExtend: (index, line) => {
               const move = replay.moves[index];
               if (!move) return;
-              const work = extendWork(getAnalysis, { fenBefore: move.before, line });
+              const work = extendWork(getAnalyst, { fenBefore: move.before, line });
               void extensions.start(String(verdictKey(replay.line, index)), work, () => {});
             },
             onStopExtend: (index) => extensions.stop(String(verdictKey(replay.line, index))),

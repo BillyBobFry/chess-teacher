@@ -136,6 +136,16 @@ export async function getAnalysis(): Promise<{ engine: Engine; depth: number; ru
 }
 
 /**
+ * What the review's searches need (move verdicts, architecture §5.4): the analyst alone, at this
+ * device's depth, as `getAnalysis` has it. It starts neither the opponent's network, a 9 MB
+ * download, nor the packs' rules or the book, which a search of one position doesn't use.
+ */
+export async function getAnalyst(): Promise<{ engine: Engine; depth: number }> {
+  analyst ??= startAnalyst();
+  return analyst;
+}
+
+/**
  * What analysing an imported game needs (the core's `analyseGame`): the analyst, the packs'
  * rules and the book, at this device's depth, as a live game has them. No opponent: it doesn't
  * start the opponent's network, a 9 MB download, as the game's own moves stand in for it.

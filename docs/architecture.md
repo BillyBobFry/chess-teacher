@@ -347,7 +347,7 @@ client sent them, checking their shape, not their chess (D4). Nothing about verd
 verdict makes no lesson, levels no opponent and counts in neither practice nor progress.
 
 Stage 2 analyses more on the device, never on the server (D4 is unchanged): the analyst
-(`getAnalysis`) searches one move's positions when the player asks, for a line that ends before
+(`getAnalyst`, the analyst `getAnalysis` has, without starting the opponent) searches one move's positions when the player asks, for a line that ends before
 the difference shows on the board (a stored line is at most 6 plies at depth 12) and for a game
 saved before version 12, whose `bestLines` are all null. Per move on request, never the whole
 game up front; anything long shows its progress and a Stop (UX-109). As built, stage 2 too needs
