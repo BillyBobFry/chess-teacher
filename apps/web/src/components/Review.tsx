@@ -5,9 +5,12 @@ import {
   isStandardStart,
   lineOf,
   levelledStretch,
+  moveVerdicts,
   playedLine,
   reviewLessons,
   reviewTree,
+  verdictRows,
+  type Lesson,
   type ReviewLine,
   type SessionState,
 } from "@chess-teacher/core";
@@ -24,6 +27,7 @@ import { orientationOf } from "./Board.tsx";
 import { GameExplanation, shownNotes } from "./GameExplanation.tsx";
 import { LessonRow } from "./LessonRow.tsx";
 import { MoveList } from "./MoveList.tsx";
+import { MoveVerdicts } from "./MoveVerdicts.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -38,8 +42,9 @@ export const lessonRowId = (lessonId: Key) => `review-lesson-${lessonId}`;
 /**
  * Post-game review: every lesson, with its explanations and futures on demand. Where the player
  * went back and played on differently, what they played first hangs off the move they went
- * back to, indented, with its own lessons: a tree of the lines they played. Then the moves of
- * the line on the replay's board, each of which puts the board there.
+ * back to, indented, with its own lessons: a tree of the lines they played. Then the player's
+ * moves on the line on the replay's board, with the engine's verdict on them (`MoveVerdicts`),
+ * and all its moves, each of which puts the board there.
  */
 export function Review({
   gameId,
@@ -75,7 +80,20 @@ export function Review({
   // Praise for a clean game is only earned by finishing it without losing (UX-30).
   const earned = ["won", "drawn"].includes(gameOutcome(state));
   const { open, openLesson: setOpen } = replay;
-  const lineMoves = useMemo(() => lineOf(state, replay.line).moves, [state, replay.line]);
+  const shownLine = useMemo(() => lineOf(state, replay.line), [state, replay.line]);
+  const lineMoves = shownLine.moves;
+  const verdicts = useMemo(() => moveVerdicts(state, shownLine), [state, shownLine]);
+  // The first lesson on each lesson's move: its row in the list of verdicts.
+  const lessonOn = useMemo(() => {
+    const on = new Map<number, Lesson>();
+    for (const { lesson, at } of replay.lessons) if (!on.has(at)) on.set(at, lesson);
+    return on;
+  }, [replay.lessons]);
+  const rows = useMemo(() => verdictRows(verdicts, new Set(lessonOn.keys())), [verdicts, lessonOn]);
+  const costly = useMemo(
+    () => new Set(verdicts.flatMap((v) => (v.kind === "costly" ? [v.index] : []))),
+    [verdicts],
+  );
   const lessonAt = useMemo(
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
     [replay.lessons],
@@ -115,6 +133,28 @@ export function Review({
           </DisclosureGroup>
         </>
       )}
+      {/* Nothing for a game saved before the engine's lines were, nor when every move was silent. */}
+      {rows.length > 0 && (
+        <MoveVerdicts
+          rows={rows}
+          line={replay.line}
+          moves={replay.moves}
+          userColour={state.userColour}
+          source={source}
+          lessons={lessonOn}
+          open={open}
+          onOpen={(key, index) =>
+            key !== null && index !== null ? replay.openMove(key, index) : setOpen(key)
+          }
+          onShowLesson={(lesson) => {
+            setOpen(lesson.id);
+            // Instant, so nothing moves under reduced motion (UX-26); focus follows, for the keyboard.
+            const row = document.getElementById(lessonRowId(lesson.id));
+            row?.scrollIntoView({ block: "start" });
+            row?.querySelector("button")?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <h3 className="mt-0 mb-2 text-base">{m.panel_moves()}</h3>
       <MoveList
         startFen={state.startFen}
@@ -128,6 +168,7 @@ export function Review({
           levelled,
           notes,
           bookExit: replay.bookExit,
+          costly,
         }}
       />
       <div className="actions">

@@ -52,6 +52,7 @@ const review: MoveListReplay = {
   levelled: new Set(),
   notes: new Set(),
   bookExit: null,
+  costly: new Set(),
 };
 
 /** Each mark a move's cell shows, by its shape and colour, by move. */
@@ -171,6 +172,26 @@ describe("MoveList in the review", () => {
     expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([[], [], ["note"]]);
   });
 
+  it("says which of the player's moves were costly, and marks them with a bar, not over a lesson's mark", () => {
+    const html = list(START, GAME.slice(0, 3), {
+      ...review,
+      lessons: new Map([[0, CONSEQUENCE]] as const),
+      costly: new Set([0, 2]),
+    });
+    expect(spoken(html)).toEqual([
+      "(White's move 1: pawn to e4)",
+      "(a lesson: a mistake)",
+      "(Black's move 1: pawn to e5)",
+      "(White's move 2: knight to f3)",
+      "(a costly move)",
+    ]);
+    expect(marksOf(html).map((marks) => marks.map((mark) => mark.split(" ")[0]))).toEqual([
+      ["mistake"],
+      [],
+      ["costly"],
+    ]);
+  });
+
   it("marks the move that left the opening book with a button that says so, and only that move", () => {
     // 3. Bb5 left the book, which has 3. Bc4 and 3. d4 there.
     const html = list(START, GAME, {
@@ -196,6 +217,7 @@ describe("MoveList in the review", () => {
     expect(
       text(list(START, GAME, { ...review, bookExit: { ply: 4, continuations: ["Bc4"], opening: null } })),
     ).toContain(about);
+    expect(text(list(START, GAME, { ...review, costly: new Set([2]) }))).toContain(about);
     expect(text(list(START, GAME, review))).not.toContain(about);
     expect(text(list(START, GAME, null))).not.toContain(about);
   });
@@ -210,6 +232,7 @@ describe("markKinds", () => {
     fullStrength: false,
     note: false,
     bookExit: false,
+    costly: false,
   };
 
   it("finds the kinds of lesson among the game's lessons", () => {
@@ -244,6 +267,12 @@ describe("markKinds", () => {
     });
   });
 
+  it("finds the player's costly moves, unless a lesson marks them", () => {
+    expect(markKinds({ ...review, costly: new Set([2]) })).toEqual({ ...none, costly: true });
+    const lessons = new Map([[2, CONSEQUENCE]] as const);
+    expect(markKinds({ ...review, lessons, costly: new Set([2]) })).toEqual({ ...none, mistake: true });
+  });
+
   it("finds no marks in a game without lessons", () => {
     expect(markKinds(review)).toEqual(none);
   });
@@ -263,6 +292,7 @@ describe("MoveMarksLegend", () => {
     fullStrength: true,
     note: true,
     bookExit: true,
+    costly: true,
   };
 
   it("says what each mark in the list means, in words", () => {
@@ -274,6 +304,7 @@ describe("MoveMarksLegend", () => {
       "A move your opponent played at full strength, to punish a mistake",
       "A move with a coach's note",
       "The move that left the opening book",
+      "A costly move: it lost 10 or more points of winning chances",
     ]);
   });
 
@@ -292,6 +323,7 @@ describe("MoveMarksLegend", () => {
       ["full-strength", expect.stringContaining("bg-warning")],
       ["note", expect.stringContaining("bg-success")],
       ["book-exit", expect.stringContaining("text-fg-muted")],
+      ["costly", expect.stringContaining("bg-warning")],
     ]);
   });
 
@@ -305,6 +337,7 @@ describe("MoveMarksLegend", () => {
         fullStrength: false,
         note: false,
         bookExit: false,
+        costly: false,
       }),
     ).toEqual(["A lesson: a chance you missed"]);
   });

@@ -9,7 +9,8 @@
  *   more in a new tab → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
- *   end → resign a game and review it →
+ *   end → resign a game and review it, with the engine's verdict on its moves and a costly move's
+ *   comparison →
  *   replay it, step by step, along the balance of power and from a lesson, and read what its
  *   move list's marks mean →
  *   a principle's lessons from the progress page, and on into a game's review →
@@ -65,12 +66,15 @@ import {
   MISSED_CHANCE,
   fullmoveOf,
   lessonMove,
+  lessonsOnLine,
+  moveVerdicts,
   newSession,
   opponentMove,
   plyOf,
   recentUserMoves,
   startUserTurn,
   userMove,
+  verdictRows,
   type Candidate,
   type Engines,
   type SessionState,
@@ -801,8 +805,7 @@ try {
     // The board's side of the game layout: the first of <main>'s two parts, the panel second.
     const boardSide = page.locator("main > div").first();
     await page
-      .locator(".review")
-      .getByRole("button")
+      .locator(".review button[aria-expanded]")
       .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-GB")) })
       .click();
     // The lines part at the mistake: the rewind cut the game back to just before it.
@@ -839,6 +842,49 @@ try {
     await page.getByText("You resigned.").first().waitFor();
     await page.locator(".review").getByRole("button", { expanded: false }).first().click();
     await shot("5-review", true);
+
+    // The player's moves with the engine's verdict on them (UX-115 to UX-117), as the core
+    // judges the saved lines: runs of best moves, costly moves and lessons' moves.
+    const lessonsAt = new Set(lessonsOnLine(end, end.line).map((l) => l.ply - plyOf(end.startFen)));
+    const listed = verdictRows(moveVerdicts(end, end), lessonsAt);
+    const kinds = (kind: string) => listed.filter((r) => r.kind === kind).length;
+    const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
+    await yourMoves.getByText(/^A costly move lost 10 or more points/).waitFor();
+    const counted = {
+      run: await yourMoves.getByText(/^Moves? \d+( to \d+)?: best$/).count(),
+      costly: await yourMoves
+        .getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ })
+        .count(),
+      lesson: await yourMoves.getByRole("button", { name: /[Ss]ee its lesson\.$/ }).count(),
+      notJudged: await yourMoves.getByText(/^Move \d+: not judged$/).count(),
+    };
+    const expected = {
+      run: kinds("run"),
+      costly: kinds("costly"),
+      lesson: kinds("lesson"),
+      notJudged: kinds("notJudged"),
+    };
+    if (JSON.stringify(counted) !== JSON.stringify(expected))
+      throw new Error(
+        `the list of your moves has ${JSON.stringify(counted)}, not ${JSON.stringify(expected)}`,
+      );
+    if (expected.costly > 0) {
+      // A costly move opens its comparison in place: what happened beside the engine's line,
+      // labelled, ending on the difference once stepped to the end (UX-119).
+      const costly = yourMoves.getByRole("button", {
+        name: /points of winning chances lost\. .+ was better\.$/,
+      });
+      await costly.first().click();
+      await yourMoves.getByText("Your line", { exact: true }).waitFor();
+      await yourMoves.getByText("The engine's line", { exact: true }).waitFor();
+      const lines = yourMoves.getByRole("group", { name: "Step through both lines", exact: true });
+      await lines.getByRole("button", { name: "End", exact: true }).click();
+      await yourMoves
+        .getByText(/^With .+, the engine gave you \d+% winning chances\. After .+ points lost\.$/)
+        .waitFor();
+      await shot("5-review-costly-move", true);
+      await costly.first().click();
+    }
   });
 
   await step(
@@ -874,7 +920,8 @@ try {
       if ((await page.locator('.review [data-mark="full-strength"]').count()) === 0)
         throw new Error("the move list marks no move played at full strength");
       // Opening a lesson puts the board just before its mistake, and says so under it.
-      const row = page.locator(".review").getByRole("button").filter({ hasText: mistake });
+      // The lesson's own row, a disclosure, not its move's row in the list of verdicts.
+      const row = page.locator(".review button[aria-expanded]").filter({ hasText: mistake });
       if ((await row.getAttribute("aria-expanded")) === "true") await row.click();
       await row.click();
       await boardSide.getByText(mistake, { exact: true }).waitFor();
@@ -899,6 +946,10 @@ try {
         [MISSED_CHANCE]: ["A lesson: a chance you missed", "Your opponent's move that took that chance away"],
       };
       const fullStrength = "A move your opponent played at full strength, to punish a mistake";
+      // A costly move with no lesson has the costly mark, so the legend explains it too (UX-120).
+      const costlyMark = "A costly move: it lost 10 or more points of winning chances";
+      const lessonsAt = new Set(lessonsOnLine(end, end.line).map((l) => l.ply - plyOf(end.startFen)));
+      const costlyShown = moveVerdicts(end, end).some((v) => v.kind === "costly" && !lessonsAt.has(v.index));
       const entries = (await legend.getByRole("listitem").allTextContents()).map((t) => t.trim());
       // The lesson was revealed, so its move and the one that punished it are both marked.
       for (const expected of [...meanings[lesson.kind], fullStrength])
@@ -906,7 +957,9 @@ try {
       // The game's moves leave the opening book early, so that mark is on the move list too.
       const leftBook = "The move that left the opening book";
       if (!entries.includes(leftBook)) throw new Error(`the legend lacks "${leftBook}": ${entries}`);
-      const known = [...Object.values(meanings).flat(), fullStrength, leftBook];
+      if (costlyShown !== entries.includes(costlyMark))
+        throw new Error(`the legend ${costlyShown ? "lacks" : "has"} "${costlyMark}": ${entries}`);
+      const known = [...Object.values(meanings).flat(), fullStrength, leftBook, costlyMark];
       if (entries.some((e) => !known.includes(e)) || new Set(entries).size !== entries.length)
         throw new Error(`the legend reads ${entries}`);
       await shot("5c-move-marks-legend");
@@ -1364,8 +1417,7 @@ try {
     await rows.nth(2).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
     await page
-      .locator(".review")
-      .getByRole("button")
+      .locator(".review button[aria-expanded]")
       .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-GB")) })
       .click();
     await page.getByText("Your coach", { exact: true }).waitFor();
