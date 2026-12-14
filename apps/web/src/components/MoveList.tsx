@@ -26,12 +26,21 @@ import { OpeningPageLink } from "./OpeningPageLink.tsx";
 const TARGET = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 /**
+ * A mark's size, and an outline pictogram's stroke: at 16px with a 2.5 stroke (1.7px drawn) each
+ * reads at a glance beside a move and tells from the others; at lucide's default 2 a 12px one
+ * drew a 1px line that faded into the text (UX-123). Still under a row's line height, so a mark
+ * never makes its row taller.
+ */
+const MARK = "size-4 shrink-0";
+const STROKE = 2.5;
+
+/**
  * Marks a move the opponent played at full strength: a lightning bolt, filled, for the strength
  * it played with (UX-123), a shape no other mark has (UX-36). Its meaning is said in words beside
  * it.
  */
 export const FullStrengthMark = () => (
-  <Zap aria-hidden data-mark="full-strength" className="size-3 shrink-0 fill-current text-warning" />
+  <Zap aria-hidden data-mark="full-strength" className={`${MARK} fill-current text-warning`} />
 );
 
 /**
@@ -40,7 +49,7 @@ export const FullStrengthMark = () => (
  * said in words beside it.
  */
 export const NoteMark = () => (
-  <MessageSquareText aria-hidden data-mark="note" className="size-3 shrink-0 text-success" />
+  <MessageSquareText aria-hidden data-mark="note" strokeWidth={STROKE} className={`${MARK} text-success`} />
 );
 
 /**
@@ -49,7 +58,7 @@ export const NoteMark = () => (
  * beside it.
  */
 export const BookMark = () => (
-  <BookOpen aria-hidden data-mark="book-exit" className="size-3 shrink-0 text-fg-muted" />
+  <BookOpen aria-hidden data-mark="book-exit" strokeWidth={STROKE} className={`${MARK} text-fg-muted`} />
 );
 
 /**
@@ -57,7 +66,7 @@ export const BookMark = () => (
  * marks a good move, in the coach's colour (success). Its meaning is said in words beside it.
  */
 export const BestMark = () => (
-  <Star aria-hidden data-mark="best" className="size-3 shrink-0 fill-current text-success" />
+  <Star aria-hidden data-mark="best" className={`${MARK} fill-current text-success`} />
 );
 
 /**
@@ -65,7 +74,7 @@ export const BestMark = () => (
  * chances went, in the colour of a mistake's consequences. Its meaning is said in words beside it.
  */
 export const CostlyMark = () => (
-  <ArrowDown aria-hidden data-mark="costly" className="size-3 shrink-0 text-warning" />
+  <ArrowDown aria-hidden data-mark="costly" strokeWidth={STROKE} className={`${MARK} text-warning`} />
 );
 
 /**
@@ -74,7 +83,7 @@ export const CostlyMark = () => (
  * meaning is said in words beside it.
  */
 export const CandidateMark = () => (
-  <Search aria-hidden data-mark="candidate" className="size-3 shrink-0 text-fg-muted" />
+  <Search aria-hidden data-mark="candidate" strokeWidth={STROKE} className={`${MARK} text-fg-muted`} />
 );
 
 /** The mark for a verdict (`VerdictMark`). */
@@ -89,7 +98,7 @@ export const VerdictMarkIcon = ({ mark }: { mark: VerdictMark }) =>
 export const LessonMark = ({ kind, mark }: { kind: LessonKind; mark: "mistake" | "punished" }) => {
   const colour = kind === MISSED_CHANCE ? "text-chance" : "text-warning";
   const Icon = mark === "mistake" ? GraduationCap : Swords;
-  return <Icon aria-hidden data-mark={mark} className={`size-3 shrink-0 ${colour}`} />;
+  return <Icon aria-hidden data-mark={mark} strokeWidth={STROKE} className={`${MARK} ${colour}`} />;
 };
 
 /** Which kinds of mark a review's move list shows. */
@@ -160,7 +169,7 @@ export function MoveMarksLegend({
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
     <li className="flex gap-2">
-      <span className="flex h-5 w-3 shrink-0 items-center justify-center">{mark}</span>
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center">{mark}</span>
       <span>{label}</span>
     </li>
   );

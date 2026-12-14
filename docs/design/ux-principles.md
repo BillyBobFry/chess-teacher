@@ -316,7 +316,9 @@ down for a move that lost ground, a book for leaving the opening book, a graduat
 lesson, a speech bubble for a coach's note. A plain shape (a circle, a
 diamond) is the fallback only where no pictogram reads clearly at the mark's size. Either way it
 is never colour alone (UX-36), no two meanings share a shape (UX-107), and every mark has its
-entry in its legend (UX-107).
+entry in its legend (UX-107). A mark is 16px, an outline pictogram drawn with a heavier stroke
+than an action's icon (2.5 on lucide's grid), in a colour with at least 3:1 contrast on both
+themes' backgrounds, so it reads at a glance beside a move without making its row taller.
 
 **UX-37 Controls come from `ui/`.** Every control is a primitive in `apps/web/src/ui/`, wrapping
 React Aria Components (D15); feature code never builds its own. If one is missing, add it to `ui/`

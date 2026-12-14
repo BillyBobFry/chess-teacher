@@ -18,7 +18,7 @@ import { Notation } from "./Notation.tsx";
 const capitalised = (text: string) => text.charAt(0).toLocaleUpperCase(getLocale()) + text.slice(1);
 
 /** The box a sentence's mark sits in, one text line high, as in the move list's legend. */
-const MARK_BOX = "flex h-6 w-3 shrink-0 items-center justify-center";
+const MARK_BOX = "flex h-6 w-4 shrink-0 items-center justify-center";
 
 /**
  * The review's searches on the device (architecture §5.4, stage 2), by move (`verdictTaskKey`):
