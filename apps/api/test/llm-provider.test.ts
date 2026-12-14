@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { callModel } from "../src/explain.ts";
 import {
   anthropicClient,
+  createLlmClient,
   createOpenAiCompatibleClient,
+  LlmProviderError,
   type LlmClient,
   type LlmReply,
   type LlmRequest,
@@ -292,6 +294,146 @@ describe("the Anthropic client", () => {
   ])("reports %s as %s", async (thrown, error) => {
     const { sdk } = fakeSdk(thrown);
     expect(await outcome(anthropicClient(sdk))).toEqual({ status: "error", model: "some-model", error });
+  });
+});
+
+describe("listing a provider's models", () => {
+  const listing = (ids: string[]) => () => Response.json({ data: ids.map((id) => ({ id, type: "model" })) });
+  /** What listing failed with, or "listed". */
+  const failure = async (models: () => Promise<string[]>) =>
+    models().then(
+      () => "listed",
+      (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+    );
+
+  it("asks Anthropic's API with the key in its own header, and keeps its order, newest first", async () => {
+    const { fetch, seen } = stubFetch(
+      listing(["claude-sonnet-5-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"]),
+    );
+    const models = await createLlmClient(KEY, fetch).models?.();
+    expect(models).toEqual(["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-4-5"]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url).toBe("https://api.anthropic.com/v1/models?limit=1000");
+    const headers = new Headers(seen[0]?.init.headers);
+    expect([
+      headers.get("x-api-key"),
+      headers.get("anthropic-version"),
+      headers.get("authorization"),
+    ]).toEqual([KEY, "2023-06-01", null]);
+  });
+
+  it("asks an OpenAI-compatible server at its base URL, with the key as a bearer token if there is one", async () => {
+    for (const [baseUrl, apiKey] of [
+      ["https://api.openai.com/v1", KEY],
+      ["https://openrouter.ai/api/v1", KEY],
+      ["http://localhost:11434/v1", undefined],
+    ] as const) {
+      const { fetch, seen } = stubFetch(listing(["b", "a"]));
+      const client = createOpenAiCompatibleClient({ baseUrl, fetch, ...(apiKey ? { apiKey } : {}) });
+      expect(await client.models?.()).toEqual(["a", "b"]);
+      expect(seen.map((s) => [s.url, new Headers(s.init.headers).get("authorization")])).toEqual([
+        [`${baseUrl}/models`, apiKey ? `Bearer ${apiKey}` : null],
+      ]);
+    }
+  });
+
+  it("hides what is clearly not a chat model from OpenAI's own API only", async () => {
+    const ids = [
+      "gpt-5",
+      "text-embedding-3-large",
+      "whisper-1",
+      "tts-1-hd",
+      "dall-e-3",
+      "omni-moderation-latest",
+      "gpt-image-1",
+      "gpt-4o-audio-preview",
+      "gpt-realtime",
+      "gpt-4o-transcribe",
+      "babbage-002",
+      "davinci-002",
+      "gpt-5-mini",
+    ];
+    const openai = createOpenAiCompatibleClient({
+      apiKey: KEY,
+      baseUrl: "https://api.openai.com/v1",
+      fetch: stubFetch(listing(ids)).fetch,
+    });
+    expect(await openai.models?.()).toEqual(["gpt-5", "gpt-5-mini"]);
+    const elsewhere = createOpenAiCompatibleClient({
+      apiKey: KEY,
+      baseUrl: "https://openrouter.ai/api/v1",
+      fetch: stubFetch(listing(ids)).fetch,
+    });
+    expect(await elsewhere.models?.()).toHaveLength(ids.length);
+  });
+
+  it("lists each model once, at most 1,000, and none from an answer that isn't a list", async () => {
+    const ids = Array.from({ length: 1500 }, (_, i) => `model-${String(i % 1200).padStart(4, "0")}`);
+    const client = createOpenAiCompatibleClient({
+      baseUrl: "http://x.invalid",
+      fetch: stubFetch(listing(ids)).fetch,
+    });
+    const models = (await client.models?.()) ?? [];
+    expect([models.length, new Set(models).size]).toEqual([1000, 1000]);
+    const odd = createOpenAiCompatibleClient({
+      baseUrl: "http://x.invalid",
+      fetch: stubFetch(() => Response.json({ data: [{ id: "ok" }, { name: "no id" }, { id: 7 }] })).fetch,
+    });
+    expect(await odd.models?.()).toEqual(["ok"]);
+    const html = stubFetch(() => new Response("<html></html>", { headers: { "content-type": "text/html" } }));
+    expect(
+      await createOpenAiCompatibleClient({ baseUrl: "http://x.invalid", fetch: html.fetch }).models?.(),
+    ).toEqual([]);
+  });
+
+  it("reports a refusal by its kind, never reading its body, which may echo the key", async () => {
+    for (const [status, kind] of [
+      [401, "authentication"],
+      [403, "authentication"],
+      [429, "rate limited"],
+      [500, "API error 500"],
+    ] as const) {
+      for (const client of [
+        (fetch: typeof globalThis.fetch) => createLlmClient(KEY, fetch),
+        (fetch: typeof globalThis.fetch) =>
+          createOpenAiCompatibleClient({ apiKey: KEY, baseUrl: "http://x.invalid", fetch }),
+      ]) {
+        const response = new Response(JSON.stringify({ error: { message: `bad key ${KEY}` } }), { status });
+        const json = vi.spyOn(response, "json");
+        const { fetch } = stubFetch(() => response);
+        const models = client(fetch).models;
+        if (!models) throw new Error("the client lists no models");
+        const error = await failure(models);
+        expect(error).toBeInstanceOf(LlmProviderError);
+        expect(String(error)).toContain(kind);
+        expect(String(error)).not.toContain(KEY);
+        expect(json).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it("reads no list longer than 2 MB, failing as no answer would, for the route to call unreachable", async () => {
+    const ids = Array.from({ length: 30_000 }, (_, i) => `model-${String(i).padStart(64, "0")}`);
+    const huge = JSON.stringify({ data: ids.map((id) => ({ id })) });
+    expect(huge.length).toBeGreaterThan(2 * 1024 * 1024);
+    for (const client of [
+      (fetch: typeof globalThis.fetch) => createLlmClient(KEY, fetch),
+      (fetch: typeof globalThis.fetch) =>
+        createOpenAiCompatibleClient({ baseUrl: "http://x.invalid", fetch }),
+    ]) {
+      const models = client(stubFetch(() => new Response(huge)).fetch).models;
+      if (!models) throw new Error("the client lists no models");
+      const error = await failure(models);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(LlmProviderError);
+    }
+  });
+
+  it("passes a network failure on, for the route to call unreachable", async () => {
+    const { fetch } = stubFetch(() => Promise.reject(new TypeError("fetch failed")));
+    const models = createOpenAiCompatibleClient({ baseUrl: "http://x.invalid", fetch }).models;
+    if (!models) throw new Error("the client lists no models");
+    expect(await failure(models)).toBeInstanceOf(TypeError);
   });
 });
 

@@ -13,6 +13,7 @@ import {
   ApiErrorSchema,
   ConfigResponseSchema,
   InstanceSettingsResponseSchema,
+  LlmModelsResponseSchema,
   LlmTestResponseSchema,
   MeResponseSchema,
 } from "@chess-teacher/contract";
@@ -42,17 +43,21 @@ const KEY = "sk-not-a-real-key-0123456789abcd";
 const OTHER_KEY = "sk-another-fake-key-9876543210zyxw";
 const OLLAMA = { provider: "openai", model: "llama3", baseUrl: "http://localhost:11434/v1/" } as const;
 
-/** A server that speaks OpenAI's chat completions, answering as `model`, or failing with `status`. */
+/**
+ * A server that speaks OpenAI's chat completions, answering as `model`, or failing with `status`,
+ * and lists `MODELS` at `/models`.
+ */
 function fakeServer(answer: { model?: string; status?: number; down?: boolean } = {}) {
-  const seen: { url: string; body: { model: string }; authorization: string | null }[] = [];
+  const seen: { url: string; body: { model?: string }; authorization: string | null }[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     seen.push({
       url: String(input),
-      body: JSON.parse(String(init?.body)) as { model: string },
+      body: init?.body ? (JSON.parse(String(init.body)) as { model: string }) : {},
       authorization: new Headers(init?.headers).get("authorization"),
     });
     if (answer.down) throw new TypeError("fetch failed");
     if (answer.status) return new Response("{}", { status: answer.status });
+    if (String(input).endsWith("/models")) return Response.json({ data: MODELS.map((id) => ({ id })) });
     return Response.json({
       model: answer.model ?? "llama3",
       choices: [{ message: { content: '{"ok":true}' }, finish_reason: "stop" }],
@@ -60,6 +65,7 @@ function fakeServer(answer: { model?: string; status?: number; down?: boolean } 
   };
   return { seen, fetch: fetch as typeof globalThis.fetch };
 }
+const MODELS = ["qwen3", "llama3"];
 
 async function setup(
   opts: {
@@ -140,6 +146,7 @@ const recorded = await stateWithLessons();
 const ADMIN_ROUTES = API_ROUTES.filter((r) => r.path.startsWith("/admin/"));
 const BODIES: Record<string, unknown> = {
   LlmSettingsBody: OLLAMA,
+  LlmModelsBody: { provider: "ollama" },
   CoachedGamesSettingsBody: { limit: 5 },
   SignupSettingsBody: { mode: "invite_only" },
   AllowlistAddBody: { entry: "friend@example.com" },
@@ -212,7 +219,7 @@ describe("the instance's admin", () => {
   });
 
   it("alone may use the admin's routes: 401 without a session, 403 for anyone else", async () => {
-    expect(ADMIN_ROUTES).toHaveLength(9);
+    expect(ADMIN_ROUTES).toHaveLength(10);
     const { call, admin, signUp } = await setup();
     await admin();
     const player = await signUp("player@example.com");
@@ -745,6 +752,95 @@ describe("trying a coach's model", () => {
       json: { provider: "anthropic", model: "claude-opus-5-5" },
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("listing a provider's models", () => {
+  const list = async (call: Awaited<ReturnType<typeof setup>>["call"], cookie: string, json: object) => {
+    const res = await call("/api/admin/instance/llm/models", { method: "POST", cookie, json });
+    const text = await res.text();
+    expect(text).not.toContain(KEY);
+    return {
+      status: res.status,
+      body:
+        res.status === 200 ? LlmModelsResponseSchema.parse(JSON.parse(text)) : (JSON.parse(text) as unknown),
+    };
+  };
+
+  it("lists Ollama's at its preset address with no key, and saves nothing", async () => {
+    const network = fakeServer();
+    const { call, admin, settings } = await setup({ fetch: network.fetch });
+    const cookie = await admin();
+    expect(await list(call, cookie, { provider: "ollama" })).toEqual({
+      status: 200,
+      body: { ok: true, models: ["llama3", "qwen3"] },
+    });
+    expect(network.seen.map((s) => [s.url, s.authorization])).toEqual([
+      ["http://localhost:11434/v1/models", null],
+    ]);
+    expect((await settings(cookie)).llm).toMatchObject({ source: "none", provider: null, keySet: false });
+  });
+
+  it("uses the stored key only where it was saved for, and asks nothing elsewhere", async () => {
+    const network = fakeServer();
+    const { call, admin } = await setup({ fetch: network.fetch });
+    const cookie = await admin();
+    await call("/api/admin/instance/llm", { method: "PUT", cookie, json: { ...OLLAMA, apiKey: KEY } });
+    network.seen.length = 0;
+    expect((await list(call, cookie, { provider: "openai", baseUrl: OLLAMA.baseUrl })).status).toBe(200);
+    expect(network.seen.map((s) => [s.url, s.authorization])).toEqual([
+      ["http://localhost:11434/v1/models", `Bearer ${KEY}`],
+    ]);
+    network.seen.length = 0;
+    for (const json of [
+      { provider: "openai", baseUrl: "http://attacker.example/v1" },
+      { provider: "openai" },
+      { provider: "ollama" },
+      { provider: "anthropic" },
+    ])
+      expect([json, await list(call, cookie, json)]).toEqual([
+        json,
+        { status: 400, body: { error: "llm_key_required" } },
+      ]);
+    expect(network.seen).toEqual([]);
+    // With a key of its own, another address is asked with that key.
+    expect(
+      (
+        await list(call, cookie, {
+          provider: "openai",
+          baseUrl: "http://other.example/v1",
+          apiKey: OTHER_KEY,
+        })
+      ).status,
+    ).toBe(200);
+    expect(network.seen.map((s) => [s.url, s.authorization])).toEqual([
+      ["http://other.example/v1/models", `Bearer ${OTHER_KEY}`],
+    ]);
+  });
+
+  it("refuses Anthropic with no key sent or stored", async () => {
+    const { call, admin } = await setup();
+    const cookie = await admin();
+    expect(await list(call, cookie, { provider: "anthropic" })).toEqual({
+      status: 400,
+      body: { error: "invalid_request" },
+    });
+  });
+
+  it("says why it couldn't list them, in the words trying a model uses", async () => {
+    for (const [answer, error] of [
+      [{ status: 401 }, "authentication"],
+      [{ status: 429 }, "rate limited"],
+      [{ status: 500 }, "API error 500"],
+      [{ down: true }, "unreachable"],
+    ] as const) {
+      const { call, admin } = await setup({ fetch: fakeServer(answer).fetch });
+      const cookie = await admin();
+      expect(await list(call, cookie, { provider: "openrouter", apiKey: KEY })).toEqual({
+        status: 200,
+        body: { ok: false, error },
+      });
+    }
   });
 });
 

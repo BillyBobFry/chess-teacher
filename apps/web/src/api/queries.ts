@@ -11,6 +11,7 @@ import type {
   GameExplanationResponse,
   GameSummary,
   InstanceSettingsResponse,
+  LlmModelsBody,
   LlmSettingsBody,
   PlayerName,
   PrincipleSource,
@@ -94,6 +95,16 @@ export const saveLlmMutation = (body: () => LlmSettingsBody) => ({
 /** Trying the coach's model as the form has it, without saving; the key as in `saveLlmMutation`. */
 export const testLlmMutation = (body: () => LlmSettingsBody) => ({
   mutationFn: () => api.testInstanceLlm(body()),
+  gcTime: 0,
+});
+
+/**
+ * The models the provider offers, for the form as it is, without saving; the key as in
+ * `saveLlmMutation`. A mutation, not a query: asked for when the admin is done typing a key, never
+ * kept, and with no key in a query key.
+ */
+export const llmModelsMutation = (body: () => LlmModelsBody) => ({
+  mutationFn: () => api.instanceLlmModels(body()),
   gcTime: 0,
 });
 

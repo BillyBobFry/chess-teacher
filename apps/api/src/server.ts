@@ -6,7 +6,7 @@ import { createAuth } from "./auth.ts";
 import { connect, MIGRATIONS } from "./db/client.ts";
 import { readEnv, type Env } from "./env.ts";
 import { readInstanceSettings, storedLlmConfig, storedLlmIsOn } from "./instance-settings.ts";
-import { createLlmResolver, llmClientOf, type LlmConfig } from "./llm-config.ts";
+import { createLlmResolver, llmClientOf, type LlmConnection } from "./llm-config.ts";
 import type { LlmClient } from "./llm-provider.ts";
 import { createSecretBox } from "./secret-box.ts";
 import type { FetchLimits } from "./sites.ts";
@@ -49,7 +49,7 @@ export async function createServer(
     auth,
     env,
     resolveLlm,
-    llmClientOf: (config: LlmConfig) => llmClientOf(config, opts.fetch),
+    llmClientOf: (config: LlmConnection) => llmClientOf(config, opts.fetch),
     box,
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.fetchLimits ? { fetchLimits: opts.fetchLimits } : {}),

@@ -6,6 +6,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { readTextUpTo } from "./read-text.ts";
 
 /** One question to the model: a prompt and the JSON structure its answer must have. */
 export interface LlmRequest {
@@ -31,6 +32,11 @@ export interface LlmReply {
 /** What the explanation code asks of a provider, so tests can supply a fake. */
 export interface LlmClient {
   complete: (req: LlmRequest) => Promise<LlmReply>;
+  /**
+   * The ids of the models the provider offers this key, for the admin to choose from (D21);
+   * throws as `complete` does. A client that can't list them has none.
+   */
+  models?: () => Promise<string[]>;
 }
 
 /** The provider refused the request: the key, the rate limit, or another HTTP status. */
@@ -65,11 +71,20 @@ const ANTHROPIC_STOPS: Record<string, LlmReply["stop"]> = {
   max_tokens: "max_tokens",
 };
 
-/** `fetch`: tests only, the network under the SDK. */
-export function createLlmClient(apiKey: string, fetch?: typeof globalThis.fetch): LlmClient {
-  return anthropicClient(
-    new Anthropic({ apiKey, baseURL: "https://api.anthropic.com", ...(fetch ? { fetch } : {}) }),
-  );
+const ANTHROPIC_API = "https://api.anthropic.com";
+
+/** `fetch`: tests only, the network under the SDK, and under the list of models. */
+export function createLlmClient(apiKey: string, fetch = globalThis.fetch): LlmClient {
+  return {
+    ...anthropicClient(new Anthropic({ apiKey, baseURL: ANTHROPIC_API, fetch })),
+    // Plain fetch rather than the SDK's list, which retries a rate limit or a server error while
+    // the admin waits. Anthropic lists the newest first, the order kept.
+    models: () =>
+      listModels(fetch, `${ANTHROPIC_API}/v1/models?limit=1000`, {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      }),
+  };
 }
 
 export function anthropicClient(sdk: AnthropicMessages): LlmClient {
@@ -110,6 +125,76 @@ export function anthropicClient(sdk: AnthropicMessages): LlmClient {
     },
   };
 }
+
+/** Listing models is quick where it works at all; longer than this, the admin has given up. */
+const MODELS_TIMEOUT_MS = 30_000;
+/** More than anyone scrolls through: the rest are still typed by name. */
+const MAX_MODELS = 1000;
+/** Far more than 1000 ids take: a longer answer isn't a list of models, and isn't read. */
+const MAX_MODELS_BYTES = 2 * 1024 * 1024;
+
+/** A refusal's status as the coach reports it. The body isn't read, as some servers echo the key. */
+async function refusal(res: Response): Promise<LlmProviderError> {
+  // Cancelled so the connection isn't held open waiting for it.
+  await res.body?.cancel().catch(() => {});
+  if (res.status === 401 || res.status === 403) return new LlmProviderError({ kind: "authentication" });
+  if (res.status === 429) return new LlmProviderError({ kind: "rate limited" });
+  return new LlmProviderError({ kind: "status", status: res.status });
+}
+
+/**
+ * The model ids a provider lists at `url`, as Anthropic's and OpenAI's APIs both answer: `data[].id`,
+ * in the provider's order, without duplicates. An answer of any other shape lists none.
+ */
+async function listModels(
+  fetch: typeof globalThis.fetch,
+  url: string,
+  headers: Record<string, string>,
+): Promise<string[]> {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(MODELS_TIMEOUT_MS) });
+  if (!res.ok) throw await refusal(res);
+  const text = await readTextUpTo(res, MAX_MODELS_BYTES);
+  // Said as no answer at all: "unreachable".
+  if (text === null) throw new Error("the list of models is too long");
+  const parsed = ModelListSchema.safeParse(parseJson(text));
+  if (!parsed.success) return [];
+  const ids = parsed.data.data.flatMap((m) => {
+    const id = ModelSchema.safeParse(m);
+    return id.success ? [id.data.id] : [];
+  });
+  return [...new Set(ids)].slice(0, MAX_MODELS);
+}
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+const ModelListSchema = z.object({ data: z.array(z.unknown()) });
+const ModelSchema = z.object({ id: z.string().trim().min(1).max(200) });
+
+/**
+ * What OpenAI's own API lists but can't answer a chat completion: embeddings, speech, images and
+ * the like, by a part of their names. A rough cut, as OpenAI marks none of them as such; a model
+ * it hides by mistake is still typed by name (the page's "Other..."). No other provider's list is
+ * cut: OpenRouter lists chat models only, and a local server only what it was given.
+ */
+const OPENAI_NOT_CHAT = [
+  "embedding",
+  "whisper",
+  "tts",
+  "dall-e",
+  "moderation",
+  "image",
+  "audio",
+  "realtime",
+  "transcribe",
+  "babbage",
+  "davinci",
+];
 
 /** A local model on a slow machine can take a while; longer than this, the player has gone. */
 const OPENAI_TIMEOUT_MS = 60_000;
@@ -165,14 +250,12 @@ export function createOpenAiCompatibleClient({
   /** Stands in for the network in tests. */
   fetch?: typeof globalThis.fetch;
 }): LlmClient {
+  const auth: Record<string, string> = apiKey ? { authorization: `Bearer ${apiKey}` } : {};
   return {
     complete: async ({ model, system, user, schema, maxTokens }) => {
       const res = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-        },
+        headers: { "content-type": "application/json", ...auth },
         body: JSON.stringify({
           model,
           messages: [
@@ -187,14 +270,8 @@ export function createOpenAiCompatibleClient({
         }),
         signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
       });
-      if (!res.ok) {
-        // The body of an error isn't read, as some servers echo the request, key and all; it's
-        // cancelled so the connection isn't held open waiting for it.
-        await res.body?.cancel().catch(() => {});
-        if (res.status === 401 || res.status === 403) throw new LlmProviderError({ kind: "authentication" });
-        if (res.status === 429) throw new LlmProviderError({ kind: "rate limited" });
-        throw new LlmProviderError({ kind: "status", status: res.status });
-      }
+      // The body of an error isn't read, as some servers echo the request, key and all.
+      if (!res.ok) throw await refusal(res);
       const completion = ChatCompletionSchema.safeParse(await res.json().catch(() => null));
       // An answer that isn't a completion reads as an empty one, which isn't the expected JSON.
       if (!completion.success) return { text: "", stop: "other", model, inputTokens: 0, outputTokens: 0 };
@@ -209,6 +286,15 @@ export function createOpenAiCompatibleClient({
         inputTokens: usage?.prompt_tokens ?? 0,
         outputTokens: usage?.completion_tokens ?? 0,
       };
+    },
+    // Alphabetical, as these servers list in no useful order.
+    models: async () => {
+      const ids = await listModels(fetch, `${baseUrl}/models`, auth);
+      const chat =
+        new URL(baseUrl).host === "api.openai.com"
+          ? ids.filter((id) => !OPENAI_NOT_CHAT.some((part) => id.toLowerCase().includes(part)))
+          : ids;
+      return chat.sort((a, b) => a.localeCompare(b, "en"));
     },
   };
 }

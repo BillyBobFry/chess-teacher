@@ -824,17 +824,6 @@ export function llmKeyRequired(provider: LlmProvider, baseUrl: string | null | u
 }
 
 /**
- * A few well-known models per provider, offered as examples where the admin types one: not a
- * list of what is allowed, nor checked to exist (trying the connection does that).
- */
-export const LLM_MODEL_EXAMPLES: Record<LlmProvider, readonly string[]> = {
-  anthropic: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
-  openai: ["gpt-5", "gpt-5-mini"],
-  openrouter: ["anthropic/claude-sonnet-5-5", "openai/gpt-5", "meta-llama/llama-3.1-70b-instruct"],
-  ollama: ["llama3.1", "qwen3", "mistral"],
-};
-
-/**
  * The coach's model an admin sets for the instance (D21). `baseUrl` is for the OpenAI-compatible
  * providers only (unset: the provider's default, `LLM_DEFAULT_BASE_URLS`); it is the admin's to
  * choose, so a server on the admin's own network (Ollama on localhost) is allowed. `apiKey` left
@@ -850,6 +839,10 @@ export const LlmSettingsBody = z.object({
   apiKey: z.string().trim().min(1).max(1000).optional(),
 });
 export type LlmSettingsBody = z.infer<typeof LlmSettingsBody>;
+
+/** Where to list a coach's models before saving: as `LlmSettingsBody`, with no model. */
+export const LlmModelsBody = LlmSettingsBody.omit({ model: true });
+export type LlmModelsBody = z.infer<typeof LlmModelsBody>;
 
 /** The instance's monthly allowance of coached games per player: null for no limit. */
 export const CoachedGamesSettingsBody = z.object({
@@ -970,3 +963,13 @@ export const LlmTestResponseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), error: z.string() }),
 ]);
 export type LlmTestResponse = z.infer<typeof LlmTestResponseSchema>;
+
+/**
+ * The ids of the models a provider offers, for the admin to choose from, or why they couldn't be
+ * listed, in the words trying a model uses (`LlmTestResponseSchema`).
+ */
+export const LlmModelsResponseSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), models: z.array(z.string()) }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+export type LlmModelsResponse = z.infer<typeof LlmModelsResponseSchema>;

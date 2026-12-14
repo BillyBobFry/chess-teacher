@@ -37,6 +37,8 @@ import {
   InstanceSettingsResponseSchema,
   LISTED_OPENING_FAMILIES,
   LLM_DEFAULT_BASE_URLS,
+  LlmModelsBody,
+  LlmModelsResponseSchema,
   LlmSettingsBody,
   LlmTestResponseSchema,
   MeResponseSchema,
@@ -91,6 +93,7 @@ const BODIES = {
   GameExplanationBody,
   FeedbackBody,
   LlmSettingsBody,
+  LlmModelsBody,
   CoachedGamesSettingsBody,
   SignupSettingsBody,
   AllowlistAddBody,
@@ -114,6 +117,7 @@ const BODY_NOTES: Partial<Record<string, string>> = {
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
     `slash; it is ignored for "anthropic", and unset is the provider's preset (${presets}). "ollama" needs ` +
     'no key, nor "openai" at a `baseUrl` of its own.',
+  LlmModelsBody: "As `LlmSettingsBody`, without `model`.",
   AllowlistAddBody:
     "One entry, or several separated by commas, semicolons, spaces or new lines, at most " +
     `${ALLOWLIST_PER_REQUEST}. Each is trimmed and lower-cased, and is a full address (\`friend@example.com\`) ` +
@@ -141,6 +145,7 @@ const RESPONSES = {
   GameExplanationResponse: GameExplanationResponseSchema,
   InstanceSettingsResponse: InstanceSettingsResponseSchema,
   LlmTestResponse: LlmTestResponseSchema,
+  LlmModelsResponse: LlmModelsResponseSchema,
   AllowlistResponse: AllowlistResponseSchema,
   AllowlistAddResponse: AllowlistAddResponseSchema,
 } as const;
@@ -633,6 +638,25 @@ export const API_ROUTES: readonly ApiRoute[] = [
     signedIn: true,
     body: "LlmSettingsBody",
     success: { status: 200, description: "Whether the model answered.", schema: "LlmTestResponse" },
+    errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"] },
+  },
+  {
+    method: "post",
+    path: "/admin/instance/llm/models",
+    operationId: "listInstanceLlmModels",
+    summary: "List the models a provider offers, without saving anything",
+    description:
+      "The key is used as in `testInstanceLlm`. The ids come from the provider's own list, in its order " +
+      "for Anthropic (the newest first) and in alphabetical order otherwise, at most 1,000; from OpenAI's " +
+      "own API, without the ones that are clearly not chat models (embeddings, speech, images...). " +
+      "A failure is said as `testInstanceLlm` says it.",
+    signedIn: true,
+    body: "LlmModelsBody",
+    success: {
+      status: 200,
+      description: "The models, or why they couldn't be listed.",
+      schema: "LlmModelsResponse",
+    },
     errors: { 400: ["invalid_request", "llm_key_required"], 403: ["forbidden"] },
   },
   {

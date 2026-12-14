@@ -83,7 +83,7 @@ import {
   signupMode,
   type Coaching,
 } from "./instance-settings.ts";
-import type { LlmConfig, LlmResolver } from "./llm-config.ts";
+import type { LlmConnection, LlmResolver } from "./llm-config.ts";
 import type { LlmClient } from "./llm-provider.ts";
 import type { SecretBox } from "./secret-box.ts";
 import { FETCH_LIMITS, SiteError, fetchRecentGames, type FetchLimits } from "./sites.ts";
@@ -94,8 +94,8 @@ export interface AppDeps {
   env: Env;
   /** The coach's model for a request; null when AI explanations are off. */
   resolveLlm: LlmResolver;
-  /** A client for a model's settings, for the admin to try one (`llmClientOf`). */
-  llmClientOf: (config: LlmConfig) => LlmClient;
+  /** A client for a connection, for the admin to try a model or list them (`llmClientOf`). */
+  llmClientOf: (config: LlmConnection) => LlmClient;
   /** Encrypts the API key the admin saves. */
   box: SecretBox;
   now?: () => Date;

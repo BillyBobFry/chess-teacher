@@ -1990,6 +1990,88 @@
         }
       }
     },
+    "/admin/instance/llm/models": {
+      "post": {
+        "operationId": "listInstanceLlmModels",
+        "summary": "List the models a provider offers, without saving anything",
+        "description": "The key is used as in `testInstanceLlm`. The ids come from the provider's own list, in its order for Anthropic (the newest first) and in alphabetical order otherwise, at most 1,000; from OpenAI's own API, without the ones that are clearly not chat models (embeddings, speech, images...). A failure is said as `testInstanceLlm` says it.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmModelsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The models, or why they couldn't be listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmModelsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request` or `llm_key_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request", "llm_key_required"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fails with `forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["forbidden"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/instance/coached-games": {
       "put": {
         "operationId": "setInstanceCoachedGames",
@@ -3257,6 +3339,62 @@
         },
         "required": ["id"],
         "additionalProperties": {}
+      },
+      "LlmModelsBody": {
+        "description": "As `LlmSettingsBody`, without `model`.",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["anthropic", "openai", "openrouter", "ollama"]
+          },
+          "baseUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["provider"]
+      },
+      "LlmModelsResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["ok", "models"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": ["ok", "error"],
+            "additionalProperties": false
+          }
+        ]
       },
       "LlmSettingsBody": {
         "description": "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing slash; it is ignored for \"anthropic\", and unset is the provider's preset (\"openai\": `https://api.openai.com/v1`, \"openrouter\": `https://openrouter.ai/api/v1`, \"ollama\": `http://localhost:11434/v1`). \"ollama\" needs no key, nor \"openai\" at a `baseUrl` of its own.",

@@ -7,6 +7,7 @@
 import {
   AllowlistAddBody,
   CoachedGamesSettingsBody,
+  LlmModelsBody,
   LlmSettingsBody,
   SignupSettingsBody,
 } from "@chess-teacher/contract";
@@ -14,6 +15,7 @@ import type {
   AllowlistAddResponse,
   AllowlistResponse,
   InstanceSettingsResponse,
+  LlmModelsResponse,
   LlmTestResponse,
   OkResponse,
 } from "@chess-teacher/contract";
@@ -21,14 +23,14 @@ import type { Db } from "./db/client.ts";
 import { settingsSecretIsDefault, type Env } from "./env.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
 import {
-  candidateLlmConfig,
+  candidateLlmConnection,
   deleteLlmKey,
   instanceSettingsView,
   saveCoachedGamesLimit,
   saveLlmSettings,
   saveSignupMode,
 } from "./instance-settings.ts";
-import type { LlmConfig } from "./llm-config.ts";
+import type { LlmConnection } from "./llm-config.ts";
 import { LlmProviderError, type LlmClient } from "./llm-provider.ts";
 import type { SecretBox } from "./secret-box.ts";
 import { addToAllowlist, listAllowlist, removeFromAllowlist } from "./signup-allowlist.ts";
@@ -38,8 +40,8 @@ interface AdminDeps {
   db: Db;
   env: Env;
   box: SecretBox;
-  /** A client for a model's settings (`llmClientOf`); tests stand in for the network under it. */
-  llmClientOf: (config: LlmConfig) => LlmClient;
+  /** A client for a connection (`llmClientOf`); tests stand in for the network under it. */
+  llmClientOf: (config: LlmConnection) => LlmClient;
   isUuid: (id: string) => boolean;
 }
 
@@ -87,14 +89,31 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
    * as the coach's errors are, never with the provider's words, which may echo the key.
    */
   app.post("/admin/instance/llm/test", zValidator("json", LlmSettingsBody), async (c) => {
-    const config = await candidateLlmConfig(db, box, c.req.valid("json"));
-    if (config === "llm_key_required") return c.json(failure(config), 400);
-    if (!config) return c.json(failure("invalid_request"), 400);
+    const body = c.req.valid("json");
+    const connection = await candidateLlmConnection(db, box, body);
+    if (connection === "llm_key_required") return c.json(failure(connection), 400);
+    if (!connection) return c.json(failure("invalid_request"), 400);
     try {
-      const reply = await llmClientOf(config).complete({ model: config.model, ...TEST_REQUEST });
+      const reply = await llmClientOf(connection).complete({ model: body.model, ...TEST_REQUEST });
       return c.json<LlmTestResponse>({ ok: true, model: reply.model });
     } catch (error) {
       return c.json<LlmTestResponse>({ ok: false, error: testError(error) });
+    }
+  });
+
+  /**
+   * The models the provider the body describes offers, for the admin to choose from; the key
+   * goes where it may as for trying a model, and what went wrong is said in the same words.
+   */
+  app.post("/admin/instance/llm/models", zValidator("json", LlmModelsBody), async (c) => {
+    const connection = await candidateLlmConnection(db, box, c.req.valid("json"));
+    if (connection === "llm_key_required") return c.json(failure(connection), 400);
+    if (!connection) return c.json(failure("invalid_request"), 400);
+    try {
+      const models = (await llmClientOf(connection).models?.()) ?? [];
+      return c.json<LlmModelsResponse>({ ok: true, models });
+    } catch (error) {
+      return c.json<LlmModelsResponse>({ ok: false, error: testError(error) });
     }
   });
 
