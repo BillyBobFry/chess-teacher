@@ -113,6 +113,15 @@ export const checkWork =
     return checkMove(engine, { depth, multipv }, move);
   };
 
+/**
+ * Whether a finished check opens its move's comparison, as pressing a costly move's row does:
+ * only if it found the move costly and the board still shows the line it was checked on
+ * (`checkedOn`), as a comparison on another line would close what is open there for a move
+ * that isn't on the board.
+ */
+export const opensWhenChecked = (verdict: MoveVerdict, checkedOn: number, onBoard: number): boolean =>
+  verdict.kind === "costly" && checkedOn === onBoard;
+
 /** Extending an engine's line from its end (`extendLine`), its progress in plies added. */
 export const extendWork =
   (analyst: Analyst, from: { fenBefore: string; line: readonly string[] }) =>

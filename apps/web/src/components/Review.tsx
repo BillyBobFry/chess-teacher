@@ -19,13 +19,13 @@ import {
 import { moveText } from "@chess-teacher/lesson-text";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import { gameExplanationQuery } from "../api/queries.ts";
 import { getAnalyst } from "../engine/engines.ts";
 import { useAnalysisTasks } from "../game/useAnalysisTasks.ts";
 import type { Replay } from "../game/useReplay.ts";
-import { checkWork, extendWork } from "../lib/analysis-tasks.ts";
+import { checkWork, extendWork, opensWhenChecked } from "../lib/analysis-tasks.ts";
 import { openingBookQuery } from "../lib/openings.ts";
 import { punishingMoves } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
@@ -96,6 +96,11 @@ export function Review({
   // The searches on the device, for this page only (architecture §5.4, stage 2).
   const checks = useAnalysisTasks<MoveVerdict>();
   const extensions = useAnalysisTasks<string[]>();
+  // The line on the board when a check ends, which may not be the one it started on.
+  const lineOnBoard = useRef(replay.line);
+  useEffect(() => {
+    lineOnBoard.current = replay.line;
+  }, [replay.line]);
   // The first lesson on each lesson's move: its row in the list of verdicts.
   const lessonOn = useMemo(() => {
     const on = new Map<number, Lesson>();
@@ -174,7 +179,8 @@ export function Review({
               const played = shownLine.moves[index];
               const score = shownLine.scores[index];
               if (!move || played === undefined || score === undefined || score === null) return;
-              const key = verdictKey(replay.line, index);
+              const checkedOn = replay.line;
+              const key = verdictKey(checkedOn, index);
               const work = checkWork(getAnalyst, state.config.analysisMultipv, {
                 fenBefore: move.before,
                 index,
@@ -183,7 +189,7 @@ export function Review({
               });
               // A costly move opens its comparison, as pressing a costly move's row does.
               void checks.start(String(key), work, (verdict) => {
-                if (verdict.kind === "costly") replay.openMove(key, index);
+                if (opensWhenChecked(verdict, checkedOn, lineOnBoard.current)) replay.openMove(key, index);
               });
             },
             onStopCheck: (index) => checks.stop(String(verdictKey(replay.line, index))),

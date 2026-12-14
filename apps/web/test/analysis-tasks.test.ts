@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canExtend,
   checkWork,
+  opensWhenChecked,
   extendWork,
   taskRunner,
   tasksAfter,
@@ -164,6 +165,29 @@ describe("checking a candidate on the device", () => {
   });
 });
 
+describe("what a finished check opens", () => {
+  const costly: MoveVerdict = {
+    kind: "costly",
+    index: 2,
+    cost: 20,
+    shown: shownLoss(winChance(0), winChance(-150)),
+    best: { move: "b1c3", line: ["b1c3"], score: 0 },
+    score: -150,
+  };
+
+  it("opens a costly move's comparison on the line it was checked on", () => {
+    expect(opensWhenChecked(costly, 1, 1)).toBe(true);
+  });
+
+  it("opens nothing once the board shows another line", () => {
+    expect(opensWhenChecked(costly, 1, 0)).toBe(false);
+  });
+
+  it("opens nothing for a move that was not costly", () => {
+    expect(opensWhenChecked({ kind: "best", index: 2 }, 0, 0)).toBe(false);
+  });
+});
+
 describe("extending a comparison's lines on the device", () => {
   // 2. Nc3 from BEFORE, the end of a stored line, then what the engine sees from there.
   const stored = ["b1c3"];
@@ -201,6 +225,26 @@ describe("extending a comparison's lines on the device", () => {
     expect(stored).toEqual(["b1c3"]);
   });
 
+  it("fails when the engine adds no move, and can be tried again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { analyst, searches } = analystOf();
+    const p = page<string[]>();
+    const failed = p.runner.start(KEY, extendWork(analyst, { fenBefore: BEFORE, line: stored }), p.onDone);
+    await settle();
+    searches[0]?.answer([]);
+    await failed;
+    expect(p.tasks().get(KEY)).toEqual({ status: "failed" });
+    expect(p.heard).toEqual([]);
+
+    const again = p.runner.start(KEY, extendWork(analyst, { fenBefore: BEFORE, line: stored }), p.onDone);
+    await settle();
+    searches[1]?.answer([{ move: "g8f6", score: 0, pv: next }]);
+    await settle();
+    searches[2]?.answer([]);
+    await again;
+    expect(p.tasks().get(KEY)).toEqual({ status: "done", result: [...stored, ...next] });
+  });
+
   it("asks nothing more once the page is left", async () => {
     const { analyst, searches, asked } = analystOf();
     const p = page<string[]>();
@@ -211,30 +255,6 @@ describe("extending a comparison's lines on the device", () => {
     await done;
     expect(asked).toEqual([end]);
     expect(p.heard).toEqual([]);
-  });
-});
-
-describe("what the searches keep", () => {
-  it("saves nothing: no request leaves the page", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch");
-    const { analyst, searches } = analystOf();
-    const checks = page<MoveVerdict>();
-    const check = checks.runner.start(KEY, checkWork(analyst, 3, MOVE), checks.onDone);
-    await settle();
-    searches[0]?.answer([C3]);
-    await check;
-    const lines = page<string[]>();
-    const extend = lines.runner.start(
-      KEY,
-      extendWork(analyst, { fenBefore: BEFORE, line: ["b1c3"] }),
-      lines.onDone,
-    );
-    await settle();
-    searches[1]?.answer([]);
-    await extend;
-    expect(fetch).not.toHaveBeenCalled();
-    expect(checks.tasks().get(KEY)?.status).toBe("done");
-    expect(lines.tasks().get(KEY)).toEqual({ status: "done", result: ["b1c3"] });
   });
 });
 

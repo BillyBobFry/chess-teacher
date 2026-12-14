@@ -154,7 +154,8 @@ export const EXTEND_PLIES = 10;
 /**
  * `line` from `fenBefore`, extended by the engine's line from its end, search after search, by
  * EXTEND_PLIES at most: less where the engine's line stops or the game ends, or once `stopped`.
- * `progress` hears how many plies it has added after each search.
+ * `progress` hears how many plies it has added after each search. Rejects if the engine adds
+ * no move, as a line that goes no further is no extension.
  */
 export async function extendLine(
   engine: Engine,
@@ -174,6 +175,7 @@ export async function extendLine(
     }
     run.progress(added.length);
   }
+  if (added.length === 0 && !run.stopped()) throw new Error(`The engine found no move after ${game.fen}`);
   return [...from.line, ...added];
 }
 

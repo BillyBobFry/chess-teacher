@@ -10,7 +10,7 @@ import {
   type VerdictRow,
 } from "@chess-teacher/core";
 import type { Move } from "chess.js";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 import { canExtend, type AnalysisTask, type AnalysisTasks } from "../lib/analysis-tasks.ts";
 import { lineMoves, moveTitle, spokenMove } from "../lib/moves.ts";
 import { m } from "../paraglide/messages.js";
@@ -156,11 +156,7 @@ export function MoveVerdicts({
               if (row.kind !== "candidate") return null;
               const check = checks.get(String(key));
               return (
-                <li
-                  key={key}
-                  data-row={String(key)}
-                  className={check?.status === "done" ? TEXT_ROW : CANDIDATE_ROW}
-                >
+                <li key={key} data-row={String(key)} className={CANDIDATE_ROW}>
                   {check?.status === "done" ? (
                     <CheckedRow move={move} verdict={check.result} />
                   ) : (
@@ -200,7 +196,10 @@ export function MoveVerdicts({
   );
 }
 
-/** A candidate's row: the row's button, and Stop beside it while it is checked, on one line. */
+/**
+ * A candidate's row: the row's button, and Stop beside it while it is checked, on one line; once
+ * checked, its text in a box as tall as the button, on every pointer, so the list doesn't move.
+ */
 const CANDIDATE_ROW = "flex items-center gap-2 border-b border-border pointer-coarse:py-1";
 
 /**
@@ -354,7 +353,10 @@ function CheckedRow({ move, verdict }: { move: Move; verdict: MoveVerdict }) {
   const words = spokenMove(move);
   const best = verdict.kind === "best";
   return (
-    <span tabIndex={-1} className="flex items-start gap-2 outline-none">
+    <span
+      tabIndex={-1}
+      className="flex grow items-start gap-2 px-1 py-2.5 outline-none pointer-coarse:min-h-11"
+    >
       <span className={MARK_BOX} />
       <span aria-hidden>
         <Notation
@@ -448,7 +450,8 @@ function Comparison({
  * Extending a comparison's lines: the offer, the search's progress with Stop (UX-109), and once
  * done, how far they went. Each state is laid over the others in one slot, as tall as the
  * tallest, so nothing under it moves as one gives way to the next (UX-27); focus goes with
- * the state when the control that had it goes.
+ * the state when the control that had it goes. Closing the comparison stops the search, as
+ * leaving the page does (UX-109), as nothing would show where it is or stop it.
  */
 function ExtendLines({
   task,
@@ -465,6 +468,10 @@ function ExtendLines({
   const status = task?.status ?? "offered";
   const plies = task?.status === "running" ? task.progress : 0;
   const where = m.comparison_extending({ plies, total: EXTEND_PLIES });
+  const stopOnClose = useEffectEvent(() => {
+    if (task?.status === "running") onStop();
+  });
+  useEffect(() => () => stopOnClose(), []);
   const slot = useRef<HTMLDivElement>(null);
   const shown = useRef(status);
   useEffect(() => {

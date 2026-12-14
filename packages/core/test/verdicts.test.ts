@@ -524,6 +524,21 @@ describe("an engine's line extended on the device", () => {
     expect(asked.length).toBe(1);
   });
 
+  it("fails when the engine adds no move to the line", async () => {
+    const { engine } = fakeEngine({});
+    await expect(
+      extendLine(
+        engine,
+        12,
+        { fenBefore: STANDARD_START, line: stored },
+        {
+          progress: () => {},
+          stopped: () => false,
+        },
+      ),
+    ).rejects.toThrow();
+  });
+
   it("asks no more once stopped", async () => {
     const { engine, asked } = fakeEngine({
       [end]: [{ move: "g8f6", score: 0, pv: next }],
