@@ -5,6 +5,7 @@ import { authErrorText, googleErrorText } from "../api/errors.ts";
 import { m } from "../paraglide/messages.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { SecretField } from "../ui/SecretField.tsx";
 import { TextField } from "../ui/TextField.tsx";
 
 /** The `error` Better Auth's callback sends the browser back with when signing in with Google failed. */
@@ -81,9 +82,10 @@ export function SignIn({ config }: { config: Pick<ConfigResponse, "googleEnabled
           onChange={setEmail}
           autoComplete="email"
         />
-        <TextField
+        <SecretField
           label={m.field_password()}
-          type="password"
+          name="password"
+          revealLabel={m.field_password_show()}
           isRequired
           minLength={8}
           value={password}
