@@ -1,6 +1,15 @@
 import { CONSEQUENCE, COSTLY_THRESHOLD, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { ArrowDown, BookOpen, Search, Star } from "lucide-react";
+import {
+  ArrowDown,
+  BookOpen,
+  GraduationCap,
+  MessageSquareText,
+  Search,
+  Star,
+  Swords,
+  Zap,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
 import { bookMovesText, type NamedBookExit } from "../lib/openings.ts";
@@ -17,23 +26,21 @@ import { OpeningPageLink } from "./OpeningPageLink.tsx";
 const TARGET = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 /**
- * Marks a move the opponent played at full strength: a diamond, a different shape from a
- * lesson's circles (UX-36). Its meaning is said in words beside it.
+ * Marks a move the opponent played at full strength: a lightning bolt, filled, for the strength
+ * it played with (UX-123), a shape no other mark has (UX-36). Its meaning is said in words beside
+ * it.
  */
 export const FullStrengthMark = () => (
-  <span aria-hidden data-mark="full-strength" className="size-2 shrink-0 rotate-45 bg-warning" />
+  <Zap aria-hidden data-mark="full-strength" className="size-3 shrink-0 fill-current text-warning" />
 );
 
 /**
- * Marks a move with a coach's note: a triangle, a shape no lesson's mark has (UX-36), in the
- * coach's colour (success). Its meaning is said in words beside it.
+ * Marks a move with a coach's note: a speech bubble with lines of text, for what the coach says
+ * (UX-123), a shape no other mark has (UX-36), in the coach's colour (success). Its meaning is
+ * said in words beside it.
  */
 export const NoteMark = () => (
-  <span
-    aria-hidden
-    data-mark="note"
-    className="size-2.5 shrink-0 bg-success [clip-path:polygon(50%_0,100%_100%,0_100%)]"
-  />
+  <MessageSquareText aria-hidden data-mark="note" className="size-3 shrink-0 text-success" />
 );
 
 /**
@@ -75,19 +82,14 @@ export const VerdictMarkIcon = ({ mark }: { mark: VerdictMark }) =>
   mark === "best" ? <BestMark /> : mark === "costly" ? <CostlyMark /> : <CandidateMark />;
 
 /**
- * Marks a lesson: a hollow circle on its move, filled in on the move that punished it (took a
- * missed chance away), once that happened. A shape for each, not just a colour (UX-36); the
- * colour says which kind of lesson.
+ * Marks a lesson: a graduation cap on its move, for what it teaches, and crossed swords on the
+ * move that punished it (took a missed chance away), once that happened, for the opponent's
+ * blow (UX-123). A shape for each, not just a colour (UX-36); the colour says which kind of lesson.
  */
 export const LessonMark = ({ kind, mark }: { kind: LessonKind; mark: "mistake" | "punished" }) => {
-  const chance = kind === MISSED_CHANCE;
-  const look =
-    mark === "mistake"
-      ? `border-2 ${chance ? "border-chance" : "border-warning"}`
-      : chance
-        ? "bg-chance"
-        : "bg-warning";
-  return <span aria-hidden data-mark={mark} className={`size-2.5 shrink-0 rounded-full ${look}`} />;
+  const colour = kind === MISSED_CHANCE ? "text-chance" : "text-warning";
+  const Icon = mark === "mistake" ? GraduationCap : Swords;
+  return <Icon aria-hidden data-mark={mark} className={`size-3 shrink-0 ${colour}`} />;
 };
 
 /** Which kinds of mark a review's move list shows. */

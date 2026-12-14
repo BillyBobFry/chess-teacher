@@ -937,8 +937,8 @@ try {
       if (said !== "Start: About even") throw new Error(`balance of power reads ${said}`);
       await page.keyboard.press("End");
       await replay.getByText(finalMove, { exact: true }).waitFor();
-      // The graph marks each lesson's move hollow and, the lesson revealed, the move that
-      // punished it filled in; the move list marks the move played at full strength a diamond.
+      // The graph marks each lesson's move and, the lesson revealed, the move that punished it;
+      // the move list marks the move played at full strength.
       for (const mark of ["mistake", "punished"])
         if ((await boardSide.locator(`[data-mark="${mark}"]`).count()) === 0)
           throw new Error(`the balance of power has no "${mark}" mark`);

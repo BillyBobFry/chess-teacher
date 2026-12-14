@@ -312,7 +312,8 @@ icons are `aria-hidden`; icon-only buttons have a label. On the board this means
 
 **UX-123 Icons hint at what they mean.** A mark or an icon uses a pictogram that suggests its
 meaning where one exists: a star for a move that was the engine's own choice, an arrow pointing
-down for a move that lost ground, a book for leaving the opening book. A plain shape (a circle, a
+down for a move that lost ground, a book for leaving the opening book, a graduation cap for a
+lesson, a speech bubble for a coach's note. A plain shape (a circle, a
 diamond) is the fallback only where no pictogram reads clearly at the mark's size. Either way it
 is never colour alone (UX-36), no two meanings share a shape (UX-107), and every mark has its
 entry in its legend (UX-107).
@@ -414,15 +415,17 @@ render the figurines `aria-hidden` beside the letters for screen readers, so the
 catalogue, the LLM's input and accessible names keep the letters. A move's accessible name reads
 it in words from the catalogue ("knight to f3").
 
-**UX-107 Marks are explained on press.** A mark that carries meaning, like the replay's hollow
-circle for a lesson's move, filled circle for the opponent's move that punished it or took the
-chance away, and diamond for a move played at full strength, has a legend the player presses open
+**UX-107 Marks are explained on press.** A mark that carries meaning, like the replay's graduation
+cap for a lesson's move, crossed swords for the opponent's move that punished it or took the
+chance away, a lightning bolt for a move played at full strength and a speech bubble for a move
+with a coach's note (pictograms, UX-123), has a legend the player presses open
 (`ui/Popover`), never a hover tooltip, so touch can read it too (UX-23). The legend shows the same
 mark components as the place it explains, `aria-hidden`, beside words that carry the meaning
 (UX-36), and lists only the kinds of mark on screen. The replay graph uses the move list's lesson
 marks, and no two meanings share a shape: a lesson's move and the move that punished it (or took the
-chance away) are one shape, hollow then filled in, with colour telling a mistake from a missed
-chance; a full-strength move is another shape. The move that left the opening book has a book: the
+chance away) are two shapes, the cap then the swords, with colour telling a mistake from a missed
+chance; a full-strength move is another shape. On the graph each sits on a disc of the graph's
+background, so its line doesn't cross it. The move that left the opening book has a book: the
 one mark that is itself pressed, because what it explains (the book's moves there) belongs to that
 move alone. Its popover says it in one line, naming the opening the game had reached before it
 when the table names one ("Left the Italian Game here. Book moves: Nc6, e6.", the name a link

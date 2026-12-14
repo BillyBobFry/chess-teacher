@@ -149,7 +149,7 @@ describe("MoveList in the review", () => {
     ]);
   });
 
-  it("marks a lesson's move hollow, the move that punished it filled, a full-strength move a diamond", () => {
+  it("marks a lesson's move, the move that punished it and a full-strength move each with its own icon", () => {
     const html = list(START, GAME.slice(0, 4), {
       ...review,
       lessons: new Map([
@@ -388,17 +388,25 @@ describe("MoveMarksLegend", () => {
         ?.slice(1),
     );
     expect(marks).toEqual([
-      ["mistake", expect.stringContaining("border-warning")],
-      ["punished", expect.stringContaining("bg-warning")],
-      ["mistake", expect.stringContaining("border-chance")],
-      ["punished", expect.stringContaining("bg-chance")],
-      ["full-strength", expect.stringContaining("bg-warning")],
-      ["note", expect.stringContaining("bg-success")],
-      ["book-exit", expect.stringContaining("text-fg-muted")],
-      ["best", expect.stringContaining("text-success")],
-      ["costly", expect.stringContaining("text-warning")],
-      ["candidate", expect.stringContaining("text-fg-muted")],
+      ["mistake", expect.stringMatching(/lucide-graduation-cap .*text-warning/)],
+      ["punished", expect.stringMatching(/lucide-swords .*text-warning/)],
+      ["mistake", expect.stringMatching(/lucide-graduation-cap .*text-chance/)],
+      ["punished", expect.stringMatching(/lucide-swords .*text-chance/)],
+      ["full-strength", expect.stringMatching(/lucide-zap .*text-warning/)],
+      ["note", expect.stringMatching(/lucide-message-square-text .*text-success/)],
+      ["book-exit", expect.stringMatching(/lucide-book-open .*text-fg-muted/)],
+      ["best", expect.stringMatching(/lucide-star .*text-success/)],
+      ["costly", expect.stringMatching(/lucide-arrow-down .*text-warning/)],
+      ["candidate", expect.stringMatching(/lucide-search .*text-fg-muted/)],
     ]);
+  });
+
+  it("gives each meaning its own shape, colour telling a lesson's kinds apart", () => {
+    const html = renderToStaticMarkup(createElement(MoveMarksLegend, all));
+    const shapes = [...html.matchAll(/<svg[^>]*class="lucide (lucide-[a-z-]+)/g)].map(([, shape]) => shape);
+    expect(shapes).toHaveLength(10);
+    // A mistake and a missed chance share theirs: two pairs.
+    expect(new Set(shapes).size).toBe(8);
   });
 
   it("explains only the marks the game has", () => {

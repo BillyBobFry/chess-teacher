@@ -69,7 +69,7 @@ back to, with its own lessons and what really happened after each. Beside it the
 replays the game move by move, linked both ways with the lessons: opening a lesson puts the board
 just before its mistake, and stepping onto a mistake names its lesson. Under the board, a graph of
 the engine's evaluation after every move (the balance of power) shows each lesson from its mistake
-(a hollow circle) to the move that punished it (a filled one): the evaluation usually drops at the
+(a graduation cap) to the move that punished it (crossed swords): the evaluation usually drops at the
 mistake, not when the cost shows on the board, which is the lesson of credit assignment in a
 picture. In the review's move table, the player's own moves carry the engine's verdict (move
 verdicts, below): a star on each move that was the engine's own choice, an arrow pointing down on
