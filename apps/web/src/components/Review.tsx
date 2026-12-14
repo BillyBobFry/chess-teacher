@@ -5,12 +5,14 @@ import {
   isStandardStart,
   lineOf,
   levelledStretch,
+  moveCandidates,
   moveVerdicts,
   playedLine,
   reviewLessons,
   reviewTree,
   verdictRows,
   type Lesson,
+  type MoveVerdict,
   type ReviewLine,
   type SessionState,
 } from "@chess-teacher/core";
@@ -20,7 +22,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import { gameExplanationQuery } from "../api/queries.ts";
+import { getAnalysis } from "../engine/engines.ts";
+import { useAnalysisTasks } from "../game/useAnalysisTasks.ts";
 import type { Replay } from "../game/useReplay.ts";
+import { checkWork, extendWork } from "../lib/analysis-tasks.ts";
 import { openingBookQuery } from "../lib/openings.ts";
 import { punishingMoves } from "../lib/replay.ts";
 import type { Key } from "../ui/Disclosure.tsx";
@@ -28,7 +33,7 @@ import { orientationOf } from "./Board.tsx";
 import { GameExplanation, shownNotes } from "./GameExplanation.tsx";
 import { LessonRow } from "./LessonRow.tsx";
 import { MoveList } from "./MoveList.tsx";
-import { MoveVerdicts } from "./MoveVerdicts.tsx";
+import { MoveVerdicts, verdictKey } from "./MoveVerdicts.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -83,7 +88,14 @@ export function Review({
   const { open, openLesson: setOpen } = replay;
   const shownLine = useMemo(() => lineOf(state, replay.line), [state, replay.line]);
   const lineMoves = shownLine.moves;
-  const verdicts = useMemo(() => moveVerdicts(state, shownLine), [state, shownLine]);
+  // A game saved before best lines has candidates instead (none otherwise), checked on request.
+  const verdicts = useMemo(
+    () => [...moveVerdicts(state, shownLine), ...moveCandidates(state, shownLine)],
+    [state, shownLine],
+  );
+  // The searches on the device, for this page only (architecture §5.4, stage 2).
+  const checks = useAnalysisTasks<MoveVerdict>();
+  const extensions = useAnalysisTasks<string[]>();
   // The first lesson on each lesson's move: its row in the list of verdicts.
   const lessonOn = useMemo(() => {
     const on = new Map<number, Lesson>();
@@ -92,8 +104,16 @@ export function Review({
   }, [replay.lessons]);
   const rows = useMemo(() => verdictRows(verdicts, new Set(lessonOn.keys())), [verdicts, lessonOn]);
   const costly = useMemo(
-    () => new Set(verdicts.flatMap((v) => (v.kind === "costly" ? [v.index] : []))),
-    [verdicts],
+    () =>
+      new Set(
+        verdicts.flatMap((v) => {
+          if (v.kind === "costly") return [v.index];
+          const check =
+            v.kind === "candidate" ? checks.tasks.get(String(verdictKey(replay.line, v.index))) : null;
+          return check?.status === "done" && check.result.kind === "costly" ? [v.index] : [];
+        }),
+      ),
+    [verdicts, checks.tasks, replay.line],
   );
   const lessonAt = useMemo(
     () => new Map(replay.lessons.map(({ lesson, at }) => [at, lesson.kind])),
@@ -134,7 +154,7 @@ export function Review({
           </DisclosureGroup>
         </>
       )}
-      {/* Nothing for a game saved before the engine's lines were, nor when every move was silent. */}
+      {/* Nothing when every move was silent, nor for a game saved before best lines with no candidate. */}
       {rows.length > 0 && (
         <MoveVerdicts
           rows={rows}
@@ -147,6 +167,35 @@ export function Review({
           onOpen={(key, index) =>
             key !== null && index !== null ? replay.openMove(key, index) : setOpen(key)
           }
+          searches={{
+            checks: checks.tasks,
+            onCheck: (index) => {
+              const move = replay.moves[index];
+              const played = shownLine.moves[index];
+              const score = shownLine.scores[index];
+              if (!move || played === undefined || score === undefined || score === null) return;
+              const key = verdictKey(replay.line, index);
+              const work = checkWork(getAnalysis, state.config.analysisMultipv, {
+                fenBefore: move.before,
+                index,
+                played,
+                score,
+              });
+              // A costly move opens its comparison, as pressing a costly move's row does.
+              void checks.start(String(key), work, (verdict) => {
+                if (verdict.kind === "costly") replay.openMove(key, index);
+              });
+            },
+            onStopCheck: (index) => checks.stop(String(verdictKey(replay.line, index))),
+            extensions: extensions.tasks,
+            onExtend: (index, line) => {
+              const move = replay.moves[index];
+              if (!move) return;
+              const work = extendWork(getAnalysis, { fenBefore: move.before, line });
+              void extensions.start(String(verdictKey(replay.line, index)), work, () => {});
+            },
+            onStopExtend: (index) => extensions.stop(String(verdictKey(replay.line, index))),
+          }}
           onShowLesson={(lesson) => {
             // Committed first: a lesson open above it closes, and the row would move after the scroll.
             flushSync(() => setOpen(lesson.id));
