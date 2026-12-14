@@ -2733,6 +2733,26 @@ try {
       () => model.evaluate((e) => e === document.activeElement).catch(() => false),
       "Choose from the list didn't move focus to the list",
     );
+    // One border, the box's, as tall as a text field's: none on the input inside it.
+    const modelBorders = await model.evaluate((input) => {
+      const box = input.parentElement;
+      return {
+        input: getComputedStyle(input).borderTopWidth,
+        box: box ? getComputedStyle(box).borderTopWidth : "",
+        height: box?.getBoundingClientRect().height ?? 0,
+      };
+    });
+    const textFieldHeight = await baseUrl.evaluate((e) => e.getBoundingClientRect().height);
+    if (
+      modelBorders.input !== "0px" ||
+      modelBorders.box !== "1px" ||
+      modelBorders.height !== 44 ||
+      textFieldHeight !== 44
+    )
+      throw new Error(
+        `the model's box: input border ${modelBorders.input}, box border ${modelBorders.box}, ` +
+          `${modelBorders.height}px tall (a text field: ${textFieldHeight}px), not 0px, 1px and 44px`,
+      );
     // The provider's list, sorted, after the model typed that it doesn't have.
     const listedSorted = [...SITE_MODELS].sort();
     await model.press("ArrowDown");

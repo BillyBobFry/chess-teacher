@@ -106,7 +106,7 @@ export function SearchableSelect({
       // "Other" stays offered whatever is typed: it is the way out when nothing matches.
       defaultFilter={(text, typed) => text === otherLabel || contains(text, typed)}
       {...(errorMessage !== undefined ? { isInvalid: true } : {})}
-      className={["flex flex-col gap-1", className].filter(Boolean).join(" ")}
+      className={["group flex flex-col gap-1", className].filter(Boolean).join(" ")}
     >
       <Label className="text-sm font-semibold">{label}</Label>
       {errorMessage === undefined && (
@@ -119,7 +119,8 @@ export function SearchableSelect({
       <Group
         className={[
           "flex min-h-11 w-full items-stretch rounded-control border border-border bg-surface text-fg",
-          "data-invalid:border-warning",
+          // The box round the field and its button reads the field's invalid state, as SecretField's does.
+          "group-data-invalid:border-warning",
           // UX-22: a ring for keyboard focus only, round the field and its button together.
           "data-focus-visible:outline-2 data-focus-visible:outline-offset-1 data-focus-visible:outline-solid data-focus-visible:outline-primary",
         ].join(" ")}
@@ -128,12 +129,15 @@ export function SearchableSelect({
           ref={inputRef}
           autoComplete="off"
           spellCheck="false"
-          className="min-w-0 flex-1 rounded-s-control bg-transparent px-3 py-2 text-fg outline-none [font:inherit]"
+          // The box round it has the border; without one here, the browser's default border shows.
+          className="min-w-0 flex-1 rounded-s-control border-0 bg-transparent px-3 py-2 text-fg outline-none [font:inherit]"
         />
         <Button
           className={[
             ...pressable,
-            "flex min-h-11 min-w-11 items-center justify-center rounded-e-control border-0 bg-transparent text-fg",
+            // A 44px target (UX-23) in a box as tall as a text field's: it reaches over the box's
+            // top and bottom border, with its fill kept inside them.
+            "-my-px flex min-h-11 min-w-11 items-center justify-center rounded-e-control border-x-0 border-y border-transparent bg-transparent bg-clip-padding text-fg",
             "data-hovered:bg-surface-muted data-pressed:bg-border",
           ].join(" ")}
         >
