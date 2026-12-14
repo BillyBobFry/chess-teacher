@@ -1052,6 +1052,36 @@ try {
       .boundingBox();
     return !!box && !!panel && box.y >= panel.y - 0.5 && box.y + box.height <= panel.y + panel.height + 0.5;
   };
+  /**
+   * Selects `move` in the move table with the review scrolled to its very end, where a panel
+   * under the table that shortened would shorten the review and pull the table down, and fails if
+   * the table moved (UX-27). There the table is above the view, so the move is pressed from the
+   * keyboard, focused without scrolling: the selection changes with the review where it is, as
+   * when stepping with the keys.
+   */
+  const selectAtEnd = async (move: Locator, shows: () => Promise<void>, what: string) => {
+    const on = move.page();
+    await move.evaluate((el) => {
+      const table = el.closest(".moves");
+      for (let at = table?.parentElement; at; at = at.parentElement) {
+        const { overflowY } = getComputedStyle(at);
+        if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) {
+          at.scrollTop = at.scrollHeight;
+          el.focus({ preventScroll: true });
+          return;
+        }
+      }
+      throw new Error("the review does not scroll");
+    });
+    if (!(await move.evaluate((el) => el === document.activeElement)))
+      throw new Error(`${what} could not be focused`);
+    const top = await tableTop(on);
+    await on.keyboard.press("Enter");
+    await shows();
+    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const now = await tableTop(on);
+    if (Math.abs(now - top) > 0.5) throw new Error(`selecting ${what} moved the table from ${top} to ${now}`);
+  };
   /** A costly move's sentence in the panel, in words. */
   const COSTLY_SAID = /^Move \d+, .+: \d+ points of winning chances lost\. .+ was better\.$/;
   /** The difference at the end of a costly move's comparison. */
@@ -1132,15 +1162,13 @@ try {
         await shot("5-review-costly-move-dark", true);
         await page.emulateMedia({ colorScheme: null });
 
-        // A best move: its star, and one line, with no figure and nothing to step (UX-116). The
-        // table's place is read once the move is in view, as a click first scrolls it there.
+        // A best move: its star, and one line, with no figure and nothing to step (UX-116).
         const bestMove = tableMove(page, bare.startFen, bestAt);
         if (!/\(best move\)$/.test((await bestMove.textContent()) ?? ""))
           throw new Error(`move ${bestAt} in the table isn't named best: ${await bestMove.textContent()}`);
-        await bestMove.scrollIntoViewIfNeeded();
-        const top = await tableTop(page);
+        const bestSaid = panel.getByText(/^Move \d+, .+: best, the engine's own choice\.$/);
         await bestMove.click();
-        await panel.getByText(/^Move \d+, .+: best, the engine's own choice\.$/).waitFor();
+        await bestSaid.waitFor();
         if (
           (await panel.locator("figcaption").count()) > 0 ||
           /points/.test((await panel.textContent()) ?? "")
@@ -1148,21 +1176,21 @@ try {
           throw new Error(`a best move's panel says more than that: ${await panel.textContent()}`);
         if (!(await inPanelView(sentence)))
           throw new Error("the best move's panel is out of view once selected");
-        // The panel holds its height, so the table above it holds still (UX-27).
-        if (Math.abs((await tableTop(page)) - top) > 0.5)
-          throw new Error(`selecting a best move moved the table from ${top} to ${await tableTop(page)}`);
         await shot("5-review-star", true);
 
-        // A silent move: no mark, and no panel at all, the table holding still (UX-116, UX-27).
+        // A silent move: no mark, and no panel at all (UX-116).
         const silentMove = tableMove(page, bare.startFen, silentAt);
         if (/\((best move|a costly move|may be costly)\)$/.test((await silentMove.textContent()) ?? ""))
           throw new Error(`a silent move is named with a verdict: ${await silentMove.textContent()}`);
-        await silentMove.scrollIntoViewIfNeeded();
-        const still = await tableTop(page);
-        await silentMove.click();
-        await panel.waitFor({ state: "detached" });
-        if (Math.abs((await tableTop(page)) - still) > 0.5)
-          throw new Error(`selecting a silent move moved the table from ${still} to ${await tableTop(page)}`);
+        // The panel holds the tallest height it has had, so whatever is selected, the table holds
+        // still, even with the review at its end (UX-27): from the costly move's comparison to a
+        // best move's line, to no panel, and back.
+        const costlySaid = () => panel.getByText(COSTLY_SAID).waitFor();
+        await selectAtEnd(costlyMove, costlySaid, "the costly move");
+        await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one");
+        await selectAtEnd(silentMove, () => panel.waitFor({ state: "detached" }), "a silent move");
+        await selectAtEnd(costlyMove, costlySaid, "the costly move again");
+        await selectAtEnd(bestMove, () => bestSaid.waitFor(), "the best move again");
 
         // On a phone the review is a drawer, opened over the board; selecting the costly move
         // again shows its panel in the drawer's view.
