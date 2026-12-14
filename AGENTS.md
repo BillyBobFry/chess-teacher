@@ -41,8 +41,9 @@ it as mandatory; don't load everything up front.
   and the PR says why. Never edit a recording or an expected value to make a test pass.
 - **The server is the trust boundary** (D4): identity, saved games, LLM spend, quotas. It
   never runs Stockfish. UI gating (UX-16) is presentation only; the server check stays.
-- **Never spend real LLM tokens** unless Will asks. Use `FAKE_LLM=1` locally and in tests; never set or read a
-  real `ANTHROPIC_API_KEY`.
+- **Never spend real LLM tokens** unless Will asks. Use `FAKE_LLM=1` locally and in tests; never
+  save a real API key in Instance settings or read one (the coach's key is set there, D23, not in
+  the environment).
 - **Migrations:** generate them with Drizzle from `apps/api/src/db/schema.ts`. Never run a
   migration against a production `DATABASE_URL`; production migrates during the Vercel build,
   and a self-hosted server when it starts (unless `MIGRATE=0`).

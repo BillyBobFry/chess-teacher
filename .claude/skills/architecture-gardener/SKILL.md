@@ -80,7 +80,8 @@ If an item would change what a lesson says or when it fires, do not ship it. Fil
 ## Guard rails
 
 - Never spend LLM tokens. Tests use a fake client; anything that runs the API runs with
-  `FAKE_LLM=1`. Never read, print or set a real `ANTHROPIC_API_KEY`, and never read
+  `FAKE_LLM=1`. Never read, print or save a real API key (the coach's key is set in Instance settings, D23,
+  not in the environment), and never read
   `apps/api/.env`.
 - Never run a migration or any command against a real `DATABASE_URL`. Locally the API uses
   embedded PGlite when `DATABASE_URL` is unset; keep it unset.
