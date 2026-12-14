@@ -174,6 +174,34 @@ const withBestLine = (index: number, line: BestLine | null) =>
 
 const FEN_BEFORE_NXF7 = new Game(STANDARD_START, MOVES.slice(0, 8)).fen;
 
+describe("which moves get a coach's note, in a game saved with best lines", () => {
+  it("never notes a move that was the engine's own choice, however much the scores say it lost", () => {
+    // Its verdict calls it best: a note saying it cost winning chances would contradict the list.
+    expect(indices(withBestLine(8, best("e5f7", -150)))).toEqual([6]);
+  });
+
+  it("notes the same loss where the engine's best move was another", () => {
+    expect(indices(withBestLine(8, best("e5g4", -150)))).toEqual([6, 8]);
+  });
+
+  it("picks by the scores alone where the save has no best line for the move", () => {
+    expect(indices(withBestLine(8, null))).toEqual([6, 8]);
+  });
+
+  it("doesn't count a move it skips towards the most it writes", () => {
+    // Knights out and back, White's six moves each losing 3 pawns that Black's give back.
+    const moves = Array.from({ length: 13 }, (_, i) => ["g1f3", "g8f6", "f3g1", "f6g8"][i % 4] ?? "");
+    const scores = moves.map((_, i) => (i > 0 && i % 2 === 0 ? -300 : 0));
+    const g: NotedGame = {
+      ...game(),
+      moves,
+      scores,
+      bestLines: moves.map((m, i) => (i === 2 ? best(m, -300) : null)),
+    };
+    expect(indices(g, 5)).toEqual([4, 6, 8, 10, 12]);
+  });
+});
+
 describe("the figures a coach's note quotes", () => {
   it("are the move's verdict's, where the save has the engine's best move", () => {
     const g = game({ bestLines: BEST_LINES });
@@ -238,12 +266,6 @@ describe("the figures a coach's note quotes", () => {
     if (!nxf7) throw new Error("expected a note");
     expect(nxf7.basis).toEqual({ kind: "scores" });
     expect(noteFacts(g, nxf7).prompt.winning_chances).toEqual("32% before the move, 10% after it");
-  });
-
-  it("are the evaluations either side of the move where it was the engine's own choice", () => {
-    // Its verdict calls it best, with no figure to agree with.
-    const g = withBestLine(8, best("e5f7", -600));
-    expect(noteCandidates(g).find((c) => c.moveIndex === 8)?.basis).toEqual({ kind: "scores" });
   });
 
   it("never lose more than 100 points, however absurd the best line's score", () => {

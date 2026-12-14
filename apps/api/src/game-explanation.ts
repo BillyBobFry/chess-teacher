@@ -96,14 +96,13 @@ const lossOf = (c: NoteCandidate) => capped(c.before) - capped(c.after);
 
 /**
  * What a note on `move` compares, so one move has one number (UX-117): its best line's score, as
- * its verdict does (`moveVerdicts`). Not where the move is the engine's own choice, which its
- * verdict calls best with no figure, nor where the best line gives fewer winning chances than the
+ * its verdict does (`moveVerdicts`). Not where the best line gives fewer winning chances than the
  * move played: a save's best lines are the client's (D4), and such a line measures no loss. Then,
  * and in a game saved before best lines, the evaluation before the move, so a later check on the
  * device (`checkMove`) can show another figure than the note.
  */
-function basisOf(best: BestLine | null, move: string, after: number): NoteBasis {
-  return best !== null && best.move !== move && winChance(best.score) >= winChance(after)
+function basisOf(best: BestLine | null, after: number): NoteBasis {
+  return best !== null && winChance(best.score) >= winChance(after)
     ? { kind: "bestLine", score: best.score }
     : { kind: "scores" };
 }
@@ -112,7 +111,9 @@ function basisOf(best: BestLine | null, move: string, after: number): NoteBasis 
  * The player's moves on the line being played that lost the most, with no lesson on them: at
  * most `max`, the biggest losses, in the order they were played. Only where the game saved an
  * evaluation on both sides of the move. Picked by those evaluations alone, as a game saved before
- * best lines has nothing else.
+ * best lines has nothing else, except that a move the save's best line says was the engine's own
+ * choice is never noted (William's decision): its verdict calls it best, and a note saying it cost
+ * winning chances would contradict the list.
  */
 export function noteCandidates(
   game: NotedGame,
@@ -128,13 +129,9 @@ export function noteCandidates(
     const before = game.scores[i - 1];
     const after = game.scores[i];
     if (before === undefined || before === null || after === undefined || after === null) return;
-    const candidate = {
-      moveIndex: i,
-      move,
-      before,
-      after,
-      basis: basisOf(game.bestLines[i] ?? null, move, after),
-    };
+    const best = game.bestLines[i] ?? null;
+    if (best?.move === move) return;
+    const candidate = { moveIndex: i, move, before, after, basis: basisOf(best, after) };
     if (lossOf(candidate) >= NOTE_MIN_LOSS_CP && winChance(before) - winChance(after) >= NOTE_MIN_WIN_DROP)
       found.push(candidate);
   });
