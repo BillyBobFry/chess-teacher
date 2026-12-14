@@ -1020,14 +1020,25 @@ try {
       );
       // Its room is kept from the start, so stepping moves nothing on the page (UX-27).
       const lines = yourMoves.getByRole("group", { name: "Step through both lines", exact: true });
-      const top = async () => (await costly.first().boundingBox())?.y;
-      const before = await top();
+      // Measured as the gap from the row to the move list's heading under it, both read in the
+      // same frame: clicking a step button scrolls it into view, which a row's own y would count.
+      const below = page.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
+      if ((await below.count()) !== 1) throw new Error("the review has no move list heading under its moves");
+      const gap = async () => {
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        const row = await costly.first().elementHandle();
+        if (!row) throw new Error("the costly move's row is gone");
+        return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, row);
+      };
+      const before = await gap();
       await lines.getByRole("button", { name: "Forward", exact: true }).click();
       await lines.getByRole("button", { name: "End", exact: true }).click();
       await difference.waitFor();
-      const after = await top();
-      if (before === undefined || before !== after)
-        throw new Error(`stepping the comparison moved the page: its row went from ${before} to ${after}`);
+      const after = await gap();
+      if (before <= 0 || Math.abs(before - after) > 0.5)
+        throw new Error(
+          `stepping the comparison moved the page: the list under it went from ${before} to ${after}`,
+        );
       // The three numbers add up: the points are the difference of the percentages shown.
       const said = (await difference.textContent()) ?? "";
       const [, was, now, lost] = said.match(/(\d+)% winning chances\. After .+, (\d+)%\. (\d+) points/) ?? [];
