@@ -5,15 +5,17 @@
  *
  * - how often a costly move's stored line ends before the difference shows on the board. The
  *   recordings keep no evaluation for the end of a stored line, so this is measured on the board
- *   alone: the difference shows when the settled material balance (`settledBalance`) at the end of
- *   the engine's line is at least a pawn better for the player than after as many moves of what
- *   was played, or either line ends in checkmate;
+ *   alone (`differenceShows`): the settled material balance at the end of the engine's line is at
+ *   least a pawn better for the player than after as many moves of what was played, or either
+ *   line ends in checkmate;
  * - how often the two searches (`bestLines[i].score` before the move, `scores[i]` after it)
  *   disagree by COSTLY_THRESHOLD points of winning chances or more on a move that is best, the
  *   engine's own choice, so the noise the clamp and threshold must absorb;
  * - how many of the player's moves are best, costly, silent and not judged;
  * - how many diagnosed lessons' moves are under the threshold by the verdict's scores (the
- *   recordings' depth) and by the lesson's own deeper figures (`lessonCost`).
+ *   recordings' depth) and by the lesson's own deeper figures (`lessonCost`);
+ * - with the best lines taken away, as a game saved before version 12 (stage 2): how many moves
+ *   the scores alone make candidates (`moveCandidates`), and how those fall by the verdict.
  *
  * Usage: pnpm --filter @chess-teacher/sim exec tsx src/verdict-rates.ts
  */
@@ -21,11 +23,12 @@
 import {
   COSTLY_THRESHOLD,
   Game,
+  differenceShows,
   lessonCost,
   lessonIndex,
   lineOf,
+  moveCandidates,
   moveVerdicts,
-  settledBalance,
   winChance,
   type SessionState,
 } from "@chess-teacher/core";
@@ -39,16 +42,15 @@ let lessonMoves = 0;
 let lessonUnderAtRecording = 0;
 let lessonUnderDeeper = 0;
 const lessonVerdicts = { best: 0, costly: 0, silent: 0, notJudged: 0 };
+/** Candidates without best lines, by their verdict with them; and costly moves that aren't one. */
+const candidateVerdicts = { best: 0, costly: 0, silent: 0, notJudged: 0 };
+let costlyNotCandidates = 0;
 const depths = new Set<number>();
 
 /** Whether the difference between the engine's line and what was played shows at their ends. */
 function shows(state: SessionState, moves: string[], index: number, engineLine: string[]): boolean {
-  const before = moves.slice(0, index);
-  const engine = new Game(state.startFen, [...before, ...engineLine]);
-  const played = new Game(state.startFen, moves.slice(0, index + engineLine.length));
-  if (engine.isCheckmate() || played.isCheckmate()) return true;
-  const balance = (g: Game) => settledBalance(g.fen, state.userColour);
-  return balance(engine) - balance(played) >= 1;
+  const fenBefore = new Game(state.startFen, moves.slice(0, index)).fen;
+  return differenceShows(fenBefore, state.userColour, engineLine, moves.slice(index));
 }
 
 for (const { name, game } of loadGames()) {
@@ -63,8 +65,13 @@ for (const { name, game } of loadGames()) {
     const line = lineOf(state, id);
     // A branch shares its first moves with a later line: count each move once, on the game's line.
     const shared = id === state.line ? 0 : sharedPrefix(state, line.moves);
+    const candidates = new Set(
+      moveCandidates(state, { ...line, bestLines: line.bestLines.map(() => null) }).map((c) => c.index),
+    );
     for (const v of moveVerdicts(state, line)) {
       if (v.index < shared) continue;
+      if (candidates.has(v.index)) candidateVerdicts[v.kind]++;
+      else if (v.kind === "costly") costlyNotCandidates++;
       count[v.kind]++;
       judged++;
       if (v.kind === "best") {
@@ -127,3 +134,6 @@ console.log(
   `Diagnosed lessons' moves under the threshold: ${lessonUnderAtRecording} of ${lessonMoves} by the verdict's scores, ${lessonUnderDeeper} of ${lessonMoves} by the lesson's own figures`,
 );
 console.log(`Their verdicts: ${JSON.stringify(lessonVerdicts)}`);
+console.log(
+  `Without best lines, candidates by their verdict: ${JSON.stringify(candidateVerdicts)}; costly moves that are not candidates: ${costlyNotCandidates} of ${count.costly}`,
+);
