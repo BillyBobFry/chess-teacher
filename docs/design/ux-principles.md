@@ -427,9 +427,8 @@ mark components as the place it explains, `aria-hidden`, beside words that carry
 marks, and no two meanings share a shape: a lesson's move and the move that punished it (or took the
 chance away) are two shapes, the cap then the swords, with colour telling a mistake from a missed
 chance; a full-strength move is another shape. On the graph each has a thin halo of the graph's
-background around its strokes, so its line doesn't cross it, with no disc to show over a shaded
-span. The move that left the opening book has a book: the
-one mark that is itself pressed, because what it explains (the book's moves there) belongs to that
+background around its strokes, so its line doesn't cross it. The move that left the opening book has a book:
+the one mark that is itself pressed, because what it explains (the book's moves there) belongs to that
 move alone. Its popover says it in one line, naming the opening the game had reached before it
 when the table names one ("Left the Italian Game here. Book moves: Nc6, e6.", the name a link
 to its page under UX-113; otherwise "Left the opening book here. Book moves: Nc6, e6."), and
@@ -538,9 +537,10 @@ that scrolls itself, so the panel is never more than that below the move pressed
 in the table scrolls the review at once, as a list's navigation doesn't animate (UX-25), only as
 far as it takes to show the panel and never so far that the move pressed leaves the view;
 stepping with the keys, the stepper or the graph changes the panel without scrolling the review,
-so a lesson being read stays put. The panel keeps the tallest height it has had on the line, so
-selecting a move with less to say, or none, never shortens the review under the table and pulls
-the table under the pointer (UX-27).
+so a lesson being read stays put. When the panel shrinks, it keeps only the height that stops the
+review's scroll being clamped, so a review at its end never pulls the table under the pointer
+(UX-27); it gives that height up as the review scrolls away from its end, so a short panel keeps
+blank space under it only where giving it up would move the table.
 
 Pressing "Check it" has the device's engine search the position the move was played from, once,
 at the device's depth (architecture §5.4). While it searches, the button waits with its name

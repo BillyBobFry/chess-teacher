@@ -331,8 +331,10 @@ move's mark from the verdicts and candidates, a candidate's taking its check's r
 one, and none on a lesson's move, which keeps its lesson's mark (UX-118). Under the table,
 `VerdictPanel.tsx` says what the engine says of the move selected (the move the replay's board
 has just played, `replay.step - 1`), and nothing for a move with no verdict to show (UX-117). Its
-slot (`VerdictSlot`) keeps the tallest height its panel has had on the line, measured with a
-`ResizeObserver`, so the review under the table never shortens as the selection changes, and when
+slot (`VerdictSlot`) holds, when its panel shrinks, only the height that stops the review's scroll
+being clamped (`heldHeight`: the old height less the room left to scroll below the view),
+recomputed by a `ResizeObserver` and on each scroll, so a shrinking panel never moves the table
+and no blank space stays once the review is away from its end, and when
 a move is pressed in the table it scrolls the review, at once, just enough to show the panel
 without scrolling the move pressed out of view. The table itself stays a box of at most 20rem
 that scrolls on its own, so the panel is at most that far under the move pressed. A costly move's
