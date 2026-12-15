@@ -3,6 +3,7 @@ import { EXTEND_PLIES, fullmoveOf, type Colour, type Lesson, type MoveVerdict } 
 import type { Move } from "chess.js";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { canExtend, type AnalysisTask, type AnalysisTasks } from "../lib/analysis-tasks.ts";
+import { heldHeight } from "../lib/held-height.ts";
 import { lineMoves, moveTitle, spokenMove } from "../lib/moves.ts";
 import { verdictTaskKey, type ListedVerdict } from "../lib/verdict-marks.ts";
 import { m } from "../paraglide/messages.js";
@@ -174,9 +175,11 @@ function Panel({
 }
 
 /**
- * Where the panel sits, under the move table. It keeps the tallest height its panel has had, so
- * selecting a move with less to say, or nothing, never shortens the review under the table: a
- * review scrolled to its end would pull the table down under the pointer (UX-27). `reveal`
+ * Where the panel sits, under the move table. When its panel shrinks, as a move with less to say,
+ * or nothing, is selected, it keeps only the height that stops the review's scroll being clamped,
+ * which would pull the table down under the pointer (UX-27): all of it with the review at its
+ * end, none with the review a panel's height or more from its end. It gives the rest up as the
+ * review is scrolled away from its end, so blank space never stays under a short panel. `reveal`
  * changes when a move is pressed in the table (`table`): then the review scrolls, at once, as a
  * list's navigation doesn't animate (UX-25), just enough to show the panel, but never so far that
  * the move pressed leaves the view. Give it a `key` per line, so another line starts with no
@@ -195,16 +198,30 @@ export function VerdictSlot({
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = content.current;
-    if (!box) return;
-    let held = 0;
+    const outer = slot.current;
+    if (!box || !outer) return;
     const hold = () => {
-      held = Math.max(held, box.offsetHeight);
-      if (slot.current) slot.current.style.minHeight = `${held}px`;
+      const held = heldHeight(
+        box.getBoundingClientRect().height,
+        outer.getBoundingClientRect().height,
+        scrollerOf(outer),
+      );
+      outer.style.minHeight = `${held}px`;
     };
     hold();
     const observer = new ResizeObserver(hold);
     observer.observe(box);
-    return () => observer.disconnect();
+    // Scrolling the review away from its end leaves room below the view to give the held height up into.
+    const scrolled = (e: Event) => {
+      if (e.target instanceof Node && e.target.contains(outer)) hold();
+    };
+    document.addEventListener("scroll", scrolled, { capture: true, passive: true });
+    window.addEventListener("resize", hold);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("scroll", scrolled, { capture: true });
+      window.removeEventListener("resize", hold);
+    };
   }, []);
   const revealed = useRef(reveal);
   useLayoutEffect(() => {
