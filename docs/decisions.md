@@ -21,8 +21,9 @@ month the decision was made.
   to 1600, 2,564 plies, depth 12) 6 of 135 costly moves had no lesson, and 3 of those 6 had a fact
   the engine's stored line proves (it wins a pawn or more); the other 3 had none. Where no fact
   applies the panel stays silent: "no single cause found" would be useless information (William).
-  Status: **open**, a recommendation to stop is waiting on William's pick; nothing in the product
-  changes either way. Where: the spike `tools/sim/src/reason-coverage.ts` (not merged), UX-118.
+  A costly move's "why" stays in its lesson. UX-118 is unchanged, and no on-request diagnosis was
+  built. Status: **decided** (William chose to stop, Dec 2026). Where: the spike
+  `tools/sim/src/reason-coverage.ts` was not kept; the numbers above are the record.
 - **Marks in the move table, detail under it, replace the separate "Your moves" list.** The
   verdict is a mark on each of the player's moves (a star for the engine's own choice, an arrow
   pointing down for a costly move) and the selected move's detail shows in a panel under the table.
