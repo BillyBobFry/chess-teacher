@@ -38,6 +38,7 @@ import {
   analyseGame,
   detectMistake,
   diagnosisFacts,
+  gameLoss,
   isPractisable,
   loadOpeningBook,
   newSession,
@@ -2712,6 +2713,7 @@ describe("progress", () => {
       games: 0,
       lessons: 0,
       principles: [],
+      trend: { games: [] },
     });
 
     // Lessons with a concept are counted under it; the first such lesson is found once.
@@ -2814,6 +2816,75 @@ describe("a principle's lessons", () => {
     expect((await call("/api/me/progress/diagnosis/not_a_concept", { cookie })).status).toBe(404);
     expect((await call(`/api/me/progress/features/${concept}`, { cookie })).status).toBe(404);
     expect((await call(`/api/me/progress/diagnosis/${concept}`)).status).toBe(401);
+  });
+});
+
+describe("progress over time", () => {
+  const counted = recorded.lessons.filter((l) => l.status !== "rewound");
+  const concept = counted.map((l) => diagnosed(l).concept).find((c) => c !== null);
+  if (!concept) throw new Error("the recorded game has no lesson with a concept");
+  const onConcept = (s: SessionState) =>
+    s.lessons.filter((l) => l.status !== "rewound" && diagnosed(l).concept === concept).length;
+  const loss = gameLoss(recorded)?.loss;
+  if (loss === undefined) throw new Error("the recorded game has no move judged");
+  /** The recorded game as version 11 saved it, before best lines. */
+  const { bestLines: _bestLines, ...v11 } = { ...recorded, version: 11 };
+
+  it("has no games on a principle's page for a player with no games", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("tre@example.com");
+    expect((await (await call(`/api/me/progress/diagnosis/${concept}`, { cookie })).json()).perGame).toEqual(
+      [],
+    );
+  });
+
+  it("gives each finished standard game's average loss and each game's lessons on a principle, oldest first", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("trg@example.com");
+    const importing = async (state: object, playedAt: string, n: number) =>
+      (
+        await (
+          await call("/api/games", {
+            method: "POST",
+            cookie,
+            json: importBody({
+              state: state as SessionState,
+              playedAt,
+              externalId: `pgn:${n}`,
+              opponentRating: 1200 + n,
+            }),
+          })
+        ).json()
+      ).id as string;
+    const later = await importing(recorded, "2026-03-01T12:00:00.000Z", 3);
+    const old = await importing(v11, "2026-02-01T12:00:00.000Z", 2);
+    const first = await importing(imported, "2026-01-01T12:00:00.000Z", 1);
+    // Saved after the imports, so newest: neither a test game nor an unfinished one has a loss.
+    await call("/api/games", {
+      method: "POST",
+      cookie,
+      json: { ...newGameBody({ ...recorded, resigned: true, mode: "test" }), finished: true },
+    });
+    const unfinished = (
+      await (await call("/api/games", { method: "POST", cookie, json: newGameBody(recorded) })).json()
+    ).id as string;
+
+    const { trend } = await (await call("/api/me/progress", { cookie })).json();
+    expect(trend.games).toEqual([
+      { id: first, date: "2026-01-01T12:00:00.000Z", opponentRating: 1201, loss: gameLoss(imported)?.loss },
+      { id: later, date: "2026-03-01T12:00:00.000Z", opponentRating: 1203, loss },
+    ]);
+
+    // Every game counted, of any version, finished or not, with or without a lesson on it.
+    expect(onConcept(recorded)).toBeGreaterThan(onConcept(imported));
+    const { perGame } = await (await call(`/api/me/progress/diagnosis/${concept}`, { cookie })).json();
+    expect(perGame.map((g: { id: string; count: number }) => [g.id, g.count])).toEqual([
+      [first, onConcept(imported)],
+      [old, onConcept(recorded)],
+      [later, onConcept(recorded)],
+      [unfinished, onConcept(recorded)],
+    ]);
+    expect(perGame[1].date).toBe("2026-02-01T12:00:00.000Z");
   });
 });
 
