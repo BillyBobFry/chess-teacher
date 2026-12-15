@@ -89,7 +89,7 @@ import { moveText } from "@chess-teacher/lesson-text";
 import { figurines, splitMoves } from "../src/lib/notation.ts";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
-import type { BrowserType, Locator, Page, devices as Devices } from "playwright";
+import type { BrowserType, Locator, Page, Route, devices as Devices } from "playwright";
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright") as { chromium: BrowserType; devices: typeof Devices };
@@ -1058,6 +1058,12 @@ try {
   /**
    * Where the move table is in the box that scrolls the review (a drawer on a phone): what moves
    * if the table jumps.
+   * Known gap (ux-principles.md, Known gaps, UX-27): measured in the scroll box, not the page,
+   * this hides a move of the whole drawer on a 375px phone. The balance graph's value line
+   * (`BalanceGraph.tsx`, beside "About this graph") wraps to two lines at the costly move and fits
+   * on one at a best move, so the board column above the bottom-anchored drawer changes height by
+   * about 20px and the drawer, table and all, moves with it. Existing on `main`, not the panel's
+   * hold; measured from the page, the phone's selectAtEnd checks would fail on it.
    */
   const tableInReview = (on: Page) =>
     on.locator(".review .moves").evaluate((table) => {
@@ -1076,6 +1082,17 @@ try {
       .getByRole("complementary", { name: "Game review", exact: true })
       .boundingBox();
     return !!box && !!panel && box.y >= panel.y - 0.5 && box.y + box.height <= panel.y + panel.height + 0.5;
+  };
+  /**
+   * Fails unless, once a move pressed in the table has shown its panel, both the move and the
+   * panel's sentence are in view: the review scrolls to show the panel, but never so far that the
+   * move pressed leaves the view (UX-25).
+   */
+  const shownWithMove = async (move: Locator, sentence: Locator, what: string) => {
+    await move.page().waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    if (!(await inPanelView(sentence))) throw new Error(`${what}: its panel is out of view once pressed`);
+    if (!(await inPanelView(move)))
+      throw new Error(`${what}: the move pressed left the view to show its panel`);
   };
   /**
    * Scrolls the review, by the box that scrolls it (a drawer on a phone), to its top or its very
@@ -1163,6 +1180,32 @@ try {
   const ENGINE_SCRIPT = "**/stockfish/stockfish-19-lite-single.js";
   /** The engine's first search on the device starts its worker and measures it: allow for that. */
   const SEARCH_TIMEOUT = 180_000;
+  /**
+   * Holds the engine's script, as a route for `ENGINE_SCRIPT` installed before the page loads,
+   * until released, so a search started meanwhile waits and can be measured while it does.
+   * `measured` fails unless the script was asked for and held, and the search was still waiting
+   * once measured: a measurement that can't have been taken fails, not passes.
+   */
+  const holdEngine = () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    return {
+      route: async (route: Route) => {
+        asked++;
+        await held;
+        await route.continue();
+      },
+      release: () => release(),
+      measured: (waiting: boolean, where: string) => {
+        if (asked === 0)
+          throw new Error(`${where}: the engine's script was not held, the search may have ended`);
+        if (!waiting)
+          throw new Error(`${where}: the search ended while the engine was held, before it was measured`);
+        console.log(`  · ${where}: measured with the engine's script held (asked ${asked} times)`);
+      },
+    };
+  };
 
   await step(
     "review a game with no lessons: a costly move selected in the move table shows its comparison under it",
@@ -1273,6 +1316,7 @@ try {
         await scrollReview(costlyMove, "top", "the costly move");
         await page.keyboard.press("Enter");
         await costlySaid();
+        await shownWithMove(costlyMove, sentence, "the costly move pressed with the review short");
         await selectAwayFromEnd(bestMove, panel, () => bestSaid.waitFor(), "a best move after a costly one");
         await shot("5-review-star-compact", true);
 
@@ -1283,8 +1327,7 @@ try {
         if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
         await costlyMove.click();
         await panel.getByText(COSTLY_SAID).waitFor();
-        if (!(await inPanelView(sentence)))
-          throw new Error("on a phone, the costly move's panel is out of view once selected");
+        await shownWithMove(costlyMove, sentence, "on a phone, the costly move");
         await shot("5-review-costly-move-phone");
         // In the drawer as in the panel: the table holds still at its end, and a best move's line
         // has no blank space under it away from its end.
@@ -1319,6 +1362,10 @@ try {
     const first = candidates[0];
     if (first === undefined) throw new Error("the recorded game's scores make no candidate to check");
     const id = await postFinished(gameBody(old));
+    // The engine's script is held from the page's start (it starts its engines as it loads) until
+    // the check has been measured while it waits, so the check can't end before it is measured.
+    const desktopHold = holdEngine();
+    await context.route(ENGINE_SCRIPT, desktopHold.route);
     try {
       await page.goto(`${BASE}/app/games/${id}`);
       await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
@@ -1354,17 +1401,14 @@ try {
       await panel.getByRole("button", { name: "Check it", exact: true }).click();
       // It waits with Stop beside it, on the same line, so nothing under it moves (UX-27).
       const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
-      const seen = await stop
-        .waitFor({ timeout: 5_000 })
-        .then(() => true)
-        .catch(() => false);
-      // Measured while it checks only if Stop is still there after: a check that ended meanwhile
-      // shows its comparison, which may move what is under it.
-      const during = seen ? await gapUnder(sentence) : null;
-      if (during !== null && (await stop.isVisible())) {
-        if (Math.abs(before - during) > 0.5)
-          throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
-      } else console.log("  · the check ended before its Stop could be measured");
+      await stop.waitFor({ timeout: 10_000 });
+      const during = await gapUnder(sentence);
+      desktopHold.measured(await stop.isVisible(), "on the desktop");
+      if (Math.abs(before - during) > 0.5)
+        throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
+      // Released, the engine loads and the check ends as it would have.
+      desktopHold.release();
+      await context.unroute(ENGINE_SCRIPT);
 
       const costly = panel.getByText(COSTLY_SAID);
       const checked = panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
@@ -1409,6 +1453,10 @@ try {
         locale: "en-GB",
         storageState: await context.storageState(),
       });
+      // Held as on the desktop, for the first check: once the engine has loaded, the checks after
+      // don't load it again, so they are measured only if Stop is still there after.
+      const phoneHold = holdEngine();
+      await phone.route(ENGINE_SCRIPT, phoneHold.route);
       try {
         const mobile = await phone.newPage();
         mobile.on("pageerror", (e) => errors.push(e.message));
@@ -1431,13 +1479,20 @@ try {
           const was = await gapUnder(said);
           await check.tap();
           const stopping = onPhone.getByRole("button", { name: "Stop checking", exact: true });
+          const held = index === candidates[0];
           const waiting = await stopping
-            .waitFor({ timeout: 5_000 })
+            .waitFor({ timeout: held ? 10_000 : 5_000 })
             .then(() => true)
             .catch(() => false);
-          // As on the desktop: measured while it checks only if Stop is still there after.
+          if (held && !waiting) throw new Error("on a phone, the held check never showed Stop");
           const during = waiting ? await gapUnder(said) : null;
-          if (during !== null && (await stopping.isVisible())) {
+          const stillChecking = during !== null && (await stopping.isVisible());
+          if (held) {
+            phoneHold.measured(stillChecking, "on a phone");
+            phoneHold.release();
+            await phone.unroute(ENGINE_SCRIPT);
+          }
+          if (during !== null && stillChecking) {
             stopSeen++;
             if (Math.abs(was - during) > 0.5)
               throw new Error(
@@ -1466,9 +1521,12 @@ try {
         await said.scrollIntoViewIfNeeded();
         await mobile.screenshot({ path: join(outDir, "5b-review-old-save-phone.png") });
       } finally {
+        phoneHold.release();
         await phone.close();
       }
     } finally {
+      desktopHold.release();
+      await context.unroute(ENGINE_SCRIPT);
       await page.emulateMedia({ colorScheme: null });
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
@@ -1495,14 +1553,8 @@ try {
     const id = await postFinished(gameBody(bare));
     // The engine's script is held from the page's start (it starts its engines as it loads) until
     // another move has been selected and this one again below, so the search can't finish first.
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let asked = 0;
-    await context.route(ENGINE_SCRIPT, async (route) => {
-      asked++;
-      await held;
-      await route.continue();
-    });
+    const hold = holdEngine();
+    await context.route(ENGINE_SCRIPT, hold.route);
     try {
       await page.goto(`${BASE}/app/games/${id}`);
       await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
@@ -1524,8 +1576,8 @@ try {
       await extend.waitFor();
       if (!(await extend.isVisible()) || (await panel.getByRole("progressbar").isVisible()))
         throw new Error("selecting another move while the lines were extended didn't stop extending them");
-      if (asked === 0) throw new Error("the engine's script was not held: the search may have ended first");
-      release();
+      hold.measured(true, "extending the lines");
+      hold.release();
       await extend.click();
       await panel
         .getByText(/^The engine's line goes \d+ moves? further\. Your line goes as far as the game did\.$/)
@@ -1549,7 +1601,7 @@ try {
         );
       await shot("5c-review-extended-lines", true);
     } finally {
-      release();
+      hold.release();
       await context.unroute(ENGINE_SCRIPT);
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
