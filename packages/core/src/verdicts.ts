@@ -219,14 +219,15 @@ export function differenceShows(
 }
 
 /**
- * The points of winning chances a lesson's move lost, from its own deeper search (UX-117), so
- * one move has one number, between the whole percentages the lesson's coach's note is given
- * (`explain.ts`); null when it has no diagnosed figures (a pack's rule, a game saved before
- * diagnosis) or they differ by less than the threshold, as a missed mate's can.
+ * The winning chances a lesson's move lost, from its own deeper search (UX-117), so one move has
+ * one number: the whole percentages the lesson's coach's note is given (`explain.ts`) and the
+ * lesson view shows (UX-125), and the points between them. Null when it has no diagnosed figures
+ * (a pack's rule, a game saved before diagnosis) or they differ by less than the threshold, as a
+ * missed mate's can.
  */
-export function lessonCost(
+export function lessonLoss(
   l: Pick<FeatureLesson | RuleLesson, "source"> | Pick<DiagnosedLesson, "source" | "winBefore" | "winAfter">,
-): number | null {
+): ShownLoss | null {
   if (l.source !== "diagnosis") return null;
-  return l.winBefore - l.winAfter >= COSTLY_THRESHOLD ? shownLoss(l.winBefore, l.winAfter).points : null;
+  return l.winBefore - l.winAfter >= COSTLY_THRESHOLD ? shownLoss(l.winBefore, l.winAfter) : null;
 }

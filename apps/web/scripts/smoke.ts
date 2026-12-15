@@ -7,7 +7,7 @@
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox → choose an opening, with a link to read
  *   more in a new tab → reload and resume →
- *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
+ *   a recorded game at a reveal (wrong guess → hint → answer → the size of the swing → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
  *   end → resign a game and review it, with the engine's verdict on its moves, and show a lesson
  *   from it →
@@ -70,6 +70,8 @@ import {
   MATE_SCORE,
   MISSED_CHANCE,
   fullmoveOf,
+  lessonBestSan,
+  lessonLoss,
   lessonMove,
   lessonsOnLine,
   moveCandidates,
@@ -148,6 +150,9 @@ const gameBody = (state: SessionState, reveal: object | null = null) => ({
  * table's moves or the panel under it, whose text can share a lesson's move ("15. d4" holds "5. d4").
  */
 const LESSON_ROWS = '.review li[id^="review-lesson-"] button[aria-expanded]';
+
+/** The size of a lesson's swing, once its cause is known (UX-125). */
+const lessonSwing = (on: Page) => on.getByRole("region", { name: "Winning chances", exact: true });
 
 /** The panel under a review's move table: what the engine says of the move selected there. */
 const verdictPanel = (on: Page) => on.getByRole("region", { name: "About this move", exact: true });
@@ -773,6 +778,9 @@ try {
     );
     await page.reload();
     await page.getByText("Can you find the move that caused it?").waitFor({ timeout: 30_000 });
+    // The figure would point at the move.
+    if (await lessonSwing(page).count())
+      throw new Error("the lesson's swing shows while the cause is sought");
     // Pick a move (the board above shows it), then commit the guess (UX-42).
     const choices = page.getByRole("radiogroup", { name: "Your recent moves" }).getByRole("radio");
     const count = await choices.count();
@@ -789,6 +797,31 @@ try {
       await page.getByRole("button", { name: "Show me the answer" }).click();
     }
     await page.getByText("Your coach", { exact: true }).waitFor({ timeout: 30_000 });
+    // The swing, from the lesson's own figures: game-07's first lesson is diagnosed and lost 10
+    // points or more, so a lesson without it fails here rather than leaving this unchecked.
+    const loss = lessonLoss(lesson);
+    if (!loss) throw new Error(`game-07's first lesson has no swing to show (${lesson.source})`);
+    const swing = lessonSwing(page);
+    await swing.waitFor();
+    for (const shown of [`${loss.after}%`, `${loss.before}%`, `${loss.points} points lost`])
+      await swing.getByText(shown, { exact: true }).waitFor();
+    await swing.getByText(new RegExp(`^Your move, .+: ${loss.after}% winning chances\\.$`)).waitFor();
+    const better = lessonBestSan(lesson);
+    const betterButton = swing.getByRole("button", { name: `${better} (`, exact: false });
+    if ((await swing.getByRole("button").count()) !== 1 || !(await betterButton.count()))
+      throw new Error(`the swing's only button isn't the better move, ${better}`);
+    await betterButton.click();
+    // It shows the better move on a board, as every move button does.
+    const title = moveText(
+      { moveNumber: fullmoveOf(lesson.fenBefore), colour: lesson.userColour, san: better },
+      "en-GB",
+    );
+    await page
+      .getByRole("dialog", { name: title })
+      .getByRole("grid", { name: `Board before ${title}` })
+      .waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: title }).waitFor({ state: "hidden" });
     await page.getByText(/^\(Sample\)/).waitFor();
     await page.getByText(/What it (allowed|missed)/).waitFor();
     // The sample quotes the engine's line: one button for all of it, stepped through in one popover.
@@ -2709,6 +2742,8 @@ try {
     if (titles !== 1) throw new Error(`the rule's title shows ${titles} times in the reveal`);
     if (await page.getByText("Your coach", { exact: true }).count())
       throw new Error("a rule's lesson asked the coach");
+    if (await lessonSwing(page).count())
+      throw new Error("a rule's lesson shows a swing it has no figures for");
     // castling_delayed advises castling, so its better line, castling, is set beside what happened.
     await page.getByText("What happened", { exact: true }).waitFor();
     await page.getByText("The better move, then…", { exact: true }).waitFor();

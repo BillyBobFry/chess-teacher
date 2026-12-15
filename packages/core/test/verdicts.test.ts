@@ -12,7 +12,7 @@ import {
   differenceShows,
   extendLine,
   gameLoss,
-  lessonCost,
+  lessonLoss,
   moveCandidates,
   moveVerdicts,
   newSession,
@@ -197,30 +197,46 @@ describe("move verdicts", () => {
   });
 });
 
-describe("a lesson's own figure", () => {
+describe("a lesson's own figures", () => {
   const diagnosed = (winBefore: number, winAfter: number) => ({
     source: "diagnosis" as const,
     winBefore,
     winAfter,
   });
 
-  it("is its diagnosed loss of winning chances, from the threshold", () => {
-    expect(lessonCost(diagnosed(62, 44))).toBe(18);
-    expect(lessonCost(diagnosed(60, 50))).toBe(10);
+  it("are its diagnosed winning chances and the points between them, from the threshold", () => {
+    expect(lessonLoss(diagnosed(62, 44))).toEqual({ before: 62, after: 44, points: 18 });
+    expect(lessonLoss(diagnosed(60, 50))?.points).toBe(10);
   });
 
-  it("is counted between the whole percentages the lesson's text gives", () => {
+  it("are counted between the whole percentages the lesson's text gives, so they add up", () => {
     // 51.8% and 37.4% are said as 52% and 37%: 15 points, where the exact loss is 14.4.
-    expect(lessonCost(diagnosed(51.8, 37.4))).toBe(15);
-    expect(lessonCost(diagnosed(50.4, 40.4))).toBe(10);
+    expect(lessonLoss(diagnosed(51.8, 37.4))).toEqual({ before: 52, after: 37, points: 15 });
+    expect(lessonLoss(diagnosed(50.4, 40.4))).toEqual({ before: 50, after: 40, points: 10 });
   });
 
-  it("is none under the threshold, as a missed mate's can be", () => {
-    expect(lessonCost(diagnosed(99.5, 98.5))).toBeNull();
+  it("are none under the threshold, as a missed mate's can be", () => {
+    expect(lessonLoss(diagnosed(99.5, 98.5))).toBeNull();
+    expect(lessonLoss(diagnosed(59.6, 49.7))).toBeNull();
   });
 
-  it("is none for a lesson with no diagnosed figures", () => {
-    expect(lessonCost({ source: "rule" })).toBeNull();
+  it("say a forced mate as the whole percentage it is, missed or allowed", () => {
+    const mate = MATE_SCORE - 3;
+    expect(lessonLoss(diagnosed(winChance(mate), winChance(0)))).toEqual({
+      before: 100,
+      after: 50,
+      points: 50,
+    });
+    expect(lessonLoss(diagnosed(winChance(0), winChance(-mate)))).toEqual({
+      before: 50,
+      after: 0,
+      points: 50,
+    });
+  });
+
+  it("are none for a lesson with no diagnosed figures", () => {
+    expect(lessonLoss({ source: "rule" })).toBeNull();
+    expect(lessonLoss({ source: "features" })).toBeNull();
   });
 });
 

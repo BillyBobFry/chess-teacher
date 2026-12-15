@@ -652,6 +652,24 @@ comparison's board for the move played is the real game, labelled as what happen
 better move's line is the engine's prediction for both sides. Nothing says what the real
 opponent, our opponent or a stronger player would have done.
 
+**UX-125 A lesson says how much its move lost.** Once the cause is known (picked, or shown), the
+live reveal of a lesson shows the size of the swing under its headline and cause line, above the coach's note: the
+winning chances after the player's move and with the better move, and the points between them,
+whole numbers that add up. The figures are the lesson's own, from its deeper search (UX-117: one
+move, one number), never the review's saved lines. The better move is a move button with a full
+target (UX-23), so it shows on a board when pressed. A lesson opened from the review shows no swing. Not while the player looks for the cause, as the figure would point at
+the move. A loss under the threshold (UX-115), or a lesson with no diagnosed figures (a pack's
+rule), shows nothing: no block, no placeholder. A forced mate is said as its whole percentage,
+100% or 0%, with no "mate in" text. The figure is not a reason: why the move cost is the lesson's
+own teaching (UX-118). It is a labelled group, its rows read as one sentence for screen readers,
+and three short rows on a phone.
+
+| Where                        | Copy (en-GB)                                                                                                         |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| The group's label            | "Winning chances"                                                                                                    |
+| Its rows                     | "Your move · Nc3 · 44%", "Better move · Nf3 · 62%", "18 points lost"                                                 |
+| Its words for screen readers | "Your move, knight to c3: 44% winning chances. Better move Nf3 (White's move 12: knight to f3): 62%. 18 points lost" |
+
 ## Known gaps
 
 Parts of the current UI don't meet these rules yet. Fix them when you touch that code, not as

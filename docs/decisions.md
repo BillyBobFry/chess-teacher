@@ -16,6 +16,12 @@ month the decision was made.
 
 ## 2026-12
 
+- **A lesson shows the size of its swing.** Once the cause is known, a lesson shows the winning
+  chances after the player's move and with the better move, and the points lost, from the lesson's
+  own deeper (depth 16) figures, the same ones its coach's note is given. Only in the live reveal: a lesson opened from the review shows no swing. Not during
+  "Find the cause", where it would give the answer away, and nothing under 10 points or for a
+  pack's rule. The figure is not a reason, so UX-118 stands. Why: players asked to see how big the
+  swing was. Status: **decided**. Where: UX-125.
 - **Debug sheet is operator-only (DEBUG_USER_IDS), not admin; prompts/raw replies captured only for
   allowlisted users.** A "Debug" item in the account menu opens a full-height sheet over the game,
   in progress or past: its lessons (mistake, concept, claims) and its calls to the coach's model

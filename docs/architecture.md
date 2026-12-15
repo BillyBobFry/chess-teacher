@@ -304,10 +304,10 @@ the clamp and the threshold absorb that noise and nothing below the threshold is
 measures it (below). A player's move with no `bestLines[i]` or no `scores[i]` (a null entry in a
 version 12 save; a game-ending move still has its score) gets no cost: the function returns it as
 not judged, and the review shows no mark and no panel for it (UX-116). A lesson's move shows no
-verdict: its lesson's own figures, from depth 16, are in the lesson. `lessonCost` gives a
-diagnosed lesson's points only when they reach the threshold (a lesson from the missed-mate path
+verdict: its lesson's own figures, from depth 16, are in the lesson. `lessonLoss` gives a
+diagnosed lesson's figures and points only when the points reach the threshold (a lesson from the missed-mate path
 can differ by about 1 point, and a lesson from a pack's rule has no diagnosed figures); the
-review no longer shows it, and `tools/sim/src/verdict-rates.ts` measures with it. Mates go through `winChance` as any score, so a slower mate costs next to nothing, as in
+review does not show it; the live lesson view does (UX-125), and `tools/sim/src/verdict-rates.ts` measures with it. Mates go through `winChance` as any score, so a slower mate costs next to nothing, as in
 diagnosis. Whether a move is costly is decided on the exact difference; the points the panel and the
 comparison say are counted between the whole percentages they show (`shownLoss`), as a lesson's
 are between the whole percentages its coach's note is given, so "62% ... 44% ... 18 points" always
