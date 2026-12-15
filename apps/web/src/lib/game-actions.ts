@@ -21,31 +21,39 @@ async function made(file: Promise<PgnFile>, toast: Toast): Promise<boolean> {
   }
 }
 
+/** The browser's clipboard, passed in. */
+export interface ClipboardDeps {
+  /** Undefined outside a secure context. */
+  clipboard: Pick<Clipboard, "write" | "writeText"> | undefined;
+  ClipboardItem: typeof ClipboardItem | null;
+}
+
 /**
- * Copies the game's PGN, saying whether it was copied: the clipboard can refuse it. The clipboard
- * is written at once, with the PGN still on its way: Safari takes a write only while the press
- * that asked for it is being handled, and a `ClipboardItem` can be given text it waits for.
- * Where there is no `ClipboardItem`, the text is written once it is made.
+ * Writes text to the clipboard; throws when it can't. The clipboard is written at once, with the
+ * text still on its way: Safari takes a write only while the press that asked for it is being
+ * handled, and a `ClipboardItem` can be given text it waits for. Where there is no
+ * `ClipboardItem`, the text is written once it is made.
  */
+export async function writeClipboard(text: Promise<string>, { clipboard, ClipboardItem }: ClipboardDeps) {
+  // A write can throw at once, as well as refuse later.
+  if (!clipboard) throw new Error("no clipboard");
+  await (ClipboardItem
+    ? clipboard.write([
+        new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) }),
+      ])
+    : text.then((t) => clipboard.writeText(t)));
+}
+
+/** Copies the game's PGN, saying whether it was copied: the clipboard can refuse it. */
 export async function copyGamePgn(
   file: Promise<PgnFile>,
-  deps: {
-    /** Undefined outside a secure context. */
-    clipboard: Pick<Clipboard, "write" | "writeText"> | undefined;
-    ClipboardItem: typeof ClipboardItem | null;
-    toast: Toast;
-  },
+  deps: ClipboardDeps & { toast: Toast },
 ): Promise<void> {
-  const { clipboard, ClipboardItem } = deps;
   try {
-    // A write can throw at once, as well as refuse later.
-    if (!clipboard) throw new Error("no clipboard");
-    const text = file.then((f) => f.text);
-    await (ClipboardItem
-      ? clipboard.write([
-          new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) }),
-        ])
-      : text.then((t) => clipboard.writeText(t)));
+    await writeClipboard(
+      file.then((f) => f.text),
+      deps,
+    );
   } catch {
     // Said once: the game not loading, or else the clipboard refusing it.
     if (await made(file, deps.toast)) deps.toast(m.game_pgn_copy_failed(), "critical");

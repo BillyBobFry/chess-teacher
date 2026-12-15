@@ -364,7 +364,7 @@ describe("what the coach is asked for a note", () => {
       },
     };
     const state = { ...newSession({ userColour: "w" }), moves: MOVES, scores: SCORES, ...fields };
-    await explainGame(client, "fake", state, new Set(), "en-GB");
+    await explainGame(client, "fake", state, new Set(), "en-GB", null);
     return seen;
   };
 

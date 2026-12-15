@@ -562,6 +562,122 @@ export const GameExplanationResponseSchema = z.object({
 });
 export type GameExplanationResponse = z.infer<typeof GameExplanationResponseSchema>;
 
+/**
+ * What a call to the coach's model was for: a lesson's explanation at its reveal (a lesson from
+ * features or from diagnosis), or a game's explanation: one of its lessons, or a coach's note.
+ */
+export const LLM_CALL_KINDS = [
+  "lesson_explanation",
+  "diagnosis_explanation",
+  "game_explanation",
+  "coach_note",
+] as const;
+export type LlmCallKind = (typeof LLM_CALL_KINDS)[number];
+
+/** One call to the coach's model, as it went: kept only for an operator on `DEBUG_USER_IDS`. */
+export const LlmCallSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(LLM_CALL_KINDS),
+  /** The lesson it was about, when it was about one. */
+  lessonId: z.number().int().nullable(),
+  /** The ply of the move it was about: the lesson's, or the noted move's. */
+  ply: z.number().int().nullable(),
+  model: z.string(),
+  promptVersion: z.number().int(),
+  system: z.string(),
+  prompt: z.string(),
+  /** The model's answer as it came, before any check; null when none came. */
+  reply: z.string().nullable(),
+  status: z.enum(["ready", "rejected", "error"]),
+  error: z.string().nullable(),
+  inputTokens: count.nullable(),
+  outputTokens: count.nullable(),
+  durationMs: count,
+  createdAt: instant,
+});
+export type LlmCall = z.infer<typeof LlmCallSchema>;
+
+/**
+ * One of the player's games as an operator debugging the coach sees it (`GET /games/{id}/debug`):
+ * the game as saved, its lessons, the explanations stored for it, and the calls to the model it
+ * made, newest first.
+ */
+export const GameDebugResponseSchema = z.object({
+  game: z.object({
+    id: z.uuid(),
+    source: z.enum(GAME_SOURCES),
+    mode: z.enum(GAME_MODES),
+    finished: z.boolean(),
+    opponentRating: z.number().int().nullable(),
+    userColour: z.enum(COLOURS),
+    startFen: z.string(),
+    /** The line being played, in UCI and in SAN. */
+    moves: z.array(z.string()),
+    san: z.array(z.string()),
+    /** The lesson being revealed now, if any. */
+    revealLessonId: z.number().int().nullable(),
+    stateVersion: count,
+    createdAt: instant,
+    updatedAt: instant,
+  }),
+  lessons: z.array(
+    z.object({
+      id: z.number().int(),
+      ply: z.number().int(),
+      line: z.number().int(),
+      source: z.enum(["features", "diagnosis", "rule"]),
+      kind: z.string(),
+      status: z.string(),
+      /** The move, in SAN. */
+      move: z.string(),
+      /** A diagnosed lesson's mistake and concept; null for any other. */
+      mistake: z.string().nullable(),
+      concept: z.string().nullable(),
+      /** A features lesson's principle, or a rule lesson's rule id; null for a diagnosed one. */
+      principle: z.string().nullable(),
+      /** A diagnosed lesson's verified claims, in en-GB, as the model reads them. */
+      claims: z.array(z.string()),
+      /** A diagnosed lesson's winning chances (%) with the better move and after the move. */
+      winBefore: z.number().nullable(),
+      winAfter: z.number().nullable(),
+    }),
+  ),
+  explanations: z.array(
+    z.object({
+      lessonId: z.number().int(),
+      status: z.string(),
+      model: z.string().nullable(),
+      promptVersion: z.number().int(),
+      locale: z.string(),
+      error: z.string().nullable(),
+      attempts: count,
+      inputTokens: count.nullable(),
+      outputTokens: count.nullable(),
+      text: z.string().nullable(),
+      updatedAt: instant,
+    }),
+  ),
+  /** The game's explanation (D18), if one was asked for: its lessons and notes as JSON text. */
+  gameExplanation: z
+    .object({
+      status: z.string(),
+      model: z.string().nullable(),
+      promptVersion: z.number().int(),
+      notePromptVersion: z.number().int(),
+      locale: z.string(),
+      error: z.string().nullable(),
+      attempts: count,
+      inputTokens: count.nullable(),
+      outputTokens: count.nullable(),
+      text: z.string(),
+      updatedAt: instant,
+    })
+    .nullable(),
+  /** Newest first. */
+  calls: z.array(LlmCallSchema),
+});
+export type GameDebugResponse = z.infer<typeof GameDebugResponseSchema>;
+
 export const MeResponseSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   /**
@@ -576,6 +692,11 @@ export const MeResponseSchema = z.object({
   }),
   /** Whether the user is the instance's admin (the first to sign up, D21). */
   isAdmin: z.boolean(),
+  /**
+   * Whether the user is an operator on the server's `DEBUG_USER_IDS`, who may see a game's debug
+   * sheet (`GET /games/{id}/debug`). Not the admin: a self-hosted instance's admin is its owner.
+   */
+  canDebug: z.boolean(),
   /**
    * Whether a finished game of the user's has a lesson, so there is something to practise: the
    * app offers practice only then.
@@ -621,7 +742,10 @@ export const API_ERROR_CODES = [
   "upstream_unavailable",
   /** The coach failed to write a game's explanation again: the one it had is kept. */
   "coach_failed",
-  /** Signed in, but not allowed: an admin's route asked by someone else. */
+  /**
+   * Signed in, but not allowed: an admin's route asked by someone else, or a game's debug sheet by
+   * someone not on `DEBUG_USER_IDS`.
+   */
   "forbidden",
   /**
    * The coach's provider or address changed with no API key sent: the stored key is only ever

@@ -75,6 +75,7 @@ const outcome = (client: LlmClient, model = "some-model") =>
       }
     },
     (v) => (v.headline === "bad" ? "said bad" : null),
+    null,
   );
 
 describe("the OpenAI-compatible client", () => {

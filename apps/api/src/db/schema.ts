@@ -10,6 +10,7 @@ import type {
   GameOutcome,
   GameSource,
   AllowlistKind,
+  LlmCallKind,
   LlmProvider,
   PlayerService,
   SignupMode,
@@ -298,6 +299,43 @@ export const gameExplanations = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("game_explanations_game_idx").on(t.gameId)],
+);
+
+/**
+ * Every call to the coach's model for an operator on DEBUG_USER_IDS, as it went: what it was
+ * asked and what it answered, kept for the game's debug sheet (`GET /games/:id/debug`). Nothing
+ * is kept for anyone else. A row older than `LLM_CALL_DAYS` is deleted when calls are next kept.
+ */
+export const llmCalls = pgTable(
+  "llm_calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<LlmCallKind>().notNull(),
+    lessonId: integer("lesson_id"),
+    ply: integer("ply"),
+    model: text("model").notNull(),
+    promptVersion: integer("prompt_version").notNull(),
+    system: text("system").notNull(),
+    prompt: text("prompt").notNull(),
+    /** The model's answer as it came, before any check; null when none came. */
+    reply: text("reply"),
+    status: text("status").$type<"ready" | "rejected" | "error">().notNull(),
+    error: text("error"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    durationMs: integer("duration_ms").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("llm_calls_game_created_idx").on(t.gameId, t.createdAt),
+    index("llm_calls_created_idx").on(t.createdAt),
+  ],
 );
 
 /**

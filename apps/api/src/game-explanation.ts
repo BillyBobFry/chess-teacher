@@ -36,9 +36,12 @@ import {
   inLanguage,
   inventedSquares,
   occupied,
+  PROMPT_VERSION,
   type ExplanationResult,
+  type ModelCallLog,
   type ModelResult,
 } from "./explain.ts";
+import type { CallRecorder } from "./llm-calls.ts";
 import type { LlmClient } from "./llm-provider.ts";
 
 /**
@@ -329,6 +332,7 @@ async function explainNote(
   model: string,
   f: NoteFacts,
   locale: Locale,
+  log: ModelCallLog | null,
 ): Promise<ModelResult<CoachNoteParts>> {
   return callModel(
     client,
@@ -338,6 +342,7 @@ async function explainNote(
     NOTE_SCHEMA,
     parseNote,
     (note) => checkNote(note, f),
+    log,
   );
 }
 
@@ -368,6 +373,7 @@ function savedLessonCall(
   state: SessionState,
   lesson: CoachedLesson,
   locale: Locale,
+  log: ModelCallLog | null,
 ): (() => Promise<ExplanationResult>) | null {
   try {
     const soFar = {
@@ -376,10 +382,10 @@ function savedLessonCall(
     };
     if (lesson.source === "features") {
       const f = facts(lesson);
-      return () => explainLesson(client, model, f, soFar, locale);
+      return () => explainLesson(client, model, f, soFar, locale, log);
     }
     const f = diagnosisFacts(lesson);
-    return () => explainDiagnosis(client, model, f, soFar, locale);
+    return () => explainDiagnosis(client, model, f, soFar, locale, log);
   } catch {
     return null;
   }
@@ -392,10 +398,11 @@ function noteCall(
   state: SessionState,
   c: NoteCandidate,
   locale: Locale,
+  log: ModelCallLog | null,
 ): (() => Promise<ModelResult<CoachNoteParts>>) | null {
   try {
     const f = noteFacts(state, c);
-    return () => explainNote(client, model, f, locale);
+    return () => explainNote(client, model, f, locale, log);
   } catch {
     return null;
   }
@@ -420,7 +427,8 @@ export interface GameExplanationRun {
 
 /**
  * Writes a game's explanation: its lessons and notes at once, each a call to the model. One that
- * fails, or fails a check, is left out; a lesson whose saved facts don't read is skipped.
+ * fails, or fails a check, is left out; a lesson whose saved facts don't read is skipped. Each
+ * call is reported to `calls`, for an operator on DEBUG_USER_IDS.
  */
 export async function explainGame(
   client: LlmClient,
@@ -428,14 +436,30 @@ export async function explainGame(
   state: SessionState,
   explained: ReadonlySet<number>,
   locale: Locale,
+  calls: CallRecorder["log"] | null,
 ): Promise<GameExplanationRun> {
   // Saved facts that don't read are skipped before any call, as the lesson's own route refuses them.
   const lessons = lessonsToExplain(state, explained).flatMap((lesson) => {
-    const call = savedLessonCall(client, model, state, lesson, locale);
+    const log =
+      calls?.({
+        kind: "game_explanation",
+        lessonId: lesson.id,
+        ply: lesson.ply,
+        promptVersion: PROMPT_VERSION,
+      }) ?? null;
+    const call = savedLessonCall(client, model, state, lesson, locale, log);
     return call ? [{ lesson, call }] : [];
   });
+  const start = plyOf(state.startFen);
   const notes = noteCandidates(state).flatMap((candidate) => {
-    const call = noteCall(client, model, state, candidate, locale);
+    const log =
+      calls?.({
+        kind: "coach_note",
+        lessonId: null,
+        ply: start + candidate.moveIndex,
+        promptVersion: NOTE_PROMPT_VERSION,
+      }) ?? null;
+    const call = noteCall(client, model, state, candidate, locale, log);
     return call ? [{ candidate, call }] : [];
   });
   // Anything else that throws is a call that failed, not one that wasn't made.

@@ -16,6 +16,18 @@ month the decision was made.
 
 ## 2026-12
 
+- **Debug sheet is operator-only (DEBUG_USER_IDS), not admin; prompts/raw replies captured only for
+  allowlisted users.** A "Debug" item in the account menu opens a full-height sheet over the game,
+  in progress or past: its lessons (mistake, concept, claims) and its calls to the coach's model
+  (kind, status, error, model, tokens, time, prompt and raw reply), each copied on its own or all
+  at once, to paste to an assistant. Who may see it is the server's `DEBUG_USER_IDS`
+  (comma-separated user ids), checked on every request (403 for anyone else), and `canDebug` in
+  `/me` only hides the item. Every call, rejected, refused, malformed and cut off ones included, is
+  kept in `llm_calls` for those users only, for 30 days. Why: a self-hosted instance's admin is just
+  its owner, not someone diagnosing the coach; and keeping nothing for anyone else costs no storage
+  and keeps no other player's prompts. The sheet's entries are an English transcript, like the
+  prompts they quote; its controls are in the catalogue. Status: **decided**. Where:
+  `apps/api/src/debug-routes.ts`, `apps/api/src/llm-calls.ts`, `apps/web/src/components/DebugSheet.tsx`.
 - **Reasons for costly moves without a lesson (move verdicts stage 3): not built.** Costly moves
   with no lesson are the ones diagnosis refused, and there are very few: in 30 real games (rated 800
   to 1600, 2,564 plies, depth 12) 6 of 135 costly moves had no lesson, and 3 of those 6 had a fact

@@ -9,9 +9,19 @@ import { Menu, MenuItem, MenuRadioSection, MenuSection, MenuSectionTitle, MenuTr
 
 /**
  * The header's account button: practice, the theme, past games, progress, the instance's
- * settings (for its admin), licences and signing out, last.
+ * settings (for its admin), the game's debug sheet (for an operator on DEBUG_USER_IDS), licences
+ * and signing out, last.
  */
-export function AccountMenu({ userName, me }: { userName: string; me: MeResponse | null }) {
+export function AccountMenu({
+  userName,
+  me,
+  onDebug,
+}: {
+  userName: string;
+  me: MeResponse | null;
+  /** Opens the debug sheet of the game on screen; null when no game is. */
+  onDebug: (() => void) | null;
+}) {
   const [theme, setTheme] = useTheme();
   const themes: { value: Theme; label: string }[] = [
     { value: "system", label: m.account_theme_system() },
@@ -61,6 +71,8 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
           {me?.isAdmin && (
             <MenuItem href={hrefOf({ page: "settings" })}>{m.account_instance_settings()}</MenuItem>
           )}
+          {/* An operator's tool: not rendered at all for anyone else (UX-54). */}
+          {me?.canDebug && onDebug && <MenuItem onAction={onDebug}>{m.account_debug()}</MenuItem>}
           <MenuItem href={hrefOf({ page: "licences" })}>{m.footer_licences()}</MenuItem>
           {/* Always the last item, where people look for it. A full load of the app's home:
               nothing of this account's state stays behind. */}

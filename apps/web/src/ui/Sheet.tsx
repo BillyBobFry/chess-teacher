@@ -34,3 +34,40 @@ export function Sheet({ label, children }: { label: string; children: ReactNode 
     </ModalOverlay>
   );
 }
+
+/**
+ * A panel over the whole page, opened from something that isn't its trigger (a menu's item): as
+ * tall as the screen, so on a phone nothing of it sits below the board. `header` stays in view
+ * while `children` scrolls under it. Esc closes it, and it appears without an entrance (UX-25).
+ */
+export function FullSheet({
+  label,
+  isOpen,
+  onOpenChange,
+  header,
+  children,
+}: {
+  label: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  header: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <ModalOverlay
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      isDismissable
+      className="fixed inset-0 z-50 flex justify-center bg-backdrop sm:p-4"
+    >
+      <Modal className="flex h-dvh w-full flex-col bg-surface text-fg shadow-panel outline-none sm:h-full sm:max-w-3xl sm:rounded-panel sm:border sm:border-border">
+        <Dialog aria-label={label} className="flex min-h-0 flex-1 flex-col outline-none">
+          <div className="border-b border-border p-4 pt-[max(1rem,env(safe-area-inset-top))]">{header}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {children}
+          </div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}

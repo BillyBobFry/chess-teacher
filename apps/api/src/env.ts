@@ -50,6 +50,12 @@ export interface Env {
    * server can say they are no longer read. Names only: never their values.
    */
   removedVariables: string[];
+  /**
+   * The users who may see a game's debug sheet, and whose calls to the coach's model are kept for
+   * it (DEBUG_USER_IDS, comma-separated user ids): the operators diagnosing the coach. Empty when
+   * unset. Not the admin (D21): a self-hosted instance's admin is just its owner.
+   */
+  debugUserIds: string[];
 }
 
 /** The variables D23 removed: set, they are not read. */
@@ -70,6 +76,9 @@ const DEV_SECRET = "dev-only-secret-change-me-in-production-0123456789";
  * could read it.
  */
 export const settingsSecretIsDefault = (env: Env): boolean => env.llmSettingsSecret === DEV_SECRET;
+
+/** Whether a user is on DEBUG_USER_IDS. */
+export const canDebug = (env: Env, userId: string): boolean => env.debugUserIds.includes(userId);
 
 /** http://localhost or http://127.0.0.1 on any port: trusted only when running locally. */
 export const isLocalOrigin = (origin: string): boolean =>
@@ -112,6 +121,10 @@ const EnvSchema = z.object({
   LLM_SETTINGS_SECRET: nonEmpty,
   LICHESS_API_URL: siteUrl("https://lichess.org"),
   CHESSCOM_API_URL: siteUrl("https://api.chess.com"),
+  DEBUG_USER_IDS: z
+    .string()
+    .optional()
+    .transform((ids) => (ids ?? "").split(",").flatMap((id) => (id.trim() ? [id.trim()] : []))),
 });
 
 /**
@@ -168,5 +181,6 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
     lichessApiUrl: v.LICHESS_API_URL,
     chesscomApiUrl: v.CHESSCOM_API_URL,
     removedVariables: REMOVED_VARIABLES.filter((name) => !!e[name]),
+    debugUserIds: v.DEBUG_USER_IDS,
   };
 }

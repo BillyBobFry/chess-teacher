@@ -11,6 +11,7 @@ import {
   ConfigResponseSchema,
   ExplanationResponseSchema,
   FetchGamesResponseSchema,
+  GameDebugResponseSchema,
   GameExplanationResponseSchema,
   GameRecordSchema,
   GameSummarySchema,
@@ -57,7 +58,7 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
-import { instanceSettings } from "../src/db/schema.ts";
+import { instanceSettings, llmCalls } from "../src/db/schema.ts";
 import { readEnv } from "../src/env.ts";
 import { PROGRESS_GAMES } from "../src/progress.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
@@ -157,10 +158,12 @@ function fakeLlm() {
       why_better: "The better move kept things solid.",
     },
     note: { headline: "This move gave a lot away", note: "Your winning chances dropped after it." },
+    /** Answered as it is instead, when set: a reply that isn't the JSON asked for. */
+    raw: null as string | null,
     complete: async (req?: LlmRequest) => {
       fake.calls += 1;
       return {
-        text: JSON.stringify(asksForNote(req) ? fake.note : fake.parts),
+        text: fake.raw ?? JSON.stringify(asksForNote(req) ? fake.note : fake.parts),
         stop: "end" as const,
         model: "claude-opus-5-5",
         inputTokens: 400,
@@ -196,6 +199,7 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
   ["PUT", /^\/api\/games\/[^/]+\/lessons\/[^/]+\/feedback$/, OkResponseSchema],
   ["GET", /^\/api\/games\/[^/]+\/explanation$/, GameExplanationResponseSchema],
   ["POST", /^\/api\/games\/[^/]+\/explanation$/, GameExplanationResponseSchema],
+  ["GET", /^\/api\/games\/[^/]+\/debug$/, GameDebugResponseSchema],
 ];
 
 /**
@@ -2597,6 +2601,159 @@ describe("a game's explanation", () => {
   });
 });
 
+describe("the debug sheet (DEBUG_USER_IDS)", () => {
+  const first = diagnosed(recorded.lessons[0]!);
+
+  /** A server, with one user signed up: `operator` puts them on DEBUG_USER_IDS. */
+  async function start(opts: Parameters<typeof setup>[0] & { operator: boolean }) {
+    const ctx = await setup(opts);
+    const cookie = await ctx.signUp(`d${Math.random().toString(36).slice(2, 8)}@example.com`);
+    const me = MeResponseSchema.parse(await (await ctx.call("/api/me", { cookie })).json());
+    // The server reads the list on each request.
+    if (opts.operator) ctx.server.env.debugUserIds = ["someone-else", me.user.id];
+    const create = async (body: object) =>
+      (await (await ctx.call("/api/games", { method: "POST", cookie, json: body })).json()).id as string;
+    const explain = (gameId: string, lessonId: number) =>
+      ctx.call(`/api/games/${gameId}/lessons/${lessonId}/explanation`, {
+        method: "POST",
+        cookie,
+        json: EN_GB,
+      });
+    const debug = (gameId: string) => ctx.call(`/api/games/${gameId}/debug`, { cookie });
+    const calls = () => ctx.server.db.select().from(llmCalls);
+    return { ...ctx, cookie, create, explain, debug, calls };
+  }
+
+  it("says canDebug only to a user on DEBUG_USER_IDS, not to the admin", async () => {
+    const { call, server, signUp } = await setup();
+    // The first to sign up is the admin.
+    const cookie = await signUp("admin@example.com");
+    expect(await (await call("/api/me", { cookie })).json()).toMatchObject({
+      isAdmin: true,
+      canDebug: false,
+    });
+    const other = await signUp("operator@example.com");
+    const { user } = MeResponseSchema.parse(await (await call("/api/me", { cookie: other })).json());
+    server.env.debugUserIds = [user.id];
+    expect(await (await call("/api/me", { cookie: other })).json()).toMatchObject({ canDebug: true });
+    expect(await (await call("/api/me", { cookie })).json()).toMatchObject({ canDebug: false });
+  });
+
+  it("refuses the sheet to anyone not on DEBUG_USER_IDS, whatever the game, and keeps nothing of their calls", async () => {
+    const llm = fakeLlm();
+    const { create, explain, debug, calls } = await start({ llm, operator: false });
+    const gameId = await create(newGameBody(recorded));
+    expect((await explain(gameId, first.id)).status).toBe(200);
+    expect(llm.calls).toBe(1);
+    expect(await calls()).toEqual([]);
+    const refused = await debug(gameId);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "forbidden" });
+    expect((await debug("00000000-0000-4000-8000-000000000000")).status).toBe(403);
+  });
+
+  it("shows an operator their game in progress, with every call to the model, a malformed one's raw reply too", async () => {
+    const llm = fakeLlm();
+    const { create, explain, debug } = await start({ llm, operator: true });
+    const gameId = await create(newGameBody(recorded));
+    llm.raw = "Sorry, I can't answer in JSON.";
+    expect(await (await explain(gameId, first.id)).json()).toMatchObject({ status: "error" });
+    llm.raw = null;
+    expect(await (await explain(gameId, first.id)).json()).toMatchObject({ status: "ready" });
+
+    const res = await debug(gameId);
+    expect(res.status).toBe(200);
+    const sheet = GameDebugResponseSchema.parse(await res.json());
+    expect(sheet.game).toMatchObject({
+      id: gameId,
+      finished: false,
+      mode: "standard",
+      startFen: recorded.startFen,
+    });
+    expect(sheet.game.moves).toEqual(recorded.moves);
+    expect(sheet.game.san).toHaveLength(recorded.moves.length);
+    expect(sheet.lessons).toHaveLength(recorded.lessons.length);
+    expect(sheet.lessons[0]).toMatchObject({
+      id: first.id,
+      ply: first.ply,
+      source: "diagnosis",
+      mistake: first.mistake,
+      concept: first.concept,
+      winBefore: first.winBefore,
+      winAfter: first.winAfter,
+    });
+    // The claims the model reads.
+    expect(sheet.lessons[0]!.claims).toHaveLength(diagnosisFacts(first).claims.length);
+    expect(sheet.lessons[0]!.claims.length).toBeGreaterThan(0);
+    expect(sheet.explanations).toEqual([
+      expect.objectContaining({ lessonId: first.id, status: "ready", attempts: 2, inputTokens: 400 }),
+    ]);
+    expect(sheet.gameExplanation).toBeNull();
+
+    const [ready, malformed] = sheet.calls;
+    expect(sheet.calls).toHaveLength(2);
+    expect(ready).toMatchObject({
+      kind: "diagnosis_explanation",
+      lessonId: first.id,
+      ply: first.ply,
+      status: "ready",
+      error: null,
+      reply: JSON.stringify(llm.parts),
+      model: "claude-opus-5-5",
+      promptVersion: 6,
+      inputTokens: 400,
+      outputTokens: 150,
+    });
+    expect(malformed).toMatchObject({
+      status: "error",
+      error: "malformed response",
+      reply: "Sorry, I can't answer in JSON.",
+    });
+    expect(malformed!.system).toContain("chess coach");
+    expect(malformed!.prompt).toContain("Facts about the mistake");
+    expect(malformed!.durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps the calls a game's explanation makes: its lessons' and its coach's notes'", async () => {
+    const llm = fakeLlm();
+    const { create, call, cookie, debug } = await start({ llm, operator: true });
+    const scores = [...recorded.scores];
+    scores[10] = -400;
+    const gameId = await create({ ...newGameBody({ ...recorded, scores }), finished: true });
+    const res = await call(`/api/games/${gameId}/explanation`, { method: "POST", cookie, json: EN_GB });
+    expect(await res.json()).toMatchObject({ status: "ready" });
+
+    const sheet = GameDebugResponseSchema.parse(await (await debug(gameId)).json());
+    expect(sheet.calls).toHaveLength(llm.calls);
+    expect(sheet.calls).toContainEqual(
+      expect.objectContaining({ kind: "game_explanation", lessonId: first.id, promptVersion: 6 }),
+    );
+    expect(sheet.calls).toContainEqual(
+      expect.objectContaining({ kind: "coach_note", lessonId: null, ply: plyOf(recorded.startFen) + 10 }),
+    );
+    expect(sheet.gameExplanation).toMatchObject({ status: "ready", attempts: 1 });
+  });
+
+  it("forgets calls older than 30 days", async () => {
+    let at = new Date("2026-12-01T12:00:00Z");
+    const llm = fakeLlm();
+    const { create, explain, calls } = await start({ llm, operator: true, now: () => at });
+    const gameId = await create(newGameBody(recorded));
+    await explain(gameId, first.id);
+    expect(await calls()).toHaveLength(1);
+    at = new Date("2027-01-01T12:00:00Z");
+    await explain(gameId, recorded.lessons[1]!.id);
+    expect((await calls()).map((c) => c.lessonId)).toEqual([recorded.lessons[1]!.id]);
+  });
+
+  it("doesn't show an operator another player's game", async () => {
+    const { call, signUp, debug } = await start({ operator: true });
+    const other = await signUp("not-the-operator@example.com");
+    const res = await call("/api/games", { method: "POST", cookie: other, json: newGameBody(recorded) });
+    expect((await debug((await res.json()).id)).status).toBe(404);
+  });
+});
+
 beforeEach(() => {
   expect(recorded.lessons.length).toBeGreaterThan(1);
 });
@@ -3132,6 +3289,7 @@ describe("structured explanations", () => {
       diagnosisFacts(diagnosed(recorded.lessons[0]!)),
       { movesPlayed: "", trigger: null },
       "en-GB",
+      null,
     );
     expect(Object.keys(body.schema?.properties ?? {})).toEqual(
       expect.arrayContaining(["headline", "what_it_allowed", "why_better"]),

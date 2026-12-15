@@ -54,6 +54,7 @@ const me: MeResponse = {
   coachedGames: { enabled: false, used: 0, limit: 0, remaining: 0 },
   hasLessons: false,
   isAdmin: false,
+  canDebug: false,
 };
 
 /** A saver starting from `version`, collecting what it saved and the errors it reported. */

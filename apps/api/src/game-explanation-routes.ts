@@ -15,6 +15,7 @@ import { PROMPT_VERSION } from "./explain.ts";
 import { PENDING_TIMEOUT_MS } from "./explanations.ts";
 import { explainGame, mergeExplanation, NOTE_PROMPT_VERSION } from "./game-explanation.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
+import { callRecorder } from "./llm-calls.ts";
 import type { Coaching } from "./instance-settings.ts";
 import type { ResolvedLlm } from "./llm-config.ts";
 
@@ -36,11 +37,23 @@ interface GameExplanationDeps {
   coaching: (userId: string) => Promise<Coaching>;
   remaining: (used: number, limit: number | null) => number | null;
   ownGame: (userId: string, id: string) => Promise<GameRow | null>;
+  /** Whether the user is on DEBUG_USER_IDS, so their calls to the model are kept. */
+  canDebug: (userId: string) => boolean;
 }
 
 export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
-  const { db, now, periodOf, startOfMonth, usedThisMonth, coachedThisMonth, coaching, remaining, ownGame } =
-    deps;
+  const {
+    db,
+    now,
+    periodOf,
+    startOfMonth,
+    usedThisMonth,
+    coachedThisMonth,
+    coaching,
+    remaining,
+    ownGame,
+    canDebug,
+  } = deps;
   type GameExplanationRow = typeof gameExplanations.$inferSelect;
 
   async function gameExplanationOf(gameId: string): Promise<GameExplanationRow | null> {
@@ -326,7 +339,16 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
       .from(explanations)
       .where(and(eq(explanations.gameId, game.id), eq(explanations.status, "ready")));
     const state = upgradeSession(game.state as SavedSessionState);
-    const run = await explainGame(llm.client, llm.model, state, new Set(own.map((r) => r.lessonId)), locale);
+    const recorder = canDebug(userId) ? callRecorder(db, userId, game.id, now) : null;
+    const run = await explainGame(
+      llm.client,
+      llm.model,
+      state,
+      new Set(own.map((r) => r.lessonId)),
+      locale,
+      recorder?.log ?? null,
+    );
+    await recorder?.save();
     // Nothing to explain is ready, and free; every call failing is a failure, and free.
     const failed = run.attempted > 0 && run.succeeded === 0;
     // A ready one written again that fails keeps what it had; one that partly fails keeps the

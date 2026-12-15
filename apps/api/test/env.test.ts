@@ -90,6 +90,13 @@ describe("readEnv", () => {
     );
   });
 
+  it("lets the users DEBUG_USER_IDS lists debug, and no one when it is unset or empty", () => {
+    expect(readEnv({ DEBUG_USER_IDS: " u1, u2 ,,u3 " }).debugUserIds).toEqual(["u1", "u2", "u3"]);
+    expect(readEnv({ DEBUG_USER_IDS: "" }).debugUserIds).toEqual([]);
+    expect(readEnv({ DEBUG_USER_IDS: " , " }).debugUserIds).toEqual([]);
+    expect(readEnv({}).debugUserIds).toEqual([]);
+  });
+
   it("uses the fake LLM for FAKE_LLM=1 only when local", () => {
     expect(readEnv({ FAKE_LLM: "1" }).fakeLlm).toBe(true);
     expect(readEnv({}).fakeLlm).toBe(false);

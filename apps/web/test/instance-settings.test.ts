@@ -409,6 +409,7 @@ describe("saving the instance's settings", () => {
         user: { id: "u", name: "Admin", email: "admin@example.com" },
         coachedGames: { enabled: true, used: 0, limit: 30, remaining: 30 },
         isAdmin: true,
+        canDebug: false,
         hasLessons: false,
       });
       onSuccess(saved);

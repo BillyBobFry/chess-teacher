@@ -30,6 +30,7 @@ import {
   GameExplanationBody,
   GameExplanationResponseSchema,
   GameExplanationStatusSchema,
+  GameDebugResponseSchema,
   GameOutcomeSchema,
   GamesQuery,
   GameRecordSchema,
@@ -143,6 +144,7 @@ const RESPONSES = {
   SaveGameResponse: SaveGameResponseSchema,
   ExplanationResponse: ExplanationResponseSchema,
   GameExplanationResponse: GameExplanationResponseSchema,
+  GameDebugResponse: GameDebugResponseSchema,
   InstanceSettingsResponse: InstanceSettingsResponseSchema,
   LlmTestResponse: LlmTestResponseSchema,
   LlmModelsResponse: LlmModelsResponseSchema,
@@ -592,6 +594,21 @@ export const API_ROUTES: readonly ApiRoute[] = [
       schema: "GameExplanationResponse",
     },
     errors: { 400: ["invalid_request"], 404: ["not_found"], 502: ["coach_failed"] },
+  },
+  {
+    method: "get",
+    path: "/games/{id}/debug",
+    operationId: "getGameDebug",
+    summary:
+      "A game as an operator debugging the coach sees it: its lessons, explanations and calls to the model",
+    description:
+      "Only for a user on the server's `DEBUG_USER_IDS` (`canDebug` in `/me`): anyone else is `forbidden`, " +
+      "whatever the game. Works on a game still being played: the game is saved after every move. The calls " +
+      "to the model, newest first, are kept only for those users, and for 30 days.",
+    signedIn: true,
+    parameters: [gameId],
+    success: { status: 200, description: "The game's debug sheet.", schema: "GameDebugResponse" },
+    errors: { 403: ["forbidden"], 404: ["not_found"] },
   },
   {
     method: "get",

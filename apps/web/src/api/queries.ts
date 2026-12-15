@@ -398,6 +398,19 @@ export function reviewExplanationQuery(gameId: string, lessonId: number) {
 
 export type ExplanationQuery = ReturnType<typeof revealExplanationQuery>;
 
+/**
+ * A game's debug sheet, for an operator on DEBUG_USER_IDS: read again each time it is opened, as
+ * the game and its calls to the model move on while it is played.
+ */
+export function gameDebugQuery(gameId: string) {
+  return queryOptions({
+    queryKey: ["games", gameId, "debug"] as const,
+    queryFn: () => api.gameDebug(gameId),
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
 const gameExplanationKey = (gameId: string) => ["games", gameId, "explanation"] as const;
 
 /** A finished game's explanation (D18), as stored: asked for only when the player presses for it. */

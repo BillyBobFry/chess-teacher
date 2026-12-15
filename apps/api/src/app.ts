@@ -71,7 +71,8 @@ import {
   PROGRESS_GAMES,
   summaryOf,
 } from "./progress.ts";
-import type { Env } from "./env.ts";
+import { canDebug, type Env } from "./env.ts";
+import { debugRoutes } from "./debug-routes.ts";
 import { lessonExplanationRoutes } from "./explanations.ts";
 import { gameExplanationRoutes } from "./game-explanation-routes.ts";
 import { failure, type ApiApp, type Vars, zValidator } from "./http.ts";
@@ -284,6 +285,7 @@ export function createApp(deps: AppDeps) {
       coachedGames: { enabled: !!llm, used, limit, remaining: remaining(used, limit) },
       hasLessons: lessons,
       isAdmin: isAdmin(settings, userId),
+      canDebug: canDebug(env, userId),
     });
   });
 
@@ -669,6 +671,7 @@ export function createApp(deps: AppDeps) {
     coaching,
     remaining,
     ownGame,
+    canDebug: (userId) => canDebug(env, userId),
   });
 
   // ------------------------------------------------------------------ a game's explanation (D18)
@@ -683,7 +686,12 @@ export function createApp(deps: AppDeps) {
     coaching,
     remaining,
     ownGame,
+    canDebug: (userId) => canDebug(env, userId),
   });
+
+  // ------------------------------------------------------------------ a game's debug sheet (DEBUG_USER_IDS)
+
+  debugRoutes(app, { db, ownGame, canDebug: (userId) => canDebug(env, userId) });
 
   // ------------------------------------------------------------------ the instance's settings (D21)
 
