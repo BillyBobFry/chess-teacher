@@ -1184,25 +1184,31 @@ try {
    * Holds the engine's script, as a route for `ENGINE_SCRIPT` installed before the page loads,
    * until released, so a search started meanwhile waits and can be measured while it does.
    * `measured` fails unless the script was asked for and held, and the search was still waiting
-   * once measured: a measurement that can't have been taken fails, not passes.
+   * once measured: a measurement that can't have been taken fails, not passes. `release` resolves
+   * once the held requests have gone on, so the route can be removed after it: removed before,
+   * a held request would be handled twice.
    */
   const holdEngine = () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    let asked = 0;
+    const going: Promise<void>[] = [];
     return {
-      route: async (route: Route) => {
-        asked++;
-        await held;
-        await route.continue();
+      route: (route: Route) => {
+        const on = held.then(() => route.continue());
+        going.push(on);
+        // A failure is thrown by `release`, in the step, not here, where it would end the run.
+        return on.catch(() => {});
       },
-      release: () => release(),
+      release: async () => {
+        release();
+        await Promise.all(going);
+      },
       measured: (waiting: boolean, where: string) => {
-        if (asked === 0)
+        if (going.length === 0)
           throw new Error(`${where}: the engine's script was not held, the search may have ended`);
         if (!waiting)
           throw new Error(`${where}: the search ended while the engine was held, before it was measured`);
-        console.log(`  · ${where}: measured with the engine's script held (asked ${asked} times)`);
+        console.log(`  · ${where}: measured with the engine's script held (asked ${going.length} times)`);
       },
     };
   };
@@ -1407,7 +1413,7 @@ try {
       if (Math.abs(before - during) > 0.5)
         throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
       // Released, the engine loads and the check ends as it would have.
-      desktopHold.release();
+      await desktopHold.release();
       await context.unroute(ENGINE_SCRIPT);
 
       const costly = panel.getByText(COSTLY_SAID);
@@ -1489,7 +1495,7 @@ try {
           const stillChecking = during !== null && (await stopping.isVisible());
           if (held) {
             phoneHold.measured(stillChecking, "on a phone");
-            phoneHold.release();
+            await phoneHold.release();
             await phone.unroute(ENGINE_SCRIPT);
           }
           if (during !== null && stillChecking) {
@@ -1521,11 +1527,11 @@ try {
         await said.scrollIntoViewIfNeeded();
         await mobile.screenshot({ path: join(outDir, "5b-review-old-save-phone.png") });
       } finally {
-        phoneHold.release();
+        await phoneHold.release();
         await phone.close();
       }
     } finally {
-      desktopHold.release();
+      await desktopHold.release();
       await context.unroute(ENGINE_SCRIPT);
       await page.emulateMedia({ colorScheme: null });
       await deleteGame(id);
@@ -1577,7 +1583,7 @@ try {
       if (!(await extend.isVisible()) || (await panel.getByRole("progressbar").isVisible()))
         throw new Error("selecting another move while the lines were extended didn't stop extending them");
       hold.measured(true, "extending the lines");
-      hold.release();
+      await hold.release();
       await extend.click();
       await panel
         .getByText(/^The engine's line goes \d+ moves? further\. Your line goes as far as the game did\.$/)
@@ -1601,7 +1607,7 @@ try {
         );
       await shot("5c-review-extended-lines", true);
     } finally {
-      hold.release();
+      await hold.release();
       await context.unroute(ENGINE_SCRIPT);
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
