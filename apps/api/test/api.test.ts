@@ -2828,7 +2828,8 @@ describe("progress over time", () => {
   const loss = gameLoss(recorded)?.loss;
   if (loss === undefined) throw new Error("the recorded game has no move judged");
   /** The recorded game as version 11 saved it, before best lines. */
-  const { bestLines: _bestLines, ...v11 } = { ...recorded, version: 11 };
+  const v11: Partial<SessionState> = { ...recorded, version: 11 };
+  delete v11.bestLines;
 
   it("has no games on a principle's page for a player with no games", async () => {
     const { call, signUp } = await setup({ llm: null });
@@ -2841,18 +2842,13 @@ describe("progress over time", () => {
   it("gives each finished standard game's average loss and each game's lessons on a principle, oldest first", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("trg@example.com");
-    const importing = async (state: object, playedAt: string, n: number) =>
+    const importing = async (state: Partial<SessionState>, playedAt: string, n: number) =>
       (
         await (
           await call("/api/games", {
             method: "POST",
             cookie,
-            json: importBody({
-              state: state as SessionState,
-              playedAt,
-              externalId: `pgn:${n}`,
-              opponentRating: 1200 + n,
-            }),
+            json: { ...importBody({ playedAt, externalId: `pgn:${n}`, opponentRating: 1200 + n }), state },
           })
         ).json()
       ).id as string;
