@@ -1055,9 +1055,19 @@ try {
     if (!handle) throw new Error("what the gap is measured from is gone");
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
   };
-  /** Where the move table is on screen: what moves if the table jumps. */
-  const tableTop = (on: Page) =>
-    on.locator(".review .moves").evaluate((table) => table.getBoundingClientRect().top);
+  /**
+   * Where the move table is in the box that scrolls the review (a drawer on a phone): what moves
+   * if the table jumps.
+   */
+  const tableInReview = (on: Page) =>
+    on.locator(".review .moves").evaluate((table) => {
+      for (let at = table.parentElement; at; at = at.parentElement) {
+        const { overflowY } = getComputedStyle(at);
+        if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight)
+          return table.getBoundingClientRect().top - at.getBoundingClientRect().top;
+      }
+      throw new Error("the review does not scroll");
+    });
   /** Whether `el` is wholly in view in the review's panel, which scrolls it (a drawer on a phone). */
   const inPanelView = async (el: Locator) => {
     const box = await el.boundingBox();
@@ -1068,36 +1078,74 @@ try {
     return !!box && !!panel && box.y >= panel.y - 0.5 && box.y + box.height <= panel.y + panel.height + 0.5;
   };
   /**
-   * Selects `move` in the move table with the review scrolled to its very end, where a panel
-   * under the table that shortened would shorten the review and pull the table down, and fails if
-   * the table moved (UX-27). There the table is above the view, so the move is pressed from the
-   * keyboard, focused without scrolling: the selection changes with the review where it is, as
-   * when stepping with the keys.
+   * Scrolls the review, by the box that scrolls it (a drawer on a phone), to its top or its very
+   * end, and focuses `move` in its move table without scrolling, to be pressed from the keyboard.
    */
-  const selectAtEnd = async (move: Locator, shows: () => Promise<void>, what: string) => {
-    const on = move.page();
-    await move.evaluate((el) => {
+  const scrollReview = async (move: Locator, to: "top" | "end", what: string) => {
+    await move.evaluate((el, end) => {
       const table = el.closest(".moves");
       for (let at = table?.parentElement; at; at = at.parentElement) {
         const { overflowY } = getComputedStyle(at);
         if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) {
-          at.scrollTop = at.scrollHeight;
+          at.scrollTop = end ? at.scrollHeight : 0;
           el.focus({ preventScroll: true });
           return;
         }
       }
       throw new Error("the review does not scroll");
-    });
+    }, to === "end");
     if (!(await move.evaluate((el) => el === document.activeElement)))
       throw new Error(`${what} could not be focused`);
+  };
+  /** The blank space between the panel under the move table and the review's actions under it. */
+  const blankUnder = async (panel: Locator) => {
+    const on = panel.page();
+    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const handle = await panel.elementHandle();
+    if (!handle) throw new Error("the panel under the move table is gone");
+    return on
+      .locator(".review .actions")
+      .evaluate((a, p) => a.getBoundingClientRect().top - p.getBoundingClientRect().bottom, handle);
+  };
+  /** Most of the blank space a one-line panel may have under it: the actions' own gap, not a hold. */
+  const BLANK_UNDER = 120;
+  /**
+   * Selects `move`, whose panel is one line, from the keyboard with the review scrolled to its top,
+   * away from its end, and fails if blank space is left under the panel, before the review's
+   * actions: a taller panel's height is held only where giving it up would move the table (UX-27).
+   */
+  const selectAwayFromEnd = async (
+    move: Locator,
+    panel: Locator,
+    shows: () => Promise<void>,
+    what: string,
+  ) => {
+    await scrollReview(move, "top", what);
+    await move.page().keyboard.press("Enter");
+    await shows();
+    const blank = await blankUnder(panel);
+    if (blank >= BLANK_UNDER)
+      throw new Error(`selecting ${what} away from the review's end leaves ${blank}px blank under its panel`);
+  };
+  /**
+   * Selects `move` in the move table with the review scrolled to its very end, where a panel
+   * under the table that shortened would shorten the review and pull the table down, and fails if
+   * the table moved (UX-27). There the table is above the view, so the move is pressed from the
+   * keyboard, focused without scrolling: the selection changes with the review where it is, as
+   * when stepping with the keys. The table is measured in the box that scrolls the review: on a
+   * phone the drawer moves with the board's column above it, whose balance line can wrap.
+   */
+  const selectAtEnd = async (move: Locator, shows: () => Promise<void>, what: string) => {
+    const on = move.page();
+    await scrollReview(move, "end", what);
     // At its end the review shows its last part, with no empty space after it to scroll into.
     if (!(await inPanelView(on.locator(".review .actions"))))
       throw new Error("scrolled to its end, the review shows empty space, not its actions");
-    const top = await tableTop(on);
+    const top = await tableInReview(on);
     await on.keyboard.press("Enter");
     await shows();
     await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    const now = await tableTop(on);
+    const now = await tableInReview(on);
     if (Math.abs(now - top) > 0.5) throw new Error(`selecting ${what} moved the table from ${top} to ${now}`);
   };
   /** A costly move's sentence in the panel, in words. */
@@ -1205,15 +1253,28 @@ try {
         const silentMove = tableMove(page, bare.startFen, silentAt);
         if (/\((best move|a costly move|may be costly)\)$/.test((await silentMove.textContent()) ?? ""))
           throw new Error(`a silent move is named with a verdict: ${await silentMove.textContent()}`);
-        // The panel holds the tallest height it has had, so whatever is selected, the table holds
-        // still, even with the review at its end (UX-27): from the costly move's comparison to a
-        // best move's line, to no panel, and back.
+        // With the review at its end the panel holds its height, so whatever is selected, the
+        // table holds still (UX-27): from the costly move's comparison to a best move's line, to
+        // no panel, and back.
         const costlySaid = () => panel.getByText(COSTLY_SAID).waitFor();
         await selectAtEnd(costlyMove, costlySaid, "the costly move");
         await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one");
         await selectAtEnd(silentMove, () => panel.waitFor({ state: "detached" }), "a silent move");
         await selectAtEnd(costlyMove, costlySaid, "the costly move again");
         await selectAtEnd(bestMove, () => bestSaid.waitFor(), "the best move again");
+        // Held at the end, the comparison's height is given up once the review scrolls away from it.
+        await scrollReview(bestMove, "top", "the best move");
+        const left = await blankUnder(panel);
+        if (left >= BLANK_UNDER)
+          throw new Error(`scrolled up from its end, the review keeps ${left}px blank under a best move`);
+        // Away from its end, a best move after a costly one has only its line, then the actions.
+        // The review, its height given up, is now short, so the costly move's panel pressed here
+        // is shown by scrolling, as any pressed move's is: the table may move, so no selectAtEnd.
+        await scrollReview(costlyMove, "top", "the costly move");
+        await page.keyboard.press("Enter");
+        await costlySaid();
+        await selectAwayFromEnd(bestMove, panel, () => bestSaid.waitFor(), "a best move after a costly one");
+        await shot("5-review-star-compact", true);
 
         // On a phone the review is a drawer, opened over the board; selecting the costly move
         // again shows its panel in the drawer's view.
@@ -1225,6 +1286,17 @@ try {
         if (!(await inPanelView(sentence)))
           throw new Error("on a phone, the costly move's panel is out of view once selected");
         await shot("5-review-costly-move-phone");
+        // In the drawer as in the panel: the table holds still at its end, and a best move's line
+        // has no blank space under it away from its end.
+        await selectAtEnd(costlyMove, costlySaid, "the costly move on a phone");
+        await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one on a phone");
+        await selectAtEnd(costlyMove, costlySaid, "the costly move again on a phone");
+        await selectAwayFromEnd(
+          bestMove,
+          panel,
+          () => bestSaid.waitFor(),
+          "a best move after a costly one on a phone",
+        );
       } finally {
         if (desktop) await page.setViewportSize(desktop);
         await page.emulateMedia({ colorScheme: null });
