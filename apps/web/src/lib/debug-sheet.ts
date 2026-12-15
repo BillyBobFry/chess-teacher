@@ -6,8 +6,7 @@
  */
 
 import type { GameDebugResponse, LlmCall } from "@chess-teacher/contract";
-import { m } from "../paraglide/messages.js";
-import { writeClipboard, type ClipboardDeps, type Toast } from "./game-actions.ts";
+import { writeClipboard, type ClipboardDeps } from "./game-actions.ts";
 
 /** What a lesson with no call to the model shows: its text came from the catalogue or its pack. */
 export const NO_LLM_CALL = "no LLM call (deterministic text)";
@@ -61,6 +60,21 @@ function lessonEntry(sheet: GameDebugResponse, lesson: Lesson): DebugEntry {
   return { key: `lesson:${lesson.id}`, title, body, exchange: null, text: `## ${title}\n${body}` };
 }
 
+type Exchange = NonNullable<DebugEntry["exchange"]>;
+
+/** A call's entry as copied, with its system prompt as `system` gives it. */
+const callText = (title: string, body: string, exchange: Exchange, system: string) =>
+  [
+    `## ${title}`,
+    body,
+    "### system",
+    system,
+    "### prompt",
+    exchange.prompt,
+    "### reply",
+    exchange.reply ?? "(none)",
+  ].join("\n");
+
 function callEntry(call: LlmCall): DebugEntry {
   const about = [
     call.lessonId !== null ? `lesson ${call.lessonId}` : null,
@@ -72,22 +86,13 @@ function callEntry(call: LlmCall): DebugEntry {
     `${call.model} | prompt v${call.promptVersion} | ${tokens(call.inputTokens, call.outputTokens)} | ${call.durationMs} ms`,
     `at: ${call.createdAt}`,
   ].join("\n");
-  const text = [
-    `## ${title}`,
-    body,
-    "### system",
-    call.system,
-    "### prompt",
-    call.prompt,
-    "### reply",
-    call.reply ?? "(none)",
-  ].join("\n");
+  const exchange = { system: call.system, prompt: call.prompt, reply: call.reply };
   return {
     key: `call:${call.id}`,
     title,
     body,
-    exchange: { system: call.system, prompt: call.prompt, reply: call.reply },
-    text,
+    exchange,
+    text: callText(title, body, exchange, call.system),
   };
 }
 
@@ -142,7 +147,11 @@ export function debugHeader(sheet: GameDebugResponse, copiedAt: Date): string {
   ].join("\n");
 }
 
-/** Everything on the sheet, prompts and replies in full, as Copy all copies it. */
+/**
+ * Everything on the sheet, prompts and replies in full, as Copy all copies it. Each system prompt
+ * is printed once, before the entries, and each call names its own: they are long, and nearly
+ * every call has the same one.
+ */
 export function debugText(sheet: GameDebugResponse, copiedAt: Date): string {
   const g = sheet.gameExplanation;
   const gameExplanation = g
@@ -154,20 +163,25 @@ export function debugText(sheet: GameDebugResponse, copiedAt: Date): string {
         `text: ${g.text}`,
       ].join("\n")
     : null;
+  const entries = debugEntries(sheet);
+  const systems = [...new Set(entries.flatMap((e) => (e.exchange ? [e.exchange.system] : [])))];
+  const label = (system: string) => `system prompt ${systems.indexOf(system) + 1}`;
   return [
     debugHeader(sheet, copiedAt),
     ...(gameExplanation ? [gameExplanation] : []),
-    ...debugEntries(sheet).map((e) => e.text),
+    ...systems.map((system) => `## ${label(system)}\n${system}`),
+    ...entries.map((e) =>
+      e.exchange ? callText(e.title, e.body, e.exchange, `${label(e.exchange.system)} (above)`) : e.text,
+    ),
   ].join("\n\n");
 }
 
-/** Copies text from the sheet, saying whether it was copied: the clipboard can refuse it. */
-export async function copyDebugText(text: string, deps: ClipboardDeps & { toast: Toast }): Promise<void> {
+/** Copies text from the sheet; false when it wasn't copied, as the clipboard can refuse it. */
+export async function copyDebugText(text: string, deps: ClipboardDeps): Promise<boolean> {
   try {
     await writeClipboard(Promise.resolve(text), deps);
+    return true;
   } catch {
-    deps.toast(m.debug_copy_failed(), "critical");
-    return;
+    return false;
   }
-  deps.toast(m.debug_copied(), "success");
 }

@@ -304,7 +304,8 @@ export const gameExplanations = pgTable(
 /**
  * Every call to the coach's model for an operator on DEBUG_USER_IDS, as it went: what it was
  * asked and what it answered, kept for the game's debug sheet (`GET /games/:id/debug`). Nothing
- * is kept for anyone else. A row older than `LLM_CALL_DAYS` is deleted when calls are next kept.
+ * is kept for anyone else. A row older than `LLM_CALL_DAYS` is never shown, and is deleted when
+ * calls are next kept or a debug sheet is opened.
  */
 export const llmCalls = pgTable(
   "llm_calls",

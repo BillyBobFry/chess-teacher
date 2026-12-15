@@ -35,6 +35,9 @@ export function Sheet({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+/** Clear of a phone's notch and rounded corners, held sideways. */
+const SIDES = "pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]";
+
 /**
  * A panel over the whole page, opened from something that isn't its trigger (a menu's item): as
  * tall as the screen, so on a phone nothing of it sits below the board. `header` stays in view
@@ -62,8 +65,12 @@ export function FullSheet({
     >
       <Modal className="flex h-dvh w-full flex-col bg-surface text-fg shadow-panel outline-none sm:h-full sm:max-w-3xl sm:rounded-panel sm:border sm:border-border">
         <Dialog aria-label={label} className="flex min-h-0 flex-1 flex-col outline-none">
-          <div className="border-b border-border p-4 pt-[max(1rem,env(safe-area-inset-top))]">{header}</div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className={`border-b border-border p-4 pt-[max(1rem,env(safe-area-inset-top))] ${SIDES}`}>
+            {header}
+          </div>
+          <div
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${SIDES}`}
+          >
             {children}
           </div>
         </Dialog>

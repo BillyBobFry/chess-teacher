@@ -604,7 +604,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     description:
       "Only for a user on the server's `DEBUG_USER_IDS` (`canDebug` in `/me`): anyone else is `forbidden`, " +
       "whatever the game. Works on a game still being played: the game is saved after every move. The calls " +
-      "to the model, newest first, are kept only for those users, and for 30 days.",
+      "to the model, newest first, are kept only for those users, and for 30 days: an older one isn't shown.",
     signedIn: true,
     parameters: [gameId],
     success: { status: 200, description: "The game's debug sheet.", schema: "GameDebugResponse" },

@@ -15,15 +15,17 @@ import {
   type SavedSessionState,
 } from "@chess-teacher/core";
 import { baseLocale, claimText } from "@chess-teacher/lesson-text";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { explanations, gameExplanations, llmCalls, type GameRow } from "./db/schema.ts";
 import { failure, type ApiApp } from "./http.ts";
+import { forgetOldCalls, keptSince } from "./llm-calls.ts";
 
 interface DebugDeps {
   db: Db;
   ownGame: (userId: string, id: string) => Promise<GameRow | null>;
   canDebug: (userId: string) => boolean;
+  now: () => Date;
 }
 
 /** A move in SAN, or as saved when it doesn't replay: the sheet shows what is there. */
@@ -65,7 +67,7 @@ function lessonOf(lesson: Lesson): GameDebugResponse["lessons"][number] {
   };
 }
 
-export function debugRoutes(app: ApiApp, { db, ownGame, canDebug }: DebugDeps) {
+export function debugRoutes(app: ApiApp, { db, ownGame, canDebug, now }: DebugDeps) {
   /**
    * Read from what is saved: a game in progress is saved after every move, its lessons with it, so
    * the sheet works while it is played.
@@ -86,6 +88,11 @@ export function debugRoutes(app: ApiApp, { db, ownGame, canDebug }: DebugDeps) {
       }
       return s;
     });
+    // Calls are otherwise forgotten only when more are kept, which can be never (an operator
+    // removed from DEBUG_USER_IDS): none older than LLM_CALL_DAYS is shown, and opening the sheet
+    // deletes them.
+    const at = now();
+    await forgetOldCalls(db, at);
     const [lessonRows, [gameRow], calls] = await Promise.all([
       db
         .select()
@@ -93,7 +100,11 @@ export function debugRoutes(app: ApiApp, { db, ownGame, canDebug }: DebugDeps) {
         .where(eq(explanations.gameId, game.id))
         .orderBy(asc(explanations.lessonId)),
       db.select().from(gameExplanations).where(eq(gameExplanations.gameId, game.id)),
-      db.select().from(llmCalls).where(eq(llmCalls.gameId, game.id)).orderBy(desc(llmCalls.createdAt)),
+      db
+        .select()
+        .from(llmCalls)
+        .where(and(eq(llmCalls.gameId, game.id), gte(llmCalls.createdAt, keptSince(at))))
+        .orderBy(desc(llmCalls.createdAt)),
     ]);
     const reveal = game.reveal as RevealState | null;
     return c.json<GameDebugResponse>({

@@ -13,7 +13,12 @@ import type { Db } from "./db/client.ts";
 import { coachedGames, explanations, gameExplanations, type GameRow } from "./db/schema.ts";
 import { PROMPT_VERSION } from "./explain.ts";
 import { PENDING_TIMEOUT_MS } from "./explanations.ts";
-import { explainGame, mergeExplanation, NOTE_PROMPT_VERSION } from "./game-explanation.ts";
+import {
+  explainGame,
+  mergeExplanation,
+  NOTE_PROMPT_VERSION,
+  type GameExplanationRun,
+} from "./game-explanation.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
 import { callRecorder } from "./llm-calls.ts";
 import type { Coaching } from "./instance-settings.ts";
@@ -340,15 +345,20 @@ export function gameExplanationRoutes(app: ApiApp, deps: GameExplanationDeps) {
       .where(and(eq(explanations.gameId, game.id), eq(explanations.status, "ready")));
     const state = upgradeSession(game.state as SavedSessionState);
     const recorder = canDebug(userId) ? callRecorder(db, userId, game.id, now) : null;
-    const run = await explainGame(
-      llm.client,
-      llm.model,
-      state,
-      new Set(own.map((r) => r.lessonId)),
-      locale,
-      recorder?.log ?? null,
-    );
-    await recorder?.save();
+    let run: GameExplanationRun;
+    try {
+      run = await explainGame(
+        llm.client,
+        llm.model,
+        state,
+        new Set(own.map((r) => r.lessonId)),
+        locale,
+        recorder?.log ?? null,
+      );
+    } finally {
+      // The calls made before anything threw are the ones an operator most wants to see.
+      await recorder?.save();
+    }
     // Nothing to explain is ready, and free; every call failing is a failure, and free.
     const failed = run.attempted > 0 && run.succeeded === 0;
     // A ready one written again that fails keeps what it had; one that partly fails keeps the

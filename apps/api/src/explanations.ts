@@ -18,7 +18,13 @@ import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { coachedGames, explanations, type GameRow, lessonFeedback } from "./db/schema.ts";
-import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts } from "./explain.ts";
+import {
+  PROMPT_VERSION,
+  explainDiagnosis,
+  explainLesson,
+  parseParts,
+  type ExplanationResult,
+} from "./explain.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
 import { callRecorder } from "./llm-calls.ts";
 import type { Coaching } from "./instance-settings.ts";
@@ -218,11 +224,16 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
         ply: lesson.ply,
         promptVersion: PROMPT_VERSION,
       }) ?? null;
-    const result =
-      lesson.source === "features"
-        ? await explainLesson(llm.client, llm.model, facts(lesson), soFar, locale, log)
-        : await explainDiagnosis(llm.client, llm.model, diagnosisFacts(lesson), soFar, locale, log);
-    await recorder?.save();
+    let result: ExplanationResult;
+    try {
+      result =
+        lesson.source === "features"
+          ? await explainLesson(llm.client, llm.model, facts(lesson), soFar, locale, log)
+          : await explainDiagnosis(llm.client, llm.model, diagnosisFacts(lesson), soFar, locale, log);
+    } finally {
+      // The calls made before anything threw are the ones an operator most wants to see.
+      await recorder?.save();
+    }
     await db
       .update(explanations)
       .set({

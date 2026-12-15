@@ -1862,6 +1862,8 @@
   "debug_retry": "Try again",
   "debug_empty": "No lessons or calls to the model yet.",
   "debug_copied": "Copied.",
+  "debug_copied_button": "Copied",
+  "debug_copied_entry": "Copied {title}",
   "debug_copy_failed": "It couldn't be copied. Try again.",
   "settings_title": "Instance settings",
   "settings_intro": "Settings for everyone on this instance. Each part saves on its own.",

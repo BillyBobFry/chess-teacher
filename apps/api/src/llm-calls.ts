@@ -13,6 +13,14 @@ import type { ModelCall, ModelCallLog } from "./explain.ts";
 /** How long a call is kept. */
 export const LLM_CALL_DAYS = 30;
 
+/** When the oldest call still kept was made. */
+export const keptSince = (at: Date) => new Date(at.getTime() - LLM_CALL_DAYS * 24 * 60 * 60 * 1000);
+
+/** Deletes the calls older than `LLM_CALL_DAYS`, everyone's: a range of the `created_at` index. */
+export async function forgetOldCalls(db: Db, at: Date): Promise<void> {
+  await db.delete(llmCalls).where(lt(llmCalls.createdAt, keptSince(at)));
+}
+
 /** What a call was about, which the call itself doesn't know. */
 export interface CallSubject {
   kind: LlmCallKind;
@@ -58,9 +66,7 @@ export function callRecorder(db: Db, userId: string, gameId: string, now: () => 
               createdAt: c.at,
             })),
           );
-        await db
-          .delete(llmCalls)
-          .where(lt(llmCalls.createdAt, new Date(at.getTime() - LLM_CALL_DAYS * 24 * 60 * 60 * 1000)));
+        await forgetOldCalls(db, at);
       } catch (err) {
         console.error(err);
       }

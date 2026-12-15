@@ -691,7 +691,7 @@ export function createApp(deps: AppDeps) {
 
   // ------------------------------------------------------------------ a game's debug sheet (DEBUG_USER_IDS)
 
-  debugRoutes(app, { db, ownGame, canDebug: (userId) => canDebug(env, userId) });
+  debugRoutes(app, { db, ownGame, canDebug: (userId) => canDebug(env, userId), now });
 
   // ------------------------------------------------------------------ the instance's settings (D21)
 

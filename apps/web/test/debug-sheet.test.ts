@@ -1,6 +1,6 @@
 import type { GameDebugResponse, LlmCall } from "@chess-teacher/contract";
 import { describe, expect, it } from "vitest";
-import { debugEntries, debugText, NO_LLM_CALL } from "../src/lib/debug-sheet.ts";
+import { copyDebugText, debugEntries, debugText, NO_LLM_CALL } from "../src/lib/debug-sheet.ts";
 
 const GAME_ID = "6b1f6f4e-1c5c-4a51-9d55-0a2b8f6b2c11";
 
@@ -137,6 +137,23 @@ describe("Copy all", () => {
     expect(text.indexOf("Lesson 1")).toBeLessThan(text.indexOf("Lesson 2"));
   });
 
+  it("prints each system prompt once, and the calls name the one they had", () => {
+    const text = debugText(
+      sheet({
+        calls: [
+          call({ id: "a", createdAt: "2026-12-15T10:00:05.000Z" }),
+          call({ id: "b", createdAt: "2026-12-15T10:00:04.000Z" }),
+          call({ id: "c", system: "You write coach's notes.", lessonId: null, ply: 2 }),
+        ],
+      }),
+      new Date(),
+    );
+    expect(text.split("You are a friendly chess coach.")).toHaveLength(2);
+    expect(text.split("You write coach's notes.")).toHaveLength(2);
+    expect(text.split("system prompt 1 (above)")).toHaveLength(3);
+    expect(text.split("system prompt 2 (above)")).toHaveLength(2);
+  });
+
   it("numbers Black's first move from a position as Black's", () => {
     const blackToMove = sheet({
       game: {
@@ -170,5 +187,26 @@ describe("Copy all", () => {
     );
     expect(text).toContain("invented squares: a3");
     expect(text).toContain('"notes":[{"moveIndex":4}]');
+  });
+});
+
+describe("a copy from the sheet", () => {
+  const ClipboardItem = null;
+  const writeText = async () => {};
+
+  it("says it was copied", async () => {
+    expect(await copyDebugText("text", { clipboard: { write: writeText, writeText }, ClipboardItem })).toBe(
+      true,
+    );
+  });
+
+  it("says it wasn't when the clipboard refuses it, or there is none", async () => {
+    const refuse = async () => {
+      throw new Error("refused");
+    };
+    expect(
+      await copyDebugText("text", { clipboard: { write: refuse, writeText: refuse }, ClipboardItem }),
+    ).toBe(false);
+    expect(await copyDebugText("text", { clipboard: undefined, ClipboardItem })).toBe(false);
   });
 });

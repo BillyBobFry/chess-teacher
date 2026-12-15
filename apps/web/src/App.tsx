@@ -143,11 +143,14 @@ function GameApp({
   const [choosing, setChoosing] = useState(false);
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
   const [confirmingResign, setConfirmingResign] = useState(false);
-  const [debugging, setDebugging] = useState(false);
+  // The game whose debug sheet is open.
+  const [debugging, setDebugging] = useState<string | null>(null);
   const saved = g.game;
   // The game on screen, whose debug sheet the account menu offers an operator.
   const debugGame =
     route.page === "pastGame" ? route.id : route.page === "play" && !choosing ? (saved?.id ?? null) : null;
+  // Gone from the screen, the sheet is closed: it doesn't open again by itself when it is back.
+  if (debugging !== null && debugging !== debugGame) setDebugging(null);
   const inProgress = !!saved && !saved.finished;
   // Away from the game in progress (a page from the account menu, or choosing a new game),
   // the way back to it is always in the header.
@@ -227,14 +230,9 @@ function GameApp({
           }}
         />
       )}
-      <AccountMenu userName={userName} me={g.me} onDebug={debugGame ? () => setDebugging(true) : null} />
+      <AccountMenu userName={userName} me={g.me} onDebug={debugGame ? () => setDebugging(debugGame) : null} />
       {g.me?.canDebug && debugGame && (
-        <DebugSheet
-          gameId={debugGame}
-          isOpen={debugging}
-          onClose={() => setDebugging(false)}
-          toast={g.toast}
-        />
+        <DebugSheet gameId={debugGame} isOpen={debugging === debugGame} onClose={() => setDebugging(null)} />
       )}
     </>
   );

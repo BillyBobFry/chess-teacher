@@ -23,7 +23,8 @@ month the decision was made.
   at once, to paste to an assistant. Who may see it is the server's `DEBUG_USER_IDS`
   (comma-separated user ids), checked on every request (403 for anyone else), and `canDebug` in
   `/me` only hides the item. Every call, rejected, refused, malformed and cut off ones included, is
-  kept in `llm_calls` for those users only, for 30 days. Why: a self-hosted instance's admin is just
+  kept in `llm_calls` for those users only, for 30 days: never shown after that, and deleted when
+  the next call is kept or a debug sheet is opened. Why: a self-hosted instance's admin is just
   its owner, not someone diagnosing the coach; and keeping nothing for anyone else costs no storage
   and keeps no other player's prompts. The sheet's entries are an English transcript, like the
   prompts they quote; its controls are in the catalogue. Status: **decided**. Where:
