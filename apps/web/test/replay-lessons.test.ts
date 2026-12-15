@@ -133,7 +133,7 @@ describe("the replay's marks", () => {
     expect([...punished.keys()].map(playedBy)).toEqual(["b", "b"]);
   });
 
-  it("puts the graph's marks after the mistake and after the punishing move, hollow ones on top", () => {
+  it("puts the graph's marks after the mistake and after the punishing move, the mistakes' on top", () => {
     expect(graphMarks(replayLessons(state, 0)).map(({ mark, step }) => ({ mark, step }))).toEqual([
       { mark: "punished", step: 4 },
       { mark: "punished", step: 6 },

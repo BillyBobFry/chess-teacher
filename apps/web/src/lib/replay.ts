@@ -58,8 +58,8 @@ export interface GraphMark {
 }
 
 /**
- * The graph's marks, the filled ones first: a mistake is often punished by the very next move, a
- * step or two along, so the hollow rings go on top to stay whole.
+ * The graph's marks, the punishing moves' first: a mistake is often punished by the very next
+ * move, a step or two along, so the lessons' moves' marks go on top to stay whole.
  */
 export function graphMarks(lessons: ReplayLesson[]): GraphMark[] {
   const punished = lessons.flatMap(({ lesson, punished: step }): GraphMark[] =>

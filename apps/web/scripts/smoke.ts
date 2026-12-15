@@ -79,8 +79,8 @@ import {
   plyOf,
   recentUserMoves,
   startUserTurn,
+  turnOf,
   userMove,
-  verdictRows,
   type Candidate,
   type Engines,
   type SessionState,
@@ -89,7 +89,7 @@ import { moveText } from "@chess-teacher/lesson-text";
 import { figurines, splitMoves } from "../src/lib/notation.ts";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
-import type { BrowserType, Locator, Page, devices as Devices } from "playwright";
+import type { BrowserType, Locator, Page, Route, devices as Devices } from "playwright";
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright") as { chromium: BrowserType; devices: typeof Devices };
@@ -144,10 +144,28 @@ const gameBody = (state: SessionState, reveal: object | null = null) => ({
 });
 
 /**
- * The triggers of the review's lessons, in their own rows (`lessonRowId`), and not the list of
- * the player's moves, whose rows can share a lesson's move text ("15. d4" holds "5. d4").
+ * The triggers of the review's lessons, in their own rows (`lessonRowId`), and not the move
+ * table's moves or the panel under it, whose text can share a lesson's move ("15. d4" holds "5. d4").
  */
 const LESSON_ROWS = '.review li[id^="review-lesson-"] button[aria-expanded]';
+
+/** The panel under a review's move table: what the engine says of the move selected there. */
+const verdictPanel = (on: Page) => on.getByRole("region", { name: "About this move", exact: true });
+
+/**
+ * The move at `index` in a review's move table, by its place: its row, then White's cell or
+ * Black's (a row is its number, then the two), as moves' names differ only in words.
+ */
+const tableMove = (on: Page, startFen: string, index: number) => {
+  const ply = index + (turnOf(startFen) === "b" ? 1 : 0);
+  return on
+    .locator(".review .moves li")
+    .nth(Math.floor(ply / 2))
+    .locator(":scope > span")
+    .nth(1 + (ply % 2))
+    .getByRole("button")
+    .first();
+};
 
 /** Wait until move row `row` (from 1) has both White's and Black's moves. */
 const opponentReplied = (page: Page, row = 1) =>
@@ -855,39 +873,45 @@ try {
     await page.locator(".review").getByRole("button", { expanded: false }).first().click();
     await shot("5-review", true);
 
-    // The player's moves with the engine's verdict on them (UX-115 to UX-117), as the core
-    // judges the saved lines: runs of best moves, costly moves and lessons' moves.
+    // The player's moves in the move table carry the engine's verdict on them (UX-115 to UX-120),
+    // as the core judges the saved lines: a star on each best move, an arrow on each costly
+    // one, a lesson's move its lesson's mark only, and nothing on a silent move.
     const lessonsAt = new Set(lessonsOnLine(end, end.line).map((l) => l.ply - plyOf(end.startFen)));
-    const listed = verdictRows(moveVerdicts(end, end), lessonsAt);
-    const kinds = (kind: string) => listed.filter((r) => r.kind === kind).length;
-    const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
-    await yourMoves.getByText(/^A costly move lost 10 or more points/).waitFor();
+    const judged = moveVerdicts(end, end).filter((v) => !lessonsAt.has(v.index));
+    const table = page.locator(".review .moves");
     const counted = {
-      run: await yourMoves.getByText(/^Moves? \d+( to \d+)?: best$/).count(),
-      costly: await yourMoves
-        .getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ })
-        .count(),
-      lesson: await yourMoves.getByRole("button", { name: /[Ss]ee its lesson\.$/ }).count(),
-      notJudged: await yourMoves.getByText(/^Move \d+: not judged$/).count(),
+      best: await table.getByRole("button", { name: /\(best move\)$/ }).count(),
+      costly: await table.getByRole("button", { name: /\(a costly move\)$/ }).count(),
+      stars: await table.locator('[data-mark="best"]').count(),
+      arrows: await table.locator('[data-mark="costly"]').count(),
     };
-    const expected = {
-      run: kinds("run"),
-      costly: kinds("costly"),
-      lesson: kinds("lesson"),
-      notJudged: kinds("notJudged"),
-    };
+    const best = judged.filter((v) => v.kind === "best").length;
+    const costly = judged.filter((v) => v.kind === "costly").length;
+    const expected = { best, costly, stars: best, arrows: costly };
     if (JSON.stringify(counted) !== JSON.stringify(expected))
+      throw new Error(`the move table marks ${JSON.stringify(counted)}, not ${JSON.stringify(expected)}`);
+    // With the totals right, each mark on its own move makes them land exactly where judged.
+    for (const v of judged) {
+      if (v.kind !== "best" && v.kind !== "costly") continue;
+      const cell = tableMove(page, end.startFen, v.index).locator("xpath=..");
+      if ((await cell.locator(`[data-mark="${v.kind}"]`).count()) !== 1)
+        throw new Error(`move ${v.index} in the table lacks its ${v.kind} mark: ${await cell.innerHTML()}`);
+    }
+    // A mark never makes its row taller: every row is as tall as a row with none.
+    const heights = await table
+      .locator("li")
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    if (Math.max(...heights) - Math.min(...heights) > 0.5)
       throw new Error(
-        `the list of your moves has ${JSON.stringify(counted)}, not ${JSON.stringify(expected)}`,
+        `the move table's rows are from ${Math.min(...heights)} to ${Math.max(...heights)}px tall`,
       );
-    // A lesson's move opens its lesson, scrolled to and focused, where it stays once the lesson
-    // open above it (the first, opened above) has closed. Its own row, which a lesson's move
-    // after the first is.
-    if (expected.lesson >= 2) {
-      await yourMoves
-        .getByRole("button", { name: /[Ss]ee its lesson\.$/ })
-        .last()
-        .click();
+    // A lesson's move, selected in the table, offers its lesson under it, which opens scrolled
+    // to and focused, where it stays once the lesson open above it (the first, opened above)
+    // has closed. Its own row, which a lesson's move after the first is.
+    const lessonMoves = table.getByRole("button", { name: /\(a lesson: a (mistake|missed chance)\)$/ });
+    if ((await lessonMoves.count()) >= 2) {
+      await lessonMoves.last().click();
+      await verdictPanel(page).getByRole("button", { name: "See its lesson", exact: true }).click();
       const target = page.locator(`${LESSON_ROWS}[aria-expanded="true"]`).first();
       await target.waitFor();
       await page.waitForTimeout(300);
@@ -899,7 +923,7 @@ try {
         throw new Error(`the lesson shown is out of view: ${JSON.stringify({ box, panel })}`);
     } else
       console.log(
-        `  (a lesson's move shown from the list: the game has ${expected.lesson} lessons on its line, not 2)`,
+        `  (a lesson's move shown from the table: the game has ${await lessonMoves.count()} lessons on its line, not 2)`,
       );
   });
 
@@ -928,15 +952,15 @@ try {
       if (said !== "Start: About even") throw new Error(`balance of power reads ${said}`);
       await page.keyboard.press("End");
       await replay.getByText(finalMove, { exact: true }).waitFor();
-      // The graph marks each lesson's move hollow and, the lesson revealed, the move that
-      // punished it filled in; the move list marks the move played at full strength a diamond.
+      // The graph marks each lesson's move and, the lesson revealed, the move that punished it;
+      // the move list marks the move played at full strength.
       for (const mark of ["mistake", "punished"])
         if ((await boardSide.locator(`[data-mark="${mark}"]`).count()) === 0)
           throw new Error(`the balance of power has no "${mark}" mark`);
       if ((await page.locator('.review [data-mark="full-strength"]').count()) === 0)
         throw new Error("the move list marks no move played at full strength");
       // Opening a lesson puts the board just before its mistake, and says so under it.
-      // The lesson's own row, a disclosure, not its move's row in the list of verdicts.
+      // The lesson's own row, a disclosure, not its move in the move table.
       const row = page.locator(LESSON_ROWS).filter({ hasText: mistake });
       if ((await row.getAttribute("aria-expanded")) === "true") await row.click();
       await row.click();
@@ -962,10 +986,16 @@ try {
         [MISSED_CHANCE]: ["A lesson: a chance you missed", "Your opponent's move that took that chance away"],
       };
       const fullStrength = "A move your opponent played at full strength, to punish a mistake";
-      // A costly move with no lesson has the costly mark, so the legend explains it too (UX-120).
-      const costlyMark = "A costly move: it lost 10 or more points of winning chances";
+      // A best or costly move with no lesson has its verdict's mark, so the legend explains it
+      // too (UX-120); a game with best lines has no candidate.
+      const verdictMarks = {
+        best: "Best: the engine's own choice",
+        costly: "A costly move: it lost 10 or more points of winning chances",
+      };
       const lessonsAt = new Set(lessonsOnLine(end, end.line).map((l) => l.ply - plyOf(end.startFen)));
-      const costlyShown = moveVerdicts(end, end).some((v) => v.kind === "costly" && !lessonsAt.has(v.index));
+      const marked = new Set<string>(
+        moveVerdicts(end, end).flatMap((v) => (lessonsAt.has(v.index) ? [] : [v.kind])),
+      );
       const entries = (await legend.getByRole("listitem").allTextContents()).map((t) => t.trim());
       // The lesson was revealed, so its move and the one that punished it are both marked.
       for (const expected of [...meanings[lesson.kind], fullStrength])
@@ -973,9 +1003,15 @@ try {
       // The game's moves leave the opening book early, so that mark is on the move list too.
       const leftBook = "The move that left the opening book";
       if (!entries.includes(leftBook)) throw new Error(`the legend lacks "${leftBook}": ${entries}`);
-      if (costlyShown !== entries.includes(costlyMark))
-        throw new Error(`the legend ${costlyShown ? "lacks" : "has"} "${costlyMark}": ${entries}`);
-      const known = [...Object.values(meanings).flat(), fullStrength, leftBook, costlyMark];
+      for (const [kind, meaning] of Object.entries(verdictMarks))
+        if (marked.has(kind) !== entries.includes(meaning))
+          throw new Error(`the legend ${marked.has(kind) ? "lacks" : "has"} "${meaning}": ${entries}`);
+      const known = [
+        ...Object.values(meanings).flat(),
+        fullStrength,
+        leftBook,
+        ...Object.values(verdictMarks),
+      ];
       if (entries.some((e) => !known.includes(e)) || new Set(entries).size !== entries.length)
         throw new Error(`the legend reads ${entries}`);
       await shot("5c-move-marks-legend");
@@ -985,91 +1021,6 @@ try {
         throw new Error(`closing the legend left focus on "${await focusedText(page)}", not its trigger`);
     },
   );
-
-  await step("review a game with no lessons: a costly move opens its comparison in place", async () => {
-    // The same game with no lessons, saved finished, so its costly moves are costly moves' rows
-    // and not lessons'. Deleted after, so the games list the steps after count is as it was.
-    const bare = { ...end, lessons: [], resigned: true };
-    const costlyMoves = moveVerdicts(bare, bare).filter((v) => v.kind === "costly").length;
-    if (costlyMoves === 0) throw new Error("the recorded game has no costly move to review");
-    const id = await page.evaluate(
-      async (b) => {
-        const r = await fetch("/api/games", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(b),
-        });
-        if (!r.ok) throw new Error(`POST /api/games: ${r.status}`);
-        return ((await r.json()) as { id: string }).id;
-      },
-      { ...gameBody(bare), finished: true },
-    );
-    const desktop = page.viewportSize();
-    try {
-      await page.goto(`${BASE}/app/games/${id}`);
-      await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
-      const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
-      const costly = yourMoves.getByRole("button", {
-        name: /points of winning chances lost\. .+ was better\.$/,
-      });
-      await costly.first().waitFor();
-      if ((await costly.count()) !== costlyMoves)
-        throw new Error(`the list has ${await costly.count()} costly moves, not ${costlyMoves}`);
-      // What happened beside the engine's line, labelled, ending on the difference (UX-119).
-      await costly.first().click();
-      const captions = (await yourMoves.locator("figcaption").allTextContents()).map((t) => t.trim());
-      for (const caption of ["Your line", "The engine's line"])
-        if (!captions.includes(caption)) throw new Error(`the comparison lacks "${caption}": ${captions}`);
-      const difference = yourMoves.getByText(
-        /^With .+, the engine gave you \d+% winning chances\. After .+, \d+%\. \d+ points lost\.$/,
-      );
-      // Its room is kept from the start, so stepping moves nothing on the page (UX-27).
-      const lines = yourMoves.getByRole("group", { name: "Step through both lines", exact: true });
-      // Measured as the gap from the row to the move list's heading under it, both read in the
-      // same frame: clicking a step button scrolls it into view, which a row's own y would count.
-      const below = page.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
-      if ((await below.count()) !== 1) throw new Error("the review has no move list heading under its moves");
-      const gap = async () => {
-        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-        const row = await costly.first().elementHandle();
-        if (!row) throw new Error("the costly move's row is gone");
-        return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, row);
-      };
-      const before = await gap();
-      await lines.getByRole("button", { name: "Forward", exact: true }).click();
-      await lines.getByRole("button", { name: "End", exact: true }).click();
-      await difference.waitFor();
-      const after = await gap();
-      if (before <= 0 || Math.abs(before - after) > 0.5)
-        throw new Error(
-          `stepping the comparison moved the page: the list under it went from ${before} to ${after}`,
-        );
-      // The three numbers add up: the points are the difference of the percentages shown.
-      const said = (await difference.textContent()) ?? "";
-      const [, was, now, lost] = said.match(/(\d+)% winning chances\. After .+, (\d+)%\. (\d+) points/) ?? [];
-      if (Number(was) - Number(now) !== Number(lost) || Number(lost) < 10)
-        throw new Error(`the difference doesn't add up: ${said}`);
-      await shot("5-review-costly-move", true);
-      await page.emulateMedia({ colorScheme: "dark" });
-      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-      await shot("5-review-costly-move-dark", true);
-      await page.emulateMedia({ colorScheme: null });
-      // On a phone the review is a drawer, opened over the board.
-      await page.setViewportSize({ width: 375, height: 812 });
-      const handle = page.getByRole("button", { name: "Game review", exact: true });
-      if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
-      await difference.scrollIntoViewIfNeeded();
-      await shot("5-review-costly-move-phone");
-    } finally {
-      if (desktop) await page.setViewportSize(desktop);
-      await page.emulateMedia({ colorScheme: null });
-      await page.evaluate(async (gameId) => {
-        const r = await fetch(`/api/games/${gameId}`, { method: "DELETE" });
-        if (!r.ok) throw new Error(`DELETE /api/games/${gameId}: ${r.status}`);
-      }, id);
-      await page.goto(`${BASE}/app/games`);
-    }
-  });
 
   /** Saves `body` as a finished game, and returns its id, to review it and delete it after. */
   const postFinished = (body: object) =>
@@ -1091,22 +1042,318 @@ try {
       if (!r.ok) throw new Error(`DELETE /api/games/${gameId}: ${r.status}`);
     }, id);
   /**
-   * The gap from `row` to the move list's heading under the list of the player's moves, both read
-   * in the same frame, once nothing is animating: what moves if the list grows or shrinks.
+   * The gap from `top` to the review's actions under the panel below the move table, both read in
+   * the same frame, once nothing is animating: what moves if the panel grows or shrinks under it.
+   * Read in one frame, as pressing a button can scroll it into view, which `top`'s own y would count.
    */
-  const gapUnder = async (row: Locator) => {
-    const on = row.page();
-    const below = on.locator(".review").getByRole("heading", { name: "Moves", exact: true, level: 3 });
-    if ((await below.count()) !== 1) throw new Error("the review has no move list heading under its moves");
+  const gapUnder = async (top: Locator) => {
+    const on = top.page();
+    const below = on.locator(".review .actions");
+    if ((await below.count()) !== 1) throw new Error("the review has no actions under its move table");
     await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    const handle = await row.elementHandle();
-    if (!handle) throw new Error("the row is gone");
+    const handle = await top.elementHandle();
+    if (!handle) throw new Error("what the gap is measured from is gone");
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
+  };
+  /**
+   * Where the move table is in the box that scrolls the review (a drawer on a phone): what moves
+   * if the table jumps.
+   * Known gap (ux-principles.md, Known gaps, UX-27): measured in the scroll box, not the page,
+   * this hides a move of the whole drawer on a 375px phone. The balance graph's value line
+   * (`BalanceGraph.tsx`, beside "About this graph") wraps to two lines at the costly move and fits
+   * on one at a best move, so the board column above the bottom-anchored drawer changes height by
+   * about 20px and the drawer, table and all, moves with it. Existing on `main`, not the panel's
+   * hold; measured from the page, the phone's selectAtEnd checks would fail on it.
+   */
+  const tableInReview = (on: Page) =>
+    on.locator(".review .moves").evaluate((table) => {
+      for (let at = table.parentElement; at; at = at.parentElement) {
+        const { overflowY } = getComputedStyle(at);
+        if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight)
+          return table.getBoundingClientRect().top - at.getBoundingClientRect().top;
+      }
+      throw new Error("the review does not scroll");
+    });
+  /** Whether `el` is wholly in view in the review's panel, which scrolls it (a drawer on a phone). */
+  const inPanelView = async (el: Locator) => {
+    const box = await el.boundingBox();
+    const panel = await el
+      .page()
+      .getByRole("complementary", { name: "Game review", exact: true })
+      .boundingBox();
+    return !!box && !!panel && box.y >= panel.y - 0.5 && box.y + box.height <= panel.y + panel.height + 0.5;
+  };
+  /**
+   * Fails unless, once a move pressed in the table has shown its panel, both the move and the
+   * panel's sentence are in view: the review scrolls to show the panel, but never so far that the
+   * move pressed leaves the view (UX-25).
+   */
+  const shownWithMove = async (move: Locator, sentence: Locator, what: string) => {
+    await move.page().waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    if (!(await inPanelView(sentence))) throw new Error(`${what}: its panel is out of view once pressed`);
+    if (!(await inPanelView(move)))
+      throw new Error(`${what}: the move pressed left the view to show its panel`);
+  };
+  /**
+   * Scrolls the review, by the box that scrolls it (a drawer on a phone), to its top or its very
+   * end, and focuses `move` in its move table without scrolling, to be pressed from the keyboard.
+   */
+  const scrollReview = async (move: Locator, to: "top" | "end", what: string) => {
+    await move.evaluate((el, end) => {
+      const table = el.closest(".moves");
+      for (let at = table?.parentElement; at; at = at.parentElement) {
+        const { overflowY } = getComputedStyle(at);
+        if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) {
+          at.scrollTop = end ? at.scrollHeight : 0;
+          el.focus({ preventScroll: true });
+          return;
+        }
+      }
+      throw new Error("the review does not scroll");
+    }, to === "end");
+    if (!(await move.evaluate((el) => el === document.activeElement)))
+      throw new Error(`${what} could not be focused`);
+  };
+  /** The blank space between the panel under the move table and the review's actions under it. */
+  const blankUnder = async (panel: Locator) => {
+    const on = panel.page();
+    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const handle = await panel.elementHandle();
+    if (!handle) throw new Error("the panel under the move table is gone");
+    return on
+      .locator(".review .actions")
+      .evaluate((a, p) => a.getBoundingClientRect().top - p.getBoundingClientRect().bottom, handle);
+  };
+  /** Most of the blank space a one-line panel may have under it: the actions' own gap, not a hold. */
+  const BLANK_UNDER = 120;
+  /**
+   * Selects `move`, whose panel is one line, from the keyboard with the review scrolled to its top,
+   * away from its end, and fails if blank space is left under the panel, before the review's
+   * actions: a taller panel's height is held only where giving it up would move the table (UX-27).
+   */
+  const selectAwayFromEnd = async (
+    move: Locator,
+    panel: Locator,
+    shows: () => Promise<void>,
+    what: string,
+  ) => {
+    await scrollReview(move, "top", what);
+    await move.page().keyboard.press("Enter");
+    await shows();
+    const blank = await blankUnder(panel);
+    if (blank >= BLANK_UNDER)
+      throw new Error(`selecting ${what} away from the review's end leaves ${blank}px blank under its panel`);
+  };
+  /**
+   * Selects `move` in the move table with the review scrolled to its very end, where a panel
+   * under the table that shortened would shorten the review and pull the table down, and fails if
+   * the table moved (UX-27). There the table is above the view, so the move is pressed from the
+   * keyboard, focused without scrolling: the selection changes with the review where it is, as
+   * when stepping with the keys. The table is measured in the box that scrolls the review: on a
+   * phone the drawer moves with the board's column above it, whose balance line can wrap.
+   */
+  const selectAtEnd = async (move: Locator, shows: () => Promise<void>, what: string) => {
+    const on = move.page();
+    await scrollReview(move, "end", what);
+    // At its end the review shows its last part, with no empty space after it to scroll into.
+    if (!(await inPanelView(on.locator(".review .actions"))))
+      throw new Error("scrolled to its end, the review shows empty space, not its actions");
+    const top = await tableInReview(on);
+    await on.keyboard.press("Enter");
+    await shows();
+    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const now = await tableInReview(on);
+    if (Math.abs(now - top) > 0.5) throw new Error(`selecting ${what} moved the table from ${top} to ${now}`);
+  };
+  /** A costly move's sentence in the panel, in words. */
+  const COSTLY_SAID = /^Move \d+, .+: \d+ points of winning chances lost\. .+ was better\.$/;
+  /** The difference at the end of a costly move's comparison. */
+  const DIFFERENCE =
+    /^With .+, the engine gave you \d+% winning chances\. After .+, \d+%\. \d+ points lost\.$/;
+  /** That the difference adds up: the points are the difference of the percentages shown. */
+  const addsUp = (said: string) => {
+    const [, was, now, lost] = said.match(/(\d+)% winning chances\. After .+, (\d+)%\. (\d+) points/) ?? [];
+    if (Number(was) - Number(now) !== Number(lost) || Number(lost) < 10)
+      throw new Error(`the difference doesn't add up: ${said}`);
   };
   /** The engine's script, which a worker loads when the page first searches. */
   const ENGINE_SCRIPT = "**/stockfish/stockfish-19-lite-single.js";
   /** The engine's first search on the device starts its worker and measures it: allow for that. */
   const SEARCH_TIMEOUT = 180_000;
+  /**
+   * Holds the engine's script, as a route for `ENGINE_SCRIPT` installed before the page loads,
+   * until released, so a search started meanwhile waits and can be measured while it does.
+   * `measured` fails unless the script was asked for and held, and the search was still waiting
+   * once measured: a measurement that can't have been taken fails, not passes. `release` resolves
+   * once the held requests have gone on, so the route can be removed after it: removed before,
+   * a held request would be handled twice.
+   */
+  const holdEngine = () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const going: Promise<void>[] = [];
+    return {
+      route: (route: Route) => {
+        const on = held.then(() => route.continue());
+        going.push(on);
+        // A failure is thrown by `release`, in the step, not here, where it would end the run.
+        return on.catch(() => {});
+      },
+      release: async () => {
+        release();
+        await Promise.all(going);
+      },
+      measured: (waiting: boolean, where: string) => {
+        if (going.length === 0)
+          throw new Error(`${where}: the engine's script was not held, the search may have ended`);
+        if (!waiting)
+          throw new Error(`${where}: the search ended while the engine was held, before it was measured`);
+        console.log(`  · ${where}: measured with the engine's script held (asked ${going.length} times)`);
+      },
+    };
+  };
+
+  await step(
+    "review a game with no lessons: a costly move selected in the move table shows its comparison under it",
+    async () => {
+      // The same game with no lessons, saved finished, so its costly moves carry their own mark,
+      // not a lesson's. Deleted after, so the games list the steps after count is as it was.
+      const bare = { ...end, lessons: [], resigned: true };
+      const verdicts = moveVerdicts(bare, bare);
+      const costlyAt = verdicts.flatMap((v) => (v.kind === "costly" ? [v.index] : []));
+      const bestAt = verdicts.find((v) => v.kind === "best")?.index;
+      const silentAt = verdicts.find((v) => v.kind === "silent")?.index;
+      const firstCostly = costlyAt[0];
+      if (firstCostly === undefined || bestAt === undefined || silentAt === undefined)
+        throw new Error(
+          `the recorded game lacks a costly, a best or a silent move: ${[costlyAt, bestAt, silentAt]}`,
+        );
+      const id = await postFinished(gameBody(bare));
+      const desktop = page.viewportSize();
+      try {
+        await page.goto(`${BASE}/app/games/${id}`);
+        await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+        // Each costly move has the arrow, and says so in its name (UX-120).
+        const table = page.locator(".review .moves");
+        const named = table.getByRole("button", { name: /\(a costly move\)$/ });
+        await named.first().waitFor();
+        const arrows = await table.locator('[data-mark="costly"]').count();
+        if ((await named.count()) !== costlyAt.length || arrows !== costlyAt.length)
+          throw new Error(
+            `the table marks ${await named.count()} (${arrows}) costly moves, not ${costlyAt.length}`,
+          );
+        const panel = verdictPanel(page);
+        const costlyMove = tableMove(page, bare.startFen, firstCostly);
+        if (!/\(a costly move\)$/.test((await costlyMove.textContent()) ?? ""))
+          throw new Error(
+            `move ${firstCostly} in the table isn't named costly: ${await costlyMove.textContent()}`,
+          );
+        await costlyMove.click();
+        // Its verdict, then what happened beside the engine's line, labelled, shown at once as
+        // the move is selected, and in view (UX-117, UX-119).
+        const sentence = panel.locator("[data-sentence]");
+        await panel.getByText(COSTLY_SAID).waitFor();
+        if (!(await inPanelView(sentence)))
+          throw new Error("the costly move's panel is out of view once selected");
+        // Set apart from the table, a group of its own (UX-49).
+        const tableEnd = await table.evaluate((el) => el.getBoundingClientRect().bottom);
+        const panelTop = (await panel.boundingBox())?.y ?? tableEnd;
+        if (panelTop - tableEnd < 16)
+          throw new Error(`the panel sits ${panelTop - tableEnd}px under the move table, not 16px or more`);
+        const captions = (await panel.locator("figcaption").allTextContents()).map((t) => t.trim());
+        for (const caption of ["Your line", "The engine's line"])
+          if (!captions.includes(caption)) throw new Error(`the comparison lacks "${caption}": ${captions}`);
+        // The difference's room is kept from the start, so stepping moves nothing on the page (UX-27).
+        const difference = panel.getByText(DIFFERENCE);
+        const lines = panel.getByRole("group", { name: "Step through both lines", exact: true });
+        const before = await gapUnder(sentence);
+        await lines.getByRole("button", { name: "Forward", exact: true }).click();
+        await lines.getByRole("button", { name: "End", exact: true }).click();
+        await difference.waitFor();
+        const after = await gapUnder(sentence);
+        if (before <= 0 || Math.abs(before - after) > 0.5)
+          throw new Error(
+            `stepping the comparison moved the page: what is under it went from ${before} to ${after}`,
+          );
+        addsUp((await difference.textContent()) ?? "");
+        await shot("5-review-costly-move", true);
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-costly-move-dark", true);
+        await page.emulateMedia({ colorScheme: null });
+
+        // A best move: its star, and one line, with no figure and nothing to step (UX-116).
+        const bestMove = tableMove(page, bare.startFen, bestAt);
+        if (!/\(best move\)$/.test((await bestMove.textContent()) ?? ""))
+          throw new Error(`move ${bestAt} in the table isn't named best: ${await bestMove.textContent()}`);
+        const bestSaid = panel.getByText(/^Move \d+, .+: best, the engine's own choice\.$/);
+        await bestMove.click();
+        await bestSaid.waitFor();
+        if (
+          (await panel.locator("figcaption").count()) > 0 ||
+          /points/.test((await panel.textContent()) ?? "")
+        )
+          throw new Error(`a best move's panel says more than that: ${await panel.textContent()}`);
+        if (!(await inPanelView(sentence)))
+          throw new Error("the best move's panel is out of view once selected");
+        await shot("5-review-star", true);
+
+        // A silent move: no mark, and no panel at all (UX-116).
+        const silentMove = tableMove(page, bare.startFen, silentAt);
+        if (/\((best move|a costly move|may be costly)\)$/.test((await silentMove.textContent()) ?? ""))
+          throw new Error(`a silent move is named with a verdict: ${await silentMove.textContent()}`);
+        // With the review at its end the panel holds its height, so whatever is selected, the
+        // table holds still (UX-27): from the costly move's comparison to a best move's line, to
+        // no panel, and back.
+        const costlySaid = () => panel.getByText(COSTLY_SAID).waitFor();
+        await selectAtEnd(costlyMove, costlySaid, "the costly move");
+        await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one");
+        await selectAtEnd(silentMove, () => panel.waitFor({ state: "detached" }), "a silent move");
+        await selectAtEnd(costlyMove, costlySaid, "the costly move again");
+        await selectAtEnd(bestMove, () => bestSaid.waitFor(), "the best move again");
+        // Held at the end, the comparison's height is given up once the review scrolls away from it.
+        await scrollReview(bestMove, "top", "the best move");
+        const left = await blankUnder(panel);
+        if (left >= BLANK_UNDER)
+          throw new Error(`scrolled up from its end, the review keeps ${left}px blank under a best move`);
+        // Away from its end, a best move after a costly one has only its line, then the actions.
+        // The review, its height given up, is now short, so the costly move's panel pressed here
+        // is shown by scrolling, as any pressed move's is: the table may move, so no selectAtEnd.
+        await scrollReview(costlyMove, "top", "the costly move");
+        await page.keyboard.press("Enter");
+        await costlySaid();
+        await shownWithMove(costlyMove, sentence, "the costly move pressed with the review short");
+        await selectAwayFromEnd(bestMove, panel, () => bestSaid.waitFor(), "a best move after a costly one");
+        await shot("5-review-star-compact", true);
+
+        // On a phone the review is a drawer, opened over the board; selecting the costly move
+        // again shows its panel in the drawer's view.
+        await page.setViewportSize({ width: 375, height: 812 });
+        const handle = page.getByRole("button", { name: "Game review", exact: true });
+        if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
+        await costlyMove.click();
+        await panel.getByText(COSTLY_SAID).waitFor();
+        await shownWithMove(costlyMove, sentence, "on a phone, the costly move");
+        await shot("5-review-costly-move-phone");
+        // In the drawer as in the panel: the table holds still at its end, and a best move's line
+        // has no blank space under it away from its end.
+        await selectAtEnd(costlyMove, costlySaid, "the costly move on a phone");
+        await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one on a phone");
+        await selectAtEnd(costlyMove, costlySaid, "the costly move again on a phone");
+        await selectAwayFromEnd(
+          bestMove,
+          panel,
+          () => bestSaid.waitFor(),
+          "a best move after a costly one on a phone",
+        );
+      } finally {
+        if (desktop) await page.setViewportSize(desktop);
+        await page.emulateMedia({ colorScheme: null });
+        await deleteGame(id);
+        await page.goto(`${BASE}/app/games`);
+      }
+    },
+  );
 
   await step("review a game saved before best lines: a candidate move is checked on the device", async () => {
     // The game with no lessons and no best lines, as a save from before version 12 has them.
@@ -1117,74 +1364,83 @@ try {
       bestLines: end.bestLines.map(() => null),
       branches: end.branches.map((b) => ({ ...b, bestLines: b.bestLines.map(() => null) })),
     };
-    const candidates = moveCandidates(old, old).length;
-    if (candidates === 0) throw new Error("the recorded game's scores make no candidate to check");
+    const candidates = moveCandidates(old, old).map((c) => c.index);
+    const first = candidates[0];
+    if (first === undefined) throw new Error("the recorded game's scores make no candidate to check");
     const id = await postFinished(gameBody(old));
+    // The engine's script is held from the page's start (it starts its engines as it loads) until
+    // the check has been measured while it waits, so the check can't end before it is measured.
+    const desktopHold = holdEngine();
+    await context.route(ENGINE_SCRIPT, desktopHold.route);
     try {
       await page.goto(`${BASE}/app/games/${id}`);
       await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
-      const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
-      await yourMoves
+      // Only candidates are marked: no star, no arrow, as nothing has judged the rest (UX-115).
+      const table = page.locator(".review .moves");
+      const named = table.getByRole("button", { name: /\(may be costly\)$/ });
+      await named.first().waitFor();
+      const marks = await table.locator('[data-mark="candidate"]').count();
+      if ((await named.count()) !== candidates.length || marks !== candidates.length)
+        throw new Error(
+          `the table marks ${await named.count()} (${marks}) candidates, not ${candidates.length}`,
+        );
+      if ((await table.locator('[data-mark="best"], [data-mark="costly"]').count()) > 0)
+        throw new Error("an old save's move table marks a move best or costly before any check");
+
+      // Selected, a candidate says it may be costly, why, and offers the check: no figure and
+      // no better move (UX-117).
+      const panel = verdictPanel(page);
+      await tableMove(page, old.startFen, first).click();
+      await panel
         .getByText(
-          "This game was saved before the review kept the engine's better moves. The engine checks a move when you press it.",
+          "This game was saved before the review kept the engine's better moves. The engine checks a move when you ask.",
           { exact: true },
         )
         .waitFor();
-      const candidate = yourMoves.getByRole("button", {
-        name: /: may be costly\. Check it with the engine\.$/,
-      });
-      if ((await candidate.count()) !== candidates)
-        throw new Error(`the list has ${await candidate.count()} candidates, not ${candidates}`);
-      // Only candidates: no figure, no better move, no runs and nothing not judged (UX-115, UX-117).
-      const rowsText = (await yourMoves.locator("ol > li").allTextContents()).join(" | ");
-      if (/points lost|was better|: best|not judged/.test(rowsText))
-        throw new Error(`an old save's list says more than its candidates: ${rowsText}`);
+      await panel.getByText(/^Move \d+, .+: may be costly\.$/).waitFor();
+      if (/points lost|was better|: best/.test((await panel.textContent()) ?? ""))
+        throw new Error(
+          `an old save's candidate says more than that it may be costly: ${await panel.textContent()}`,
+        );
+      const sentence = panel.locator("[data-sentence]");
+      const before = await gapUnder(sentence);
+      await panel.getByRole("button", { name: "Check it", exact: true }).click();
+      // It waits with Stop beside it, on the same line, so nothing under it moves (UX-27).
+      const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
+      await stop.waitFor({ timeout: 10_000 });
+      const during = await gapUnder(sentence);
+      desktopHold.measured(await stop.isVisible(), "on the desktop");
+      if (Math.abs(before - during) > 0.5)
+        throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
+      // Released, the engine loads and the check ends as it would have.
+      await desktopHold.release();
+      await context.unroute(ENGINE_SCRIPT);
 
-      // The first candidate's row, by its move number, which stays as it changes.
-      const name = (await candidate.first().textContent()) ?? "";
-      const moveNumber = name.match(/Move (\d+),/)?.[1];
-      if (!moveNumber) throw new Error(`the candidate's name has no move number: ${name}`);
-      const row = yourMoves.locator("ol > li", { hasText: new RegExp(`Move ${moveNumber}, `) });
-      const before = await gapUnder(row);
-      await candidate.first().click();
-      // The row waits with Stop beside it, on the same line, so nothing under it moves (UX-27).
-      const stop = row.getByRole("button", { name: "Stop checking", exact: true });
-      const seen = await stop
-        .waitFor({ timeout: 5_000 })
-        .then(() => true)
-        .catch(() => false);
-      if (seen) {
-        const during = await gapUnder(row);
-        if (Math.abs(before - during) > 0.5)
-          throw new Error(`checking a move moved the list under it from ${before} to ${during}`);
-      } else console.log("  · the check ended before its Stop could be measured");
-
-      const costly = row.getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ });
-      const checked = row.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
-      const failed = row.getByRole("alert");
+      const costly = panel.getByText(COSTLY_SAID);
+      const checked = panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
+      const failed = panel.getByRole("alert");
       await costly.or(checked).or(failed).waitFor({ timeout: SEARCH_TIMEOUT });
       if (await failed.count()) throw new Error(`the check failed: ${await failed.textContent()}`);
       if (await costly.count()) {
-        // A costly move's row, its comparison open, ending on a difference that adds up (UX-119).
-        if ((await costly.getAttribute("aria-expanded")) !== "true")
-          throw new Error("the move found costly didn't open its comparison");
-        const captions = (await row.locator("figcaption").allTextContents()).map((t) => t.trim());
+        // A costly move's panel, its comparison shown, ending on a difference that adds up
+        // (UX-119), and the arrow on the move in the table (UX-120).
+        const captions = (await panel.locator("figcaption").allTextContents()).map((t) => t.trim());
         for (const caption of ["Your line", "The engine's line"])
           if (!captions.includes(caption)) throw new Error(`the comparison lacks "${caption}": ${captions}`);
-        const said =
-          (await row.getByText(/^With .+, the engine gave you \d+% winning chances\./).textContent()) ?? "";
-        const [, was, now, lost] =
-          said.match(/(\d+)% winning chances\. After .+, (\d+)%\. (\d+) points/) ?? [];
-        if (Number(was) - Number(now) !== Number(lost) || Number(lost) < 10)
-          throw new Error(`the difference doesn't add up: ${said}`);
-        console.log(`  · move ${moveNumber} was checked and found costly`);
+        addsUp(
+          (await panel.getByText(/^With .+, the engine gave you \d+% winning chances\./).textContent()) ?? "",
+        );
+        if (!/\(a costly move\)$/.test((await tableMove(page, old.startFen, first).textContent()) ?? ""))
+          throw new Error("the move found costly isn't named costly in the table");
+        console.log(`  · move ${first} was checked and found costly`);
       } else {
-        // Checked, as text: nothing to press, and the same height as the candidate it was.
-        if (await row.getByRole("button").count()) throw new Error("a checked move's row is still a button");
-        const after = await gapUnder(row);
+        // Checked, as text: nothing to press, and nothing under it moved.
+        if (await panel.getByRole("button").count())
+          throw new Error("a checked move's panel still has a button");
+        const after = await gapUnder(sentence);
         if (Math.abs(before - after) > 0.5)
-          throw new Error(`the checked row moved the list under it from ${before} to ${after}`);
-        console.log(`  · move ${moveNumber}: ${await checked.textContent()}`);
+          throw new Error(`the checked move moved what is under it from ${before} to ${after}`);
+        console.log(`  · move ${first}: ${await checked.textContent()}`);
       }
       await shot("5b-review-old-save", true);
       await page.emulateMedia({ colorScheme: "dark" });
@@ -1192,10 +1448,9 @@ try {
       await shot("5b-review-old-save-dark", true);
       await page.emulateMedia({ colorScheme: null });
 
-      // On a 375px touch phone, where the review is a drawer over the board and a row's button
-      // is a 44px target, a fresh page checks each candidate again (nothing was saved): no row
-      // moves the list under it while it is checked, nor once it is (UX-27). A checked row is
-      // text as tall as the button; a costly one is measured closed.
+      // On a 375px touch phone, where the review is a drawer over the board and every button
+      // is a 44px target, a fresh page checks each candidate again (nothing was saved): nothing
+      // under a panel moves while it is checked, nor once it is, unless its comparison shows (UX-27).
       const phone = await browser.newContext({
         viewport: { width: 375, height: 812 },
         deviceScaleFactor: scale,
@@ -1204,6 +1459,10 @@ try {
         locale: "en-GB",
         storageState: await context.storageState(),
       });
+      // Held as on the desktop, for the first check: once the engine has loaded, the checks after
+      // don't load it again, so they are measured only if Stop is still there after.
+      const phoneHold = holdEngine();
+      await phone.route(ENGINE_SCRIPT, phoneHold.route);
       try {
         const mobile = await phone.newPage();
         mobile.on("pageerror", (e) => errors.push(e.message));
@@ -1212,65 +1471,68 @@ try {
         const handle = mobile.getByRole("button", { name: "Game review", exact: true });
         await handle.waitFor({ timeout: 30_000 });
         if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
-        const list = mobile.getByRole("region", { name: "Your moves", exact: true });
-        const pressable = list.getByRole("button", { name: /: may be costly\. Check it with the engine\.$/ });
-        await pressable.first().waitFor();
-        const numbers = (await pressable.allTextContents()).map((t) => t.match(/Move (\d+),/)?.[1]);
+        const onPhone = verdictPanel(mobile);
+        const said = onPhone.locator("[data-sentence]");
         let stopSeen = 0;
-        for (const n of numbers) {
-          if (!n) throw new Error(`a candidate's name has no move number: ${numbers}`);
-          const at = list.locator("ol > li", { hasText: new RegExp(`Move ${n}, `) });
-          const button = at.getByRole("button", { name: /: may be costly\. Check it with the engine\.$/ });
-          await at.scrollIntoViewIfNeeded();
-          const was = await gapUnder(at);
-          const tall = (await button.boundingBox())?.height;
-          await button.tap();
-          const stopping = at.getByRole("button", { name: "Stop checking", exact: true });
+        for (const index of candidates) {
+          await tableMove(mobile, old.startFen, index).tap();
+          await onPhone.getByText(/^Move \d+, .+: may be costly\.$/).waitFor();
+          if (!(await inPanelView(said)))
+            throw new Error(`on a phone, move ${index}'s panel is out of view once selected`);
+          const check = onPhone.getByRole("button", { name: "Check it", exact: true });
+          const tall = (await check.boundingBox())?.height ?? 0;
+          if (tall < 44) throw new Error(`on a phone, Check it is ${tall}px tall, not 44px`);
+          const was = await gapUnder(said);
+          await check.tap();
+          const stopping = onPhone.getByRole("button", { name: "Stop checking", exact: true });
+          const held = index === candidates[0];
           const waiting = await stopping
-            .waitFor({ timeout: 5_000 })
+            .waitFor({ timeout: held ? 10_000 : 5_000 })
             .then(() => true)
             .catch(() => false);
-          if (waiting) {
+          if (held && !waiting) throw new Error("on a phone, the held check never showed Stop");
+          const during = waiting ? await gapUnder(said) : null;
+          const stillChecking = during !== null && (await stopping.isVisible());
+          if (held) {
+            phoneHold.measured(stillChecking, "on a phone");
+            await phoneHold.release();
+            await phone.unroute(ENGINE_SCRIPT);
+          }
+          if (during !== null && stillChecking) {
             stopSeen++;
-            const during = await gapUnder(at);
             if (Math.abs(was - during) > 0.5)
               throw new Error(
-                `on a phone, checking move ${n} moved the list under it from ${was} to ${during}`,
+                `on a phone, checking move ${index} moved what is under it from ${was} to ${during}`,
               );
           }
-          const found = at.getByRole("button", { name: /points of winning chances lost\. .+ was better\.$/ });
-          const done = at.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
-          const alert = at.getByRole("alert");
+          const found = onPhone.getByText(COSTLY_SAID);
+          const done = onPhone.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
+          const alert = onPhone.getByRole("alert");
           await found.or(done).or(alert).waitFor({ timeout: SEARCH_TIMEOUT });
           if (await alert.count())
             throw new Error(`on a phone, the check failed: ${await alert.textContent()}`);
           if (await found.count()) {
-            // Its comparison opens, which moves the list on purpose. Closed, its button is as tall
-            // as the candidate's was (its closed panel keeps its padding, as every closed row's does).
-            if ((await found.getAttribute("aria-expanded")) !== "true")
-              throw new Error(`on a phone, move ${n} found costly didn't open its comparison`);
-            await found.tap();
-            await at.locator("figcaption").first().waitFor({ state: "detached" });
-            const closed = (await found.boundingBox())?.height;
-            if (tall === undefined || closed === undefined || Math.abs(tall - closed) > 0.5)
-              throw new Error(`on a phone, move ${n} found costly is ${closed}px tall, not ${tall}px`);
-            console.log(`  · phone: move ${n} found costly`);
+            await onPhone.locator("figcaption").first().waitFor();
+            console.log(`  · phone: move ${index} found costly`);
           } else {
-            const after = await gapUnder(at);
+            const after = await gapUnder(said);
             if (Math.abs(was - after) > 0.5)
               throw new Error(
-                `on a phone, move ${n} once checked moved the list under it from ${was} to ${after}`,
+                `on a phone, move ${index} once checked moved what is under it from ${was} to ${after}`,
               );
-            console.log(`  · phone: move ${n}: ${await done.textContent()}`);
+            console.log(`  · phone: move ${index}: ${await done.textContent()}`);
           }
         }
-        console.log(`  · phone: ${stopSeen} of ${numbers.length} checks measured while Stop showed`);
-        await mobile.getByRole("region", { name: "Your moves", exact: true }).scrollIntoViewIfNeeded();
+        console.log(`  · phone: ${stopSeen} of ${candidates.length} checks measured while Stop showed`);
+        await said.scrollIntoViewIfNeeded();
         await mobile.screenshot({ path: join(outDir, "5b-review-old-save-phone.png") });
       } finally {
+        await phoneHold.release();
         await phone.close();
       }
     } finally {
+      await desktopHold.release();
+      await context.unroute(ENGINE_SCRIPT);
       await page.emulateMedia({ colorScheme: null });
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
@@ -1279,8 +1541,8 @@ try {
 
   await step("extend a costly move's lines on the device", async () => {
     // A recorded game whose costly moves' stored lines end before the difference shows on the
-    // board (game-07's don't), with no lessons, so they are costly moves' rows. The first such
-    // offers to extend its lines.
+    // board (game-07's don't), with no lessons, so they are costly moves of their own. The first
+    // such offers to extend its lines.
     const { end: recorded } = await recordedStates("game-08.json");
     const bare = { ...recorded, lessons: [], resigned: true };
     const costlyMoves = moveVerdicts(bare, bare).flatMap((v) => (v.kind === "costly" ? [v] : []));
@@ -1294,51 +1556,42 @@ try {
     });
     if (!short) throw new Error("no costly move in game-08 has a line that ends too soon");
     const stored = short.best.line.length;
-    const moveNumber = fullmoveOf(new Game(bare.startFen, bare.moves.slice(0, short.index)).fen);
     const id = await postFinished(gameBody(bare));
     // The engine's script is held from the page's start (it starts its engines as it loads) until
-    // the comparison is closed and opened again below, so the search can't finish first.
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let asked = 0;
-    await context.route(ENGINE_SCRIPT, async (route) => {
-      asked++;
-      await held;
-      await route.continue();
-    });
+    // another move has been selected and this one again below, so the search can't finish first.
+    const hold = holdEngine();
+    await context.route(ENGINE_SCRIPT, hold.route);
     try {
       await page.goto(`${BASE}/app/games/${id}`);
       await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
-      const yourMoves = page.getByRole("region", { name: "Your moves", exact: true });
-      // The row by its move's button, by move number. A locator in `has` is looked for inside
-      // each row, so it starts from the page, not from the list the rows are in.
-      const costly = page.getByRole("button", {
-        name: new RegExp(`^Move ${moveNumber}, .+: \\d+ points of winning chances lost\\. .+ was better\\.$`),
-      });
-      const row = yourMoves.locator("ol > li", { has: costly });
-      await costly.click();
-      await row
+      const panel = verdictPanel(page);
+      const costlyMove = tableMove(page, bare.startFen, short.index);
+      await costlyMove.click();
+      await panel
         .getByText("The lines end before the difference shows in the pieces on the board.", { exact: true })
         .waitFor();
-      // Closing the comparison while its lines are extended stops that, as Stop does (UX-109,
-      // UX-119): opened again, it offers to extend them, as before.
-      const extend = row.getByRole("button", { name: "Extend the lines", exact: true });
+      // Selecting another move while its lines are extended stops that, as Stop does (UX-109,
+      // UX-119): selected again, it offers to extend them, as before.
+      const extend = panel.getByRole("button", { name: "Extend the lines", exact: true });
       await extend.click();
-      await row.getByRole("button", { name: "Stop extending", exact: true }).waitFor({ timeout: 10_000 });
-      await costly.click();
-      await row.locator("figcaption").first().waitFor({ state: "detached" });
-      await costly.click();
-      if (!(await extend.isVisible()) || (await row.getByRole("progressbar").isVisible()))
-        throw new Error("closing a comparison while its lines were extended didn't stop extending them");
-      if (asked === 0) throw new Error("the engine's script was not held: the search may have ended first");
-      release();
+      const stopping = panel.getByRole("button", { name: "Stop extending", exact: true });
+      await stopping.waitFor({ timeout: 10_000 });
+      await tableMove(page, bare.startFen, short.index > 0 ? short.index - 1 : short.index + 1).click();
+      await stopping.waitFor({ state: "detached" });
+      await costlyMove.click();
+      await extend.waitFor();
+      if (!(await extend.isVisible()) || (await panel.getByRole("progressbar").isVisible()))
+        throw new Error("selecting another move while the lines were extended didn't stop extending them");
+      hold.measured(true, "extending the lines");
+      await hold.release();
       await extend.click();
-      await row
+      await panel
         .getByText(/^The engine's line goes \d+ moves? further\. Your line goes as far as the game did\.$/)
         .waitFor({ timeout: SEARCH_TIMEOUT });
       // The longer lines step like every line, and end on the same difference, held (UX-27).
-      const lines = row.getByRole("group", { name: "Step through both lines", exact: true });
-      const before = await gapUnder(row);
+      const lines = panel.getByRole("group", { name: "Step through both lines", exact: true });
+      const sentence = panel.locator("[data-sentence]");
+      const before = await gapUnder(sentence);
       await lines.getByRole("button", { name: "Forward", exact: true }).click();
       await lines.getByRole("button", { name: "End", exact: true }).click();
       const total = Number(
@@ -1346,17 +1599,15 @@ try {
       );
       if (!(total > stored))
         throw new Error(`the extended lines have ${total} moves, no more than the ${stored} stored`);
-      await row
-        .getByText(/^With .+, the engine gave you \d+% winning chances\. After .+, \d+%\. \d+ points lost\.$/)
-        .waitFor();
-      const after = await gapUnder(row);
+      await panel.getByText(DIFFERENCE).waitFor();
+      const after = await gapUnder(sentence);
       if (before <= 0 || Math.abs(before - after) > 0.5)
         throw new Error(
-          `stepping the extended lines moved the page: the list under them went from ${before} to ${after}`,
+          `stepping the extended lines moved the page: what is under them went from ${before} to ${after}`,
         );
       await shot("5c-review-extended-lines", true);
     } finally {
-      release();
+      await hold.release();
       await context.unroute(ENGINE_SCRIPT);
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);

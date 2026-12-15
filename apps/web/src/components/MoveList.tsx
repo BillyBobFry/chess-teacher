@@ -1,9 +1,19 @@
 import { CONSEQUENCE, COSTLY_THRESHOLD, MISSED_CHANCE, turnOf, type LessonKind } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { BookOpen } from "lucide-react";
+import {
+  ArrowDown,
+  BookOpen,
+  GraduationCap,
+  MessageSquareText,
+  Search,
+  Star,
+  Swords,
+  Zap,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { lineMoves, spokenNumberedMove } from "../lib/moves.ts";
 import { bookMovesText, type NamedBookExit } from "../lib/openings.ts";
+import type { VerdictMark } from "../lib/verdict-marks.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
@@ -16,23 +26,30 @@ import { OpeningPageLink } from "./OpeningPageLink.tsx";
 const TARGET = "pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 /**
- * Marks a move the opponent played at full strength: a diamond, a different shape from a
- * lesson's circles (UX-36). Its meaning is said in words beside it.
+ * A mark's size, and an outline pictogram's stroke: at 16px with a 2.5 stroke (1.7px drawn) each
+ * reads at a glance beside a move and tells from the others; at lucide's default 2 a 12px one
+ * drew a 1px line that faded into the text (UX-123). Still under a row's line height, so a mark
+ * never makes its row taller.
+ */
+const MARK = "size-4 shrink-0";
+const STROKE = 2.5;
+
+/**
+ * Marks a move the opponent played at full strength: a lightning bolt, filled, for the strength
+ * it played with (UX-123), a shape no other mark has (UX-36). Its meaning is said in words beside
+ * it.
  */
 export const FullStrengthMark = () => (
-  <span aria-hidden data-mark="full-strength" className="size-2 shrink-0 rotate-45 bg-warning" />
+  <Zap aria-hidden data-mark="full-strength" className={`${MARK} fill-current text-warning`} />
 );
 
 /**
- * Marks a move with a coach's note: a triangle, a shape no lesson's mark has (UX-36), in the
- * coach's colour (success). Its meaning is said in words beside it.
+ * Marks a move with a coach's note: a speech bubble with lines of text, for what the coach says
+ * (UX-123), a shape no other mark has (UX-36), in the coach's colour (success). Its meaning is
+ * said in words beside it.
  */
 export const NoteMark = () => (
-  <span
-    aria-hidden
-    data-mark="note"
-    className="size-2.5 shrink-0 bg-success [clip-path:polygon(50%_0,100%_100%,0_100%)]"
-  />
+  <MessageSquareText aria-hidden data-mark="note" strokeWidth={STROKE} className={`${MARK} text-success`} />
 );
 
 /**
@@ -41,31 +58,47 @@ export const NoteMark = () => (
  * beside it.
  */
 export const BookMark = () => (
-  <BookOpen aria-hidden data-mark="book-exit" className="size-3 shrink-0 text-fg-muted" />
+  <BookOpen aria-hidden data-mark="book-exit" strokeWidth={STROKE} className={`${MARK} text-fg-muted`} />
 );
 
 /**
- * Marks a costly move of the player's (UX-120): a short bar, a shape no other mark has (UX-36), in
- * the colour of a mistake's consequences. Its meaning is said in words beside it.
+ * Marks a move of the player's that was the engine's own choice (UX-120): a star, as a chess book
+ * marks a good move, in the coach's colour (success). Its meaning is said in words beside it.
+ */
+export const BestMark = () => (
+  <Star aria-hidden data-mark="best" className={`${MARK} fill-current text-success`} />
+);
+
+/**
+ * Marks a costly move of the player's (UX-120): an arrow pointing down, as the player's winning
+ * chances went, in the colour of a mistake's consequences. Its meaning is said in words beside it.
  */
 export const CostlyMark = () => (
-  <span aria-hidden data-mark="costly" className="h-1 w-3 shrink-0 rounded-inline bg-warning" />
+  <ArrowDown aria-hidden data-mark="costly" strokeWidth={STROKE} className={`${MARK} text-warning`} />
 );
 
 /**
- * Marks a lesson: a hollow circle on its move, filled in on the move that punished it (took a
- * missed chance away), once that happened. A shape for each, not just a colour (UX-36); the
- * colour says which kind of lesson.
+ * Marks a move of a game saved before best lines that may be costly (UX-120): a magnifying glass,
+ * as the engine's search is what tells, in the muted text colour, as nothing is known yet. Its
+ * meaning is said in words beside it.
+ */
+export const CandidateMark = () => (
+  <Search aria-hidden data-mark="candidate" strokeWidth={STROKE} className={`${MARK} text-fg-muted`} />
+);
+
+/** The mark for a verdict (`VerdictMark`). */
+export const VerdictMarkIcon = ({ mark }: { mark: VerdictMark }) =>
+  mark === "best" ? <BestMark /> : mark === "costly" ? <CostlyMark /> : <CandidateMark />;
+
+/**
+ * Marks a lesson: a graduation cap on its move, for what it teaches, and crossed swords on the
+ * move that punished it (took a missed chance away), once that happened, for the opponent's
+ * blow (UX-123). A shape for each, not just a colour (UX-36); the colour says which kind of lesson.
  */
 export const LessonMark = ({ kind, mark }: { kind: LessonKind; mark: "mistake" | "punished" }) => {
-  const chance = kind === MISSED_CHANCE;
-  const look =
-    mark === "mistake"
-      ? `border-2 ${chance ? "border-chance" : "border-warning"}`
-      : chance
-        ? "bg-chance"
-        : "bg-warning";
-  return <span aria-hidden data-mark={mark} className={`size-2.5 shrink-0 rounded-full ${look}`} />;
+  const colour = kind === MISSED_CHANCE ? "text-chance" : "text-warning";
+  const Icon = mark === "mistake" ? GraduationCap : Swords;
+  return <Icon aria-hidden data-mark={mark} strokeWidth={STROKE} className={`${MARK} ${colour}`} />;
 };
 
 /** Which kinds of mark a review's move list shows. */
@@ -81,8 +114,12 @@ export interface MarkKinds {
   note: boolean;
   /** The move that left the opening book. */
   bookExit: boolean;
+  /** A move of the player's that was the engine's own choice, with no lesson. */
+  best: boolean;
   /** A costly move of the player's with no lesson. */
   costly: boolean;
+  /** A move of the player's that may be costly, in a game saved before best lines. */
+  candidate: boolean;
 }
 
 export function markKinds({
@@ -91,8 +128,8 @@ export function markKinds({
   levelled,
   notes,
   bookExit,
-  costly,
-}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit" | "costly">): MarkKinds {
+  verdicts,
+}: Pick<MoveListReplay, "lessons" | "punished" | "levelled" | "notes" | "bookExit" | "verdicts">): MarkKinds {
   const kinds = new Set(lessons.values());
   const punishments = new Set(punished.values());
   return {
@@ -103,9 +140,14 @@ export function markKinds({
     fullStrength: levelled.size > 0,
     note: notes.size > 0,
     bookExit: bookExit !== null,
-    // A lesson's move shows the lesson's mark, not the costly one (UX-120).
-    costly: [...costly].some((i) => !lessons.has(i)),
+    // A lesson's move shows the lesson's mark, not its verdict's (UX-118).
+    ...verdictKinds(lessons, verdicts),
   };
+}
+
+function verdictKinds(lessons: ReadonlyMap<number, LessonKind>, verdicts: ReadonlyMap<number, VerdictMark>) {
+  const shown = new Set([...verdicts].flatMap(([i, mark]) => (lessons.has(i) ? [] : [mark])));
+  return { best: shown.has("best"), costly: shown.has("costly"), candidate: shown.has("candidate") };
 }
 
 /**
@@ -120,12 +162,14 @@ export function MoveMarksLegend({
   fullStrength,
   note,
   bookExit,
+  best,
   costly,
+  candidate,
 }: MarkKinds) {
   // A box one text line high, so each mark sits centred on its label's first line.
   const item = (mark: ReactNode, label: string) => (
     <li className="flex gap-2">
-      <span className="flex h-5 w-3 shrink-0 items-center justify-center">{mark}</span>
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center">{mark}</span>
       <span>{label}</span>
     </li>
   );
@@ -138,7 +182,9 @@ export function MoveMarksLegend({
       {fullStrength && item(<FullStrengthMark />, m.moves_mark_full_strength())}
       {note && item(<NoteMark />, m.moves_mark_note())}
       {bookExit && item(<BookMark />, m.moves_mark_book_exit())}
+      {best && item(<BestMark />, m.moves_mark_best())}
       {costly && item(<CostlyMark />, m.moves_mark_costly({ threshold: COSTLY_THRESHOLD }))}
+      {candidate && item(<CandidateMark />, m.moves_mark_candidate())}
     </ul>
   );
 }
@@ -158,11 +204,18 @@ export interface MoveListReplay {
   notes: ReadonlySet<number>;
   /** Where the game first left the opening book, or null. */
   bookExit: NamedBookExit | null;
-  /** The player's costly moves (move verdicts, UX-120). */
-  costly: ReadonlySet<number>;
+  /** The verdict mark on each of the player's moves that has one, by index (UX-120). */
+  verdicts: ReadonlyMap<number, VerdictMark>;
 }
 
 const NONE = new Map<number, never>();
+
+/** What a verdict's mark says, after the move, for screen readers. */
+const VERDICT_SPOKEN: Record<VerdictMark, () => string> = {
+  best: m.moves_best,
+  costly: m.moves_costly,
+  candidate: m.moves_candidate,
+};
 const NOTHING = new Set<number>();
 
 /** A replay with nothing to mark: a line of moves to step through, on `step`. */
@@ -174,7 +227,7 @@ export const plainReplay = (step: number, onStep: (step: number) => void): MoveL
   levelled: NOTHING,
   notes: NOTHING,
   bookExit: null,
-  costly: NOTHING,
+  verdicts: NONE,
 });
 
 /**
@@ -234,7 +287,8 @@ export function MoveList({
     const levelled = replay.levelled.has(i);
     const noted = replay.notes.has(i);
     const leftBook = replay.bookExit?.ply === i ? replay.bookExit : null;
-    const costly = !lesson && replay.costly.has(i);
+    // A lesson's move shows its lesson's mark, not its verdict's (UX-118).
+    const verdict = lesson ? undefined : replay.verdicts.get(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
     return (
@@ -263,10 +317,10 @@ export function MoveList({
           )}
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
           {noted && <span className="sr-only"> {m.moves_note()}</span>}
-          {costly && <span className="sr-only"> {m.moves_costly()}</span>}
+          {verdict && <span className="sr-only"> {VERDICT_SPOKEN[verdict]()}</span>}
         </Button>
         {lesson && <LessonMark kind={lesson} mark="mistake" />}
-        {costly && <CostlyMark />}
+        {verdict && <VerdictMarkIcon mark={verdict} />}
         {punished && <LessonMark kind={punished} mark="punished" />}
         {levelled && <FullStrengthMark />}
         {noted && <NoteMark />}
@@ -295,10 +349,12 @@ export function MoveList({
           </PopoverTrigger>
         </p>
       )}
-      {/* In the review the list scrolls on its own, so stepping never scrolls a lesson being read. */}
+      {/* In the review the list scrolls on its own, so stepping never scrolls a lesson being read.
+          Positioned, so the moves' words for screen readers (absolute) are clipped with the rows
+          scrolled out of it: else they'd lengthen the review under it with empty space. */}
       <div
         ref={list}
-        className={replay ? "moves max-h-80 overflow-y-auto overscroll-contain" : "moves"}
+        className={replay ? "moves relative max-h-80 overflow-y-auto overscroll-contain" : "moves"}
         aria-label={m.panel_moves()}
       >
         {rows.length === 0 && <p className="muted">{m.moves_empty()}</p>}

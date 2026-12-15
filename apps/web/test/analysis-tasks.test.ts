@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canExtend,
   checkWork,
-  opensWhenChecked,
   extendWork,
+  runningElsewhere,
   taskRunner,
   tasksAfter,
   type Analyst,
@@ -165,26 +165,53 @@ describe("checking a candidate on the device", () => {
   });
 });
 
-describe("what a finished check opens", () => {
-  const costly: MoveVerdict = {
-    kind: "costly",
-    index: 2,
-    cost: 20,
-    shown: shownLoss(winChance(0), winChance(-150)),
-    best: { move: "b1c3", line: ["b1c3"], score: 0 },
-    score: -150,
-  };
+describe("selecting another move", () => {
+  const OTHER = "verdict-0-4";
 
-  it("opens a costly move's comparison on the line it was checked on", () => {
-    expect(opensWhenChecked(costly, 1, 1)).toBe(true);
+  it("stops the selected move's check and extension, leaving it as it was, to be tried again", async () => {
+    const { analyst, searches } = analystOf();
+    const checks = page<MoveVerdict>();
+    const extensions = page<string[]>();
+    const check = checks.runner.start(KEY, checkWork(analyst, 3, MOVE), checks.onDone);
+    const extension = extensions.runner.start(
+      OTHER,
+      extendWork(analyst, { fenBefore: BEFORE, line: ["b1c3"] }),
+      extensions.onDone,
+    );
+    await settle();
+    // The move at 4 is selected: the check of the move at 2 stops; its extension goes on.
+    expect(runningElsewhere(checks.tasks(), OTHER)).toEqual([KEY]);
+    expect(runningElsewhere(extensions.tasks(), OTHER)).toEqual([]);
+    for (const key of runningElsewhere(checks.tasks(), OTHER)) checks.runner.stop(key);
+    expect(checks.tasks().has(KEY)).toBe(false);
+    // Back at the start, nothing is selected: the extension stops too.
+    for (const key of runningElsewhere(extensions.tasks(), null)) extensions.runner.stop(key);
+    expect(extensions.tasks().has(OTHER)).toBe(false);
+    searches[0]?.answer([C3]);
+    searches[1]?.answer([{ move: "g8f6", score: 0, pv: ["g8f6"] }]);
+    await Promise.all([check, extension]);
+    expect(checks.tasks().size).toBe(0);
+    expect(checks.heard).toEqual([]);
+    expect(extensions.heard).toEqual([]);
+
+    const again = checks.runner.start(KEY, checkWork(analyst, 3, MOVE), checks.onDone);
+    await settle();
+    searches[2]?.answer([{ move: "g1f3", score: 40, pv: ["g1f3"] }]);
+    await again;
+    expect(checks.tasks().get(KEY)).toEqual({ status: "done", result: { kind: "best", index: 2 } });
   });
 
-  it("opens nothing once the board shows another line", () => {
-    expect(opensWhenChecked(costly, 1, 0)).toBe(false);
-  });
-
-  it("opens nothing for a move that was not costly", () => {
-    expect(opensWhenChecked({ kind: "best", index: 2 }, 0, 0)).toBe(false);
+  it("leaves a check that has ended, and a failed one, as they are", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { analyst, searches } = analystOf();
+    const p = page<MoveVerdict>();
+    const done = p.runner.start(KEY, checkWork(analyst, 3, MOVE), p.onDone);
+    const failed = p.runner.start(OTHER, checkWork(analyst, 3, MOVE), p.onDone);
+    await settle();
+    searches[0]?.answer([C3]);
+    searches[1]?.fail(new Error("the worker stopped"));
+    await Promise.all([done, failed]);
+    expect(runningElsewhere(p.tasks(), null)).toEqual([]);
   });
 });
 

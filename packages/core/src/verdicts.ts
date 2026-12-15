@@ -197,39 +197,6 @@ export function differenceShows(
   return settledBalance(engine.fen, userColour) - settledBalance(real.fen, userColour) >= 1;
 }
 
-export type VerdictRow =
-  /** Consecutive moves of the player's that were the engine's own choice, by index. */
-  | { kind: "run"; from: number; to: number }
-  | Extract<MoveVerdict, { kind: "costly" | "notJudged" }>
-  | MoveCandidate
-  /** A lesson's move: its lesson's row, whatever its verdict. */
-  | { kind: "lesson"; index: number };
-
-/**
- * The review's list of the player's moves (UX-116): runs of best moves, costly moves, moves not
- * judged, candidates (a game saved before best lines has only those) and lessons' moves, each
- * lesson's move (`lessons`, by index) its own row. A silent move has no row, and it ends a run
- * as every other row does.
- */
-export function verdictRows(
-  verdicts: readonly (MoveVerdict | MoveCandidate)[],
-  lessons: ReadonlySet<number>,
-): VerdictRow[] {
-  const rows: VerdictRow[] = [];
-  let run: { kind: "run"; from: number; to: number } | null = null;
-  for (const v of verdicts) {
-    if (v.kind === "best" && !lessons.has(v.index)) {
-      if (run) run.to = v.index;
-      else rows.push((run = { kind: "run", from: v.index, to: v.index }));
-      continue;
-    }
-    run = null;
-    if (lessons.has(v.index)) rows.push({ kind: "lesson", index: v.index });
-    else if (v.kind === "costly" || v.kind === "notJudged" || v.kind === "candidate") rows.push(v);
-  }
-  return rows;
-}
-
 /**
  * The points of winning chances a lesson's move lost, from its own deeper search (UX-117), so
  * one move has one number, between the whole percentages the lesson's coach's note is given

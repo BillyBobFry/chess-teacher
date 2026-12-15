@@ -69,11 +69,11 @@ back to, with its own lessons and what really happened after each. Beside it the
 replays the game move by move, linked both ways with the lessons: opening a lesson puts the board
 just before its mistake, and stepping onto a mistake names its lesson. Under the board, a graph of
 the engine's evaluation after every move (the balance of power) shows each lesson from its mistake
-(a hollow circle) to the move that punished it (a filled one): the evaluation usually drops at the
+(a graduation cap) to the move that punished it (crossed swords): the evaluation usually drops at the
 mistake, not when the cost shows on the board, which is the lesson of credit assignment in a
-picture. Under the lessons, a list of the player's own moves (move verdicts, below) shows the runs
-of moves that were the engine's own choice, the moves that cost something and any it could not
-judge, and says nothing about the rest; the lessons are the teaching. Finished games and their
+picture. In the review's move table, the player's own moves carry the engine's verdict (move
+verdicts, below): a star on each move that was the engine's own choice, an arrow pointing down on
+each that cost something, and nothing on the rest; the lessons are the teaching. Finished games and their
 reviews stay in the player's account, under "Your games".
 
 Because the rule is simply _"reveal when the consequence lands"_, tactics and strategy
@@ -83,21 +83,21 @@ be revealed eight moves later.
 ### Move verdicts
 
 The review has two layers. **Lessons** are the teaching: a mistake worth learning from, its cause,
-its consequence and the principle behind it. **Move verdicts** list some of the moves the player
-chose on the line on the board, judged against the engine's choice where the saved analysis allows:
-the engine's own choices, as runs, the costly moves and any it could not judge, and nothing about
-the rest. The player glances over the runs of moves that were the engine's own choice, called best
-(it is good to see them). A move that was not the engine's choice but cost little is not mentioned
-at all, as so small a cost may be noise in the engine's analysis. The player comes for the moves
-that cost something: for each, the move played, how many points of winning chances it lost, and the
-better move. Pressing one steps through the better move's line, the engine's prediction, beside what
-really happened after the move played, and ends on the difference in winning chances.
+its consequence and the principle behind it. **Move verdicts** mark some of the moves the player
+chose, in the move table of the line on the board, judged against the engine's choice where the
+saved analysis allows: a star on the engine's own choices, called best (it is good to see them),
+an arrow pointing down on the costly moves, and nothing on the rest. A move that was not the
+engine's choice but cost little is not mentioned at all, as so small a cost may be noise in the
+engine's analysis. The player comes for the moves that cost something: selecting one puts it on
+the board and, under the table, says the move played, how many points of winning chances it lost
+and the better move, and steps through the better move's line, the engine's prediction, beside
+what really happened after the move played, ending on the difference in winning chances.
 
-The two layers never compete. A move with a lesson is its lesson, and the engine's comparison is
-inside it. A costly move with no lesson shows the comparison and claims no principle: the engine
+The two layers never compete. A move with a lesson is its lesson: it carries the lesson's mark,
+and the engine's comparison is inside the lesson. A costly move with no lesson shows the comparison and claims no principle: the engine
 says how much it cost and how the better move goes on, and the app does not yet say why.
 
-Chess.com and Lichess list moves this way, so the list alone is table stakes. What makes this
+Chess.com and Lichess mark moves this way, so the marks alone are table stakes. What makes this
 one ours is the first layer, and later a measured reason for each costly move: one line, taken
 from the same probes diagnosis runs (§5.1) and checked by the engine, before any LLM wording
 (architecture §5.4). A verdict never says more than the engine measured, because the player
@@ -305,7 +305,7 @@ choice too (move verdicts, §3), as any review must, and differs by:
 5. **Open source and free at its core** (§9): competing AI-teacher apps are closed,
    subscription services.
 6. **A review in two layers**: lessons teach the mistakes that mattered, and the move verdicts
-   beside them give each costly move's line and, later, a reason the engine has checked, rather
+   in the move table give each costly move's line and, later, a reason the engine has checked, rather
    than a label and a templated sentence.
 
 ## 9. Business model

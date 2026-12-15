@@ -15,8 +15,8 @@ import { LessonMark } from "./MoveList.tsx";
 /**
  * The engine's evaluation after every move of the line on the board, as a graph the replay can be
  * moved along: the player's share is filled, from the line down, so past the middle they're ahead.
- * Each lesson is marked where its mistake was played (a hollow circle), and, where it was
- * punished, shaded from there to the move that punished it (filled in): the evaluation usually
+ * Each lesson is marked where its mistake was played (a graduation cap), and, where it was
+ * punished, shaded from there to the move that punished it (crossed swords): the evaluation usually
  * drops at the mistake, not when the punishment shows on the board.
  */
 export function BalanceGraph({ state, replay }: { state: SessionState; replay: Replay }) {
@@ -135,13 +135,13 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
               vectorEffect="non-scaling-stroke"
             />
           </svg>
-          {/* Marks in HTML, so they stay round however the graph is stretched: the move list's
-              own, placed on the line after the move each marks. A hollow one is filled with the
-              graph's background, so the line doesn't cross it. */}
+          {/* Marks in HTML, so they keep their shape however the graph is stretched: the move
+              list's own, placed on the line after the move each marks. A thin halo of the
+              graph's background around their strokes, so its line doesn't cross them. */}
           {marks.map(({ key, kind, mark, step }) => (
             <span
               key={key}
-              className={`absolute flex -translate-1/2 ${mark === "mistake" ? "rounded-full bg-canvas" : ""}`}
+              className="absolute flex -translate-1/2 [filter:drop-shadow(0_0_1px_var(--color-canvas))_drop-shadow(0_0_1px_var(--color-canvas))]"
               style={{ left: pct(step), top: top(step) }}
             >
               <LessonMark kind={kind} mark={mark} />
