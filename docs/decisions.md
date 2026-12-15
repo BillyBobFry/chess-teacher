@@ -1,0 +1,56 @@
+# Decisions log
+
+A short, newest-first record of product and design decisions William has made, including the
+decisions not to build something and the measurement that led to them. It answers "why is it like
+this?" and "did we already look at that?" without reading a PR thread.
+
+What goes here: a choice made between real options, a feature dropped or deferred (with the evidence),
+a rule William set that is not already a numbered rule. What doesn't: structural decisions (they are
+`D1`, `D2` and so on in `architecture.md`), UI rules (`UX-n` in `design/ux-principles.md`), and
+gardener ADRs (`gardener/adr/`). Link to those instead of repeating them.
+
+An entry is a title, what was decided, why in a sentence, its status and where the detail is.
+Status is **decided**, **open** (waiting on William), or **superseded** (say by what). Don't edit
+a decided entry to change history: add a new one and mark the old one superseded. Dates are the
+month the decision was made.
+
+## 2026-12
+
+- **Reasons for costly moves without a lesson (move verdicts stage 3): not built.** Costly moves
+  with no lesson are the ones diagnosis refused, and there are very few: in 30 real games (rated 800
+  to 1600, 2,564 plies, depth 12) 6 of 135 costly moves had no lesson, and 3 of those 6 had a fact
+  the engine's stored line proves (it wins a pawn or more); the other 3 had none. Where no fact
+  applies the panel stays silent: "no single cause found" would be useless information (William).
+  A costly move's "why" stays in its lesson. UX-118 is unchanged, and no on-request diagnosis was
+  built. Status: **decided** (William chose to stop, Dec 2026). Where: the spike
+  `tools/sim/src/reason-coverage.ts` was not kept; the numbers above are the record.
+- **Marks in the move table, detail under it, replace the separate "Your moves" list.** The
+  verdict is a mark on each of the player's moves (a star for the engine's own choice, an arrow
+  pointing down for a costly move) and the selected move's detail shows in a panel under the table.
+  Why: the list duplicated the move table and made the player match two lists. Status:
+  **decided**, supersedes the list built in #202 and #204. Where: #208, UX-115 to UX-121.
+- **Icons hint at what they mean.** A mark uses a pictogram that suggests its meaning where one
+  exists (star, arrow down, graduation cap for a lesson, crossed swords for the move that punished
+  it, lightning bolt for full strength, speech bubble for a coach's note), still never colour alone.
+  Status: **decided**. Where: UX-123, #208.
+- **A coach's note on a move quotes the verdict's figures, and is never written for a move that was
+  the engine's own choice.** One move has one number. Notes are still picked from the saved
+  scores alone, so old saves keep working. Why: two figures for one move confuse, and a note saying
+  winning chances fell on a move the list calls best contradicts the list. Status: **decided**.
+  Where: #207, D18, UX-117.
+- **Opponent moves carry no verdict mark, the star stays on the player's own moves.** Only marks
+  about how the opponent played (full strength) or a lesson appear on its moves. Status: **decided**.
+  Where: UX-115.
+- **Old saves (saved before best lines were kept) are ranked from their saved scores alone, and a
+  move is searched only when the player asks.** Never a whole-game analysis, and the results are
+  worked out again each time, not saved. Why: no wait, no schema change. Cost: about two thirds of
+  the costly moves a new save would show, measured on synthetic games. Status: **decided**. Where:
+  #204, architecture 5.4.
+- **A game in which every move is silent lists nothing.** A panel or heading with nothing in it
+  would be a placeholder. Status: **decided**. Where: UX-115, #203.
+- **Move verdicts: which moves are marked.** Only the player's moves. A move is costly when it
+  lost 10 or more points of winning chances (one named constant, not a setting). "Best" only when the
+  move played is the engine's own move, never because it scored the same. A move that is not best
+  and cost under 10 points is silent: no mark, no label, no claim. Lessons win over a verdict.
+  Why: the app must never be confidently wrong. Status: **decided**. Where: #201, #202, UX-115,
+  UX-116.
