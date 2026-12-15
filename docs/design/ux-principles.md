@@ -531,6 +531,16 @@ move only:
   note under the board does (UX-118). Nothing else: the lesson's futures are its comparison.
 - A silent move, a move not judged, the opponent's move or the start: no panel.
 
+One move has one number. A move with a diagnosed lesson shows the lesson's own figures, from its
+deeper search, everywhere they appear, and a coach's note on a move (D18) quotes the figures of
+its verdict. Three exceptions quote the evaluations before and after the move instead, a number
+the panel does not show: a game saved before engine lines were kept (checking a move on the device
+can show another figure); a move with no engine line in a newer save; and a move whose engine
+line gives fewer winning chances than the move played (architecture §5.4). A move that was the
+engine's own choice gets no note at all, as its star says it was best (William's decision). A
+note can quote a loss under the threshold for a move that has no mark; it calls that a small
+loss, not a blunder.
+
 The panel is a region ("About this move") under the table, set apart from its last row by a gap
 and a divider, as a group of its own (UX-49). The table is a bounded box in the review (20rem)
 that scrolls itself, so the panel is never more than that below the move pressed. Pressing a move
