@@ -1358,8 +1358,10 @@ try {
         .waitFor({ timeout: 5_000 })
         .then(() => true)
         .catch(() => false);
-      if (seen) {
-        const during = await gapUnder(sentence);
+      // Measured while it checks only if Stop is still there after: a check that ended meanwhile
+      // shows its comparison, which may move what is under it.
+      const during = seen ? await gapUnder(sentence) : null;
+      if (during !== null && (await stop.isVisible())) {
         if (Math.abs(before - during) > 0.5)
           throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
       } else console.log("  · the check ended before its Stop could be measured");
@@ -1433,9 +1435,10 @@ try {
             .waitFor({ timeout: 5_000 })
             .then(() => true)
             .catch(() => false);
-          if (waiting) {
+          // As on the desktop: measured while it checks only if Stop is still there after.
+          const during = waiting ? await gapUnder(said) : null;
+          if (during !== null && (await stopping.isVisible())) {
             stopSeen++;
-            const during = await gapUnder(said);
             if (Math.abs(was - during) > 0.5)
               throw new Error(
                 `on a phone, checking move ${index} moved what is under it from ${was} to ${during}`,
