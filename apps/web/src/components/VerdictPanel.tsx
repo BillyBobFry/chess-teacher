@@ -179,7 +179,8 @@ function Panel({
  * or nothing, is selected, it keeps only the height that stops the review's scroll being clamped,
  * which would pull the table down under the pointer (UX-27): all of it with the review at its
  * end, none with the review a panel's height or more from its end. It gives the rest up as the
- * review is scrolled away from its end, so blank space never stays under a short panel. `reveal`
+ * review is scrolled away from its end, so a short panel keeps blank space under it only where
+ * giving it up would move the table. `reveal`
  * changes when a move is pressed in the table (`table`): then the review scrolls, at once, as a
  * list's navigation doesn't animate (UX-25), just enough to show the panel, but never so far that
  * the move pressed leaves the view. Give it a `key` per line, so another line starts with no
@@ -200,13 +201,17 @@ export function VerdictSlot({
     const box = content.current;
     const outer = slot.current;
     if (!box || !outer) return;
+    // Called on every scroll of the review, where the height held mostly stays as it was.
+    let written = "";
     const hold = () => {
-      const held = heldHeight(
+      const held = `${heldHeight(
         box.getBoundingClientRect().height,
         outer.getBoundingClientRect().height,
         scrollerOf(outer),
-      );
-      outer.style.minHeight = `${held}px`;
+      )}px`;
+      if (held === written) return;
+      written = held;
+      outer.style.minHeight = held;
     };
     hold();
     const observer = new ResizeObserver(hold);
