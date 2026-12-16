@@ -1644,11 +1644,13 @@ try {
   await step(
     "progress page: how your moves are changing, with New game while it has too few games",
     async () => {
-      // The smoke account has too few games with move marks for a trend, so it says how to get one.
+      // Relies on the smoke account having fewer than 3 games with move marks by now, so the
+      // trend says how to get one; a smoke that plays more must check the chart here instead.
       const trend = page.getByRole("region", { name: "How your moves are changing" });
       await trend.getByRole("heading", { name: "How your moves are changing" }).waitFor();
       await trend.getByRole("button", { name: "New game" }).waitFor();
-      await shot("6b1-progress-trend");
+      // The full page, like the progress page's own shot, so the section is in it whatever the viewport.
+      await shot("6b1-progress-trend", true);
     },
   );
 
