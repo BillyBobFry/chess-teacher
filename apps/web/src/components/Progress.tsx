@@ -181,7 +181,7 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
 /** The trend's heading, headline, caption and note, shared with the skeleton. */
 const TREND_HEADING = "mt-6 mb-2 text-xl leading-snug";
 const TREND_HEADLINE = "mt-0 mb-2";
-const TREND_CAPTION = "mt-0 mb-1 text-sm";
+const TREND_CAPTION = "mt-0 mb-2 text-sm";
 const TREND_NOTE = "mt-2 mb-0 text-sm";
 /** On its own line, a text link takes a full 44px target on touch (UX-23). */
 const TARGET = "pointer-coarse:min-h-11";

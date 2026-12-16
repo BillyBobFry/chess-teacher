@@ -79,7 +79,7 @@ export function TrendChart({
         {/* Holds the column's width: the widest label is the top one. */}
         <span className="invisible">{number.format(axis.max)}</span>
         {axis.ticks.map((t) => (
-          <span key={t} className="absolute end-0 -translate-y-1/2" style={{ bottom: up(t) }}>
+          <span key={t} className="absolute end-0 translate-y-1/2" style={{ bottom: up(t) }}>
             {number.format(t)}
           </span>
         ))}
