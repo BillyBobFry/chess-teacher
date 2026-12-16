@@ -546,7 +546,7 @@ try {
     async () => {
       // A new instance is invite-only with no limit (D22); the steps below sign up a second player
       // and count on 30 coached games, as before. Open sign-ups need a limit first: the rule.
-      await page.goto(`${BASE}/app/settings`);
+      await page.goto(`${BASE}/app/settings/instance`);
       await page.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor({ timeout: 30_000 });
       const unlimited = page
         .getByRole("region", { name: "Allowance" })
@@ -3489,8 +3489,15 @@ try {
     // The smoke's account is the instance's first, so its admin.
     await page.goto(`${BASE}/app/games`);
     await page.getByRole("button", { name: "Account" }).click();
-    await page.getByRole("menuitem", { name: "Instance settings" }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    // The settings open on their first area; the instance's is listed to the admin.
+    await page.waitForURL(`${BASE}/app/settings/lessons`);
+    const settingsNav = page.getByRole("navigation", { name: "Settings" });
+    await settingsNav.getByRole("link", { name: "Instance" }).click();
+    await page.waitForURL(`${BASE}/app/settings/instance`);
     await page.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor();
+    if ((await settingsNav.getByRole("link", { name: "Instance" }).getAttribute("aria-current")) !== "page")
+      throw new Error("the settings' nav doesn't mark Instance as the area shown");
     const coach = page.getByRole("region", { name: "Coach" });
     await coach.getByText("Keys are encrypted with a public development secret.").waitFor();
     // Nothing saved yet: the page says how to turn the coach on (D23).
@@ -3850,15 +3857,49 @@ try {
       if (!signUp.ok()) throw new Error(`a second account couldn't sign up: ${signUp.status()}`);
       const p = await other.newPage();
       p.on("pageerror", (e) => errors.push(e.message));
-      await p.goto(`${BASE}/app/settings`);
+      await p.goto(`${BASE}/app/settings/instance`);
       await p.getByText("Only the instance admin can change these settings.").waitFor({ timeout: 30_000 });
+      const nav = p.getByRole("navigation", { name: "Settings" });
+      await nav.getByRole("link", { name: "Lessons" }).waitFor();
+      if (await nav.getByRole("link", { name: "Instance" }).count())
+        throw new Error("the settings list the instance's to a player who isn't the admin");
       await p.getByRole("button", { name: "Account" }).click();
-      await p.getByRole("menuitem", { name: "Your games" }).waitFor();
+      await p.getByRole("menuitem", { name: "Settings" }).waitFor();
       if (await p.getByRole("menuitem", { name: "Instance settings" }).count())
         throw new Error("the account menu offers the instance settings to a player who isn't the admin");
     } finally {
       await other.close();
     }
+  });
+
+  await step("a player turns opening lessons off in the settings, and it stays off", async () => {
+    await page.goto(`${BASE}/app/games`);
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await page.getByRole("heading", { name: "Lessons", level: 1 }).waitFor();
+    const opening = page.getByRole("switch", { name: "Opening lessons" });
+    const others = ["Material lessons", "Piece lessons"].map((name) => page.getByRole("switch", { name }));
+    if (!(await opening.isChecked())) throw new Error("opening lessons start off");
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith("/api/me/settings") && r.request().method() === "PUT" && r.ok(),
+    );
+    // React Aria keeps the switch's input visually hidden under its label: click the label.
+    await opening.click({ force: true });
+    await saved;
+    await page.reload();
+    await page.getByRole("heading", { name: "Lessons", level: 1 }).waitFor({ timeout: 30_000 });
+    await opening.waitFor();
+    if (await opening.isChecked()) throw new Error("opening lessons are on again after a reload");
+    for (const other of others)
+      if (!(await other.isChecked())) throw new Error("turning opening lessons off turned another kind off");
+
+    // On again, as every step after this expects.
+    const restored = page.waitForResponse(
+      (r) => r.url().endsWith("/api/me/settings") && r.request().method() === "PUT" && r.ok(),
+    );
+    await opening.click({ force: true });
+    await restored;
+    await eventually(() => opening.isChecked(), "opening lessons didn't turn back on");
   });
 
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
@@ -3950,7 +3991,7 @@ try {
     "the admin switches to invite-only, lists a domain, and the sign-up screen says so",
     async () => {
       const seen = errors.length;
-      await page.goto(`${BASE}/app/settings`);
+      await page.goto(`${BASE}/app/settings/instance`);
       const allowance = page.getByRole("region", { name: "Allowance" });
       const signups = page.getByRole("region", { name: "Sign-ups" });
       // No limit while sign-ups are open: refused, with the reason and the fix.
@@ -4038,7 +4079,7 @@ try {
       // Last on the desktop: a coach saved here takes over from the fake one the steps before
       // explain with. Its console errors are checked here, the list below being taken already.
       const seen = errors.length;
-      await page.goto(`${BASE}/app/settings`);
+      await page.goto(`${BASE}/app/settings/instance`);
       const coach = page.getByRole("region", { name: "Coach" });
       const save = coach.getByRole("button", { name: "Save" });
       const coachSaved = () =>
@@ -4205,8 +4246,40 @@ try {
     },
   );
 
-  await step("phone: the instance settings fit, the provider a list, Save in reach", async () => {
+  await step("phone: the settings' nav sits above the area, inside the screen", async () => {
     await mobile.goto(`${BASE}/app/settings`);
+    await mobile.waitForURL(`${BASE}/app/settings/lessons`, { timeout: 30_000 });
+    const nav = mobile.getByRole("navigation", { name: "Settings" });
+    await nav.getByRole("link", { name: "Instance" }).waitFor({ timeout: 30_000 });
+    const device = mobile.viewportSize();
+    try {
+      for (const width of [320, 390]) {
+        await mobile.setViewportSize({ width, height: 844 });
+        let wrong = "";
+        await eventually(
+          async () =>
+            (wrong = await mobile.evaluate(() => {
+              const nav = document.querySelector('nav[aria-label="Settings"]');
+              const heading = document.querySelector("main h1");
+              if (!nav || !heading) return "no nav or heading";
+              const n = nav.getBoundingClientRect();
+              if (document.documentElement.scrollWidth > window.innerWidth)
+                return "the page scrolls sideways";
+              if (n.right > document.documentElement.clientWidth + 0.5) return "the nav is past the edge";
+              if ([...nav.querySelectorAll("a")].some((a) => a.getBoundingClientRect().height < 44))
+                return "a link is under 44px tall";
+              return n.bottom <= heading.getBoundingClientRect().top ? "" : "the nav isn't above the area";
+            })) === "",
+          () => `at ${width}px: ${wrong}`,
+        );
+      }
+    } finally {
+      if (device) await mobile.setViewportSize(device);
+    }
+  });
+
+  await step("phone: the instance settings fit, the provider a list, Save in reach", async () => {
+    await mobile.goto(`${BASE}/app/settings/instance`);
     const coach = mobile.getByRole("region", { name: "Coach" });
     await coach.getByRole("combobox", { name: "Model" }).waitFor();
     const device = mobile.viewportSize();

@@ -15,13 +15,18 @@ describe("routes", () => {
     { page: "principle", source: "diagnosis", id: "lost_time" },
     { page: "principle", source: "rule", id: "chess-teacher/opening/early_queen" },
     { page: "licences" },
-    { page: "settings" },
+    { page: "settings", area: "lessons" },
+    { page: "settings", area: "instance" },
     { page: "opening", id: "italian" },
     { page: "opening", id: "queens-gambit" },
   ];
 
   it.each(routes)("a link to $page leads back to the same page", (route) => {
     expect(routeOf(hrefOf(route))).toEqual(route);
+  });
+
+  it("leads the settings to their first area", () => {
+    expect(routeOf(hrefOf({ page: "play" }) + "settings")).toEqual({ page: "settings", area: "lessons" });
   });
 
   it("ignores a trailing slash", () => {
@@ -36,6 +41,7 @@ describe("routes", () => {
     "/practice/x",
     "/import/x",
     "/settings/x",
+    "/settings/lessons/x",
     "/progress/principle/not-a-principle",
     "/progress/concept/hanging",
     "/progress/rule/hanging",

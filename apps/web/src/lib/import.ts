@@ -12,6 +12,7 @@ import {
   type FetchCount,
   type FetchService,
   type ImportedSource,
+  type LessonPack,
   type PlayerName,
 } from "@chess-teacher/contract";
 import {
@@ -413,9 +414,13 @@ async function bodyOf(
   };
 }
 
-/** Analyses a game: the core's `analyseGame` with the device's engines. */
+/**
+ * Analyses a game: the core's `analyseGame` with the device's engines, the packs the player has
+ * turned off teaching nothing in it.
+ */
 export type Analyse = (
   played: { startFen: string; moves: readonly string[]; userColour: Colour },
+  disabledPacks: LessonPack[],
   onProgress: NonNullable<AnalysisProgress["onProgress"]>,
   signal: AbortSignal,
 ) => Promise<SessionState>;
@@ -427,7 +432,9 @@ export type Analyse = (
  * name the player played under in it is handed to `remember`, each name once: remembering is
  * the caller's to do in the background, and its failing never stops an import. Each game is
  * saved as from the site the games were fetched from (`fetchedFrom`), or, when they were
- * pasted, as from wherever its own PGN says (`importSourceOf`).
+ * pasted, as from wherever its own PGN says (`importSourceOf`). Each is analysed with the packs
+ * the player has turned off (`disabledPacks`), and keeps them, as a game played here keeps those
+ * it started with.
  */
 export async function importGames(
   choices: readonly ImportChoice[],
@@ -438,6 +445,7 @@ export async function importGames(
     signal: AbortSignal;
     onProgress: (progress: ImportProgress) => void;
     fetchedFrom: FetchService | null;
+    disabledPacks: LessonPack[];
   },
 ): Promise<ImportOutcome[]> {
   const outcomes: ImportOutcome[] = [];
@@ -467,6 +475,7 @@ export async function importGames(
     try {
       analysed = await deps.analyse(
         { startFen, moves, userColour: choice.userColour },
+        deps.disabledPacks,
         progress,
         deps.signal,
       );

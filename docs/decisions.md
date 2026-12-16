@@ -16,6 +16,18 @@ month the decision was made.
 
 ## 2026-12
 
+- **Lessons are enabled per player, per pack, snapshotted at game start; signed-out get all.** A
+  signed-in player turns the material, piece and opening lessons on or off on the Lessons page of
+  the settings; the server keeps the packs turned off (so a new pack is on) and copies them into
+  each game when it starts, so a change never alters a game in progress, a save included. An
+  import is analysed with the packs turned off when it runs, and keeps them. Practice hides a
+  turned off pack's lessons until it is on again; progress and reviews keep every lesson already
+  had. Signed out, every pack is on, and nothing is carried over on sign-in. Status:
+  **decided**. Where: `docs/spec/rules.md` (How the app runs rules).
+- **Settings are one page of areas, and the instance's settings are one of them.** The account
+  menu has a single Settings item; the settings' nav lists Lessons to everyone and Instance to
+  the admin alone (`/settings/instance`, formerly `/settings`). Status: **decided**. Where:
+  D21, `apps/web/src/components/Settings.tsx` (`SETTINGS_AREAS`).
 - **A lesson shows the size of its swing.** Once the cause is known, a lesson shows the winning
   chances after the player's move and with the better move, and the points lost, from the lesson's
   own deeper (depth 16) figures, the same ones its coach's note is given. Only in the live reveal: a lesson opened from the review shows no swing. Not during

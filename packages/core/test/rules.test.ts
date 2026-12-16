@@ -531,6 +531,41 @@ describe("how the opponent chose each move", () => {
   });
 });
 
+describe("a pack the player turned off", () => {
+  const breaksBoth = () => judge(() => [fired("material/hanging"), fired("opening/early_queen")]);
+
+  it("teaches nothing in a game started with it off", async () => {
+    const made = await userMove(opening({ disabledPacks: ["opening"] }), "d1h5", {
+      ...quiet("b8c6", LINES),
+      rules: judge(() => [fired("opening/early_queen")]),
+    });
+    expect(made.events).toEqual([]);
+    expect(made.state.lessons).toEqual([]);
+  });
+
+  it("teaches as ever in a game started with it on", async () => {
+    const made = await userMove(opening({ disabledPacks: [] }), "d1h5", {
+      ...quiet("b8c6", LINES),
+      rules: judge(() => [fired("opening/early_queen")]),
+    });
+    expect(made.state.lessons).toMatchObject([{ source: "rule", rule: "opening/early_queen" }]);
+  });
+
+  it("leaves the other packs teaching", async () => {
+    const made = await userMove(opening({ disabledPacks: ["material"] }), "d1h5", {
+      ...quiet("b8c6", LINES),
+      rules: breaksBoth(),
+    });
+    expect(made.state.lessons).toMatchObject([
+      { source: "rule", rule: "opening/early_queen", deferred: false },
+    ]);
+  });
+
+  it("is a game's own: a new game starts with every pack on", () => {
+    expect(newSession({ userColour: "w" }).config.disabledPacks).toEqual([]);
+  });
+});
+
 describe("saving a game with rule lessons", () => {
   it("keeps a rule lesson through a save and a load", async () => {
     const made = await userMove(opening(), "d1h5", {
@@ -541,9 +576,27 @@ describe("saving a game with rule lessons", () => {
     expect(loaded).toEqual(made.state);
   });
 
+  it("brings a version 12 save up to date with every pack on", () => {
+    const saved: SavedSessionState = { ...opening(), version: 12 };
+    delete saved.config.disabledPacks;
+    expect(upgradeSession(saved)).toEqual({
+      ...opening(),
+      version: SESSION_STATE_VERSION,
+      bestLines: OPENING.map(() => null),
+    });
+    expect(upgradeSession(saved).config.disabledPacks).toEqual([]);
+  });
+
+  it("keeps the packs a game was started without through a save and a load", () => {
+    const s = opening({ disabledPacks: ["opening"] });
+    const loaded = upgradeSession(JSON.parse(JSON.stringify(s)) as SavedSessionState);
+    expect(loaded.config.disabledPacks).toEqual(["opening"]);
+  });
+
   it("brings a version 7 save up to date as it was, with the host's number of lessons a rule", () => {
     const saved: SavedSessionState = { ...opening(), version: 7 };
     delete saved.config.lessonsPerRule;
+    delete saved.config.disabledPacks;
     expect(upgradeSession(saved)).toEqual({
       ...opening(),
       version: SESSION_STATE_VERSION,

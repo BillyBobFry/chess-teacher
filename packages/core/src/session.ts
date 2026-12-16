@@ -36,7 +36,7 @@ import {
   describeReply,
   lessonFromDossier,
 } from "./reveals.ts";
-import type { FiredRule } from "./rules.ts";
+import { packOf, type FiredRule } from "./rules.ts";
 import { clone, currentLine } from "./session-copy.ts";
 import type { MoveRef, Trigger } from "./text.ts";
 
@@ -57,8 +57,9 @@ import type { MoveRef, Trigger } from "./text.ts";
  *    elsewhere names the opening a game played.
  * 12: the engine's best move and line before each of the player's moves (`bestLines`), on every
  *    line.
+ * 13: the packs whose rules teach nothing in the game (`TeachingConfig.disabledPacks`).
  */
-export const SESSION_STATE_VERSION = 12;
+export const SESSION_STATE_VERSION = 13;
 
 /** How many plies of the engine's line a best line keeps. */
 const BEST_LINE_PLIES = 6;
@@ -478,7 +479,9 @@ export async function userMove(state: SessionState, move: string, engines: Engin
   let taught =
     dossier !== null || (pursued !== null && lessonGap(pursued) >= (best?.score ?? userScore) - userScore);
   for (const rule of (broken ?? []).filter(
-    (r) => ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
+    (r) =>
+      !s.config.disabledPacks.includes(packOf(r.rule)) &&
+      ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
   )) {
     // A rule that advises a move is taught with it, and only if the engine thinks it good.
     let better = best;

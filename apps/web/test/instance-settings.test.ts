@@ -91,7 +91,7 @@ const page = (
     createElement(
       QueryClientProvider,
       { client: queryClient },
-      createElement(InstanceSettings, { isAdmin, toast: () => {}, onBack: () => {} }),
+      createElement(InstanceSettings, { isAdmin, toast: () => {} }),
     ),
   );
 };

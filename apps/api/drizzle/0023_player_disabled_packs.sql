@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "disabled_packs" text[] DEFAULT '{}'::text[] NOT NULL;

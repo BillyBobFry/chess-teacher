@@ -79,19 +79,17 @@ import { TextField } from "../ui/TextField.tsx";
 const CARD = "mb-6 flex flex-col gap-4 rounded-panel border border-border p-4";
 
 /**
- * The instance's settings, for its admin (D21): the coach's model, the allowance and who may sign
+ * The instance's settings, for its admin (D21), an area of the settings (`Settings.tsx`): the coach's model, the allowance and who may sign
  * up (D22), each its own form with its own Save; the sign-ups' allowlist changes at once. Anyone else is told they can't change them; the server refuses
  * them all the same.
  */
 export function InstanceSettings({
   isAdmin,
   toast,
-  onBack,
 }: {
   /** Whether the user is the instance's admin; null while that isn't known. */
   isAdmin: boolean | null;
   toast: Toast;
-  onBack: () => void;
 }) {
   // With the account unread, the server, which refuses anyone but the admin, has the last word.
   const meFailed = useQuery(meQuery).isError;
@@ -101,7 +99,6 @@ export function InstanceSettings({
       {isAdmin === null && !meFailed && <SettingsSkeleton />}
       {isAdmin === false && <p>{m.settings_forbidden()}</p>}
       {(isAdmin || (isAdmin === null && meFailed)) && <AdminSettings toast={toast} />}
-      <Button onPress={onBack}>{m.back()}</Button>
     </section>
   );
 }

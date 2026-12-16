@@ -7,6 +7,7 @@
 import type { PracticeItem } from "@chess-teacher/contract";
 import {
   isPractisable,
+  packOf,
   practiceHistory,
   reviewLessons,
   upgradeSession,
@@ -24,14 +25,24 @@ export interface Practisable {
   principle: string;
 }
 
-/** The positions `rows` (the user's games, newest first) give to practise, in the review's order. */
-export function practisableOf(rows: GameRow[]): Practisable[] {
+/**
+ * Whether a lesson comes from a pack the player turned off. It stays in its game and in progress,
+ * and is practised again once the pack is on: hidden, never graded as if the rule had gone.
+ */
+const turnedOff = (lesson: Lesson, disabledPacks: readonly string[]): boolean =>
+  lesson.source === "rule" && disabledPacks.includes(packOf(lesson.rule));
+
+/**
+ * The positions `rows` (the user's games, newest first) give to practise, in the review's order,
+ * but those from the packs the player has turned off now (`disabledPacks`).
+ */
+export function practisableOf(rows: GameRow[], disabledPacks: readonly string[]): Practisable[] {
   return rows
     .filter((row) => row.finished && reviewLessons({ lessons: savedLessons(row) }).length > 0)
     .flatMap((row) => {
       const state = upgradeSession(row.state as SavedSessionState);
       return reviewLessons(state)
-        .filter(isPractisable)
+        .filter((lesson) => isPractisable(lesson) && !turnedOff(lesson, disabledPacks))
         .map((lesson) => {
           const principle = principleOf(lesson);
           return {

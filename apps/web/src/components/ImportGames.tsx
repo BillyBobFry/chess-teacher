@@ -10,7 +10,13 @@ import { PGN_LIMITS, analyseGame, parsePgn, type Colour } from "@chess-teacher/c
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/client.ts";
-import { playerNamesQuery, rememberNameMutation, runMutation } from "../api/queries.ts";
+import {
+  playerNamesQuery,
+  playerSettingsQuery,
+  queryClient,
+  rememberNameMutation,
+  runMutation,
+} from "../api/queries.ts";
 import { getImportEngines } from "../engine/engines.ts";
 import { checkImported, importGame } from "../game/storage.ts";
 import {
@@ -64,9 +70,9 @@ const USERNAME_EMPTY: Record<FetchService, () => string> = {
 };
 
 /** Analyses a game on this device, at the depth a live game is analysed at here. */
-const analyse: Analyse = async (played, onProgress, signal) => {
+const analyse: Analyse = async (played, disabledPacks, onProgress, signal) => {
   const { engines, depth } = await getImportEngines();
-  return analyseGame(played, engines, { analysisDepth: depth }, { onProgress, signal });
+  return analyseGame(played, engines, { analysisDepth: depth, disabledPacks }, { onProgress, signal });
 };
 
 /** Where and when it was played, as far as the PGN says. */
@@ -311,8 +317,11 @@ export function ImportGames({
     const choices: ImportChoice[] = targets.map((row) => ({ game: row.game, userColour: row.side }));
     let outcomes: ImportOutcome[];
     try {
+      // Read now, not when the page opened: a change made since applies to this import.
+      const { disabledPacks } = await queryClient.fetchQuery(playerSettingsQuery);
       outcomes = await importGames(choices, {
         analyse,
+        disabledPacks,
         create: importGame,
         remember,
         signal: controller.signal,
@@ -320,8 +329,8 @@ export function ImportGames({
         fetchedFrom,
       });
     } catch (error) {
-      // Each game's own failure is its outcome; this is what nobody foresaw, so the page
-      // still reaches its results rather than analysing for ever.
+      // Each game's own failure is its outcome; this is the settings not read, or what nobody
+      // foresaw, so the page still reaches its results rather than analysing for ever.
       outcomes = targets.map(() => ({ kind: "failed", error }));
     }
     if (running.current !== controller) return;

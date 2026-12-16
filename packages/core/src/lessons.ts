@@ -78,6 +78,12 @@ export interface TeachingConfig {
    * every move it is true.
    */
   lessonsPerRule: number;
+  /**
+   * The packs (`pack` ids, `chess-teacher/opening`) whose rules teach nothing in this game: the
+   * player's choice when the game started, kept with it so changing it later leaves the game as
+   * it began. Disabled, not enabled, so a pack added later is on.
+   */
+  disabledPacks: string[];
 }
 
 export const DEFAULT_CONFIG: TeachingConfig = {
@@ -97,6 +103,7 @@ export const DEFAULT_CONFIG: TeachingConfig = {
   opponentMargin: 60,
   opponentLookahead: 4,
   lessonsPerRule: 2,
+  disabledPacks: [],
 };
 
 /** What every lesson has, however it was diagnosed. Plain data, so a game in progress can be saved and resumed anywhere. */

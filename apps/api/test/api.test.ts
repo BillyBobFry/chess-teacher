@@ -21,6 +21,7 @@ import {
   OpeningFamiliesResponseSchema,
   OPPONENT_RATING,
   PlayerNamesResponseSchema,
+  PlayerSettingsSchema,
   PracticeResponseSchema,
   PracticeResultResponseSchema,
   PrincipleDetailResponseSchema,
@@ -29,6 +30,7 @@ import {
   SaveGameResponseSchema,
 } from "@chess-teacher/contract";
 import { API_ROUTES } from "@chess-teacher/contract/openapi";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   DEFAULT_CONFIG,
@@ -59,7 +61,7 @@ import {
   type SessionState,
 } from "@chess-teacher/core";
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
-import { instanceSettings, llmCalls } from "../src/db/schema.ts";
+import { instanceSettings, llmCalls, user } from "../src/db/schema.ts";
 import { readEnv } from "../src/env.ts";
 import { PROGRESS_GAMES } from "../src/progress.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
@@ -185,6 +187,8 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
   ["GET", /^\/api\/me\/player-names$/, PlayerNamesResponseSchema],
   ["POST", /^\/api\/me\/player-names$/, RememberPlayerNameResponseSchema],
   ["DELETE", /^\/api\/me\/player-names$/, OkResponseSchema],
+  ["GET", /^\/api\/me\/settings$/, PlayerSettingsSchema],
+  ["PUT", /^\/api\/me\/settings$/, PlayerSettingsSchema],
   ["GET", /^\/api\/me\/practice\/next$/, PracticeResponseSchema],
   ["POST", /^\/api\/me\/practice\/[^/]+\/result$/, PracticeResultResponseSchema],
   ["GET", /^\/api\/games$/, z.array(GameSummarySchema)],
@@ -1863,6 +1867,130 @@ describe("remembered player names", () => {
   });
 });
 
+describe("the player's settings", () => {
+  const OPENING = "chess-teacher/opening";
+  const save = (call: Awaited<ReturnType<typeof setup>>["call"], cookie: string | undefined, json: unknown) =>
+    call("/api/me/settings", { method: "PUT", ...(cookie ? { cookie } : {}), json });
+
+  it("need the player to be signed in", async () => {
+    const { call } = await setup({ llm: null });
+    expect((await call("/api/me/settings")).status).toBe(401);
+    expect((await save(call, undefined, { disabledPacks: [] })).status).toBe(401);
+  });
+
+  it("start with every pack on", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("set@example.com");
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledPacks: [] });
+  });
+
+  it("keep the packs turned off, as saved, until changed again", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("sea@example.com");
+    const saved = await save(call, cookie, { disabledPacks: [OPENING, "chess-teacher/material"] });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ disabledPacks: [OPENING, "chess-teacher/material"] });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({
+      disabledPacks: [OPENING, "chess-teacher/material"],
+    });
+    await save(call, cookie, { disabledPacks: [] });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledPacks: [] });
+  });
+
+  it("refuse a pack the app doesn't have, a pack twice, or no list, and change nothing", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("seb@example.com");
+    for (const json of [
+      { disabledPacks: ["chess-teacher/king"] },
+      { disabledPacks: ["opening"] },
+      { disabledPacks: [OPENING, OPENING] },
+      {},
+    ]) {
+      const res = await save(call, cookie, json);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_request" });
+    }
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledPacks: [] });
+  });
+
+  it("are each player's own", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const one = await signUp("sec@example.com");
+    const two = await signUp("sed@example.com");
+    await save(call, one, { disabledPacks: [OPENING] });
+    expect(await (await call("/api/me/settings", { cookie: two })).json()).toEqual({ disabledPacks: [] });
+  });
+
+  it("go with each game started after them, whatever the game was sent with, and stay with it", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("see@example.com");
+    const before = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
+    expect(before.state.config.disabledPacks).toEqual([]);
+
+    await save(call, cookie, { disabledPacks: [OPENING] });
+    const sent = newSession({ userColour: "w", config: { disabledPacks: ["chess-teacher/pieces"] } });
+    const after = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(sent) })
+    ).json();
+    expect(after.state.config.disabledPacks).toEqual([OPENING]);
+
+    // Changing them again changes neither game.
+    await save(call, cookie, { disabledPacks: [] });
+    const reload = async (id: string) => (await (await call(`/api/games/${id}`, { cookie })).json()).state;
+    expect((await reload(before.id)).config.disabledPacks).toEqual([]);
+    expect((await reload(after.id)).config.disabledPacks).toEqual([OPENING]);
+  });
+
+  it("go with a test game too", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("sef@example.com");
+    await save(call, cookie, { disabledPacks: [OPENING] });
+    const test = newSession({ userColour: "w", mode: "test" });
+    const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody(test) })).json();
+    expect(game.state.config.disabledPacks).toEqual([OPENING]);
+  });
+
+  it("stay with a game as it began, whatever a save of it sends", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("seg@example.com");
+    await save(call, cookie, { disabledPacks: [OPENING] });
+    const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
+    const state = {
+      ...game.state,
+      config: { ...game.state.config, disabledPacks: ["chess-teacher/pieces"] },
+    };
+    const put = { ...newGameBody(state), expectedVersion: game.stateVersion };
+    expect((await call(`/api/games/${game.id}`, { method: "PUT", cookie, json: put })).status).toBe(200);
+    const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
+    expect(reloaded.state.config.disabledPacks).toEqual([OPENING]);
+  });
+
+  it("leave out a pack the app no longer has, so the settings and new games still work", async () => {
+    const { server, call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("seh@example.com");
+    await server.db
+      .update(user)
+      .set({ disabledPacks: sql`array['chess-teacher/retired', ${OPENING}]` })
+      .where(eq(user.email, "seh@example.com"));
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledPacks: [OPENING] });
+    const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
+    expect(game.state.config.disabledPacks).toEqual([OPENING]);
+  });
+
+  it("leave an import with the packs it was analysed with, as a game keeps those it started with", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("sei@example.com");
+    await save(call, cookie, { disabledPacks: [OPENING] });
+    const state = { ...imported, config: { ...imported.config, disabledPacks: [OPENING] } };
+    const game = await (
+      await call("/api/games", { method: "POST", cookie, json: importBody({ state }) })
+    ).json();
+    await save(call, cookie, { disabledPacks: [] });
+    const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
+    expect(reloaded.state.config.disabledPacks).toEqual([OPENING]);
+  });
+});
+
 describe("explanations", () => {
   const lessonIds = recorded.lessons.map((l) => l.id);
 
@@ -3214,6 +3342,32 @@ describe("lessons from pack rules", () => {
     expect(await server.db.select().from(lessonFeedback)).toMatchObject([
       { feature: "rule", principle: RULE },
     ]);
+  });
+
+  it("leave practice while their pack is turned off, and come back when it is on again", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("rop@example.com");
+    const game = await (
+      await call("/api/games", {
+        method: "POST",
+        cookie,
+        json: { ...newGameBody(await ruleGame()), finished: true },
+      })
+    ).json();
+    const practice = async () => (await call("/api/me/practice/next", { cookie })).json();
+    const hasLessons = async () => (await (await call("/api/me", { cookie })).json()).hasLessons;
+    expect((await practice()).items).toMatchObject([{ gameId: game.id, lesson: { rule: RULE } }]);
+    expect(await hasLessons()).toBe(true);
+
+    const off = { disabledPacks: ["chess-teacher/opening"] };
+    await call("/api/me/settings", { method: "PUT", cookie, json: off });
+    expect(await practice()).toMatchObject({ items: [], positions: 0, nextDue: null });
+    expect(await hasLessons()).toBe(false);
+    // Progress and the review keep the lessons the player had.
+    expect((await (await call("/api/me/progress", { cookie })).json()).lessons).toBe(1);
+
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledPacks: [] } });
+    expect((await practice()).items).toMatchObject([{ gameId: game.id, lesson: { rule: RULE } }]);
   });
 
   it("get no coach's explanation, and spend nothing: the pack's text is the lesson", async () => {

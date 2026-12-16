@@ -34,6 +34,9 @@ export interface RuleQuestion {
   eval: { before: number; after: number; best: string; reply?: string } | null;
 }
 
+/** The pack a rule's full id (`chess-teacher/opening/early_queen`) belongs to: `chess-teacher/opening`. */
+export const packOf = (rule: string): string => rule.slice(0, Math.max(0, rule.lastIndexOf("/")));
+
 /** A rule the move broke. */
 export interface FiredRule {
   /** The rule's full id, `pack/id` (`chess-teacher/opening/early_queen`): the principle it teaches. */

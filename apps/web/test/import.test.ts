@@ -4,6 +4,7 @@ import {
   isImportedGame,
   type CreateGameBody,
   type FetchService,
+  type LessonPack,
   type PlayerName,
 } from "@chess-teacher/contract";
 import {
@@ -215,18 +216,24 @@ async function run(
     onAnalysed = (_n: number) => {},
     failRemember = false,
     fetchedFrom = null as FetchService | null,
+    disabledPacks = [] as LessonPack[],
   } = {},
 ) {
   const fake: Fake = { bodies: [], remembered: [], log: [], progress: [] };
   let analysed = 0;
   const outcomes = await importGames(choices, {
-    analyse: async (played, onProgress, signal) => {
+    analyse: async (played, packsOff, onProgress, signal) => {
       fake.log.push(`analyse ${analysed + 1}`);
       if (failAnalysis.has(analysed + 1)) {
         analysed += 1;
         throw new Error("the engine didn't load");
       }
-      const state = await analyseGame(played, scholarsEngines, undefined, { onProgress, signal });
+      const state = await analyseGame(
+        played,
+        scholarsEngines,
+        { disabledPacks: packsOff },
+        { onProgress, signal },
+      );
       analysed += 1;
       onAnalysed(analysed);
       return state;
@@ -246,6 +253,7 @@ async function run(
     signal: controller.signal,
     onProgress: (p) => fake.progress.push(p),
     fetchedFrom,
+    disabledPacks,
   });
   return { outcomes, ...fake };
 }
@@ -274,6 +282,12 @@ describe("importing games", () => {
       state: { moves: SCHOLARS, userColour: "b", resigned: false },
     });
     expect(bodies[1]).toMatchObject({ opponentRating: null, state: { userColour: "w" } });
+  });
+
+  it("analyses each game with the packs the player has turned off, and saves it with them", async () => {
+    const disabledPacks: LessonPack[] = ["chess-teacher/opening"];
+    const { bodies } = await run([choice("", "w"), choice("", "b")], { disabledPacks });
+    expect(bodies.map((body) => body.state.config.disabledPacks)).toEqual([disabledPacks, disabledPacks]);
   });
 
   it("saves each game as from the site it was fetched from, whatever its headers say", async () => {
