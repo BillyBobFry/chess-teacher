@@ -15,6 +15,7 @@ import {
   type Engine,
   type Engines,
   type StopSignal,
+  stoppedBy,
 } from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
 import { Game, STANDARD_START, cleanLine, fullmoveOf, isGameFen, isLegal, plyOf, sanOf } from "./game.ts";
@@ -685,9 +686,7 @@ export async function analyseGame(
   const engines: Engines = {
     ...withoutOpponent,
     // Every search stops with the analysis, so Stop doesn't wait for the one under way.
-    analyst: signal
-      ? { ...analyst, analyse: (fen, opts) => analyst.analyse(fen, { ...opts, signal }) }
-      : analyst,
+    analyst: signal ? stoppedBy(analyst, signal) : analyst,
     opponent: PLAYED_ALREADY,
   };
   // The opponent was no bot: it never levelled up.

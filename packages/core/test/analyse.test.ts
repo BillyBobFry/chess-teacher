@@ -11,6 +11,7 @@ import {
   opponentMove,
   practiceHistory,
   reviewTree,
+  stoppedBy,
   startUserTurn,
   upgradeSession,
   userMove,
@@ -249,6 +250,24 @@ describe("analyseGame", () => {
         signal: cancel.signal,
       }),
     ).rejects.toBeInstanceOf(AnalysisCancelled);
+  });
+
+  it("keeps a class engine's methods when its searches are made stoppable", async () => {
+    // A class instance's methods live on its prototype, as the Stockfish engine's do.
+    class Fake implements Engine {
+      readonly name = "fake";
+      analyse(_fen: string, opts: { signal?: unknown }): Promise<Candidate[]> {
+        return Promise.resolve([{ move: this.name, score: opts.signal ? 1 : 0, pv: [] }]);
+      }
+      play(): Promise<string> {
+        return Promise.resolve(this.name);
+      }
+    }
+    const stoppable = stoppedBy(new Fake(), new AbortController().signal);
+    expect(await stoppable.play(STANDARD_START, { movetimeMs: 1, history: [] })).toBe("fake");
+    expect(await stoppable.analyse(STANDARD_START, { depth: 1, multipv: 1 })).toEqual([
+      { move: "fake", score: 1, pv: [] },
+    ]);
   });
 
   it("refuses to start once cancelled", async () => {

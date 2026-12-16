@@ -77,6 +77,17 @@ export interface Engine {
   play(fen: string, opts: { movetimeMs: number; history: readonly string[] }): Promise<string>;
 }
 
+/**
+ * `engine`, with every search stopped once `signal` is aborted. Each method is delegated, not
+ * spread: a class engine's methods live on its prototype, which a spread drops.
+ */
+export function stoppedBy(engine: Engine, signal: StopSignal): Engine {
+  return {
+    analyse: (fen, opts) => engine.analyse(fen, { ...opts, signal }),
+    play: (fen, opts) => engine.play(fen, opts),
+  };
+}
+
 /** The engines a game needs: full-strength analysis, and the opponent's normal moves. */
 export interface Engines {
   analyst: Engine;
