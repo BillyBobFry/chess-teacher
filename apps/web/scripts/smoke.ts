@@ -903,8 +903,37 @@ try {
     await page.getByRole("button", { name: "Resign game" }).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor();
     await page.getByText("You resigned.").first().waitFor();
-    await page.locator(".review").getByRole("button", { expanded: false }).first().click();
+    // A closed lesson row is its summary and its rule, no taller: its closed panel takes no room,
+    // so its skeleton, the same summary and rule, comes at its size (UX-27).
+    const closedRowsFit = async (when: string) => {
+      const over = await page.locator(LESSON_ROWS).evaluateAll((triggers) =>
+        triggers.flatMap((trigger) => {
+          const row = trigger.parentElement;
+          if (!row || trigger.getAttribute("aria-expanded") !== "false") return [];
+          const rule = parseFloat(getComputedStyle(row).borderBottomWidth);
+          const extra = row.getBoundingClientRect().height - trigger.getBoundingClientRect().height - rule;
+          return Math.abs(extra) > 0.5 ? [extra] : [];
+        }),
+      );
+      if ((await page.locator(LESSON_ROWS).count()) === 0) throw new Error("the review has no lesson rows");
+      if (over.length > 0)
+        throw new Error(`${when}, closed lesson rows are taller than their summary by ${over.join(", ")}px`);
+    };
+    await closedRowsFit("before any opens");
+    const firstRow = page.locator(LESSON_ROWS).first();
+    await firstRow.click();
     await shot("5-review", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("5-review-dark", true);
+    // Closed again, it is as tall as it was before it opened.
+    await firstRow.click();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await closedRowsFit("once one has opened and closed");
+    await shot("5-review-closed-dark", true);
+    await page.emulateMedia({ colorScheme: null });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("5-review-closed", true);
 
     // The player's moves in the move table carry the engine's verdict on them (UX-115 to UX-120),
     // as the core judges the saved lines: a star on each best move, an arrow on each costly
