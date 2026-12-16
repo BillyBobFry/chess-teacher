@@ -461,6 +461,15 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   start, in that order, which is the order their rules win in (material first, the most
   concrete lesson). Their examples are not run in the app: the pack tests run every one in CI,
   and they are most of what loading costs. A pack from anywhere else would be loaded with them.
+- **A player can turn a pack off.** The Lessons settings (`/settings/lessons`) list the packs
+  that have rules; the ones a signed-in player turns off are kept on their account
+  (`/me/settings`) and copied into each game they start (`TeachingConfig.disabledPacks`,
+  session state version 13), so changing them leaves a game in progress as it began; a save of
+  the game keeps the packs it began with, whatever it sends. An import is analysed with the
+  packs turned off when it runs, and keeps them. A pack the app no longer has is left out.
+  Every pack is still loaded and judged: `userMove` drops a rule of a pack the game has off
+  before it becomes a lesson. Practice leaves out the lessons of a pack turned off now, and grades a
+  lesson it does show against its rule, whatever its game had off. Signed out, every pack is on.
 - **A rule's lesson** (`RuleLesson`, session state version 8) holds the rule's full id, its
   pack's version, its squares and facts, and the pack's text by locale, so it reads as it was
   taught whether or not the app still has the pack. It waits for the opponent's reply; the
