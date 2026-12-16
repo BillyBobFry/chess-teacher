@@ -74,8 +74,9 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
   return (
     <div className="grid gap-1">
       {/* The value says what the graph is (UX-48); what it means is a press away, so the board
-          keeps its room. */}
-      <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+          keeps its room. On a narrow screen it wraps at some moves and not at others, so it keeps
+          two lines' room there, and selecting a move doesn't move the drawer under it (UX-27). */}
+      <p className="m-0 flex min-h-[2lh] flex-wrap items-baseline justify-between gap-x-3 text-sm wide:min-h-0">
         {firstMating ? (
           <span className="font-semibold">
             <LineButton moves={[firstMating, ...restMating]} orientation={orientationOf(state.userColour)}>

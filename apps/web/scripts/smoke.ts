@@ -1089,24 +1089,17 @@ try {
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
   };
   /**
-   * Where the move table is in the box that scrolls the review (a drawer on a phone): what moves
-   * if the table jumps.
-   * Known gap (ux-principles.md, Known gaps, UX-27): measured in the scroll box, not the page,
-   * this hides a move of the whole drawer on a 375px phone. The balance graph's value line
-   * (`BalanceGraph.tsx`, beside "About this graph") wraps to two lines at the costly move and fits
-   * on one at a best move, so the board column above the bottom-anchored drawer changes height by
-   * about 20px and the drawer, table and all, moves with it. Existing on `main`, not the panel's
-   * hold; measured from the page, the phone's selectAtEnd checks would fail on it.
+   * Where the move table is on the screen: what moves if the table jumps, whether the review
+   * scrolled under it or, on a phone, the whole drawer moved with the board's column above it.
    */
-  const tableInReview = (on: Page) =>
-    on.locator(".review .moves").evaluate((table) => {
-      for (let at = table.parentElement; at; at = at.parentElement) {
-        const { overflowY } = getComputedStyle(at);
-        if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight)
-          return table.getBoundingClientRect().top - at.getBoundingClientRect().top;
-      }
-      throw new Error("the review does not scroll");
-    });
+  const tableOnScreen = (on: Page) =>
+    on.locator(".review .moves").evaluate((table) => table.getBoundingClientRect().top);
+  /** The height of the board's column (on a phone, what the drawer is anchored under). */
+  const boardColumn = (on: Page) =>
+    on
+      .locator("main > div")
+      .first()
+      .evaluate((column) => column.getBoundingClientRect().height);
   /** Whether `el` is wholly in view in the review's panel, which scrolls it (a drawer on a phone). */
   const inPanelView = async (el: Locator) => {
     const box = await el.boundingBox();
@@ -1182,8 +1175,8 @@ try {
    * under the table that shortened would shorten the review and pull the table down, and fails if
    * the table moved (UX-27). There the table is above the view, so the move is pressed from the
    * keyboard, focused without scrolling: the selection changes with the review where it is, as
-   * when stepping with the keys. The table is measured in the box that scrolls the review: on a
-   * phone the drawer moves with the board's column above it, whose balance line can wrap.
+   * when stepping with the keys. The table is measured on the screen, so on a phone a drawer
+   * moved by the board's column above it fails too, as does the column changing height.
    */
   const selectAtEnd = async (move: Locator, shows: () => Promise<void>, what: string) => {
     const on = move.page();
@@ -1191,11 +1184,15 @@ try {
     // At its end the review shows its last part, with no empty space after it to scroll into.
     if (!(await inPanelView(on.locator(".review .actions"))))
       throw new Error("scrolled to its end, the review shows empty space, not its actions");
-    const top = await tableInReview(on);
+    const top = await tableOnScreen(on);
+    const column = await boardColumn(on);
     await on.keyboard.press("Enter");
     await shows();
     await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    const now = await tableInReview(on);
+    const now = await tableOnScreen(on);
+    const columnNow = await boardColumn(on);
+    if (Math.abs(columnNow - column) > 0.5)
+      throw new Error(`selecting ${what} changed the board's column from ${column}px to ${columnNow}px tall`);
     if (Math.abs(now - top) > 0.5) throw new Error(`selecting ${what} moved the table from ${top} to ${now}`);
   };
   /** A costly move's sentence in the panel, in words. */
@@ -1368,6 +1365,11 @@ try {
         await panel.getByText(COSTLY_SAID).waitFor();
         await shownWithMove(costlyMove, sentence, "on a phone, the costly move");
         await shot("5-review-costly-move-phone");
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-costly-move-phone-dark");
+        await page.emulateMedia({ colorScheme: null });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
         // In the drawer as in the panel: the table holds still at its end, and a best move's line
         // has no blank space under it away from its end.
         await selectAtEnd(costlyMove, costlySaid, "the costly move on a phone");
@@ -1379,6 +1381,13 @@ try {
           () => bestSaid.waitFor(),
           "a best move after a costly one on a phone",
         );
+        // The drawer put away, the board's column shows the balance line, two lines' room held.
+        await handle.click();
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-phone-balance");
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-phone-balance-dark");
       } finally {
         if (desktop) await page.setViewportSize(desktop);
         await page.emulateMedia({ colorScheme: null });

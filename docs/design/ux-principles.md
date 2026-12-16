@@ -691,7 +691,3 @@ drive-by changes in an unrelated PR:
 - UX-106: the board reads moves in words (`spokenMove` in `apps/web/src/lib/moves.ts`), and
   lesson moves go through `moveText()` in `@chess-teacher/lesson-text`, but lesson moves have no
   spoken form yet. Toasts (`ui/Toast` takes a string) show moves in letters, not figurines.
-- UX-27: on a 375px phone the board column's balance line (the balance graph's value, beside
-  "About this graph", `BalanceGraph.tsx`) wraps to two lines at some moves and fits on one at
-  others, so selecting a move can move the bottom-anchored review drawer by about 20px. The fix
-  is to reserve two lines for it on narrow screens.
