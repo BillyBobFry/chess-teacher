@@ -37,6 +37,14 @@ a panel by a percentage of the screen.
 disabled "Coming soon" buttons, placeholder tabs or teaser copy (coached-game bundles, mobile
 apps, other languages before they ship). A feature appears when it does something.
 
+**UX-126 Settings are areas under one nav.** The account menu has one Settings item. The
+settings page lists its areas in a nav (`aria-current` on the one shown, marked by a rule and a
+heavier weight as well as colour): a column beside the area from `md` up, a row above it on a
+phone that wraps rather than scrolls sideways, each link at least 44px tall. Each area has its
+own path (`/settings/<area>`, `/settings` opens the first) and its own `h1`. An area for the admin
+alone is listed only to the admin (UX-54), and refuses anyone else as the server does. A new area
+joins by being added to the registry (`SETTINGS_AREAS`), never as a page of its own.
+
 ## Saving and feedback
 
 **UX-9 One save contract per page.** A page either saves every change instantly or saves
