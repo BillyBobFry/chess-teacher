@@ -87,7 +87,8 @@ describe("response schemas", () => {
 
   it("take a principle's page with no counts, and a practice session with nothing due", () => {
     expect(
-      PrincipleDetailResponseSchema.safeParse({ games: 0, progress: null, occurrences: [] }).success,
+      PrincipleDetailResponseSchema.safeParse({ games: 0, progress: null, occurrences: [], perGame: [] })
+        .success,
     ).toBe(true);
     expect(PracticeResponseSchema.safeParse({ items: [], positions: 0, nextDue: null }).success).toBe(true);
     expect(

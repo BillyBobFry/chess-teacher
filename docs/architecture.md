@@ -478,10 +478,15 @@ GET  /api/me                                      user + allowance of coached ga
                                                   user is the instance's admin
 GET  /api/me/progress                             lessons by principle, concept or rule across
                                                   the player's 50 most recent games (never test
-                                                  games, nor for /me and practice)
+                                                  games, nor for /me and practice), and `trend`:
+                                                  each finished one's average loss per judged move
+                                                  (core's `gameLoss`, saves from version 12
+                                                  only), oldest first
 GET  /api/me/progress/:source/:id                 one principle, concept or rule (`source`:
-                                                  features, diagnosis or rule): its counts and
-                                                  the lessons behind them
+                                                  features, diagnosis or rule): its counts, the
+                                                  lessons behind them, and `perGame`: how many
+                                                  each of those games has, 0 included, oldest
+                                                  first
 GET  /api/me/player-names                         the names the player played under on other
                                                   sites, { service, name }[], oldest first
 POST /api/me/player-names                         remember one { service, name }: trimmed, 1 to 100

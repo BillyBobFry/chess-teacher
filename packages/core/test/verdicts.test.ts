@@ -6,19 +6,23 @@ import {
   EXTEND_PLIES,
   Game,
   MATE_SCORE,
+  SESSION_STATE_VERSION,
   STANDARD_START,
   checkMove,
   differenceShows,
   extendLine,
+  gameLoss,
   lessonCost,
   moveCandidates,
   moveVerdicts,
+  newSession,
   winChance,
   type AnalyseOptions,
   type BestLine,
   type Branch,
   type Candidate,
   type Engine,
+  type SavedSessionState,
   type ShownLoss,
 } from "../src/index.ts";
 
@@ -498,5 +502,50 @@ describe("whether the difference shows on the board at the lines' ends", () => {
   it("shows when either line ends in checkmate", () => {
     const f3 = new Game(STANDARD_START, ["f2f3", "e7e5", "g2g4"]).fen;
     expect(differenceShows(f3, "b", ["d8h4"], ["b8c6"])).toBe(true);
+  });
+});
+
+describe("a game's average loss per move", () => {
+  /** A finished game saved at `version` whose line is `line`; before 12, with no best lines. */
+  const saved = (line: Branch, version = SESSION_STATE_VERSION): SavedSessionState => {
+    const { bestLines, ...rest } = { ...newSession({ userColour: "w" }), ...line, line: 0, version };
+    return version >= 12 ? { ...rest, bestLines } : rest;
+  };
+
+  it("is 0 when every move was the engine's own choice", () => {
+    expect(gameLoss(saved(lineWith(allBest)))).toEqual({ loss: 0, judged: 5 });
+  });
+
+  it("averages what each judged move lost, a best move losing nothing", () => {
+    const silent = -40;
+    const loss = gameLoss(
+      saved(
+        lineWith({
+          ...allBest,
+          2: { best: best("d2d4", 0), score: EXACTLY_TEN },
+          4: { best: best("d2d3", 0), score: silent },
+        }),
+      ),
+    );
+    expect(loss?.judged).toBe(5);
+    expect(loss?.loss).toBeCloseTo((COSTLY_THRESHOLD + winChance(0) - winChance(silent)) / 5);
+  });
+
+  it("leaves out the moves the save couldn't judge", () => {
+    const line = lineWith({
+      ...allBest,
+      2: { best: null, score: 30 },
+      4: { best: best("d2d4", 0), score: EXACTLY_TEN },
+    });
+    expect(gameLoss(saved(line))?.judged).toBe(4);
+    expect(gameLoss(saved(line))?.loss).toBeCloseTo(COSTLY_THRESHOLD / 4);
+  });
+
+  it("has none when no move could be judged", () => {
+    expect(gameLoss(saved(lineWith({ 0: { best: null, score: 30 } })))).toBeNull();
+  });
+
+  it("has none for a game saved before best lines", () => {
+    expect(gameLoss(saved(lineWith(allBest), 11))).toBeNull();
   });
 });

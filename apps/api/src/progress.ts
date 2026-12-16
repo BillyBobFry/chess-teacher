@@ -10,12 +10,15 @@ import {
   type GameSummary,
   type PrincipleDetailResponse,
   type PrincipleGame,
+  type PrincipleGameCount,
   type PrincipleLesson,
   type PrincipleProgress,
   type PrincipleSource,
   type ProgressResponse,
+  type TrendGame,
 } from "@chess-teacher/contract";
 import {
+  gameLoss,
   gameOutcome,
   isConceptId,
   isPrincipleId,
@@ -95,12 +98,30 @@ export function summaryOf(row: GameRow): GameSummary {
   };
 }
 
+/** A game's date, as its list orders it (`gameDate`). */
+const dateOf = (row: GameRow): string => (row.playedAt ?? row.updatedAt).toISOString();
+
 /**
- * Lessons counted by what they teach, most common first. Counted as the review lists them:
- * lessons in an earlier try count, but not those taken back before they were shown.
- * `rows` are the player's games, newest first.
+ * Lessons counted by what they teach, most common first, and the finished games' average loss
+ * per move, oldest first. Counted as the review lists them: lessons in an earlier try count,
+ * but not those taken back before they were shown. `rows` are the player's games, newest first.
  */
 export function progressOf(rows: GameRow[]): ProgressResponse {
+  return { games: rows.length, ...lessonsOf(rows), trend: { games: trendOf(rows) } };
+}
+
+/** The finished games with an average loss (core's `gameLoss`), oldest first. */
+function trendOf(rows: GameRow[]): TrendGame[] {
+  return [...rows].reverse().flatMap((row) => {
+    const loss = row.finished ? gameLoss(row.state as SavedSessionState) : null;
+    return loss
+      ? [{ id: row.id, date: dateOf(row), opponentRating: row.opponentRating, loss: loss.loss }]
+      : [];
+  });
+}
+
+/** The lessons in `rows` (newest first), and by what they teach, most common first. */
+function lessonsOf(rows: GameRow[]): Pick<ProgressResponse, "lessons" | "principles"> {
   const byPrinciple = new Map<string, PrincipleProgress>();
   let lessons = 0;
   rows.forEach((row, gameIndex) => {
@@ -134,11 +155,7 @@ export function progressOf(rows: GameRow[]): ProgressResponse {
       byPrinciple.set(key, p);
     }
   });
-  return {
-    games: rows.length,
-    lessons,
-    principles: [...byPrinciple.values()].sort((a, b) => b.lessons - a.lessons),
-  };
+  return { lessons, principles: [...byPrinciple.values()].sort((a, b) => b.lessons - a.lessons) };
 }
 
 /** A line's lessons in the review's order, each with whether it's on the line the game ended on. */
@@ -153,8 +170,9 @@ function* treeLessons(
 }
 
 /**
- * One principle or concept: its counts, as on the progress page, and every lesson behind
- * them, grouped by game (newest first) in the order the game's review lists them.
+ * One principle or concept: its counts, as on the progress page, every lesson behind them,
+ * grouped by game (newest first) in the order the game's review lists them, and how many each
+ * game has (oldest first).
  */
 export function principleDetailOf(
   rows: GameRow[],
@@ -166,8 +184,11 @@ export function principleDetailOf(
     return principle?.source === source && principle.id === id;
   };
   const occurrences: PrincipleGame[] = [];
+  const perGame: PrincipleGameCount[] = [];
   for (const row of rows) {
-    if (!reviewLessons({ lessons: savedLessons(row) }).some(matches)) continue;
+    const count = reviewLessons({ lessons: savedLessons(row) }).filter(matches).length;
+    perGame.unshift({ id: row.id, date: dateOf(row), count });
+    if (count === 0) continue;
     const state = upgradeSession(row.state as SavedSessionState);
     const lessons: PrincipleLesson[] = [];
     for (const { lesson, onGameLine } of treeLessons(reviewTree(state), true)) {
@@ -177,7 +198,8 @@ export function principleDetailOf(
   }
   return {
     games: rows.length,
-    progress: progressOf(rows).principles.find((p) => p.source === source && p.id === id) ?? null,
+    progress: lessonsOf(rows).principles.find((p) => p.source === source && p.id === id) ?? null,
     occurrences,
+    perGame,
   };
 }

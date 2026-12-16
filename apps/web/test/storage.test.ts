@@ -186,7 +186,12 @@ describe("importing a game", () => {
     const filtered = finishedGamesQuery({ outcome: "won" }).queryKey;
     queryClient.setQueryData(finishedGamesQuery({}).queryKey, []);
     queryClient.setQueryData(filtered, []);
-    queryClient.setQueryData(progressQuery.queryKey, { games: 0, lessons: 0, principles: [] });
+    queryClient.setQueryData(progressQuery.queryKey, {
+      games: 0,
+      lessons: 0,
+      principles: [],
+      trend: { games: [] },
+    });
     queryClient.setQueryData(meQuery.queryKey, me);
     queryClient.setQueryData(openingFamiliesQuery.queryKey, { openings: [] });
     const keys = [

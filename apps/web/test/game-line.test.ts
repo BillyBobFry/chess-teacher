@@ -123,6 +123,7 @@ describe("a game's line", () => {
         { game: game({ id: "g1", userColour: "b", outcome: "lost" }), lessons: [] },
         { game: game({ id: "g2", finished: false, outcome: null }), lessons: [] },
       ],
+      perGame: [],
     };
     const text = pageText(createElement(Principle, { source: "features", id: "hanging" }), (c) =>
       c.setQueryData(principleQuery("features", "hanging").queryKey, data),
