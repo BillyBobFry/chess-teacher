@@ -1,7 +1,8 @@
 import { OPPONENT_RATING } from "@chess-teacher/contract";
 import { openingChoice, openingChoices, type Colour, type OpeningId } from "@chess-teacher/core";
 import { useState } from "react";
-import type { NewGameSettings } from "../game/new-game-settings.ts";
+import { moreOptionsSummary } from "../game/more-options.ts";
+import { fittingOpening, type NewGameSettings } from "../game/new-game-settings.ts";
 import { THINK_TIMES, type ThinkTime } from "../game/think-time.ts";
 import type { NewGameOptions } from "../game/useGame.ts";
 import { openingPageFor, useOpeningRegistry } from "../lib/opening-pages.ts";
@@ -11,6 +12,7 @@ import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Checkbox } from "../ui/Checkbox.tsx";
+import { DisclosureSection } from "../ui/Disclosure.tsx";
 import { RadioGroup } from "../ui/RadioGroup.tsx";
 import { Select } from "../ui/Select.tsx";
 import { Slider } from "../ui/Slider.tsx";
@@ -100,13 +102,13 @@ export function NewGame({
   const [punish, setPunish] = useState(true);
   // Kept while the colour changes, so going back to that colour finds it chosen again.
   const [chosenOpening, setOpening] = useState<OpeningId | null>(initial.openingChoice);
-  const choiceId =
-    chosenOpening !== null && openingChoice(chosenOpening)?.colour === colour ? chosenOpening : null;
+  const choiceId = fittingOpening(chosenOpening, colour);
   const options = openingOptions(colour);
   const idea = options.find((o) => o.value === (choiceId ?? NO_OPENING))?.description ?? "";
   const choice = choiceId === null ? undefined : openingChoice(choiceId);
   const registry = useOpeningRegistry();
   const page = choice && openingPageFor(registry, choice.name);
+  const choices = { colour, opponentRating: rating, easy, openingChoice: choiceId, thinkTime, punish };
 
   return (
     <section className="new-game">
@@ -126,39 +128,6 @@ export function NewGame({
         ]}
       />
 
-      <Select
-        className="my-6"
-        label={m.new_game_opening()}
-        value={choiceId ?? NO_OPENING}
-        onChange={(id) => setOpening(id === NO_OPENING ? null : id)}
-        options={options}
-        isDisabled={colour === "random"}
-        description={
-          colour === "random" ? (
-            m.new_game_opening_random()
-          ) : choice ? (
-            <>
-              {idea}
-              {/*
-               * Read more on its own line, which is there for any opening chosen: whether it has a
-               * page is known only once the registry loads (the names it matches are in its files),
-               * so the line is kept empty till then and nothing under it moves (UX-23's target
-               * included). In a new tab, so the choices made here stay as they are.
-               */}
-              <span className="flex min-h-lh pointer-coarse:min-h-11">
-                {page && (
-                  <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>
-                    {m.new_game_opening_read_more()}
-                  </NewTabLink>
-                )}
-              </span>
-            </>
-          ) : (
-            idea
-          )
-        }
-      />
-
       <Slider
         className="my-6"
         label={m.new_game_rating()}
@@ -172,50 +141,70 @@ export function NewGame({
         description={playsLike(rating, punish)}
       />
 
-      <RadioGroup
-        className="my-6"
-        variant="segmented"
-        label={m.new_game_think_time()}
-        description={m.new_game_think_time_help()}
-        value={String(thinkTime)}
-        onChange={(value) => {
-          const picked = THINK_TIME_OPTIONS.find((o) => o.value === value);
-          if (picked) setThinkTime(picked.time);
-        }}
-        options={THINK_TIME_OPTIONS.map((o) => ({ value: o.value, label: o.label() }))}
-      />
+      {/* Closed on every visit, whatever was chosen last time: the summary says what differs. */}
+      <DisclosureSection className="-mx-1 mb-7" title={moreOptionsSummary(choices)}>
+        <Select
+          className="mt-2 mb-6"
+          label={m.new_game_opening()}
+          value={choiceId ?? NO_OPENING}
+          onChange={(id) => setOpening(id === NO_OPENING ? null : id)}
+          options={options}
+          isDisabled={colour === "random"}
+          description={
+            colour === "random" ? (
+              m.new_game_opening_random()
+            ) : choice ? (
+              <>
+                {idea}
+                {/*
+                 * Read more on its own line, which is there for any opening chosen: whether it has a
+                 * page is known only once the registry loads (the names it matches are in its files),
+                 * so the line is kept empty till then and nothing under it moves (UX-23's target
+                 * included). In a new tab, so the choices made here stay as they are.
+                 */}
+                <span className="flex min-h-lh pointer-coarse:min-h-11">
+                  {page && (
+                    <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>
+                      {m.new_game_opening_read_more()}
+                    </NewTabLink>
+                  )}
+                </span>
+              </>
+            ) : (
+              idea
+            )
+          }
+        />
 
-      <Checkbox
-        className="mt-4"
-        isSelected={punish}
-        onChange={setPunish}
-        description={m.new_game_punish_help()}
-      >
-        {m.new_game_punish()}
-      </Checkbox>
+        <RadioGroup
+          className="my-6"
+          variant="segmented"
+          label={m.new_game_think_time()}
+          description={m.new_game_think_time_help()}
+          value={String(thinkTime)}
+          onChange={(value) => {
+            const picked = THINK_TIME_OPTIONS.find((o) => o.value === value);
+            if (picked) setThinkTime(picked.time);
+          }}
+          options={THINK_TIME_OPTIONS.map((o) => ({ value: o.value, label: o.label() }))}
+        />
 
-      {/* A test game warns of nothing, as its help just above says. */}
-      <Checkbox className="mt-2 mb-7" isSelected={easy && punish} isDisabled={!punish} onChange={setEasy}>
-        {m.new_game_warn()}
-      </Checkbox>
+        <Checkbox
+          className="mt-4"
+          isSelected={punish}
+          onChange={setPunish}
+          description={m.new_game_punish_help()}
+        >
+          {m.new_game_punish()}
+        </Checkbox>
 
-      <Button
-        variant="primary"
-        size="large"
-        isDisabled={busy}
-        onPress={() =>
-          onStart(
-            newGameStart({
-              colour,
-              opponentRating: rating,
-              easy,
-              openingChoice: choiceId,
-              thinkTime,
-              punish,
-            }),
-          )
-        }
-      >
+        {/* A test game warns of nothing, as its help just above says. */}
+        <Checkbox className="mt-2 mb-4" isSelected={easy && punish} isDisabled={!punish} onChange={setEasy}>
+          {m.new_game_warn()}
+        </Checkbox>
+      </DisclosureSection>
+
+      <Button variant="primary" size="large" isDisabled={busy} onPress={() => onStart(newGameStart(choices))}>
         {busy ? m.busy_engine() : m.new_game_start()}
       </Button>
     </section>

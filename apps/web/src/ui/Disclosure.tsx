@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   Button,
@@ -56,6 +57,45 @@ export function Disclosure({ id, summary, children }: { id: Key; summary: ReactN
         {summary}
       </Button>
       <DisclosurePanel className="px-1 pb-4">{children}</DisclosurePanel>
+    </AriaDisclosure>
+  );
+}
+
+/**
+ * A section of a form that shows more below it when pressed, closed until then. `title` is its
+ * button's one line, cut short where it doesn't fit; the chevron points down while closed and up
+ * while open. Whether it is open lives only as long as the component.
+ */
+export function DisclosureSection({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  /** Placement only. */
+  className?: string;
+}) {
+  return (
+    <AriaDisclosure className={["group", className].filter(Boolean).join(" ")}>
+      <Button
+        slot="trigger"
+        className={[
+          "flex min-h-11 w-full items-center gap-2 rounded-control border-0 bg-transparent px-1 py-2 text-start font-semibold text-fg",
+          ...pressable,
+          // UX-8: a neutral step on hover; UX-46: one more when pressed.
+          "data-hovered:bg-surface-muted data-pressed:bg-border data-focus-visible:-outline-offset-2",
+        ].join(" ")}
+      >
+        <span className="min-w-0 truncate" title={title}>
+          {title}
+        </span>
+        <ChevronDown
+          aria-hidden
+          className="ms-auto size-5 shrink-0 transition-transform duration-150 ease-settle group-data-expanded:rotate-180 motion-reduce:transition-none"
+        />
+      </Button>
+      <DisclosurePanel className="px-1">{children}</DisclosurePanel>
     </AriaDisclosure>
   );
 }

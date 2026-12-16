@@ -23,6 +23,13 @@ export const DEFAULT_NEW_GAME_SETTINGS: NewGameSettings = {
   thinkTime: 0,
 };
 
+/**
+ * The opening a game as `colour` starts from, of the one chosen: an opening is for one colour, so
+ * with another, or a random one, there's none.
+ */
+export const fittingOpening = (id: OpeningId | null, colour: NewGameSettings["colour"]): OpeningId | null =>
+  id !== null && openingChoice(id)?.colour === colour ? id : null;
+
 /** The part of `Storage` this needs, so tests can pass a stand-in. */
 export type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -54,9 +61,7 @@ export function loadNewGameSettings(storage: SettingsStorage | null): NewGameSet
     const parsed = StoredSettings.safeParse(JSON.parse(raw));
     if (!parsed.success) return DEFAULT_NEW_GAME_SETTINGS;
     const { opening: id, ...settings } = parsed.data;
-    // An opening is for one colour: with another, or a random one, there's none to start from.
-    const fits = id !== null && openingChoice(id)?.colour === settings.colour;
-    return { ...settings, openingChoice: fits ? id : null };
+    return { ...settings, openingChoice: fittingOpening(id, settings.colour) };
   } catch {
     return DEFAULT_NEW_GAME_SETTINGS;
   }

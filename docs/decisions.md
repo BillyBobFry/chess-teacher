@@ -55,6 +55,17 @@ month the decision was made.
   version. No win rate or rating estimate, no chart library, and practice history over time is
   deferred. Status: **decided**. Where: `gameLoss` in `packages/core/src/verdicts.ts`,
   `GET /api/me/progress` and `/api/me/progress/:source/:id` (architecture §7).
+- **The new game form shows Play as and Opponent rating; the rest is under "More options".**
+  Opening, think time, "Punish me for my mistakes" and "Warn me when my opponent spots a weakness"
+  sit in a section closed by default, on every visit (whether it is open is never saved). Closed,
+  its button names only the options that differ from their defaults, the costly ones first ("More
+  options · Warnings off · Italian Game · 10s think time"). The opening is not a core control. An
+  exception to UX-6 (truncation for secondary metadata only): the button's line is cut with an
+  ellipsis where it doesn't fit, with the full text in its title, and "Test game (no progress)" or
+  "Warnings off" comes first so a narrow phone still shows it. Why: a new player needs two choices
+  to start a game, and a changed option still shows without opening the section. Status:
+  **decided** (Will, 15 Dec 2026). Where: `apps/web/src/components/NewGame.tsx`,
+  `apps/web/src/game/more-options.ts`.
 - **Reasons for costly moves without a lesson (move verdicts stage 3): not built.** Costly moves
   with no lesson are the ones diagnosis refused, and there are very few: in 30 real games (rated 800
   to 1600, 2,564 plies, depth 12) 6 of 135 costly moves had no lesson, and 3 of those 6 had a fact
