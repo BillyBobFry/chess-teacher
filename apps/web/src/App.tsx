@@ -230,7 +230,12 @@ function GameApp({
           }}
         />
       )}
-      <AccountMenu userName={userName} me={g.me} onDebug={debugGame ? () => setDebugging(debugGame) : null} />
+      <AccountMenu
+        userName={userName}
+        me={g.me}
+        onNewGame={saved && !choosing ? requestNewGame : undefined}
+        onDebug={debugGame ? () => setDebugging(debugGame) : null}
+      />
       {g.me?.canDebug && debugGame && (
         <DebugSheet
           key={debugGame}

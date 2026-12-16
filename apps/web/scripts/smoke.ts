@@ -1619,6 +1619,8 @@ try {
     await page.getByText(/coached games left this month/).waitFor();
     // With a finished game's lessons, the menu offers practice, under Play.
     await page.getByRole("menuitem", { name: "Practice" }).waitFor();
+    // The menu's own item (a menuitem), not the header's New game button.
+    await page.getByRole("menuitem", { name: "New game" }).waitFor();
     // The smoke's user isn't on DEBUG_USER_IDS: the operator's debug sheet isn't offered.
     if (await page.getByRole("menuitem", { name: "Debug" }).count())
       throw new Error("Debug offered to a player");
