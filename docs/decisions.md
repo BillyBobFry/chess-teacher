@@ -79,14 +79,14 @@ month the decision was made.
   to start a game, and a changed option still shows without opening the section. Status:
   **decided** (Will, 15 Dec 2026). Where: `apps/web/src/components/NewGame.tsx`,
   `apps/web/src/game/more-options.ts`.
-- **Lesson reveal no longer asks the player to find the causing move; he always asked to be
+- **Lesson reveal no longer asks the player to find the causing move; Will always asked to be
   told.** A revealed lesson goes straight to the move that caused it (named under the headline,
   with how many moves ago) and the lesson. Gone: picking from "Your recent moves", wrong guesses
   ruled out with "Not that one." and hints, three wrong guesses showing the answer, "Show me the
   answer", and the progress page's "found it yourself" count. Why: William never once used the
   guessing and always pressed the button to be told, so the step only delayed the lesson. A lesson
   now records only that it was revealed during the game; games saved during the search open on
-  the lesson. Status: **decided**. Where: session state version 13 (`packages/core/src/saved.ts`),
+  the lesson. Status: **decided**. Where: session state version 14 (`packages/core/src/saved.ts`),
   `Reveal.tsx`, D5 in `architecture.md`.
 - **Reasons for costly moves without a lesson (move verdicts stage 3): not built.** Costly moves
   with no lesson are the ones diagnosis refused, and there are very few: in 30 real games (rated 800

@@ -40,8 +40,6 @@ const progress = (principles: { source: "rule" | "diagnosis"; id: string; lesson
     lessons: principles.reduce((n, p) => n + p.lessons, 0),
     principles: principles.map((p) => ({
       ...p,
-      foundYourself: 0,
-      revealed: 0,
       fixed: 0,
       recentGames: 1,
     })),

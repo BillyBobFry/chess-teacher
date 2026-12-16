@@ -2904,7 +2904,7 @@ try {
     await page.getByText("Your coach", { exact: true }).waitFor({ timeout: 30_000 });
     await page
       .locator(".reveal p")
-      .filter({ hasText: onPage("Instead of 1. h3,") })
+      .filter({ hasText: /^Instead of .*h3.*, there was a clearly better move\./ })
       .waitFor();
     await expectNoSearch(page);
     await shot("6h-missed-material", true);
