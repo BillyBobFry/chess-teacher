@@ -96,6 +96,8 @@ function PrincipleSkeleton() {
     <Skeleton label={m.loading()}>
       {/* The stats' paragraph: its margins, and a line of small text. */}
       <SkeletonText className="mt-4 mb-4 w-1/2 text-sm" />
+      {/* The chart, as most principles have: one game's sentence, or no chart at all, is the
+          other kind of content that changes the layout as it arrives (UX-27). */}
       <SkeletonText className={`${CHART_HEADING} w-1/2`} />
       <SkeletonText className={`${CHART_WORDS} w-2/5`} />
       <TrendChartSkeleton />
@@ -154,7 +156,11 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
         {m.principle_chart_title({ count: shown.length })}
       </h2>
       <p className={CHART_WORDS}>
-        {change.kind === "change" ? m.principle_chart_change(change) : m.principle_chart_total(change)}
+        {change.kind === "total"
+          ? m.principle_chart_total(change)
+          : change.before === change.now
+            ? m.principle_chart_same(change)
+            : m.principle_chart_change(change)}
       </p>
       {/* One game is a count, not a chart. */}
       {shown.length > 1 && (

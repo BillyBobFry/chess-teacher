@@ -207,6 +207,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
   const locale = getLocale();
   const headingId = useId();
   const losses = useMemo(() => games.map((g) => g.loss), [games]);
+  // The rolling average's first point is the 10th game, and a line needs two: it shows from 11.
   const average = useMemo(
     () => (losses.length >= TREND_WINDOW ? rollingAverage(losses, TREND_WINDOW) : null),
     [losses],
@@ -219,6 +220,8 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
   const selected = pickedIndex(ids, picked);
   const game = games[selected];
 
+  // The skeleton has the chart's shape, the usual one: this empty state keeps the heading and
+  // only the chart's area changes as it arrives (UX-27).
   if (headline.kind === "empty" || !game)
     return (
       <section aria-labelledby={headingId}>

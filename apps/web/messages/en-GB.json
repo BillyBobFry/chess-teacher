@@ -684,10 +684,8 @@
       "declarations": [
         "input recent",
         "input before",
-        "input by",
         "local recentValue = recent: number minimumFractionDigits=1 maximumFractionDigits=1",
-        "local beforeValue = before: number minimumFractionDigits=1 maximumFractionDigits=1",
-        "local byValue = by: number minimumFractionDigits=1 maximumFractionDigits=1"
+        "local beforeValue = before: number minimumFractionDigits=1 maximumFractionDigits=1"
       ],
       "selectors": [],
       "match": {
@@ -724,7 +722,7 @@
       ],
       "selectors": [],
       "match": {
-        "": "{date}, against {ratingValue}: lost {lossValue} points per move"
+        "": "{date}, rated {ratingValue}: lost {lossValue} points per move"
       }
     }
   ],
@@ -746,7 +744,7 @@
       "declarations": ["input date", "input rating", "local ratingValue = rating: number useGrouping=false"],
       "selectors": [],
       "match": {
-        "": "{date}, against {ratingValue}"
+        "": "{date}, rated {ratingValue}"
       }
     }
   ],
@@ -819,6 +817,18 @@
       "selectors": [],
       "match": {
         "": "Was {beforeValue} a game, now {nowValue}."
+      }
+    }
+  ],
+  "principle_chart_same": [
+    {
+      "declarations": [
+        "input now",
+        "local nowValue = now: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "About {nowValue} a game, no change."
       }
     }
   ],

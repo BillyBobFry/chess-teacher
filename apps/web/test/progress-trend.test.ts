@@ -24,8 +24,8 @@ const id = (i: number) => `6f1c2a3e-1b2c-4d5e-8f90-${String(i).padStart(12, "0")
 /** Games a day apart in December 2026, at noon so no time zone moves their day. */
 const day = (i: number) => new Date(Date.UTC(2026, 11, 1 + i, 12)).toISOString();
 
-const trendGames = (losses: number[]): TrendGame[] =>
-  losses.map((loss, i) => ({ id: id(i), date: day(i), opponentRating: 1400, loss }));
+const trendGames = (losses: number[], dates = losses.map((_, i) => day(i))): TrendGame[] =>
+  losses.map((loss, i) => ({ id: id(i), date: dates[i] ?? day(i), opponentRating: 1400, loss }));
 
 const progress = (games: TrendGame[], lessons = 2): ProgressResponse => ({
   games: Math.max(games.length, 1),
@@ -61,12 +61,56 @@ describe("How your moves are changing, on the progress page", () => {
     );
     expect(text).toContain("Lower is better");
     // The latest game is picked to start with, and its review is a link away.
-    expect(text).toContain("22 Dec, against 1400");
+    expect(text).toContain("22 Dec, rated 1400");
     expect(text).toContain("Lost 3.0 points per move");
     expect(html).toContain(`href="/games/${id(21)}"`);
     expect(text).toContain("Review this game");
     expect(html).toContain('aria-label="Points lost per move in each game"');
     expect(text).toContain("Games before the move marks aren't included.");
+  });
+
+  it("says when the last 10 games were worse, or about the same", () => {
+    const before = Array<number>(10).fill(2);
+    const worse = render(
+      page(),
+      progressQuery.queryKey,
+      progress(trendGames([...before, ...Array<number>(10).fill(2.44)])),
+    );
+    expect(worse.text).toContain(
+      "Last 10 games: 2.4 points lost per move. The 10 before that: 2.0. Worse by 0.4.",
+    );
+    const same = render(
+      page(),
+      progressQuery.queryKey,
+      progress(trendGames([...before, ...Array<number>(10).fill(2.04)])),
+    );
+    expect(same.text).toContain(
+      "Last 10 games: 2.0 points lost per move. The 10 before that: 2.0. About the same.",
+    );
+  });
+
+  it("shows a game against an opponent with no rating by its date alone", () => {
+    const games = trendGames([2, 3, 4]).map((g) => ({ ...g, opponentRating: null }));
+    const { text } = render(page(), progressQuery.queryKey, progress(games));
+    expect(text).toContain("3 Dec Lost 4.0 points per move");
+    expect(text).not.toContain("rated");
+  });
+
+  it("dates the ends of the chart without the year, unless the games span more than one", () => {
+    const oneYear = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
+    expect(oneYear.text).toContain("1 Dec 3 Dec");
+    const twoYears = trendGames([2, 3, 4], [day(0), day(20), day(40)]);
+    const { text } = render(page(), progressQuery.queryKey, progress(twoYears));
+    expect(text).toContain("1 Dec 2026 10 Jan 2027");
+    expect(text).toContain("10 Jan 2027, rated 1400");
+  });
+
+  it("draws the rolling average from 11 games, when it has a second point", () => {
+    const ten = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(10).fill(2))));
+    expect(ten.text).toContain("2.0 points lost per move over 10 games.");
+    expect(ten.html).not.toContain("<path");
+    const eleven = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(11).fill(2))));
+    expect(eleven.html).toContain("<path");
   });
 
   it("gives the average over a few games, with no comparison", () => {
@@ -129,7 +173,8 @@ describe("Lessons per game, on a principle's page", () => {
       detail([...Array<number>(5).fill(3), ...Array<number>(20).fill(1)]),
     );
     expect(text).toContain("Lessons per game, last 20");
-    expect(text).toContain("Was 1.0 a game, now 1.0.");
+    expect(text).toContain("About 1.0 a game, no change.");
+    expect(text).not.toContain("Was ");
   });
 
   it("counts the lessons in a few games, with no comparison", () => {
