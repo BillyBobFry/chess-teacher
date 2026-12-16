@@ -1641,6 +1641,17 @@ try {
     await shot("6b-progress", true);
   });
 
+  await step(
+    "progress page: how your moves are changing, with New game while it has too few games",
+    async () => {
+      // The smoke account has too few games with move marks for a trend, so it says how to get one.
+      const trend = page.getByRole("region", { name: "How your moves are changing" });
+      await trend.getByRole("heading", { name: "How your moves are changing" }).waitFor();
+      await trend.getByRole("button", { name: "New game" }).waitFor();
+      await shot("6b1-progress-trend");
+    },
+  );
+
   await step("progress page that fails to load: Try again shows it loading, then loads it", async () => {
     const progressUrl = `${BASE}/api/me/progress`;
     let answer = () => {};
