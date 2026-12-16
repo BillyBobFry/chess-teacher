@@ -52,6 +52,7 @@ import {
   PracticeResultBody,
   PracticeResultResponseSchema,
   PrincipleDetailResponseSchema,
+  PrincipleGameCountSchema,
   PrincipleGameSchema,
   PrincipleLessonSchema,
   PrincipleProgressSchema,
@@ -63,6 +64,7 @@ import {
   SaveGameResponseSchema,
   SessionStateSchema,
   SignupSettingsBody,
+  TrendGameSchema,
   type ApiErrorCode,
 } from "./index.ts";
 
@@ -199,6 +201,8 @@ const SHARED_OUTPUT: Record<string, Component> = {
   PrincipleProgress: { schema: PrincipleProgressSchema },
   PrincipleLesson: { schema: PrincipleLessonSchema },
   PrincipleGame: { schema: PrincipleGameSchema },
+  PrincipleGameCount: { schema: PrincipleGameCountSchema },
+  TrendGame: { schema: TrendGameSchema },
   PracticeItem: { schema: PracticeItemSchema },
   AllowlistEntry: { schema: AllowlistEntrySchema },
   Lesson: {

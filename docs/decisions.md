@@ -29,6 +29,14 @@ month the decision was made.
   and keeps no other player's prompts. The sheet's entries are an English transcript, like the
   prompts they quote; its controls are in the catalogue. Status: **decided**. Where:
   `apps/api/src/debug-routes.ts`, `apps/api/src/llm-calls.ts`, `apps/web/src/components/DebugSheet.tsx`.
+- **Progress over time: average move loss per game, and lessons per game on each principle.** The
+  progress page's trend is each finished standard game's average loss per move, in points of
+  winning chances by the move verdicts (a best move loses nothing, a move the save can't judge is
+  left out), for games saved with best lines (version 12 on) only: older games are left out, not
+  analysed again. A principle's page counts its lessons in each game, 0 included, for games of any
+  version. No win rate or rating estimate, no chart library, and practice history over time is
+  deferred. Status: **decided**. Where: `gameLoss` in `packages/core/src/verdicts.ts`,
+  `GET /api/me/progress` and `/api/me/progress/:source/:id` (architecture §7).
 - **Reasons for costly moves without a lesson (move verdicts stage 3): not built.** Costly moves
   with no lesson are the ones diagnosis refused, and there are very few: in 30 real games (rated 800
   to 1600, 2,564 plies, depth 12) 6 of 135 costly moves had no lesson, and 3 of those 6 had a fact

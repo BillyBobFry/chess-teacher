@@ -834,11 +834,30 @@ export const PrincipleProgressSchema = z.object({
 });
 export type PrincipleProgress = z.infer<typeof PrincipleProgressSchema>;
 
+/**
+ * A game on the progress page's trend: how many points of winning chances the player's moves
+ * lost on average, by their verdicts (core's `gameLoss`).
+ */
+export const TrendGameSchema = z.object({
+  id: z.uuid(),
+  /** The game's date, as its list orders it: `playedAt` when there is one, otherwise `updatedAt`. */
+  date: instant,
+  opponentRating: z.number().int().nullable(),
+  /** Points of winning chances lost per move judged, 0 when every move was the engine's choice. */
+  loss: z.number().min(0),
+});
+export type TrendGame = z.infer<typeof TrendGameSchema>;
+
 export const ProgressResponseSchema = z.object({
   /** Games counted (the most recent ones). */
   games: count,
   lessons: count,
   principles: z.array(PrincipleProgressSchema),
+  /**
+   * Of the games counted, the finished ones with an average loss, oldest first: only games saved
+   * with best lines (version 12 on) have one, and only when a move of theirs was judged.
+   */
+  trend: z.object({ games: z.array(TrendGameSchema) }),
 });
 export type ProgressResponse = z.infer<typeof ProgressResponseSchema>;
 
@@ -867,6 +886,15 @@ export const PrincipleGameSchema = z.object({
 });
 export type PrincipleGame = z.infer<typeof PrincipleGameSchema>;
 
+/** A game's lessons on a principle, counted as on the progress page. */
+export const PrincipleGameCountSchema = z.object({
+  id: z.uuid(),
+  /** The game's date, as in `TrendGameSchema`. */
+  date: instant,
+  count,
+});
+export type PrincipleGameCount = z.infer<typeof PrincipleGameCountSchema>;
+
 /** One principle or concept across the user's recent games, for its own page. */
 export const PrincipleDetailResponseSchema = z.object({
   /** Games counted (the most recent ones), as on the progress page. */
@@ -875,6 +903,8 @@ export const PrincipleDetailResponseSchema = z.object({
   progress: PrincipleProgressSchema.nullable(),
   /** The games with a lesson on it, newest first. */
   occurrences: z.array(PrincipleGameSchema),
+  /** Every game counted, oldest first, with how many lessons on it the game has (0 included). */
+  perGame: z.array(PrincipleGameCountSchema),
 });
 export type PrincipleDetailResponse = z.infer<typeof PrincipleDetailResponseSchema>;
 

@@ -138,6 +138,7 @@ describe("Progress while it loads", () => {
           recentGames: 2,
         },
       ],
+      trend: { games: [] },
     };
     const { statuses, text } = render(progress(), [[progressQuery.queryKey, data]]);
     expect(statuses).toEqual([]);
