@@ -84,8 +84,9 @@ export function TrendChart({
           </span>
         ))}
       </div>
-      {/* Each game's share of the width is centred on it, so the plot runs from the middle of
-          the first share to the middle of the last, and a press picks the game nearest it. */}
+      {/* Each game's share of the width is centred on it, so the plot, and the slider's track,
+          run from the middle of the first share to the middle of the last: a press on the track
+          maps to the game nearest it. */}
       <div className="relative" style={{ paddingInline: `calc(50% / ${n})` }}>
         <svg
           aria-hidden
@@ -113,6 +114,9 @@ export function TrendChart({
           size="chart"
           valueText={valueText}
         >
+          {/* Half a share past each end of the track, so the whole width takes a press: one
+              there reaches the track's handler past its end, which picks the first or last game. */}
+          <span aria-hidden className="absolute inset-y-0" style={{ insetInline: `calc(-50% / ${last})` }} />
           {/* In HTML, so a dot stays round however the plot is stretched. A transparent border
               draws each in forced colours, where backgrounds are dropped. */}
           <div aria-hidden className="absolute inset-0">
@@ -133,19 +137,20 @@ export function TrendChart({
             )}
             {values.map((v, i) => {
               const picked = i === selected;
-              const colour = picked ? "bg-primary" : "bg-fg/30";
+              // The picked one's border is in a system colour, so it still stands out there.
+              const colour = picked ? "bg-primary forced-colors:border-[Highlight]" : "bg-fg/30";
               if (kind === "bars" && v > 0)
                 return (
                   <span
                     key={i}
-                    className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border border-transparent ${colour}`}
+                    className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border border-transparent ${colour} ${picked ? "forced-colors:border-2" : ""}`}
                     style={{ left: across(i), height: up(v), width: `${70 / last}%` }}
                   />
                 );
               return (
                 <span
                   key={i}
-                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border border-transparent ${colour} ${picked ? "size-3" : "size-2"}`}
+                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border border-transparent ${colour} ${picked ? "size-3 forced-colors:border-6" : "size-2"}`}
                   style={{ left: across(i), bottom: up(v) }}
                 />
               );

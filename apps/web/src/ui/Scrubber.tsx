@@ -58,6 +58,8 @@ export function Scrubber({
           className={[
             // React Aria places the thumb with `left`, and centres it both ways with a transform.
             "top-1/2 h-full w-0.5 bg-primary",
+            // Forced colours drop the background: a border in a system colour draws the line instead.
+            "forced-colors:border-s-2 forced-colors:border-[Highlight]",
             "outline-none data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-solid data-focus-visible:outline-primary",
           ].join(" ")}
         />
