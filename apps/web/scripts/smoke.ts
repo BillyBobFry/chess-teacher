@@ -1641,18 +1641,17 @@ try {
     await shot("6b-progress", true);
   });
 
-  await step(
-    "progress page: how your moves are changing, with New game while it has too few games",
-    async () => {
-      // Relies on the smoke account having fewer than 3 games with move marks by now, so the
-      // trend says how to get one; a smoke that plays more must check the chart here instead.
-      const trend = page.getByRole("region", { name: "How your moves are changing" });
-      await trend.getByRole("heading", { name: "How your moves are changing" }).waitFor();
-      await trend.getByRole("button", { name: "New game" }).waitFor();
-      // The full page, like the progress page's own shot, so the section is in it whatever the viewport.
-      await shot("6b1-progress-trend", true);
-    },
-  );
+  await step("progress page: how your moves are changing, a chart of the games with move marks", async () => {
+    // By now the account has three games with move marks, the fewest that make a chart (fewer
+    // would say how many more to play, with New game: unit-tested in progress-trend.test.ts).
+    const trend = page.getByRole("region", { name: "How your moves are changing" });
+    await trend.getByRole("heading", { name: "How your moves are changing" }).waitFor();
+    await trend.getByText(/points lost per move over 3 games/).waitFor();
+    await trend.getByRole("slider").waitFor();
+    await trend.getByRole("link", { name: "Review this game" }).waitFor();
+    // The full page, like the progress page's own shot, so the section is in it whatever the viewport.
+    await shot("6b1-progress-trend", true);
+  });
 
   await step("progress page that fails to load: Try again shows it loading, then loads it", async () => {
     const progressUrl = `${BASE}/api/me/progress`;
