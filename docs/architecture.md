@@ -497,14 +497,14 @@ POST /api/me/player-names                         remember one { service, name }
                                                   own, isn't stored again, nor any past a
                                                   player's first 100)
 DELETE /api/me/player-names?service=&name=        forget one, regardless of case
-GET  /api/me/settings                             the player's own settings: { disabledPacks },
-                                                  the packs turned off (none at first)
-PUT  /api/me/settings                             replace them; a pack the app doesn't have, or
+GET  /api/me/settings                             the player's own settings: { disabledRules },
+                                                  the rules turned off (none at first)
+PUT  /api/me/settings                             replace them; a rule the app doesn't have, or
                                                   one twice, is 400. A game created after copies
                                                   them into its config (rules.md)
 GET  /api/me/practice/next                        a practice session: due positions, mixed
                                                   across principles (lesson-core-design §4.6),
-                                                  less a pack turned off now
+                                                  less a rule turned off now
 POST /api/me/practice/:id/result                  how one went; says when it comes back
 GET  /api/games?status=active                     recent unfinished games, newest first by game date
 GET  /api/games?status=finished                   recent finished games by game date, with source, outcome, opponent rating, lesson count, rewind count, when played and opening

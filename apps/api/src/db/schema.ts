@@ -10,7 +10,7 @@ import type {
   GameOutcome,
   GameSource,
   AllowlistKind,
-  LessonPack,
+  LessonRule,
   LlmCallKind,
   LlmProvider,
   PlayerService,
@@ -44,12 +44,12 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   /**
-   * The app's, not Better Auth's: the packs whose rules teach the player nothing in the games they
-   * start (`/me/settings`). The packs turned off, so a pack added later is on.
+   * The app's, not Better Auth's: the rules (full ids) that teach the player nothing in the games
+   * they start (`/me/settings`). The rules turned off, so a rule added later is on.
    */
-  disabledPacks: text("disabled_packs")
+  disabledRules: text("disabled_rules")
     .array()
-    .$type<LessonPack[]>()
+    .$type<LessonRule[]>()
     .notNull()
     .default(sql`'{}'::text[]`),
 });

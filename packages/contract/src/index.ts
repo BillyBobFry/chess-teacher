@@ -699,7 +699,7 @@ export const MeResponseSchema = z.object({
    */
   canDebug: z.boolean(),
   /**
-   * Whether a finished game of the user's has a lesson to practise (not one from a pack the user
+   * Whether a finished game of the user's has a lesson to practise (not one of a rule the user
    * has turned off): the app offers practice only then.
    */
   hasLessons: z.boolean(),
@@ -707,24 +707,27 @@ export const MeResponseSchema = z.object({
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 
 /**
- * The packs of rules a player can turn off, by their `pack` id, in the order the app judges them:
- * the built-in packs that have rules (`apps/web/src/engine/rules.ts`).
+ * The rules a player can turn off, by their full id (`pack/id`), in the order the app judges them:
+ * the rules of the built-in packs (`apps/web/src/engine/rules.ts`), each pack's in its own order.
  */
-export const LESSON_PACKS = [
-  "chess-teacher/material",
-  "chess-teacher/pieces",
-  "chess-teacher/opening",
+export const LESSON_RULES = [
+  "chess-teacher/material/hanging_piece",
+  "chess-teacher/material/missed_free_piece",
+  "chess-teacher/pieces/bishop_pair_given_up",
+  "chess-teacher/opening/early_queen",
+  "chess-teacher/opening/same_piece_twice",
+  "chess-teacher/opening/castling_delayed",
 ] as const;
-export type LessonPack = (typeof LESSON_PACKS)[number];
+export type LessonRule = (typeof LESSON_RULES)[number];
 
 /**
- * The player's own settings. `disabledPacks`: the packs whose rules teach nothing in the games
- * they start from now on, each at most once; a game keeps the ones it started with.
+ * The player's own settings. `disabledRules`: the rules that teach nothing in the games they start
+ * from now on, each at most once; a game keeps the ones it started with.
  */
 export const PlayerSettingsSchema = z.object({
-  disabledPacks: z
-    .array(z.enum(LESSON_PACKS))
-    .refine((packs) => new Set(packs).size === packs.length, { error: "each pack at most once" }),
+  disabledRules: z
+    .array(z.enum(LESSON_RULES))
+    .refine((rules) => new Set(rules).size === rules.length, { error: "each rule at most once" }),
 });
 export type PlayerSettings = z.infer<typeof PlayerSettingsSchema>;
 export const PlayerSettingsBody = PlayerSettingsSchema;

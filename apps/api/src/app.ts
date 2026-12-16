@@ -11,7 +11,7 @@ import {
   IMPORTED_SOURCES,
   isImportedGame,
   isImportedSource,
-  LESSON_PACKS,
+  LESSON_RULES,
   LISTED_OPENING_FAMILIES,
   PlayerNameBody,
   PlayerSettingsBody,
@@ -46,6 +46,7 @@ import {
   PLAYED_AHEAD_MS,
   practiceBatch,
   PRACTICE_SESSION_SIZE,
+  RULES_BY_PACK_V14,
   schedulePractice,
   type OpeningBook,
 } from "@chess-teacher/core";
@@ -276,21 +277,21 @@ export function createApp(deps: AppDeps) {
       .limit(PROGRESS_GAMES);
 
   /**
-   * The packs the player has turned off now (`/me/settings`). A pack the app no longer has is left
+   * The rules the player has turned off now (`/me/settings`). A rule the app no longer has is left
    * out: kept, it would fail the settings' schema, and the next save with it.
    */
-  async function disabledPacksOf(userId: string): Promise<PlayerSettings["disabledPacks"]> {
+  async function disabledRulesOf(userId: string): Promise<PlayerSettings["disabledRules"]> {
     const [row] = await db
-      .select({ disabledPacks: user.disabledPacks })
+      .select({ disabledRules: user.disabledRules })
       .from(user)
       .where(eq(user.id, userId));
-    return (row?.disabledPacks ?? []).filter((pack) => LESSON_PACKS.includes(pack));
+    return (row?.disabledRules ?? []).filter((rule) => LESSON_RULES.includes(rule));
   }
 
-  /** What the player can practise now: their recent games' lessons, but from the packs turned off. */
+  /** What the player can practise now: their recent games' lessons, but of the rules turned off. */
   const practisableFor = async (userId: string) => {
-    const [rows, disabledPacks] = await Promise.all([recentGames(userId), disabledPacksOf(userId)]);
-    return practisableOf(rows, disabledPacks);
+    const [rows, disabledRules] = await Promise.all([recentGames(userId), disabledRulesOf(userId)]);
+    return practisableOf(rows, disabledRules);
   };
 
   app.get("/me", async (c) => {
@@ -326,17 +327,17 @@ export function createApp(deps: AppDeps) {
   // ------------------------------------------------------------------ the player's settings
 
   app.get("/me/settings", async (c) =>
-    c.json<PlayerSettings>({ disabledPacks: await disabledPacksOf(c.get("userId")) }),
+    c.json<PlayerSettings>({ disabledRules: await disabledRulesOf(c.get("userId")) }),
   );
 
   /** Replaces the player's settings; the games they start from now on keep them (`POST /games`). */
   app.put("/me/settings", zValidator("json", PlayerSettingsBody), async (c) => {
-    const { disabledPacks } = c.req.valid("json");
+    const { disabledRules } = c.req.valid("json");
     await db
       .update(user)
-      .set({ disabledPacks })
+      .set({ disabledRules })
       .where(eq(user.id, c.get("userId")));
-    return c.json<PlayerSettings>({ disabledPacks });
+    return c.json<PlayerSettings>({ disabledRules });
   });
 
   // ------------------------------------------------------------------ player names
@@ -551,11 +552,11 @@ export function createApp(deps: AppDeps) {
     // The player's clock checked it, and may be ahead of ours: the game still imports, undated.
     const playedAt = at && at.getTime() <= now().getTime() + PLAYED_AHEAD_MS ? at : null;
     const opening = await openingOf(body.state);
-    // A game played here starts with the packs the player has turned off, whatever the client
+    // A game played here starts with the rules the player has turned off, whatever the client
     // sent, and keeps them whatever the player changes later. An import was analysed already.
     const state = isImportedGame(body)
       ? body.state
-      : { ...body.state, config: { ...body.state.config, disabledPacks: await disabledPacksOf(userId) } };
+      : { ...body.state, config: { ...body.state.config, disabledRules: await disabledRulesOf(userId) } };
     const [row] = await db
       .insert(games)
       .values({
@@ -656,13 +657,19 @@ export function createApp(deps: AppDeps) {
     if (!isUuid(id)) return c.json(failure("not_found"), 404);
     const opening = await openingOf(body.state);
     // Only saves based on the latest version succeed, so two devices can't overwrite each other.
-    // The packs turned off stay those the game started with (`POST /games`), whatever is sent;
-    // a game saved before there were any has none.
+    // The rules turned off stay those the game started with (`POST /games`), whatever is sent: a
+    // game kept before rules were turned off one by one has every rule of the packs it had off
+    // (as `upgradeSession` reads it), and one kept before there were any has none.
     const [row] = await db
       .update(games)
       .set({
-        state: sql`jsonb_set(${JSON.stringify(body.state)}::jsonb, '{config,disabledPacks}',
-          coalesce(${games.state}->'config'->'disabledPacks', '[]'::jsonb))`,
+        state: sql`jsonb_set(${JSON.stringify(body.state)}::jsonb, '{config,disabledRules}',
+          coalesce(
+            ${games.state}->'config'->'disabledRules',
+            (select jsonb_agg(rule order by p.n, r.i)
+              from jsonb_array_elements_text(${games.state}->'config'->'disabledPacks') with ordinality p(pack, n),
+              jsonb_array_elements(${JSON.stringify(RULES_BY_PACK_V14)}::jsonb->p.pack) with ordinality r(rule, i)),
+            '[]'::jsonb))`,
         reveal: body.reveal,
         finished: body.finished,
         outcome: outcomeOf(body.state, body.finished),

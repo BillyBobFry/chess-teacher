@@ -16,6 +16,17 @@ month the decision was made.
 
 ## 2026-12
 
+- **Lessons are turned off one by one, not by pack.** The Lessons settings list each lesson a rule
+  gives, by its own title and a line on when it comes up, with a switch each, under a heading for
+  its kind (Material, Pieces, Opening); there is no switch for a whole kind. The server keeps the
+  rules turned off (`user.disabled_rules`, so a new rule is on) and copies them into each game when
+  it starts (`TeachingConfig.disabledRules`, session state version 15). A player who had turned off
+  a pack has every rule that pack had turned off instead (migration 0024; older saved games
+  likewise, `RULES_BY_PACK_V14`), so no choice is lost; a rule the app no longer has is left out
+  when they are read. Imports, practice, progress and reviews behave as they did per pack, per
+  rule. Why: William wants to turn off a single lesson without losing the rest of its kind.
+  Status: **decided**. Where: `docs/spec/rules.md` (How the app runs rules),
+  `apps/web/src/lib/lesson-rules.ts`.
 - **Follow-ups to move verdicts shipped in one PR (William's call), as three commits.** An exception
   to one change per PR, so each can be reverted alone: (1) on a narrow screen (below the `wide`
   breakpoint) the balance graph's value line keeps two lines' room, and the review's board leaves
@@ -37,7 +48,8 @@ month the decision was made.
   import is analysed with the packs turned off when it runs, and keeps them. Practice hides a
   turned off pack's lessons until it is on again; progress and reviews keep every lesson already
   had. Signed out, every pack is on, and nothing is carried over on sign-in. Status:
-  **decided**. Where: `docs/spec/rules.md` (How the app runs rules).
+  **superseded** by "Lessons are turned off one by one, not by pack" (above). Where:
+  `docs/spec/rules.md` (How the app runs rules).
 - **Settings are one page of areas, and the instance's settings are one of them.** The account
   menu has a single Settings item; the settings' nav lists Lessons to everyone and Instance to
   the admin alone (`/settings/instance`, formerly `/settings`). Status: **decided**. Where:
