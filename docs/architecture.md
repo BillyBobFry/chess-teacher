@@ -479,7 +479,7 @@ GET  /api/me                                      user + allowance of coached ga
 GET  /api/me/progress                             lessons by principle, concept or rule across
                                                   the player's 50 most recent games (never test
                                                   games, nor for /me and practice), and `trend`:
-                                                  each finished one's average loss per move
+                                                  each finished one's average loss per judged move
                                                   (core's `gameLoss`, saves from version 12
                                                   only), oldest first
 GET  /api/me/progress/:source/:id                 one principle, concept or rule (`source`:

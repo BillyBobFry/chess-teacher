@@ -2827,6 +2827,9 @@ describe("progress over time", () => {
     s.lessons.filter((l) => l.status !== "rewound" && diagnosed(l).concept === concept).length;
   const loss = gameLoss(recorded)?.loss;
   if (loss === undefined) throw new Error("the recorded game has no move judged");
+  // Not from `gameLoss` itself: the recorded game loses something per move, and not a whole
+  // winning chance on average.
+  if (!(loss > 0 && loss < 100)) throw new Error(`the recorded game's loss is ${loss}`);
   /** The recorded game as version 11 saved it, before best lines. */
   const v11: Partial<SessionState> = { ...recorded, version: 11 };
   delete v11.bestLines;
