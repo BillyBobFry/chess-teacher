@@ -43,6 +43,7 @@
  *   that lists nothing until its field is left and shows only while asked, cleared, and said so,
  *   as the base URL changes, Test connection's check against a fake model,
  *   and the allowance saved and shown in the account menu; a second player sees neither →
+ *   a short settings area and a long one, with a scrollbar that takes room: nothing moves sideways →
  *   phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
  *   open, the admin switches to invite-only, lists a domain and an address and removes one, focus
  *   following, and the sign-up screen says so, refuses a stranger and lets in the domain → a key
@@ -4071,6 +4072,60 @@ try {
     await opening.click({ force: true });
     await restored;
     await eventually(() => opening.isChecked(), "opening lessons didn't turn back on");
+  });
+
+  await step("going between a short settings area and a long one moves nothing sideways", async () => {
+    // Headless Chromium hides scrollbars, and a phone's float over the page: this browser has
+    // one that takes room, as on Windows or Linux, so a page that scrolls would be narrower.
+    const classic = await chromium.launch({
+      ignoreDefaultArgs: ["--hide-scrollbars"],
+      args: ["--disable-features=OverlayScrollbar"],
+    });
+    try {
+      const desk = await classic.newContext({
+        locale: "en-GB",
+        viewport: { width: 1280, height: 860 },
+        storageState: await context.storageState(),
+      });
+      const p = await desk.newPage();
+      p.on("pageerror", (e) => errors.push(e.message));
+      const nav = p.getByRole("navigation", { name: "Settings" });
+      const at = () =>
+        p.evaluate(() => ({
+          x: document.querySelector('nav[aria-label="Settings"]')?.getBoundingClientRect().x ?? NaN,
+          scrolls: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+          scrollbar: window.innerWidth - document.documentElement.clientWidth,
+          // What the page's content is denied: Chromium leaves a kept but empty gutter out of
+          // clientWidth, so only the content's width shows it.
+          kept: window.innerWidth - document.body.getBoundingClientRect().width,
+        }));
+      await p.goto(`${BASE}/app/settings/lessons`);
+      await p.getByRole("heading", { name: "Lessons", level: 1 }).waitFor({ timeout: 30_000 });
+      const short = await at();
+      await nav.getByRole("link", { name: "Instance" }).click();
+      await p.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor();
+      await p.getByLabel("Coached games per player a month").waitFor();
+      const long = await at();
+      if (short.scrolls || !long.scrolls)
+        throw new Error(
+          `the check needs Lessons to fit and Instance to scroll (Lessons scrolls: ${short.scrolls}, Instance: ${long.scrolls})`,
+        );
+      // A scrollbar drawn over the page takes no room, and nothing could move: no check at all.
+      if (long.scrollbar <= 0)
+        throw new Error(
+          `the check needs a scrollbar that takes room, but Instance's takes ${long.scrollbar}px`,
+        );
+      if (short.kept !== long.scrollbar)
+        throw new Error(
+          `Lessons keeps ${short.kept}px for the scrollbar it doesn't have, and Instance's takes ${long.scrollbar}px`,
+        );
+      if (short.x !== long.x)
+        throw new Error(
+          `the settings' nav moved ${short.x - long.x}px sideways when the page began to scroll`,
+        );
+    } finally {
+      await classic.close();
+    }
   });
 
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
