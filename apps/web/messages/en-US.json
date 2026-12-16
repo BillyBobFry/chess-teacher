@@ -2073,7 +2073,6 @@
   "confirm_delete_cancel": "Keep game",
   "game_deleted": "Game deleted.",
   "game_delete_failed": "The game couldn't be deleted. Check your connection and try again.",
-  "account_instance_settings": "Instance settings",
   "account_debug": "Debug",
   "debug_title": "Debug sheet",
   "debug_close": "Close",
@@ -2094,6 +2093,35 @@
   "debug_copied_entry": "Copied {title}",
   "debug_copy_failed": "It couldn't be copied. Try again.",
   "settings_title": "Instance settings",
+  "account_settings": "Settings",
+  "settings_page_title": "Settings",
+  "settings_nav": "Settings",
+  "settings_area_lessons": "Lessons",
+  "settings_area_instance": "Instance",
+  "lesson_settings_title": "Lessons",
+  "lesson_settings_intro": "Choose the kinds of lesson your games teach. A change applies to the games you start after it.",
+  "lesson_settings_material": "Material lessons",
+  "lesson_settings_material_description": "Keeping your pieces defended, and taking pieces left undefended.",
+  "lesson_settings_pieces": "Piece lessons",
+  "lesson_settings_pieces_description": "Keeping the bishop pair.",
+  "lesson_settings_opening": "Opening lessons",
+  "lesson_settings_opening_description": "Developing before the queen comes out, moving each piece once, and castling early.",
+  "lesson_settings_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} lesson in your recent games",
+        "countPlural=other": "{countValue} lessons in your recent games"
+      }
+    }
+  ],
+  "lesson_settings_load_error": "Your lesson settings couldn't be loaded. Check your connection and try again.",
+  "lesson_settings_save_error": "{lessons}: your change wasn't saved, so the switch is back as it was. Check your connection and try again.",
   "settings_intro": "Settings for everyone on this instance. Each part saves on its own.",
   "settings_forbidden": "Only the instance admin can change these settings.",
   "settings_error": "The settings couldn't be loaded. Check your connection and try again.",

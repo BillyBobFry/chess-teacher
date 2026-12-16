@@ -259,8 +259,11 @@ describe("migrating an instance that has users", () => {
   ) {
     const handle = await connect({ databaseDriver: undefined });
     await handle.migrate(migrationsBefore(before));
+    // In SQL, not through the schema: it has columns that later migrations add.
     for (const u of users)
-      await handle.db.insert(user).values({ ...u, name: u.id, email: `${u.id}@example.com` });
+      await handle.db.execute(
+        sql`insert into "user" (id, name, email, created_at) values (${u.id}, ${u.id}, ${`${u.id}@example.com`}, ${u.createdAt})`,
+      );
     await then(handle.db);
     await handle.migrate(MIGRATIONS);
     const rows = await handle.db.select().from(instanceSettings);

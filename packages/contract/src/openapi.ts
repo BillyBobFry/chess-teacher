@@ -47,6 +47,8 @@ import {
   OpeningFamiliesResponseSchema,
   PlayerNameBody,
   PlayerNamesResponseSchema,
+  PlayerSettingsBody,
+  PlayerSettingsSchema,
   PracticeItemSchema,
   PracticeResponseSchema,
   PracticeResultBody,
@@ -91,6 +93,7 @@ const BODIES = {
   CheckImportedBody,
   FetchGamesBody,
   PlayerNameBody,
+  PlayerSettingsBody,
   PracticeResultBody,
   ExplanationBody,
   GameExplanationBody,
@@ -116,6 +119,7 @@ const BODY_NOTES: Partial<Record<string, string>> = {
     "`username` is trimmed, then must be 1 to 40 characters, each a letter, a digit, `_` or `-`.",
   PlayerNameBody:
     '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
+  PlayerSettingsBody: "`disabledPacks` names each pack at most once.",
   LlmSettingsBody:
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
     `slash; it is ignored for "anthropic", and unset is the provider's preset (${presets}). "ollama" needs ` +
@@ -136,6 +140,7 @@ const RESPONSES = {
   PrincipleDetailResponse: PrincipleDetailResponseSchema,
   PlayerNamesResponse: PlayerNamesResponseSchema,
   RememberPlayerNameResponse: RememberPlayerNameResponseSchema,
+  PlayerSettings: PlayerSettingsSchema,
   PracticeResponse: PracticeResponseSchema,
   PracticeResultResponse: PracticeResultResponseSchema,
   GameSummaryList: z.array(GameSummarySchema),
@@ -372,9 +377,34 @@ export const API_ROUTES: readonly ApiRoute[] = [
   },
   {
     method: "get",
+    path: "/me/settings",
+    operationId: "getPlayerSettings",
+    summary: "The player's own settings: the packs whose rules they turned off",
+    description: "A player who never changed them has every pack on.",
+    signedIn: true,
+    success: { status: 200, description: "The settings.", schema: "PlayerSettings" },
+    errors: {},
+  },
+  {
+    method: "put",
+    path: "/me/settings",
+    operationId: "savePlayerSettings",
+    summary: "Replace the player's own settings",
+    description:
+      "Applies to the games the player starts from now on: a new game keeps the packs turned off when it " +
+      "is created (`state.config.disabledPacks`), and practice leaves out lessons from a pack turned off.",
+    signedIn: true,
+    body: "PlayerSettingsBody",
+    success: { status: 200, description: "The settings as saved.", schema: "PlayerSettings" },
+    errors: { 400: ["invalid_request"] },
+  },
+  {
+    method: "get",
     path: "/me/practice/next",
     operationId: "nextPractice",
     summary: "A practice session: positions from past lessons that are due, mixed across principles",
+    description:
+      "Lessons from a pack the player has turned off (`/me/settings`) are left out while it is off.",
     signedIn: true,
     success: { status: 200, description: "The session's positions.", schema: "PracticeResponse" },
     errors: {},

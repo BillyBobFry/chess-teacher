@@ -43,9 +43,13 @@ export type SavedSessionState = Omit<
   | "branches"
   | "rewinds"
 > & {
-  // Version 7 and earlier had no rules to count. Saves from before the classical check was
-  // retired say whether to run it.
-  config: Omit<TeachingConfig, "lessonsPerRule"> & { lessonsPerRule?: number; verifyStrategic?: boolean };
+  // Version 7 and earlier had no rules to count, and version 12 and earlier no packs turned off.
+  // Saves from before the classical check was retired say whether to run it.
+  config: Omit<TeachingConfig, "lessonsPerRule" | "disabledPacks"> & {
+    lessonsPerRule?: number;
+    disabledPacks?: string[];
+    verifyStrategic?: boolean;
+  };
   lessons: (Lesson | LessonV4 | LessonV1)[];
   scores?: (number | null)[];
   mateLines?: (string[] | null)[];
@@ -81,7 +85,7 @@ export type SavedSessionState = Omit<
  * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
  * saying which moves, so none is known. Version 9 and earlier didn't count rewinds (`rewindsOf`).
  * Version 10 and earlier kept the opening the player chose as `opening`. Version 11 and earlier
- * kept no best lines (`bestLinesOf`).
+ * kept no best lines (`bestLinesOf`). Version 12 and earlier turned no pack off.
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
@@ -101,6 +105,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     config: {
       ...configOf(saved),
       lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule,
+      disabledPacks: saved.config.disabledPacks ?? [],
     },
     lessons,
     // A tab running an older version may have taken moves back without their scores.

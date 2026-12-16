@@ -11,8 +11,10 @@ import {
   IMPORTED_SOURCES,
   isImportedGame,
   isImportedSource,
+  LESSON_PACKS,
   LISTED_OPENING_FAMILIES,
   PlayerNameBody,
+  PlayerSettingsBody,
   PracticeResultBody,
   SaveGameBody,
 } from "@chess-teacher/contract";
@@ -28,6 +30,7 @@ import type {
   OkResponse,
   OpeningFamiliesResponse,
   PlayerNamesResponse,
+  PlayerSettings,
   PracticeResponse,
   PracticeResultResponse,
   PrincipleDetailResponse,
@@ -61,6 +64,7 @@ import {
   type GameRow,
   playerNames,
   practiceItems,
+  user,
 } from "./db/schema.ts";
 import { practisableOf } from "./practice.ts";
 import {
@@ -271,12 +275,30 @@ export function createApp(deps: AppDeps) {
       .orderBy(desc(gameDate))
       .limit(PROGRESS_GAMES);
 
+  /**
+   * The packs the player has turned off now (`/me/settings`). A pack the app no longer has is left
+   * out: kept, it would fail the settings' schema, and the next save with it.
+   */
+  async function disabledPacksOf(userId: string): Promise<PlayerSettings["disabledPacks"]> {
+    const [row] = await db
+      .select({ disabledPacks: user.disabledPacks })
+      .from(user)
+      .where(eq(user.id, userId));
+    return (row?.disabledPacks ?? []).filter((pack) => LESSON_PACKS.includes(pack));
+  }
+
+  /** What the player can practise now: their recent games' lessons, but from the packs turned off. */
+  const practisableFor = async (userId: string) => {
+    const [rows, disabledPacks] = await Promise.all([recentGames(userId), disabledPacksOf(userId)]);
+    return practisableOf(rows, disabledPacks);
+  };
+
   app.get("/me", async (c) => {
     const userId = c.get("userId");
     const settings = await readInstanceSettings(db);
     const [used, lessons, llm] = await Promise.all([
       usedThisMonth(userId),
-      recentGames(userId).then((rows) => practisableOf(rows).length > 0),
+      practisableFor(userId).then((positions) => positions.length > 0),
       resolveLlm(userId, settings),
     ]);
     const limit = coachedGamesLimit(settings);
@@ -299,6 +321,22 @@ export function createApp(deps: AppDeps) {
     const { source, id } = c.req.param();
     if (!isPrinciple(source, id)) return c.json(failure("not_found"), 404);
     return c.json<PrincipleDetailResponse>(principleDetailOf(await recentGames(c.get("userId")), source, id));
+  });
+
+  // ------------------------------------------------------------------ the player's settings
+
+  app.get("/me/settings", async (c) =>
+    c.json<PlayerSettings>({ disabledPacks: await disabledPacksOf(c.get("userId")) }),
+  );
+
+  /** Replaces the player's settings; the games they start from now on keep them (`POST /games`). */
+  app.put("/me/settings", zValidator("json", PlayerSettingsBody), async (c) => {
+    const { disabledPacks } = c.req.valid("json");
+    await db
+      .update(user)
+      .set({ disabledPacks })
+      .where(eq(user.id, c.get("userId")));
+    return c.json<PlayerSettings>({ disabledPacks });
   });
 
   // ------------------------------------------------------------------ player names
@@ -359,7 +397,7 @@ export function createApp(deps: AppDeps) {
    */
   app.get("/me/practice/next", async (c) => {
     const userId = c.get("userId");
-    const positions = practisableOf(await recentGames(userId));
+    const positions = await practisableFor(userId);
     if (positions.length > 0) {
       const at = now();
       await db
@@ -513,11 +551,16 @@ export function createApp(deps: AppDeps) {
     // The player's clock checked it, and may be ahead of ours: the game still imports, undated.
     const playedAt = at && at.getTime() <= now().getTime() + PLAYED_AHEAD_MS ? at : null;
     const opening = await openingOf(body.state);
+    // A game played here starts with the packs the player has turned off, whatever the client
+    // sent, and keeps them whatever the player changes later. An import was analysed already.
+    const state = isImportedGame(body)
+      ? body.state
+      : { ...body.state, config: { ...body.state.config, disabledPacks: await disabledPacksOf(userId) } };
     const [row] = await db
       .insert(games)
       .values({
         userId,
-        state: body.state,
+        state,
         opponentRating: body.opponentRating,
         ...(isImportedGame(body)
           ? // An imported game was played to its end elsewhere, and analysed whole.
@@ -613,10 +656,13 @@ export function createApp(deps: AppDeps) {
     if (!isUuid(id)) return c.json(failure("not_found"), 404);
     const opening = await openingOf(body.state);
     // Only saves based on the latest version succeed, so two devices can't overwrite each other.
+    // The packs turned off stay those the game started with (`POST /games`), whatever is sent;
+    // a game saved before there were any has none.
     const [row] = await db
       .update(games)
       .set({
-        state: body.state,
+        state: sql`jsonb_set(${JSON.stringify(body.state)}::jsonb, '{config,disabledPacks}',
+          coalesce(${games.state}->'config'->'disabledPacks', '[]'::jsonb))`,
         reveal: body.reveal,
         finished: body.finished,
         outcome: outcomeOf(body.state, body.finished),

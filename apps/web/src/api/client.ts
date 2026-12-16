@@ -30,6 +30,8 @@ import type {
   OpeningFamiliesResponse,
   PlayerName,
   PlayerNamesResponse,
+  PlayerSettings,
+  PlayerSettingsBody,
   PracticeResponse,
   PracticeResultBody,
   PracticeResultResponse,
@@ -91,6 +93,9 @@ export const api = {
   config: () => request<ConfigResponse>("/config"),
   me: () => request<MeResponse>("/me"),
   progress: () => request<ProgressResponse>("/me/progress"),
+  playerSettings: () => request<PlayerSettings>("/me/settings"),
+  savePlayerSettings: (body: PlayerSettingsBody) =>
+    request<PlayerSettings>("/me/settings", { method: "PUT", json: body }),
   playerNames: () => request<PlayerNamesResponse>("/me/player-names"),
   rememberPlayerName: (body: PlayerName) =>
     request<RememberPlayerNameResponse>("/me/player-names", { method: "POST", json: body }),

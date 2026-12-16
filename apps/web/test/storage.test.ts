@@ -140,8 +140,9 @@ describe("loading the game in progress", () => {
 });
 
 describe("creating a game", () => {
-  it("sends the game and returns it with the server's id and version", async () => {
-    const calls = serve(() => ({ id: "new", stateVersion: 0 }));
+  it("sends the game and returns it as the server keeps it, with its id, version and the packs turned off", async () => {
+    const kept = { ...state, config: { ...state.config, disabledPacks: ["chess-teacher/opening"] } };
+    const calls = serve(() => ({ id: "new", stateVersion: 0, state: kept }));
     const created = await createGame({ state, opponentRating: 1100, reveal: null, finished: false });
 
     expect(calls).toEqual([
@@ -155,7 +156,7 @@ describe("creating a game", () => {
       version: 1,
       id: "new",
       stateVersion: 0,
-      state,
+      state: kept,
       opponentRating: 1100,
       reveal: null,
       finished: false,

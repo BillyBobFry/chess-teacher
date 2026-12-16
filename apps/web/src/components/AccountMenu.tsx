@@ -1,6 +1,6 @@
 import type { MeResponse } from "@chess-teacher/contract";
 import { authClient } from "../api/client.ts";
-import { hrefOf } from "../lib/router.ts";
+import { hrefOf, SETTINGS_AREA_IDS } from "../lib/router.ts";
 import type { Theme } from "../lib/theme.ts";
 import { useTheme } from "../lib/useTheme.ts";
 import { m } from "../paraglide/messages.js";
@@ -17,10 +17,10 @@ import {
 } from "../ui/Menu.tsx";
 
 /**
- * The header's account button: a new game and practice, the theme, past games, progress, the
- * instance's settings (for its admin), the game's debug sheet (for an operator on
- * DEBUG_USER_IDS), licences and signing out, last. `onNewGame` is the header's own New game,
- * shown under the same conditions, which asks first when a game is in progress (UX-15).
+ * The header's account button: a new game and practice, the theme, past games, progress,
+ * settings, the game's debug sheet (for an operator on DEBUG_USER_IDS), licences and signing out,
+ * last. `onNewGame` is the header's own New game, shown under the same conditions, which asks
+ * first when a game is in progress (UX-15).
  */
 export function AccountMenu({
   userName,
@@ -88,10 +88,10 @@ export function AccountMenu({
         >
           <MenuItem href={hrefOf({ page: "games" })}>{m.account_games()}</MenuItem>
           <MenuItem href={hrefOf({ page: "progress" })}>{m.account_progress()}</MenuItem>
-          {/* Only the admin has settings to change: no one else is shown the way there (UX-54). */}
-          {me?.isAdmin && (
-            <MenuItem href={hrefOf({ page: "settings" })}>{m.account_instance_settings()}</MenuItem>
-          )}
+          {/* The instance's settings are an area of the settings, listed there to the admin alone. */}
+          <MenuItem href={hrefOf({ page: "settings", area: SETTINGS_AREA_IDS[0] })}>
+            {m.account_settings()}
+          </MenuItem>
           {/* An operator's tool: not rendered at all for anyone else (UX-54). */}
           {me?.canDebug && onDebug && <MenuItem onAction={onDebug}>{m.account_debug()}</MenuItem>}
           <MenuItem href={hrefOf({ page: "licences" })}>{m.footer_licences()}</MenuItem>

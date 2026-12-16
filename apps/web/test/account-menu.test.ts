@@ -49,6 +49,13 @@ const render = (fields: Partial<MeResponse> = {}, onNewGame: (() => void) | null
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "");
 
+/** The menu's links, as `[name, href]`. */
+const links = (html: string) =>
+  [...html.matchAll(/<a([^>]*role="menuitem"[^>]*)>(.*?)<\/a>/gs)].map(([, attrs = "", inner = ""]) => [
+    text(inner),
+    /href="([^"]*)"/.exec(attrs)?.[1],
+  ]);
+
 /** Each section's heading and items, in order, and what lies between sections. */
 const sections = (html: string) =>
   [...html.matchAll(/<section[^>]*>(.*?)<\/section>|role="separator"/g)].map(([whole, body]) => {
@@ -99,6 +106,12 @@ describe("the account menu", () => {
       "separator",
       "Ada8 of 10 coached games left this month",
     ]);
+  });
+
+  it.each([false, true])("leads to the settings' first area, admin or not (admin: %s)", (isAdmin) => {
+    const html = render({ isAdmin });
+    expect(links(html)).toContainEqual(["Settings", "/settings/lessons"]);
+    expect(html).not.toContain("Instance settings");
   });
 });
 

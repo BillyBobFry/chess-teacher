@@ -11,7 +11,6 @@ import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./
 import { GameReview } from "./components/GameReview.tsx";
 import { HeldMove, StatusLineButton } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
-import { InstanceSettings } from "./components/InstanceSettings.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
@@ -22,6 +21,7 @@ import { PRACTICE_EXPANDED, Practice, PracticeSkeleton } from "./components/Prac
 import { Principle } from "./components/Principle.tsx";
 import { Progress } from "./components/Progress.tsx";
 import { Reveal } from "./components/Reveal.tsx";
+import { SettingsPage } from "./components/Settings.tsx";
 import { Shell } from "./components/Shell.tsx";
 import { Alert } from "./ui/Alert.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -36,6 +36,7 @@ import { useUndoShortcuts } from "./game/useUndoShortcuts.ts";
 import { resultText } from "./lib/result.ts";
 import {
   goBack,
+  hrefOf,
   navigate,
   routeOf,
   useFocusOnNavigate,
@@ -73,10 +74,14 @@ export function App() {
   const route = known ?? PLAY;
   const signedIn = !!session.data;
 
-  // A path that isn't a page (a typo, an old link) shows the game, so say so in the address bar.
+  // A path that isn't a page (a typo, an old link) shows the game, so say so in the address bar;
+  // `/settings` shows its first area, so the address bar names it.
+  const area = route.page === "settings" ? route.area : null;
+  const opensArea = area !== null && pathname.replace(/\/$/, "") !== hrefOf({ page: "settings", area });
   useEffect(() => {
     if (!isPage) navigate(PLAY, { replace: true });
-  }, [isPage]);
+    else if (opensArea && area !== null) navigate({ page: "settings", area }, { replace: true });
+  }, [isPage, opensArea, area]);
 
   usePageTitle(route, signedIn);
 
@@ -351,8 +356,14 @@ function GameApp({
   if (route.page === "settings") {
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
-        <main className="page">
-          <InstanceSettings isAdmin={g.me?.isAdmin ?? null} toast={g.toast} onBack={() => goBack(PLAY)} />
+        {/* Wider than a page's column: the nav of areas stands beside the area's own column. */}
+        <main className="mx-auto w-full max-w-4xl px-4 py-8">
+          <SettingsPage
+            area={route.area}
+            isAdmin={g.me?.isAdmin ?? null}
+            toast={g.toast}
+            onBack={() => goBack(PLAY)}
+          />
         </main>
       </Shell>
     );

@@ -14,6 +14,8 @@ import type {
   LlmModelsBody,
   LlmSettingsBody,
   PlayerName,
+  PlayerSettings,
+  PlayerSettingsBody,
   PrincipleSource,
   SaveGameBody,
   SignupMode,
@@ -47,8 +49,8 @@ export const queryClient = new QueryClient({
 });
 
 /** Runs a mutation outside React (the game loop's saves), through the same client. */
-export function runMutation<TData, TVariables>(
-  options: MutationObserverOptions<TData, Error, TVariables>,
+export function runMutation<TData, TVariables, TContext = unknown>(
+  options: MutationObserverOptions<TData, Error, TVariables, TContext>,
   variables: TVariables,
 ): Promise<TData> {
   return new MutationObserver(queryClient, options).mutate(variables);
@@ -154,6 +156,34 @@ export const removeFromAllowlistMutation = {
 
 export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });
 
+/** The player's own settings: the packs whose rules their new games leave out. */
+export const playerSettingsQuery = queryOptions({
+  queryKey: ["playerSettings"],
+  queryFn: api.playerSettings,
+});
+
+/**
+ * Saving the player's settings, whole. Shown at once (UX-10) and put back as they were if the
+ * save fails; read again either way, so two changes in quick succession end as the server has
+ * them. Practice leaves out a pack turned off, so it and whether there is any are read again too.
+ */
+export const savePlayerSettingsMutation = {
+  mutationFn: (settings: PlayerSettingsBody) => api.savePlayerSettings(settings),
+  onMutate: async (settings: PlayerSettingsBody) => {
+    await queryClient.cancelQueries({ queryKey: playerSettingsQuery.queryKey });
+    const previous = queryClient.getQueryData(playerSettingsQuery.queryKey);
+    queryClient.setQueryData(playerSettingsQuery.queryKey, settings);
+    return { previous };
+  },
+  onError: (_error: Error, _settings: PlayerSettingsBody, context?: { previous?: PlayerSettings }) => {
+    queryClient.setQueryData(playerSettingsQuery.queryKey, context?.previous);
+  },
+  onSettled: () => {
+    for (const queryKey of [playerSettingsQuery.queryKey, practiceQuery.queryKey, meQuery.queryKey])
+      void queryClient.invalidateQueries({ queryKey });
+  },
+};
+
 /** The names the player played under on other sites, which choose their side in an import. */
 export const playerNamesQuery = queryOptions({ queryKey: ["playerNames"], queryFn: api.playerNames });
 
@@ -247,10 +277,14 @@ export const savedGameQuery = (id: string) =>
     },
   });
 
+/**
+ * Creates a game played here. It is played as the server keeps it: the server puts the packs the
+ * player has turned off into its config, so the game keeps them whatever is changed later.
+ */
 export const createGameMutation = {
   mutationFn: async (game: NewGame): Promise<SavedGame> => {
     const g = await api.createGame({ ...game, source: "played", state: contractState(game.state) });
-    return { ...game, version: 1, id: g.id, stateVersion: g.stateVersion };
+    return { ...game, version: 1, id: g.id, stateVersion: g.stateVersion, state: sessionState(g) };
   },
 };
 
