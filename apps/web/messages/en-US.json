@@ -137,7 +137,7 @@
   "toast_fixed": "Nice! {move} had left a weakness, and you fixed it before it cost you.",
   "toast_found_chance": "Nice! You found the better idea you missed with {move}.",
   "new_game_title": "Learn from your own mistakes",
-  "new_game_intro": "Play a game. When a mistake comes back to bite you, the game pauses and you work out which move caused it, then see what would have happened with the better move. With punishing turned off, nothing pauses: the review shows your mistakes when the game is over.",
+  "new_game_intro": "Play a game. When a mistake comes back to bite you, the game pauses and shows you which move caused it, then what would have happened with the better move. With punishing turned off, nothing pauses: the review shows your mistakes when the game is over.",
   "new_game_play_as": "Play as",
   "colour_white": "White",
   "colour_black": "Black",
@@ -241,7 +241,6 @@
   "reveal_material_chance_gone": "The chance to win material has gone.",
   "reveal_missed_mate_last": "Your last move missed a forced checkmate.",
   "reveal_mate_chance_gone": "The chance to force checkmate has gone.",
-  "reveal_cause_recent": "The cause was one of your recent moves.",
   "reveal_missed_last_detail": "Instead of {#move}{move}{/move}, there was a clearly better move.",
   "reveal_missed_ago_detail": [
     {
@@ -258,11 +257,6 @@
       }
     }
   ],
-  "reveal_find": "Can you find the move that caused it?",
-  "reveal_not_that": "Not that one.",
-  "reveal_hint": "Hint: {hint}",
-  "reveal_show_answer": "Show me the answer",
-  "reveal_found": "Yes, that's the one.",
   "reveal_rewind": "Rewind to before {move}",
   "reveal_carry_on": "Carry on",
   "reveal_swing": "Winning chances",
@@ -353,7 +347,6 @@
   "balance_unknown": "Not analysed",
   "outcome_fixed": "You fixed it in time",
   "outcome_deferred": "Happened at the same time as another lesson",
-  "outcome_found": "Found it yourself",
   "outcome_revealed": "Revealed during the game",
   "outcome_shown": "Shown during the game",
   "outcome_not_shown": "Not shown during the game",
@@ -607,20 +600,6 @@
       "match": {
         "countPlural=one": "{countValue} lesson",
         "countPlural=other": "{countValue} lessons"
-      }
-    }
-  ],
-  "progress_found": [
-    {
-      "declarations": [
-        "input found",
-        "input revealed",
-        "local foundCount = found: number",
-        "local revealedCount = revealed: number"
-      ],
-      "selectors": [],
-      "match": {
-        "": "Found the cause yourself {foundCount} of {revealedCount}"
       }
     }
   ],
@@ -1314,14 +1293,6 @@
   "trigger_outposts": "Your opponent's knight has found a strong outpost ({detail}).",
   "trigger_open_files": "Your opponent's rook has taken an open file ({detail}).",
   "trigger_king_activity": "Your opponent's king has become more active than yours ({detail}).",
-  "hint_castled": "It was when you castled.",
-  "hint_piece_p": "It was a pawn move.",
-  "hint_piece_n": "It was a knight move.",
-  "hint_piece_b": "It was a bishop move.",
-  "hint_piece_r": "It was a rook move.",
-  "hint_piece_q": "It was a queen move.",
-  "hint_piece_k": "It was a king move.",
-  "hint_move": "Look at move {moveNumber}, when you played {san}.",
   "toast_opponent_spotted": "Your opponent has spotted something…",
   "concept_hanging_piece_title": "Keep your pieces defended",
   "concept_hanging_piece_text": "Before you move, check that every piece and pawn still has a defender. One left alone can simply be taken.",
@@ -1449,8 +1420,36 @@
   "trigger_replied": "Their reply, {move}, shows what your move allowed.",
   "reveal_cause_last": "It was your last move, {#move}{move}{/move}.",
   "reveal_rule_cause": "This is about your last move, {#move}{move}{/move}.",
-  "reveal_choices": "Your recent moves",
-  "reveal_choose": "This move caused it",
+  "reveal_cause_ago": [
+    {
+      "declarations": [
+        "input ago",
+        "input move",
+        "local agoPlural = ago: plural",
+        "local agoCount = ago: number"
+      ],
+      "selectors": ["agoPlural"],
+      "match": {
+        "agoPlural=one": "It was your move {#move}{move}{/move}, {agoCount} move ago.",
+        "agoPlural=other": "It was your move {#move}{move}{/move}, {agoCount} moves ago."
+      }
+    }
+  ],
+  "reveal_rule_cause_ago": [
+    {
+      "declarations": [
+        "input ago",
+        "input move",
+        "local agoPlural = ago: plural",
+        "local agoCount = ago: number"
+      ],
+      "selectors": ["agoPlural"],
+      "match": {
+        "agoPlural=one": "This is about your move {#move}{move}{/move}, {agoCount} move ago.",
+        "agoPlural=other": "This is about your move {#move}{move}{/move}, {agoCount} moves ago."
+      }
+    }
+  ],
   "explanation_facts": "What the analysis found",
   "claim_undefended_yours": "Nothing defended your {piece}.",
   "claim_undefended_theirs": "Nothing defended their {piece}.",

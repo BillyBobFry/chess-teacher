@@ -131,29 +131,6 @@ main.page {
 
 /* ---------- reveal */
 
-.prompt {
-  font-weight: 600;
-}
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-.not-that {
-  color: var(--color-warning);
-  margin: 0.25rem 0;
-}
-.hint {
-  background: var(--color-surface-muted);
-  padding: 0.5rem 0.7rem;
-  border-radius: 8px;
-}
-.found {
-  color: var(--color-success);
-  font-weight: 600;
-}
-
 .explanation .lead {
   font-size: 1.05rem;
 }

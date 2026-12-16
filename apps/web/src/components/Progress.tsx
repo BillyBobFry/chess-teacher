@@ -295,7 +295,6 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
 export function PrincipleStats({ progress: p, games }: { progress: PrincipleProgress; games: number }) {
   return (
     <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
-      {p.revealed > 0 && <span>{m.progress_found({ found: p.foundYourself, revealed: p.revealed })}</span>}
       {p.fixed > 0 && <span>{m.progress_fixed({ count: p.fixed })}</span>}
       {p.recentGames > 0 && (
         <span>{m.progress_recent({ count: p.recentGames, games: Math.min(5, games) })}</span>

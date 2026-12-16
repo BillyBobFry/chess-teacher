@@ -540,11 +540,7 @@ function GameApp({
               gameId={saved.id}
               state={state}
               lesson={revealLesson}
-              reveal={saved.reveal}
-              hint={g.currentHint}
               explanation={llmEnabled ? g.explanationQuery(saved.id, revealLesson.id) : null}
-              onGuess={g.guess}
-              onShowAnswer={g.showAnswer}
               onRewind={() => g.rewindTo(revealLesson.id)}
               onContinue={g.closeReveal}
             />

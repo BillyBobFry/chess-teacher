@@ -30,7 +30,7 @@ function lesson(text: RuleLesson["text"], facts: RuleLesson["facts"] = {}): Rule
     resolvedPly: 3,
     trigger: null,
     deferred: false,
-    foundCause: null,
+    revealed: false,
     chanceMove: null,
   };
 }

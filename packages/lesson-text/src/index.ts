@@ -1,6 +1,6 @@
 /**
  * Lesson text in a given locale: renders what the core returns as data (principles, details,
- * triggers, hints, moves) with the app's message catalogue (apps/web/messages).
+ * triggers, moves) with the app's message catalogue (apps/web/messages).
  *
  * The web app renders in the player's locale; the API renders en-GB facts for the LLM. Every
  * function takes the locale explicitly, so this package's own Paraglide runtime never has to
@@ -11,7 +11,6 @@ import type {
   ClaimFact,
   ConceptId,
   Detail,
-  Hint,
   Lesson,
   LessonFeature,
   MistakeKind,
@@ -329,31 +328,6 @@ export function triggerText(t: Trigger, locale: Locale): string {
       return m.trigger_replied({ move: moveText(t.move, locale) }, o);
     case "legacy":
       return t.text;
-  }
-}
-
-export function hintText(h: Hint, locale: Locale): string {
-  const o = { locale };
-  switch (h.kind) {
-    case "castled":
-      return m.hint_castled({}, o);
-    case "move":
-      return m.hint_move({ moveNumber: h.move.moveNumber, san: h.move.san }, o);
-    case "piece":
-      switch (h.piece) {
-        case "p":
-          return m.hint_piece_p({}, o);
-        case "n":
-          return m.hint_piece_n({}, o);
-        case "b":
-          return m.hint_piece_b({}, o);
-        case "r":
-          return m.hint_piece_r({}, o);
-        case "q":
-          return m.hint_piece_q({}, o);
-        case "k":
-          return m.hint_piece_k({}, o);
-      }
   }
 }
 

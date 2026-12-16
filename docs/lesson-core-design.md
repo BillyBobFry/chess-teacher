@@ -41,8 +41,8 @@ and how a lesson is taught are what change.
 ## 3. What stays
 
 - Mistake detection before and after each move, and the better move.
-- The loop (concept §3): play, the mistake, the consequence lands, find the cause, two
-  futures, the lesson, rewind and retry.
+- The loop (concept §3): play, the mistake, the consequence lands, the reveal names the
+  cause, two futures, the lesson, rewind and retry.
 - Stockfish on the device (D2), the pure portable core (D3), serialisable state (D10).
 - The teaching opponent that levels up to demonstrate a pending lesson.
 
@@ -125,8 +125,8 @@ ones") comes later, from playtesting.
 The levelled-up opponent plays the punishment the dossier predicted (the fork, the knight
 landing on d5, the queen trade), choosing among near-best moves the one that carries it
 out, as today but steered by claims instead of a feature value. The trigger is that
-recognisable **event**, not a feature crossing a threshold, which makes "find the cause"
-easier to reason about: the player saw it happen.
+recognisable **event**, not a feature crossing a threshold, which makes the reveal easier
+to follow: the player saw it happen.
 
 ### 4.5 Teach: the coach narrates verified claims
 
@@ -141,8 +141,8 @@ easier to reason about: the player saw it happen.
   uncited statement fails the guardrail; the templates are used instead.
 - **Interactive first.** Before the explanation, the player is asked the question the
   lesson answers ("what does Black threaten now?", "where should this knight go?"), on the
-  board, then shown the answer. "Find the cause" already does this for _which_ move; this
-  does it for _why_.
+  board, then shown the answer. The reveal once asked this for _which_ move, and the player
+  always asked to be told instead (`decisions.md`, Dec 2026): weigh that before building it.
 
 ### 4.6 Practise: the player's own mistakes
 

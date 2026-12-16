@@ -42,10 +42,9 @@ month the decision was made.
   menu has a single Settings item; the settings' nav lists Lessons to everyone and Instance to
   the admin alone (`/settings/instance`, formerly `/settings`). Status: **decided**. Where:
   D21, `apps/web/src/components/Settings.tsx` (`SETTINGS_AREAS`).
-- **A lesson shows the size of its swing.** Once the cause is known, a lesson shows the winning
+- **A lesson shows the size of its swing.** A lesson shows the winning
   chances after the player's move and with the better move, and the points lost, from the lesson's
-  own deeper (depth 16) figures, the same ones its coach's note is given. Only in the live reveal: a lesson opened from the review shows no swing. Not during
-  "Find the cause", where it would give the answer away, and nothing under 10 points or for a
+  own deeper (depth 16) figures, the same ones its coach's note is given. Only in the live reveal: a lesson opened from the review shows no swing. Nothing under 10 points or for a
   pack's rule. The figure is not a reason, so UX-118 stands. Why: players asked to see how big the
   swing was. Status: **decided**. Where: UX-125.
 - **Debug sheet is operator-only (DEBUG_USER_IDS), not admin; prompts/raw replies captured only for
@@ -80,6 +79,15 @@ month the decision was made.
   to start a game, and a changed option still shows without opening the section. Status:
   **decided** (Will, 15 Dec 2026). Where: `apps/web/src/components/NewGame.tsx`,
   `apps/web/src/game/more-options.ts`.
+- **Lesson reveal no longer asks the player to find the causing move; Will always asked to be
+  told.** A revealed lesson goes straight to the move that caused it (named under the headline,
+  with how many moves ago) and the lesson. Gone: picking from "Your recent moves", wrong guesses
+  ruled out with "Not that one." and hints, three wrong guesses showing the answer, "Show me the
+  answer", and the progress page's "found it yourself" count. Why: William never once used the
+  guessing and always pressed the button to be told, so the step only delayed the lesson. A lesson
+  now records only that it was revealed during the game; games saved during the search open on
+  the lesson. Status: **decided**. Where: session state version 14 (`packages/core/src/saved.ts`),
+  `Reveal.tsx`, D5 in `architecture.md`.
 - **Reasons for costly moves without a lesson (move verdicts stage 3): not built.** Costly moves
   with no lesson are the ones diagnosis refused, and there are very few: in 30 real games (rated 800
   to 1600, 2,564 plies, depth 12) 6 of 135 costly moves had no lesson, and 3 of those 6 had a fact

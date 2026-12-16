@@ -14,14 +14,12 @@ import {
   MATE_FEATURE,
   diagnosisFacts,
   facts,
-  hints,
   lessonBestSan,
   lessonMoveNumber,
   lessonUserSan,
   lineSan,
   type Detail,
   type GameEvent,
-  type Hint,
   type Lesson,
   type MoveRef,
   type PieceCount,
@@ -275,19 +273,6 @@ export function eventText(e: GameEvent, lessons: Lesson[]): string {
 }
 
 export const moveLabel = (m: MoveRef): string => `${m.moveNumber}${m.colour === "w" ? "." : "..."} ${m.san}`;
-
-const hintText = (h: Hint): string => {
-  switch (h.kind) {
-    case "castled":
-      return "It was when you castled.";
-    case "piece":
-      return `It was a ${PIECE_NAMES[h.piece]} move.`;
-    case "move":
-      return `Look at move ${h.move.moveNumber}, when you played ${h.move.san}.`;
-  }
-};
-
-export const hintTexts = (l: Lesson): string[] => hints(l).map(hintText);
 
 /** The lesson's facts, with English values (diagnosed lessons keep their claims as data). */
 export function factsText(l: Lesson) {

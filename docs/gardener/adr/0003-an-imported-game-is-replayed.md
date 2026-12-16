@@ -52,7 +52,7 @@ new lesson fields and no new statuses:
   case happens more often in a replay than live; whether it should apply to a replay at all is
   left for William. The live path is unchanged: the recorded games and the tests that pin live
   pacing pass as before.
-- A lesson revealed in a replay was never shown in play: `foundCause` stays null, and the
+- A lesson revealed in a replay was never shown in play: `revealed` stays false, and the
   review says so ("Not shown during the game"). That copy, and "you got away with it" for a
   lesson the real opponent never punished, read oddly for a game played elsewhere, so an
   imported game's review words them for a real opponent: "Your opponent punished it in this

@@ -26,6 +26,6 @@ export const shownLesson = (fenBefore: string, userMove: string, bestMove: strin
   resolvedPly: null,
   trigger: null,
   deferred: false,
-  foundCause: null,
+  revealed: false,
   chanceMove: null,
 });

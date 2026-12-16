@@ -18,7 +18,7 @@ import {
   stoppedBy,
 } from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
-import { Game, STANDARD_START, cleanLine, fullmoveOf, isGameFen, isLegal, plyOf, sanOf } from "./game.ts";
+import { Game, STANDARD_START, cleanLine, isGameFen, isLegal, plyOf } from "./game.ts";
 import {
   CONSEQUENCE,
   DEFAULT_CONFIG,
@@ -46,7 +46,7 @@ import {
 } from "./reveals.ts";
 import { packOf, type FiredRule } from "./rules.ts";
 import { clone, currentLine } from "./session-copy.ts";
-import type { MoveRef, Trigger } from "./text.ts";
+import type { Trigger } from "./text.ts";
 
 /**
  * 2: lessons hold their details and trigger as data, not English text.
@@ -66,8 +66,10 @@ import type { MoveRef, Trigger } from "./text.ts";
  * 12: the engine's best move and line before each of the player's moves (`bestLines`), on every
  *    line.
  * 13: the packs whose rules teach nothing in the game (`TeachingConfig.disabledPacks`).
+ * 14: a lesson says whether it was revealed during the game (`revealed`). It said whether the
+ *    player found its cause in the reveal (`foundCause`), null if never asked.
  */
-export const SESSION_STATE_VERSION = 13;
+export const SESSION_STATE_VERSION = 14;
 
 /** How many plies of the engine's line a best line keeps. */
 const BEST_LINE_PLIES = 6;
@@ -589,7 +591,7 @@ function ruleLesson(
     resolvedPly: null,
     trigger: null,
     deferred: false,
-    foundCause: null,
+    revealed: false,
     chanceMove: null,
     rule: rule.rule,
     packVersion: rule.packVersion,
@@ -832,42 +834,27 @@ export function gameOutcome(
   return s.resigned ? "lost" : "ended";
 }
 
-/** Record whether the user found the cause in the reveal. */
-export function recordFoundCause(state: SessionState, lessonId: number, found: boolean): SessionState {
+/** A lesson being shown. Shaped like the contract's `RevealState`, which saves it with the game. */
+export interface RevealState {
+  lessonId: number;
+}
+
+/**
+ * Show a lesson: the reveal opens on what its move caused and the lesson, and the lesson is
+ * recorded as revealed during the game.
+ */
+export function openReveal(
+  state: SessionState,
+  lessonId: number,
+): { state: SessionState; reveal: RevealState } {
   const s = clone(state);
   const lesson = s.lessons.find((l) => l.id === lessonId);
-  if (lesson) lesson.foundCause = found;
-  return s;
+  if (lesson) lesson.revealed = true;
+  return { state: s, reveal: { lessonId } };
 }
 
 export const isGameOver = (s: SessionState): boolean => gameOf(s).isGameOver();
 export const isUserTurn = (s: SessionState): boolean => gameOf(s).turn === s.userColour;
-
-/**
- * [ply, move] for the user's recent moves, always including the lesson's mistake. Not the moves
- * of an opening the game started from: the line chose those, not the player.
- */
-export function recentUserMoves(s: SessionState, lesson: Lesson): [number, MoveRef][] {
-  const replay = new Game(s.startFen);
-  const out: [number, MoveRef][] = [];
-  s.moves.forEach((move, i) => {
-    if (replay.turn === s.userColour && i >= (s.openingChoice?.plies ?? 0)) {
-      const fen = replay.fen;
-      out.push([
-        plyOf(s.startFen) + i,
-        { moveNumber: fullmoveOf(fen), colour: s.userColour, san: sanOf(fen, move) },
-      ]);
-    }
-    replay.push(move);
-  });
-  const idx = out.findIndex(([p]) => p === lesson.ply);
-  let window = out.slice(-s.config.causeWindow);
-  if (idx !== -1 && !window.includes(out[idx]!)) {
-    const tail = out.slice(idx);
-    window = tail.slice(-Math.max(s.config.causeWindow, out.length - idx));
-  }
-  return window;
-}
 
 /** How many of the user's own moves ago the lesson's move was (1 = their last move). */
 export function userMovesAgo(s: SessionState, lesson: Lesson): number {

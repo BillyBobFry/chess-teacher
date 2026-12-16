@@ -9,7 +9,6 @@ import {
   analyseGame,
   detectMistake,
   gameOutcome,
-  guessCause,
   awaitedHappened,
   balanceOf,
   canTakeBack,
@@ -25,8 +24,6 @@ import {
   opponentMove,
   plyOf,
   pyRound,
-  recentUserMoves,
-  recordFoundCause,
   resign,
   lessonsOnLine,
   levelledMoves,
@@ -35,7 +32,6 @@ import {
   reviewTree,
   rewind,
   settledBalance,
-  showCause,
   startUserTurn,
   takeBack,
   upgradeSession,
@@ -288,7 +284,7 @@ describe("upgradeSession", () => {
   });
 
   it("counts each line a version 9 save left behind as a rewind", () => {
-    expect(SESSION_STATE_VERSION).toBe(13);
+    expect(SESSION_STATE_VERSION).toBe(14);
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
       version: 9,
@@ -350,6 +346,26 @@ describe("upgradeSession", () => {
     expect(upgradeSession({ ...newSession({ userColour: "w" }), version: 10 })).not.toHaveProperty(
       "openingChoice",
     );
+  });
+
+  it("counts a version 13 save's lessons whose cause the player was asked for as revealed", () => {
+    // Version 13 and earlier asked the player to find a lesson's cause: whether they did, null if never asked.
+    const asked = (id: number, foundCause: boolean | null) => {
+      const { revealed: _revealed, ...l } = lesson(id, 0, 0); // eslint-disable-line @typescript-eslint/no-unused-vars
+      return { ...l, foundCause };
+    };
+    const v13: unknown = JSON.parse(
+      JSON.stringify({
+        ...newSession({ userColour: "w" }),
+        version: 13,
+        config: { ...DEFAULT_CONFIG, causeWindow: 5 },
+        lessons: [asked(1, true), asked(2, false), asked(3, null)],
+      }),
+    );
+    const upgraded = upgradeSession(v13 as SavedSessionState);
+    expect(upgraded.lessons.map((l) => l.revealed)).toEqual([true, true, false]);
+    expect(upgraded.lessons[0]).not.toHaveProperty("foundCause");
+    expect(upgraded.config).not.toHaveProperty("causeWindow");
   });
 
   it("trusts no best lines from a save before version 12, on any line", () => {
@@ -1132,11 +1148,6 @@ describe("rewind", () => {
       lessons: [{ ...lesson(1, 0, italian.moves.length), resolvedPly: italian.moves.length + 4 }],
     };
     expect(rewind(state, 1).moves).toEqual(italian.moves);
-    // Finding the cause: the line's moves were the opening's, not the player's.
-    expect(recentUserMoves(state, lesson(2, 0, italian.moves.length + 2)).map(([ply]) => ply)).toEqual([
-      italian.moves.length,
-      italian.moves.length + 2,
-    ]);
   });
 });
 
@@ -1324,7 +1335,7 @@ describe("a missed checkmate", () => {
   });
 });
 
-describe("finding the cause", () => {
+describe("revealing a lesson", () => {
   // 1. e4 e5 2. Nf3 Nc6: the player (White) has made two moves and the opponent replied to both.
   const state = { ...newSession({ userColour: "w" }), moves: ["e2e4", "e7e5", "g1f3", "b8c6"] };
 
@@ -1333,45 +1344,11 @@ describe("finding the cause", () => {
     expect(userMovesAgo(state, lesson(1, 0, 0))).toBe(2);
   });
 
-  it("records whether the player found the cause, leaving the state it was given alone", () => {
-    const s = { ...state, lessons: [lesson(1, 0, 2), lesson(2, 0, 0)] };
-    expect(recordFoundCause(s, 1, true).lessons.map((l) => l.foundCause)).toEqual([true, null]);
-    expect(recordFoundCause(s, 2, false).lessons.map((l) => l.foundCause)).toEqual([null, false]);
-    expect(s.lessons.map((l) => l.foundCause)).toEqual([null, null]);
-  });
-
-  const s = { ...state, lessons: [lesson(1, 0, 0)] };
-  const finding = openReveal(s, lesson(1, 0, 0));
-
-  it("asks for the cause, unless it was the player's last move", () => {
-    expect(finding).toEqual({ lessonId: 1, step: "find", attempts: 0, wrong: [] });
-    expect(openReveal(s, lesson(2, 0, 2))).toEqual({ lessonId: 2, step: "explain", attempts: 0, wrong: [] });
-  });
-
-  it("goes on to the explanation when the player finds the cause", () => {
-    const r = guessCause(s, finding, 0);
-    expect(r?.reveal).toEqual({ lessonId: 1, step: "explain", attempts: 0, wrong: [] });
-    expect(r?.state.lessons[0]?.foundCause).toBe(true);
-  });
-
-  it("rules out a wrong guess, and shows the answer after the third", () => {
-    let r = guessCause(s, finding, 2);
-    expect(r?.reveal).toEqual({ lessonId: 1, step: "find", attempts: 1, wrong: [2] });
-    expect(r?.state.lessons[0]?.foundCause).toBeNull();
-    r = r && guessCause(r.state, r.reveal, 4);
-    expect(r?.reveal.step).toBe("find");
-    r = r && guessCause(r.state, r.reveal, 6);
-    expect(r?.reveal).toEqual({ lessonId: 1, step: "explain", attempts: 3, wrong: [2, 4, 6] });
-    expect(r?.state.lessons[0]?.foundCause).toBe(false);
-  });
-
-  it("takes no guess once the search is over", () => {
-    expect(guessCause(s, { ...finding, step: "explain" }, 0)).toBeNull();
-  });
-
-  it("shows the answer when asked, with the cause not found", () => {
-    const r = showCause(s, { ...finding, attempts: 1, wrong: [2] });
-    expect(r.reveal).toEqual({ lessonId: 1, step: "explain", attempts: 1, wrong: [2] });
-    expect(r.state.lessons[0]?.foundCause).toBe(false);
+  it("shows the lesson straight away and records it as revealed, leaving the state it was given alone", () => {
+    const s = { ...state, lessons: [lesson(1, 0, 0), lesson(2, 0, 2)] };
+    const r = openReveal(s, 1);
+    expect(r.reveal).toEqual({ lessonId: 1 });
+    expect(r.state.lessons.map((l) => l.revealed)).toEqual([true, false]);
+    expect(s.lessons.map((l) => l.revealed)).toEqual([false, false]);
   });
 });

@@ -50,7 +50,7 @@ function rowText(lesson: Lesson, source: GameSource): string {
 describe("an imported game's review", () => {
   it("says the opponent punished a mistake in the game, not that it went unshown", async () => {
     const lesson = await lessonOf(SCHOLARS, "b");
-    expect(lesson).toMatchObject({ status: "triggered", foundCause: null, deferred: false });
+    expect(lesson).toMatchObject({ status: "triggered", revealed: false, deferred: false });
     expect(rowText(lesson, "played")).toContain("Not shown during the game");
     const text = rowText(lesson, "pgn");
     expect(text).toContain("Your opponent punished it in this game");
@@ -81,7 +81,7 @@ describe("an imported game's review", () => {
     );
     const [lesson] = s.lessons;
     if (!lesson) throw new Error("expected a lesson");
-    expect(lesson).toMatchObject({ kind: "missed_chance", status: "triggered", foundCause: null });
+    expect(lesson).toMatchObject({ kind: "missed_chance", status: "triggered", revealed: false });
     expect(rowText(lesson, "played")).toContain("Shown during the game");
     expect(rowText(lesson, "pgn")).toContain("The chance had gone by your next move");
   });

@@ -43,7 +43,7 @@ import type {
   SaveGameResponse,
   SignupSettingsBody,
 } from "@chess-teacher/contract";
-import { upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
+import { openReveal, upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { searchOf, type GameFilters } from "../lib/filters.ts";
 import { createAuthClient } from "better-auth/react";
 
@@ -70,9 +70,12 @@ export function contractState(state: SessionState): CreateGameBody["state"] {
 /**
  * A game's state as the core reads it, from the contract's, brought up to date: a game saved by
  * an older version is upgraded here, once, on load. `contractState`'s inverse, with its one cast.
+ * A game saved while the player was asked to find a lesson's cause (version 13 and earlier) opens
+ * on that lesson, revealed.
  */
 export function sessionState(game: GameRecord): SessionState {
-  return upgradeSession(game.state as unknown as SavedSessionState);
+  const state = upgradeSession(game.state as unknown as SavedSessionState);
+  return game.reveal ? openReveal(state, game.reveal.lessonId).state : state;
 }
 
 async function request<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {

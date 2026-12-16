@@ -167,7 +167,7 @@ describe("the move the answer presents as better", () => {
     resolvedPly: null,
     trigger: null,
     deferred: false,
-    foundCause: null,
+    revealed: false,
     chanceMove: null,
   });
 

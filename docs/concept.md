@@ -40,11 +40,12 @@ wrong.**
    you, and records a _pending lesson_. You are not told yet.
 3. **The consequence lands.** The opponent exploits the mistake; you lose the pawn, the
    piece gets trapped, the file is taken.
-4. **The game pauses: "find the cause".**
+4. **The game pauses: the reveal names the cause.**
 
-   > _"You just lost your d-pawn. The cause was one of your last 5 moves. Can you find it?"_
+   > _"You just lost your d-pawn. It was your move 12. Nd5, 3 moves ago."_
 
-   Hints are available (highlight the move, then the piece).
+   The player is told the move straight away: asking them to find it first was dropped
+   (`decisions.md`, Dec 2026).
 
 5. **Compare the two futures.** Two boards side by side — _what you played_ and _what was
    better_ — each playable forward a few moves, with the key squares and pieces
@@ -284,7 +285,6 @@ fair measure of strength. Progress is tracked per principle instead:
 
 - how often you make mistakes of that type (per game);
 - how often you **fix** a weakness before it's punished;
-- how often you **find the cause** yourself in the reveal;
 - results in **Test** mode games.
 
 This gives a "you keep neglecting development" view and drives which principles to
@@ -314,11 +314,11 @@ Competing apps sell AI chess teachers by subscription. This one differentiates b
 **open source** and **free at its core**, with paid usage only for the part that costs
 money to run: the AI coach.
 
-|                                                                                                    | Self-hosted                       | Hosted (web and mobile app)                                         |
-| -------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------- |
-| Price                                                                                              | Free                              | Free, plus optional pay-as-you-go bundles                           |
-| Playing, teaching opponent, find-the-cause, both futures, rewind, review, facts-based explanations | ✓                                 | ✓, unlimited                                                        |
-| AI coach (explanations, "ask the coach")                                                           | ✓ with your own Anthropic API key | **N free coached games every month**, then bundles of coached games |
+|                                                                                                | Self-hosted                       | Hosted (web and mobile app)                                         |
+| ---------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| Price                                                                                          | Free                              | Free, plus optional pay-as-you-go bundles                           |
+| Playing, teaching opponent, the reveal, both futures, rewind, review, facts-based explanations | ✓                                 | ✓, unlimited                                                        |
+| AI coach (explanations, "ask the coach")                                                       | ✓ with your own Anthropic API key | **N free coached games every month**, then bundles of coached games |
 
 - **Licence:** AGPL-3.0, so anyone running a modified version as a service must publish
   their changes (a competitor can't run a closed fork). Compatible with Stockfish's GPL.

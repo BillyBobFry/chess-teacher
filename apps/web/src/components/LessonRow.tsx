@@ -36,8 +36,7 @@ function outcome(l: Lesson, source: GameSource, mode: GameMode): { text: string;
   const imported = isImportedSource(source) || mode === "test";
   if (l.status === "fixed") return { text: m.outcome_fixed(), tick: true };
   if (l.status === "triggered" && l.deferred) return plain(m.outcome_deferred());
-  if (l.status === "triggered" && l.foundCause === true) return { text: m.outcome_found(), tick: true };
-  if (l.status === "triggered" && l.foundCause === false) return plain(m.outcome_revealed());
+  if (l.status === "triggered" && l.revealed) return plain(m.outcome_revealed());
   if (l.status === "triggered" && imported)
     return plain(l.kind === MISSED_CHANCE ? m.outcome_imported_chance_gone() : m.outcome_imported_punished());
   if (l.status === "triggered")

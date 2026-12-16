@@ -61,7 +61,7 @@ export function RadioGroup<T extends string>({
   label: string;
   value: T | null;
   onChange: (value: T) => void;
-  /** `isDisabled` rules an option out, e.g. a wrong guess. */
+  /** `isDisabled` rules an option out. */
   options: readonly { value: T; label: ReactNode; description?: string; isDisabled?: boolean }[];
   variant: "segmented" | "cards";
   /** A hint for the whole choice, between its label and the options (UX-20). */

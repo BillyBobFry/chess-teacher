@@ -4484,16 +4484,6 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "foundYourself": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "revealed": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
           "fixed": {
             "type": "integer",
             "minimum": 0,
@@ -4505,7 +4495,7 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["source", "id", "lessons", "foundYourself", "revealed", "fixed", "recentGames"],
+        "required": ["source", "id", "lessons", "fixed", "recentGames"],
         "additionalProperties": false
       },
       "PrincipleSource": {
@@ -4565,26 +4555,9 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
-          },
-          "step": {
-            "type": "string",
-            "enum": ["find", "explain"]
-          },
-          "attempts": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "wrong": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
           }
         },
-        "required": ["lessonId", "step", "attempts", "wrong"],
+        "required": ["lessonId"],
         "additionalProperties": false
       },
       "RevealInput": {
@@ -4594,26 +4567,9 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
-          },
-          "step": {
-            "type": "string",
-            "enum": ["find", "explain"]
-          },
-          "attempts": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "wrong": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
           }
         },
-        "required": ["lessonId", "step", "attempts", "wrong"]
+        "required": ["lessonId"]
       },
       "SaveGameBody": {
         "type": "object",

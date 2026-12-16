@@ -16,10 +16,18 @@ import { SESSION_STATE_VERSION, type BestLine, type Branch, type SessionState } 
 import type { Detail } from "./text.ts";
 
 /**
+ * A lesson as version 13 and earlier saved it: whether the player found its cause in the reveal,
+ * null if they were never asked, where it now says whether it was revealed.
+ */
+type LessonV13<L extends Lesson = Lesson> = L extends Lesson
+  ? Omit<L, "revealed"> & { foundCause: boolean | null }
+  : never;
+
+/**
  * A lesson as versions 2 to 4 saved it: a feature lesson that didn't say so, and before
  * version 4 had no line, because there was only one.
  */
-type LessonV4 = Omit<FeatureLesson, "source" | "line"> & { line?: number };
+type LessonV4 = Omit<LessonV13<FeatureLesson>, "source" | "line"> & { line?: number };
 
 /** A lesson as version 1 saved it: details and trigger as English text. */
 type LessonV1 = Omit<LessonV4, "baselineDetail" | "userDetail" | "bestDetail" | "trigger"> & {
@@ -44,13 +52,15 @@ export type SavedSessionState = Omit<
   | "rewinds"
 > & {
   // Version 7 and earlier had no rules to count, and version 12 and earlier no packs turned off.
-  // Saves from before the classical check was retired say whether to run it.
+  // Saves from before the classical check was retired say whether to run it, and version 13 and
+  // earlier how many moves to offer when finding a lesson's cause.
   config: Omit<TeachingConfig, "lessonsPerRule" | "disabledPacks"> & {
     lessonsPerRule?: number;
     disabledPacks?: string[];
     verifyStrategic?: boolean;
+    causeWindow?: number;
   };
-  lessons: (Lesson | LessonV4 | LessonV1)[];
+  lessons: (Lesson | LessonV13 | LessonV4 | LessonV1)[];
   scores?: (number | null)[];
   mateLines?: (string[] | null)[];
   modes?: (OpponentMode | null)[];
@@ -85,20 +95,26 @@ export type SavedSessionState = Omit<
  * lessons a rule may give. Version 8 and earlier kept how the opponent chose its moves without
  * saying which moves, so none is known. Version 9 and earlier didn't count rewinds (`rewindsOf`).
  * Version 10 and earlier kept the opening the player chose as `opening`. Version 11 and earlier
- * kept no best lines (`bestLinesOf`). Version 12 and earlier turned no pack off.
+ * kept no best lines (`bestLinesOf`). Version 12 and earlier turned no pack off. Version 13 and
+ * earlier said whether the player found a lesson's cause (`revealedOf`), and kept how many moves
+ * to offer them.
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
 export function upgradeSession(saved: SavedSessionState): SessionState {
   const line = saved.line ?? 0;
-  const lessons = (
-    saved.version >= 2
-      ? (saved.lessons as (Lesson | LessonV4)[])
-      : (saved.lessons as LessonV1[]).map(upgradedLesson)
-  ).map((l): Lesson => {
-    const lined = { ...l, line: l.line ?? line };
-    return "source" in lined ? lined : { ...lined, source: "features" };
-  });
+  const lessons =
+    saved.version >= 14
+      ? (saved.lessons as Lesson[])
+      : (saved.version >= 2
+          ? (saved.lessons as (LessonV13 | LessonV4)[])
+          : (saved.lessons as LessonV1[]).map(upgradedLesson)
+        )
+          .map((l): LessonV13 => {
+            const lined = { ...l, line: l.line ?? line };
+            return "source" in lined ? lined : { ...lined, source: "features" };
+          })
+          .map(revealedOf);
   return {
     ...withoutRetired(saved),
     version: SESSION_STATE_VERSION,
@@ -172,7 +188,18 @@ const withoutRetired = ({
   ...rest
 }: SavedSessionState) => rest;
 
-const configOf = ({ config: { verifyStrategic: _check, ...config } }: SavedSessionState) => config;
+const configOf = ({
+  config: { verifyStrategic: _check, causeWindow: _offered, ...config },
+}: SavedSessionState) => config;
+
+/**
+ * A version 13 lesson, saying whether it was revealed during the game. One whose cause the player
+ * was asked for was; one shown on their last move, which they weren't asked about, can't be told
+ * from one never shown, and counts as never shown, as it did.
+ */
+function revealedOf({ foundCause, ...lesson }: LessonV13): Lesson {
+  return { ...lesson, revealed: foundCause !== null };
+}
 
 function upgradedLesson(old: LessonV1): LessonV4 {
   const { triggerText, ...rest } = old;

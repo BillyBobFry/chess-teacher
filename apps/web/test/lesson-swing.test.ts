@@ -1,4 +1,3 @@
-import type { RevealState } from "@chess-teacher/contract";
 import { Game, STANDARD_START, newSession, type Lesson, type RuleLesson } from "@chess-teacher/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
@@ -65,7 +64,7 @@ const body = (html: string) => html.replace(/<h3[^>]*>.*?<\/h3>/, "");
 
 const swing = (lesson: Lesson) => renderToStaticMarkup(createElement(LessonSwing, { lesson }));
 
-function reveal(lesson: Lesson, step: RevealState["step"]) {
+function reveal(lesson: Lesson) {
   const state = {
     ...newSession({ userColour: "w" }),
     moves: [...OPENING, "d1b3", "e8g8"],
@@ -79,11 +78,7 @@ function reveal(lesson: Lesson, step: RevealState["step"]) {
         gameId: "game",
         state,
         lesson,
-        reveal: { lessonId: lesson.id, step, attempts: 0, wrong: [] },
-        hint: null,
         explanation: null,
-        onGuess: () => {},
-        onShowAnswer: () => {},
         onRewind: () => {},
         onContinue: () => {},
       }),
@@ -120,9 +115,7 @@ describe("the size of a lesson's swing", () => {
     expect(swing(ruleLesson)).toBe("");
   });
 
-  it("shows in the lesson, not while the player looks for the cause", () => {
-    const lesson = lessonAt(62, 44);
-    expect(reveal(lesson, "explain")).toContain("18 points lost");
-    expect(reveal(lesson, "find")).not.toContain("Winning chances");
+  it("shows in the reveal", () => {
+    expect(reveal(lessonAt(62, 44))).toContain("18 points lost");
   });
 });

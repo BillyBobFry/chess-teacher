@@ -132,8 +132,6 @@ describe("Progress while it loads", () => {
           id: "pack/develop",
           title: { "en-GB": "Develop before you attack" },
           lessons: 2,
-          foundYourself: 1,
-          revealed: 2,
           fixed: 0,
           recentGames: 2,
         },

@@ -5,7 +5,6 @@ export * from "./diagnose.ts";
 export * from "./engine.ts";
 export * from "./explain.ts";
 export * from "./features.ts";
-export * from "./find-cause.ts";
 export * from "./game.ts";
 export * from "./going-back.ts";
 export * from "./lessons.ts";
