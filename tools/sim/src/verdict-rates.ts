@@ -13,7 +13,7 @@
  *   engine's own choice, so the noise the clamp and threshold must absorb;
  * - how many of the player's moves are best, costly, silent and not judged;
  * - how many diagnosed lessons' moves are under the threshold by the verdict's scores (the
- *   recordings' depth) and by the lesson's own deeper figures (`lessonCost`);
+ *   recordings' depth) and by the lesson's own deeper figures (`lessonLoss`);
  * - with the best lines taken away, as a game saved before version 12 (stage 2): how many moves
  *   the scores alone make candidates (`moveCandidates`), and how those fall by the verdict.
  *
@@ -24,7 +24,7 @@ import {
   COSTLY_THRESHOLD,
   Game,
   differenceShows,
-  lessonCost,
+  lessonLoss,
   lessonIndex,
   lineOf,
   moveCandidates,
@@ -96,7 +96,7 @@ for (const { name, game } of loadGames()) {
     lessonMoves++;
     if (verdict) lessonVerdicts[verdict.kind]++;
     if (verdict?.kind !== "costly") lessonUnderAtRecording++;
-    if (lessonCost(lesson) === null) lessonUnderDeeper++;
+    if (lessonLoss(lesson) === null) lessonUnderDeeper++;
   }
   console.log(
     `${name}: ${state.moves.length} moves, ${state.branches.length} lines left behind, ${judged} verdicts`,

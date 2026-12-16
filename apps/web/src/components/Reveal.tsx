@@ -21,6 +21,7 @@ import { lessonMoves, lineMoves, moveTitle } from "../lib/moves.ts";
 import { LessonExplanation } from "./AiExplanation.tsx";
 import { Futures, lessonFutures } from "./Futures.tsx";
 import { LessonFeedback } from "./LessonFeedback.tsx";
+import { LessonSwing } from "./LessonSwing.tsx";
 import { Board, orientationOf } from "./Board.tsx";
 import { moveMarkup } from "./MoveButton.tsx";
 import { m } from "../paraglide/messages.js";
@@ -132,6 +133,8 @@ export function Reveal({
               <Check aria-hidden className="size-5 shrink-0" /> {m.reveal_found()}
             </p>
           )}
+          {/* Only once the cause is known: the figure would point at the move (UX-125). */}
+          <LessonSwing lesson={lesson} />
           <LessonExplanation
             explanation={explanation}
             fromGame={null}
