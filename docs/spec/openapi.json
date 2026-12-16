@@ -395,8 +395,8 @@
     "/me/settings": {
       "get": {
         "operationId": "getPlayerSettings",
-        "summary": "The player's own settings: the packs whose rules they turned off",
-        "description": "A player who never changed them has every pack on.",
+        "summary": "The player's own settings: the rules they turned off",
+        "description": "A player who never changed them has every rule on. A rule the app no longer has is left out.",
         "security": [
           {
             "session": []
@@ -436,7 +436,7 @@
       "put": {
         "operationId": "savePlayerSettings",
         "summary": "Replace the player's own settings",
-        "description": "Applies to the games the player starts from now on: a new game keeps the packs turned off when it is created (`state.config.disabledPacks`), and practice leaves out lessons from a pack turned off.",
+        "description": "Applies to the games the player starts from now on: a new game keeps the rules turned off when it is created (`state.config.disabledRules`), and practice leaves out the lessons of a rule turned off.",
         "security": [
           {
             "session": []
@@ -503,7 +503,7 @@
       "get": {
         "operationId": "nextPractice",
         "summary": "A practice session: positions from past lessons that are due, mixed across principles",
-        "description": "Lessons from a pack the player has turned off (`/me/settings`) are left out while it is off.",
+        "description": "Lessons of a rule the player has turned off (`/me/settings`) are left out while it is off.",
         "security": [
           {
             "session": []
@@ -4248,30 +4248,44 @@
       "PlayerSettings": {
         "type": "object",
         "properties": {
-          "disabledPacks": {
+          "disabledRules": {
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["chess-teacher/material", "chess-teacher/pieces", "chess-teacher/opening"]
+              "enum": [
+                "chess-teacher/material/hanging_piece",
+                "chess-teacher/material/missed_free_piece",
+                "chess-teacher/pieces/bishop_pair_given_up",
+                "chess-teacher/opening/early_queen",
+                "chess-teacher/opening/same_piece_twice",
+                "chess-teacher/opening/castling_delayed"
+              ]
             }
           }
         },
-        "required": ["disabledPacks"],
+        "required": ["disabledRules"],
         "additionalProperties": false
       },
       "PlayerSettingsBody": {
-        "description": "`disabledPacks` names each pack at most once.",
+        "description": "`disabledRules` names each rule at most once.",
         "type": "object",
         "properties": {
-          "disabledPacks": {
+          "disabledRules": {
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["chess-teacher/material", "chess-teacher/pieces", "chess-teacher/opening"]
+              "enum": [
+                "chess-teacher/material/hanging_piece",
+                "chess-teacher/material/missed_free_piece",
+                "chess-teacher/pieces/bishop_pair_given_up",
+                "chess-teacher/opening/early_queen",
+                "chess-teacher/opening/same_piece_twice",
+                "chess-teacher/opening/castling_delayed"
+              ]
             }
           }
         },
-        "required": ["disabledPacks"]
+        "required": ["disabledRules"]
       },
       "PracticeItem": {
         "type": "object",

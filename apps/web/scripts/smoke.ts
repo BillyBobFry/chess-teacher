@@ -4044,34 +4044,37 @@ try {
     }
   });
 
-  await step("a player turns opening lessons off in the settings, and it stays off", async () => {
+  await step("a player turns one lesson off in the settings, and it stays off", async () => {
     await page.goto(`${BASE}/app/games`);
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByRole("menuitem", { name: "Settings" }).click();
     await page.getByRole("heading", { name: "Lessons", level: 1 }).waitFor();
-    const opening = page.getByRole("switch", { name: "Opening lessons" });
-    const others = ["Material lessons", "Piece lessons"].map((name) => page.getByRole("switch", { name }));
-    if (!(await opening.isChecked())) throw new Error("opening lessons start off");
+    const castling = page.getByRole("switch", { name: "Castle early" });
+    const others = ["Develop before you bring the queen out", "Keep your pieces defended"].map((name) =>
+      page.getByRole("switch", { name }),
+    );
+    if (!(await castling.isChecked())) throw new Error("the castling lesson starts off");
     const saved = page.waitForResponse(
       (r) => r.url().endsWith("/api/me/settings") && r.request().method() === "PUT" && r.ok(),
     );
     // React Aria keeps the switch's input visually hidden under its label: click the label.
-    await opening.click({ force: true });
+    await castling.click({ force: true });
     await saved;
     await page.reload();
     await page.getByRole("heading", { name: "Lessons", level: 1 }).waitFor({ timeout: 30_000 });
-    await opening.waitFor();
-    if (await opening.isChecked()) throw new Error("opening lessons are on again after a reload");
+    await castling.waitFor();
+    if (await castling.isChecked()) throw new Error("the castling lesson is on again after a reload");
     for (const other of others)
-      if (!(await other.isChecked())) throw new Error("turning opening lessons off turned another kind off");
+      if (!(await other.isChecked()))
+        throw new Error("turning the castling lesson off turned another lesson off");
 
     // On again, as every step after this expects.
     const restored = page.waitForResponse(
       (r) => r.url().endsWith("/api/me/settings") && r.request().method() === "PUT" && r.ok(),
     );
-    await opening.click({ force: true });
+    await castling.click({ force: true });
     await restored;
-    await eventually(() => opening.isChecked(), "opening lessons didn't turn back on");
+    await eventually(() => castling.isChecked(), "the castling lesson didn't turn back on");
   });
 
   await step("going between a short settings area and a long one moves nothing sideways", async () => {
@@ -4084,7 +4087,10 @@ try {
     try {
       const desk = await classic.newContext({
         locale: "en-GB",
-        viewport: { width: 1280, height: 860 },
+        // Tall enough for Lessons, six switches with a line each under three headings (about
+        // 1000px with the header and Back), to fit with room to spare, while Instance's three
+        // forms (about 2100px) still scroll.
+        viewport: { width: 1280, height: 1400 },
         storageState: await context.storageState(),
       });
       const p = await desk.newPage();

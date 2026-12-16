@@ -44,7 +44,7 @@ import {
   describeReply,
   lessonFromDossier,
 } from "./reveals.ts";
-import { packOf, type FiredRule } from "./rules.ts";
+import type { FiredRule } from "./rules.ts";
 import { clone, currentLine } from "./session-copy.ts";
 import type { Trigger } from "./text.ts";
 
@@ -68,8 +68,10 @@ import type { Trigger } from "./text.ts";
  * 13: the packs whose rules teach nothing in the game (`TeachingConfig.disabledPacks`).
  * 14: a lesson says whether it was revealed during the game (`revealed`). It said whether the
  *    player found its cause in the reveal (`foundCause`), null if never asked.
+ * 15: the rules that teach nothing in the game (`TeachingConfig.disabledRules`), one by one. It
+ *    was whole packs (`disabledPacks`).
  */
-export const SESSION_STATE_VERSION = 14;
+export const SESSION_STATE_VERSION = 15;
 
 /** How many plies of the engine's line a best line keeps. */
 const BEST_LINE_PLIES = 6;
@@ -490,7 +492,7 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     dossier !== null || (pursued !== null && lessonGap(pursued) >= (best?.score ?? userScore) - userScore);
   for (const rule of (broken ?? []).filter(
     (r) =>
-      !s.config.disabledPacks.includes(packOf(r.rule)) &&
+      !s.config.disabledRules.includes(r.rule) &&
       ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
   )) {
     // A rule that advises a move is taught with it, and only if the engine thinks it good.

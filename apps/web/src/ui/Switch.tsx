@@ -58,7 +58,8 @@ export function Switch({
           </span>
           {children}
         </AriaSwitch>
-        {aside}
+        {/* Indented as the description is, for when a long label pushes it onto a line of its own. */}
+        {aside && <div className="ms-13">{aside}</div>}
       </div>
       {/* Outside the switch, so it isn't part of its name. Indented by the track and the gap. */}
       <p id={descriptionId} className="m-0 max-w-[65ch] ps-13 text-fg-muted">

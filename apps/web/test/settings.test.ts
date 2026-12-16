@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { LESSON_PACKS, type PlayerSettings, type ProgressResponse } from "@chess-teacher/contract";
+import { LESSON_RULES, type PlayerSettings, type ProgressResponse } from "@chess-teacher/contract";
 import { loadPack } from "@chess-teacher/pack";
 import type * as ReactQuery from "@tanstack/react-query";
 import { QueryClientProvider, type UseMutationResult } from "@tanstack/react-query";
@@ -15,10 +15,10 @@ import {
   savePlayerSettingsMutation,
 } from "../src/api/queries.ts";
 import { SETTINGS_AREAS, SettingsPage } from "../src/components/Settings.tsx";
-import { lessonsByPack } from "../src/lib/lesson-packs.ts";
+import { LESSON_COPY, LESSON_GROUPS, lessonsByRule } from "../src/lib/lesson-rules.ts";
 import { hrefOf, type SettingsAreaId } from "../src/lib/router.ts";
 
-const OPENING = "chess-teacher/opening";
+const QUEEN = "chess-teacher/opening/early_queen";
 
 /**
  * A save as the Lessons area last saw it, when a test sets one: a page rendered here can't run
@@ -105,13 +105,13 @@ describe("the settings' areas", () => {
   });
 
   it("list Lessons alone to a player who isn't the admin, marked as the area shown", () => {
-    expect(navLinks(page("lessons", false, { disabledPacks: [] }))).toEqual([
+    expect(navLinks(page("lessons", false, { disabledRules: [] }))).toEqual([
       ["Lessons", hrefOf({ page: "settings", area: "lessons" }), true],
     ]);
   });
 
   it("list Lessons and Instance to the admin, each leading to its own page", () => {
-    expect(navLinks(page("lessons", true, { disabledPacks: [] }))).toEqual([
+    expect(navLinks(page("lessons", true, { disabledRules: [] }))).toEqual([
       ["Lessons", "/settings/lessons", true],
       ["Instance", "/settings/instance", false],
     ]);
@@ -132,22 +132,30 @@ describe("the settings' areas", () => {
 });
 
 describe("the Lessons area", () => {
-  it("has a switch for each kind of lesson, on unless turned off", () => {
-    const html = page("lessons", false, { disabledPacks: [OPENING] });
+  it("has a switch for each lesson, under a heading for its kind, on unless turned off", () => {
+    const html = page("lessons", false, { disabledRules: [QUEEN] });
     expect(html).toMatch(/<h1[^>]*>Lessons<\/h1>/);
+    expect([...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(([, text]) => text)).toEqual([
+      "Material",
+      "Pieces",
+      "Opening",
+    ]);
     expect(switches(html)).toEqual([
-      ["Material lessons", true],
-      ["Piece lessons", true],
-      ["Opening lessons", false],
+      ["Keep your pieces defended", true],
+      ["Take what&#x27;s free", true],
+      ["Keep the bishop pair", true],
+      ["Develop before you bring the queen out", false],
+      ["Move each piece once in the opening", true],
+      ["Castle early", true],
     ]);
   });
 
-  it("says what each kind teaches, and how many lessons of it the recent games had", () => {
-    const html = page("lessons", false, { disabledPacks: [] });
-    expect(html).toContain("Keeping your pieces defended, and taking pieces left undefended.");
-    expect(html).toContain("3 lessons in your recent games");
-    expect(html).toContain("1 lesson in your recent games");
-    expect(html).toContain("0 lessons in your recent games");
+  it("says what each lesson is about, and how many times the recent games had it", () => {
+    const html = page("lessons", false, { disabledRules: [] });
+    expect(html).toContain("When your queen comes out before your knights and bishops.");
+    expect(html.match(/2 lessons in your recent games/g)).toHaveLength(1);
+    expect(html.match(/1 lesson in your recent games/g)).toHaveLength(2);
+    expect(html.match(/0 lessons in your recent games/g)).toHaveLength(3);
   });
 
   it("shows no switch until the settings are read, so none can show the wrong state", () => {
@@ -161,36 +169,50 @@ describe("the Lessons area", () => {
     });
 
     it("says which switch, now back as it was, and not that the settings couldn't be read", () => {
-      // Opening was turned off; the save failed, so it shows on again.
-      lastSave.current = { isError: true, variables: { disabledPacks: [OPENING] }, mutate: () => {} };
-      const html = page("lessons", false, { disabledPacks: [] }, { reloadFailed: true });
+      // The early queen was turned off; the save failed, so it shows on again.
+      lastSave.current = { isError: true, variables: { disabledRules: [QUEEN] }, mutate: () => {} };
+      const html = page("lessons", false, { disabledRules: [] }, { reloadFailed: true });
       const alerts = [...html.matchAll(/<div[^>]*role="alert"[^>]*>(.*?)<\/div>/gs)].map(([, text = ""]) =>
         text.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'"),
       );
       expect(alerts).toEqual([
-        "Opening lessons: your change wasn't saved, so the switch is back as it was. Check your connection and try again.",
+        "Develop before you bring the queen out: your change wasn't saved, so the switch is back as it was. Check your connection and try again.",
       ]);
-      expect(switches(html).find(([name]) => name === "Opening lessons")?.[1]).toBe(true);
+      expect(switches(html).find(([name]) => name === "Develop before you bring the queen out")?.[1]).toBe(
+        true,
+      );
     });
   });
 });
 
-describe("the kinds of lesson a player can turn off", () => {
-  it("are the built-in packs that have rules", () => {
-    const dir = new URL("../../../packs/", import.meta.url);
-    const withRules = readdirSync(dir)
-      .filter((file) => file.endsWith(".yaml"))
-      .map((file) => loadPack(readFileSync(new URL(file, dir), "utf8"), { examples: false }))
-      .filter((pack) => pack.rules.length > 0)
-      .map((pack) => pack.source.pack);
-    expect(withRules.sort()).toEqual([...LESSON_PACKS].sort());
+describe("the lessons a player can turn off", () => {
+  const dir = new URL("../../../packs/", import.meta.url);
+  const packs = readdirSync(dir)
+    .filter((file) => file.endsWith(".yaml"))
+    .map((file) => loadPack(readFileSync(new URL(file, dir), "utf8"), { examples: false }));
+
+  it("are the rules of the built-in packs", () => {
+    const rules = packs.flatMap((pack) => pack.rules.map((rule) => `${pack.source.pack}/${rule.id}`));
+    expect(rules.sort()).toEqual([...LESSON_RULES].sort());
+  });
+
+  it("are each listed under exactly one kind", () => {
+    expect(LESSON_GROUPS.flatMap((group) => group.rules).sort()).toEqual([...LESSON_RULES].sort());
+  });
+
+  it("are each called by the title its lessons have", () => {
+    for (const rule of LESSON_RULES) {
+      const pack = packs.find((p) => rule.startsWith(`${p.source.pack}/`));
+      const source = pack?.rules.find((r) => `${pack.source.pack}/${r.id}` === rule)?.source;
+      expect(LESSON_COPY[rule].label()).toBe(source?.text["en-GB"]?.title);
+    }
   });
 });
 
-describe("counting lessons by pack", () => {
-  it("adds up each pack's rules, and nothing else", () => {
+describe("counting lessons by rule", () => {
+  it("counts each of the app's rules, and nothing else", () => {
     expect(
-      lessonsByPack(
+      lessonsByRule(
         progress([
           { source: "rule", id: "chess-teacher/opening/early_queen", lessons: 2 },
           { source: "rule", id: "chess-teacher/opening/same_piece_twice", lessons: 3 },
@@ -198,7 +220,14 @@ describe("counting lessons by pack", () => {
           { source: "diagnosis", id: "lost_time", lessons: 4 },
         ]),
       ),
-    ).toEqual({ "chess-teacher/material": 0, "chess-teacher/pieces": 0, "chess-teacher/opening": 5 });
+    ).toEqual({
+      "chess-teacher/material/hanging_piece": 0,
+      "chess-teacher/material/missed_free_piece": 0,
+      "chess-teacher/pieces/bishop_pair_given_up": 0,
+      "chess-teacher/opening/early_queen": 2,
+      "chess-teacher/opening/same_piece_twice": 3,
+      "chess-teacher/opening/castling_delayed": 0,
+    });
   });
 });
 
@@ -213,7 +242,7 @@ describe("saving the settings", () => {
       if (init.method === "PUT") sent.push(JSON.parse(String(init.body)));
       return url === "/api/me/settings" && init.method === "PUT"
         ? new Promise<Response>((resolve) => (answer = resolve))
-        : Promise.resolve(Response.json({ disabledPacks: [] }));
+        : Promise.resolve(Response.json({ disabledRules: [] }));
     });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -221,21 +250,21 @@ describe("saving the settings", () => {
   const shown = () => queryClient.getQueryData(playerSettingsQuery.queryKey);
 
   it("shows the change at once, and keeps it once saved", async () => {
-    queryClient.setQueryData(playerSettingsQuery.queryKey, { disabledPacks: [] });
-    const saving = runMutation(savePlayerSettingsMutation, { disabledPacks: [OPENING] });
-    await vi.waitFor(() => expect(sent).toEqual([{ disabledPacks: [OPENING] }]));
-    expect(shown()).toEqual({ disabledPacks: [OPENING] });
-    answer(Response.json({ disabledPacks: [OPENING] }));
+    queryClient.setQueryData(playerSettingsQuery.queryKey, { disabledRules: [] });
+    const saving = runMutation(savePlayerSettingsMutation, { disabledRules: [QUEEN] });
+    await vi.waitFor(() => expect(sent).toEqual([{ disabledRules: [QUEEN] }]));
+    expect(shown()).toEqual({ disabledRules: [QUEEN] });
+    answer(Response.json({ disabledRules: [QUEEN] }));
     await saving;
-    expect(shown()).toEqual({ disabledPacks: [OPENING] });
+    expect(shown()).toEqual({ disabledRules: [QUEEN] });
   });
 
   it("puts it back as it was when the save fails", async () => {
-    queryClient.setQueryData(playerSettingsQuery.queryKey, { disabledPacks: [] });
-    const saving = runMutation(savePlayerSettingsMutation, { disabledPacks: [OPENING] });
-    await vi.waitFor(() => expect(shown()).toEqual({ disabledPacks: [OPENING] }));
+    queryClient.setQueryData(playerSettingsQuery.queryKey, { disabledRules: [] });
+    const saving = runMutation(savePlayerSettingsMutation, { disabledRules: [QUEEN] });
+    await vi.waitFor(() => expect(shown()).toEqual({ disabledRules: [QUEEN] }));
     answer(Response.json({ error: "internal" }, { status: 500 }));
     await expect(saving).rejects.toThrow();
-    expect(shown()).toEqual({ disabledPacks: [] });
+    expect(shown()).toEqual({ disabledRules: [] });
   });
 });

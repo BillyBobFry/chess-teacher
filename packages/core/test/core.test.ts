@@ -284,7 +284,7 @@ describe("upgradeSession", () => {
   });
 
   it("counts each line a version 9 save left behind as a rewind", () => {
-    expect(SESSION_STATE_VERSION).toBe(14);
+    expect(SESSION_STATE_VERSION).toBe(15);
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
       version: 9,

@@ -51,11 +51,13 @@ export type SavedSessionState = Omit<
   | "branches"
   | "rewinds"
 > & {
-  // Version 7 and earlier had no rules to count, and version 12 and earlier no packs turned off.
-  // Saves from before the classical check was retired say whether to run it, and version 13 and
-  // earlier how many moves to offer when finding a lesson's cause.
-  config: Omit<TeachingConfig, "lessonsPerRule" | "disabledPacks"> & {
+  // Version 7 and earlier had no rules to count, version 12 and earlier nothing turned off, and
+  // versions 13 and 14 turned off whole packs. Saves from before the classical check was retired
+  // say whether to run it, and version 13 and earlier how many moves to offer when finding a
+  // lesson's cause.
+  config: Omit<TeachingConfig, "lessonsPerRule" | "disabledRules"> & {
     lessonsPerRule?: number;
+    disabledRules?: string[];
     disabledPacks?: string[];
     verifyStrategic?: boolean;
     causeWindow?: number;
@@ -97,7 +99,8 @@ export type SavedSessionState = Omit<
  * Version 10 and earlier kept the opening the player chose as `opening`. Version 11 and earlier
  * kept no best lines (`bestLinesOf`). Version 12 and earlier turned no pack off. Version 13 and
  * earlier said whether the player found a lesson's cause (`revealedOf`), and kept how many moves
- * to offer them.
+ * to offer them. Versions 13 and 14 turned off whole packs, which become every rule they had
+ * (`RULES_BY_PACK_V14`).
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
@@ -121,7 +124,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     config: {
       ...configOf(saved),
       lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule,
-      disabledPacks: saved.config.disabledPacks ?? [],
+      disabledRules: saved.config.disabledRules ?? rulesOfPacks(saved.config.disabledPacks ?? []),
     },
     lessons,
     // A tab running an older version may have taken moves back without their scores.
@@ -189,8 +192,29 @@ const withoutRetired = ({
 }: SavedSessionState) => rest;
 
 const configOf = ({
-  config: { verifyStrategic: _check, causeWindow: _offered, ...config },
+  config: { verifyStrategic: _check, causeWindow: _offered, disabledPacks: _whole, ...config },
 }: SavedSessionState) => config;
+
+/**
+ * The rules each built-in pack had when the player turned off whole packs (session state
+ * versions 13 and 14, and `user.disabled_packs` until migration 0024). Frozen: a pack's later
+ * rules were never turned off.
+ */
+export const RULES_BY_PACK_V14: Readonly<Record<string, readonly string[]>> = {
+  "chess-teacher/material": [
+    "chess-teacher/material/hanging_piece",
+    "chess-teacher/material/missed_free_piece",
+  ],
+  "chess-teacher/pieces": ["chess-teacher/pieces/bishop_pair_given_up"],
+  "chess-teacher/opening": [
+    "chess-teacher/opening/early_queen",
+    "chess-teacher/opening/same_piece_twice",
+    "chess-teacher/opening/castling_delayed",
+  ],
+};
+
+const rulesOfPacks = (packs: readonly string[]): string[] =>
+  packs.flatMap((pack) => RULES_BY_PACK_V14[pack] ?? []);
 
 /**
  * A version 13 lesson, saying whether it was revealed during the game. One whose cause the player

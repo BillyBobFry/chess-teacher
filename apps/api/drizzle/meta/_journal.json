@@ -169,6 +169,13 @@
       "when": 1797416081627,
       "tag": "0023_player_disabled_packs",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797434566918,
+      "tag": "0024_player_disabled_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -156,7 +156,7 @@ export const removeFromAllowlistMutation = {
 
 export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });
 
-/** The player's own settings: the packs whose rules their new games leave out. */
+/** The player's own settings: the lessons their new games leave out. */
 export const playerSettingsQuery = queryOptions({
   queryKey: ["playerSettings"],
   queryFn: api.playerSettings,
@@ -165,7 +165,7 @@ export const playerSettingsQuery = queryOptions({
 /**
  * Saving the player's settings, whole. Shown at once (UX-10) and put back as they were if the
  * save fails; read again either way, so two changes in quick succession end as the server has
- * them. Practice leaves out a pack turned off, so it and whether there is any are read again too.
+ * them. Practice leaves out a lesson turned off, so it and whether there is any are read again too.
  */
 export const savePlayerSettingsMutation = {
   mutationFn: (settings: PlayerSettingsBody) => api.savePlayerSettings(settings),
@@ -278,7 +278,7 @@ export const savedGameQuery = (id: string) =>
   });
 
 /**
- * Creates a game played here. It is played as the server keeps it: the server puts the packs the
+ * Creates a game played here. It is played as the server keeps it: the server puts the lessons the
  * player has turned off into its config, so the game keeps them whatever is changed later.
  */
 export const createGameMutation = {
