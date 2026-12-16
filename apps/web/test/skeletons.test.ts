@@ -114,7 +114,7 @@ describe("Your games while the list loads", () => {
 });
 
 describe("Progress while it loads", () => {
-  const progress = () => createElement(Progress, { onBack: () => {} });
+  const progress = () => createElement(Progress, { onBack: () => {}, onNewGame: () => {} });
 
   it("holds the summary, focus and principles' place with a skeleton, read out as loading", () => {
     const { statuses, text } = render(progress());

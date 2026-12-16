@@ -646,6 +646,217 @@
   "principle_go_to_game": "Go to your game",
   "principle_earlier_try": "In an earlier try",
   "principle_back": "Back to {name}",
+  "progress_trend_title": "How your moves are changing",
+  "progress_trend_better": [
+    {
+      "declarations": [
+        "input recent",
+        "input before",
+        "input by",
+        "local recentValue = recent: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local beforeValue = before: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local byValue = by: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Last 10 games: {recentValue} points lost per move. The 10 before that: {beforeValue}. Better by {byValue}."
+      }
+    }
+  ],
+  "progress_trend_worse": [
+    {
+      "declarations": [
+        "input recent",
+        "input before",
+        "input by",
+        "local recentValue = recent: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local beforeValue = before: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local byValue = by: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Last 10 games: {recentValue} points lost per move. The 10 before that: {beforeValue}. Worse by {byValue}."
+      }
+    }
+  ],
+  "progress_trend_same": [
+    {
+      "declarations": [
+        "input recent",
+        "input before",
+        "input by",
+        "local recentValue = recent: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local beforeValue = before: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local byValue = by: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Last 10 games: {recentValue} points lost per move. The 10 before that: {beforeValue}. About the same."
+      }
+    }
+  ],
+  "progress_trend_average": [
+    {
+      "declarations": [
+        "input games",
+        "input average",
+        "local averageValue = average: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local gamesPlural = games: plural",
+        "local gamesValue = games: number"
+      ],
+      "selectors": ["gamesPlural"],
+      "match": {
+        "gamesPlural=one": "{averageValue} points lost per move over {gamesValue} game.",
+        "gamesPlural=other": "{averageValue} points lost per move over {gamesValue} games."
+      }
+    }
+  ],
+  "progress_trend_lower": "Lower is better",
+  "progress_trend_scrubber": "Points lost per move in each game",
+  "progress_trend_game": [
+    {
+      "declarations": [
+        "input date",
+        "input rating",
+        "input loss",
+        "local ratingValue = rating: number useGrouping=false",
+        "local lossValue = loss: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "{date}, against {ratingValue}: lost {lossValue} points per move"
+      }
+    }
+  ],
+  "progress_trend_game_unrated": [
+    {
+      "declarations": [
+        "input date",
+        "input loss",
+        "local lossValue = loss: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "{date}: lost {lossValue} points per move"
+      }
+    }
+  ],
+  "progress_trend_when": [
+    {
+      "declarations": ["input date", "input rating", "local ratingValue = rating: number useGrouping=false"],
+      "selectors": [],
+      "match": {
+        "": "{date}, against {ratingValue}"
+      }
+    }
+  ],
+  "progress_trend_loss": [
+    {
+      "declarations": [
+        "input loss",
+        "local lossValue = loss: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Lost {lossValue} points per move"
+      }
+    }
+  ],
+  "progress_trend_review": "Review this game",
+  "progress_trend_excluded": "Games before the move marks aren't included.",
+  "progress_trend_excluded_about": "Which games count",
+  "progress_trend_excluded_note": "Only newer games have this score. They were saved with the engine's own choice at each of your moves, which the move marks need. Older games still count in your lessons by principle.",
+  "progress_trend_empty": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Play {countValue} game with move marks and a trend appears here.",
+        "countPlural=other": "Play {countValue} games with move marks and a trend appears here."
+      }
+    }
+  ],
+  "progress_trend_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Play {countValue} more game with move marks and a trend appears here.",
+        "countPlural=other": "Play {countValue} more games with move marks and a trend appears here."
+      }
+    }
+  ],
+  "principle_chart_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Lessons in your last game",
+        "countPlural=other": "Lessons per game, last {countValue}"
+      }
+    }
+  ],
+  "principle_chart_change": [
+    {
+      "declarations": [
+        "input before",
+        "input now",
+        "local beforeValue = before: number minimumFractionDigits=1 maximumFractionDigits=1",
+        "local nowValue = now: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Was {beforeValue} a game, now {nowValue}."
+      }
+    }
+  ],
+  "principle_chart_total": [
+    {
+      "declarations": [
+        "input lessons",
+        "input games",
+        "local lessonsPlural = lessons: plural",
+        "local gamesPlural = games: plural",
+        "local lessonsCount = lessons: number",
+        "local gamesCount = games: number"
+      ],
+      "selectors": ["lessonsPlural", "gamesPlural"],
+      "match": {
+        "lessonsPlural=one, gamesPlural=one": "{lessonsCount} lesson in {gamesCount} game.",
+        "lessonsPlural=one, gamesPlural=other": "{lessonsCount} lesson in {gamesCount} games.",
+        "lessonsPlural=other, gamesPlural=one": "{lessonsCount} lessons in {gamesCount} game.",
+        "lessonsPlural=other, gamesPlural=other": "{lessonsCount} lessons in {gamesCount} games."
+      }
+    }
+  ],
+  "principle_chart_scrubber": "Lessons on this in each game",
+  "principle_chart_game": [
+    {
+      "declarations": [
+        "input count",
+        "input date",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{date}: {countValue} lesson",
+        "countPlural=other": "{date}: {countValue} lessons"
+      }
+    }
+  ],
   "licences_title": "Licences",
   "licences_stockfish": "The chess engine running in your browser is Stockfish 19 (the WebAssembly build by the stockfish.js project), licensed under the {#gpl}GNU General Public License v3{/gpl}. Source code: {#stockfish}Stockfish{/stockfish} and {#stockfishjs}stockfish.js{/stockfishjs}. This app talks to the engine only through the UCI text protocol.",
   "licences_maia_heading": "Maia",

@@ -1,15 +1,25 @@
-import type { PrincipleProgress } from "@chess-teacher/contract";
+import type { PrincipleProgress, TrendGame } from "@chess-teacher/contract";
 import { useQuery } from "@tanstack/react-query";
+import { useId, useMemo, useState } from "react";
 import { meQuery, progressQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { hrefOf } from "../lib/router.ts";
+import {
+  lossHeadline,
+  rollingAverage,
+  TREND_MIN_GAMES,
+  TREND_WINDOW,
+  type LossHeadline,
+} from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ActionList, ActionListItem, ActionListSkeleton } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
+import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+import { CHART_VALUE_BOX, chartDateFormat, TrendChart, TrendChartSkeleton } from "./TrendChart.tsx";
 
 /** The focus card's box, shared with its skeleton; the real one adds its rule's colour. */
 const FOCUS_BOX = "mt-4 mb-6 border-s-2 ps-4";
@@ -17,8 +27,12 @@ const FOCUS_BOX = "mt-4 mb-6 border-s-2 ps-4";
 /** A principle row's bar of how often it came up. */
 const COUNT_BAR = "my-1.5 block h-1.5";
 
-/** Which principles keep coming up, and how you're doing with them. Each opens its lessons. */
-export function Progress({ onBack }: { onBack: () => void }) {
+/**
+ * How the player's moves are changing, which principles keep coming up, and how they're doing
+ * with them. Each principle opens its lessons. `onNewGame` is the way to play the games the page
+ * counts, offered when it has too few.
+ */
+export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame: () => void }) {
   const { data, isError, isFetching, refetch } = useQuery(progressQuery);
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
@@ -47,10 +61,22 @@ export function Progress({ onBack }: { onBack: () => void }) {
         </Alert>
       )}
       {!data && !error && <ProgressSkeleton canPractise={canPractise} />}
-      {data && data.lessons === 0 && <p className="muted">{m.progress_empty()}</p>}
+      {data && data.lessons === 0 && (
+        <>
+          <p className="muted">{m.progress_empty()}</p>
+          {/* The trend's own empty state offers New game when it has too few games: once is enough (UX-12). */}
+          {data.trend.games.length >= TREND_MIN_GAMES && (
+            <Button variant="primary" onPress={onNewGame}>
+              {m.nav_new_game()}
+            </Button>
+          )}
+          <LossTrend games={data.trend.games} onNewGame={onNewGame} />
+        </>
+      )}
       {data && data.lessons > 0 && (
         <>
           <p className="muted">{m.progress_summary({ lessons: data.lessons, games: data.games })}</p>
+          <LossTrend games={data.trend.games} onNewGame={onNewGame} />
           {focus && (
             <div className={`${FOCUS_BOX} border-primary`}>
               <div className="text-sm font-semibold text-fg-muted">{m.progress_focus()}</div>
@@ -109,6 +135,17 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
   return (
     <Skeleton label={m.loading()}>
       <SkeletonText className="my-4 w-3/5" />
+      <SkeletonText className={`${TREND_HEADING} w-2/3`} />
+      <SkeletonText className={`${TREND_HEADLINE} w-full`} />
+      <SkeletonText className={`${TREND_HEADLINE} w-1/2`} />
+      <SkeletonText className={`${TREND_CAPTION} w-28`} />
+      <TrendChartSkeleton />
+      <div className={CHART_VALUE_BOX}>
+        <SkeletonText className="w-1/3 text-sm" />
+        <SkeletonText className="w-1/2" />
+        <SkeletonText className={`w-32 ${TARGET}`} />
+      </div>
+      <SkeletonText className={`${TREND_NOTE} w-4/5 ${TARGET}`} />
       <div className={`${FOCUS_BOX} border-fg/10`}>
         <SkeletonText className="w-24 text-sm" />
         <SkeletonText className="w-3/4 font-serif text-xl leading-snug" />
@@ -138,6 +175,114 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
         }
       />
     </Skeleton>
+  );
+}
+
+/** The trend's heading, headline, caption and note, shared with the skeleton. */
+const TREND_HEADING = "mt-6 mb-2 text-xl leading-snug";
+const TREND_HEADLINE = "mt-0 mb-2";
+const TREND_CAPTION = "mt-0 mb-1 text-sm";
+const TREND_NOTE = "mt-2 mb-0 text-sm";
+/** On its own line, a text link takes a full 44px target on touch (UX-23). */
+const TARGET = "pointer-coarse:min-h-11";
+
+/** What the headline says, in words, so the direction is never the chart's alone (UX-36). */
+function headlineText(headline: Exclude<LossHeadline, { kind: "empty" }>): string {
+  if (headline.kind === "average") return m.progress_trend_average(headline);
+  const message = {
+    better: m.progress_trend_better,
+    worse: m.progress_trend_worse,
+    same: m.progress_trend_same,
+  };
+  return message[headline.change](headline);
+}
+
+/**
+ * How many points of winning chances the player's moves lost in each of their games with move
+ * marks: a sentence comparing the latest with the ones before, a dot per game with a rolling
+ * average, and the picked game (the latest to start with) under it, with the way to its review.
+ */
+function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => void }) {
+  const locale = getLocale();
+  const headingId = useId();
+  const losses = useMemo(() => games.map((g) => g.loss), [games]);
+  const average = useMemo(
+    () => (losses.length >= TREND_WINDOW ? rollingAverage(losses, TREND_WINDOW) : null),
+    [losses],
+  );
+  const dates = useMemo(() => games.map((g) => g.date), [games]);
+  // Null until the player picks one, so a game played since shows as the latest.
+  const [picked, setPicked] = useState<number | null>(null);
+  const headline = lossHeadline(losses);
+  const selected = Math.min(picked ?? games.length - 1, games.length - 1);
+  const game = games[selected];
+
+  if (headline.kind === "empty" || !game)
+    return (
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId} className={TREND_HEADING}>
+          {m.progress_trend_title()}
+        </h2>
+        <p className={TREND_HEADLINE}>
+          {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
+            count: TREND_MIN_GAMES - games.length,
+          })}
+        </p>
+        <Button variant="primary" onPress={onNewGame}>
+          {m.nav_new_game()}
+        </Button>
+      </section>
+    );
+
+  const date = chartDateFormat(dates, locale).format(new Date(game.date));
+  const rating = game.opponentRating;
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className={TREND_HEADING}>
+        {m.progress_trend_title()}
+      </h2>
+      <figure className="m-0">
+        <figcaption className={TREND_HEADLINE}>{headlineText(headline)}</figcaption>
+        <p className={`${TREND_CAPTION} text-fg-muted`}>{m.progress_trend_lower()}</p>
+        <TrendChart
+          label={m.progress_trend_scrubber()}
+          kind="dots"
+          values={losses}
+          average={average}
+          integers={false}
+          dates={dates}
+          selected={selected}
+          onSelect={setPicked}
+          valueText={
+            rating === null
+              ? m.progress_trend_game_unrated({ date, loss: game.loss })
+              : m.progress_trend_game({ date, rating, loss: game.loss })
+          }
+        />
+      </figure>
+      {/* Its own lines, so a longer date or no rating never moves what is under it (UX-27). */}
+      <div className={CHART_VALUE_BOX}>
+        <span className="text-sm text-fg-muted">
+          {rating === null ? date : m.progress_trend_when({ date, rating })}
+        </span>
+        <span className="font-semibold tabular-nums">{m.progress_trend_loss({ loss: game.loss })}</span>
+        <Link variant="link" className={TARGET} href={hrefOf({ page: "pastGame", id: game.id })}>
+          {m.progress_trend_review()}
+        </Link>
+      </div>
+      <p className={`${TREND_NOTE} text-fg-muted`}>
+        {m.progress_trend_excluded()}{" "}
+        {/* Press to open, not a hover tooltip, so touch can read it too (UX-107). */}
+        <PopoverTrigger>
+          <Button variant="link" className={TARGET}>
+            {m.progress_trend_excluded_about()}
+          </Button>
+          <Popover label={m.progress_trend_excluded_about()}>
+            <p className="m-0 text-sm">{m.progress_trend_excluded_note()}</p>
+          </Popover>
+        </PopoverTrigger>
+      </p>
+    </section>
   );
 }
 
