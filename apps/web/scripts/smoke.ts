@@ -5,7 +5,7 @@
  *   the build's routes for a page of the app, its script and a missing file → landing page → create an account, the
  *   new instance's first, so its admin → sign-ups opened, after a limit is set, as an instance from before invite-only → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
- *   the new-game dialog and its settings' checkbox → choose an opening, with a link to read
+ *   the new-game dialog and its settings' checkbox, under More options, closed on every visit → choose an opening, with a link to read
  *   more in a new tab → reload and resume →
  *   a recorded game at a reveal (wrong guess → hint → answer → AI explanation → futures →
  *   rewind) → resign and see the earlier try in the review, and go back to the game from its
@@ -189,6 +189,18 @@ const YOUR_MOVE = /^Your move$/;
 
 /** The name of the focused element, as a screen reader would start reading it. */
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent ?? "");
+
+/** The new-game form's More options trigger, named by the options that differ from their defaults. */
+const moreOptions = (page: Page) => page.getByRole("button", { name: /^More options/ });
+
+/** Opens the new-game form's More options, which every visit to the form starts closed. */
+async function openMoreOptions(page: Page): Promise<void> {
+  const trigger = moreOptions(page);
+  if ((await trigger.getAttribute("aria-expanded")) !== "false")
+    throw new Error("More options doesn't start closed");
+  await trigger.click();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") throw new Error("More options didn't open");
+}
 
 /** What practice reads of a position's lesson. */
 type PracticeLesson = { fenBefore: string; userMove: string; bestMove: string };
@@ -580,6 +592,16 @@ try {
     const rating = page.getByRole("slider", { name: "Opponent rating" });
     if ((await rating.inputValue()) !== "1000")
       throw new Error("the opponent's rating doesn't start at 1000");
+    // Play as and the rating show; the rest waits, closed, under More options, which names nothing
+    // while every option is its default.
+    if (!(await page.getByRole("radiogroup", { name: "Play as" }).isVisible()) || !(await rating.isVisible()))
+      throw new Error("Play as or the opponent's rating isn't shown");
+    if ((await moreOptions(page).getAttribute("aria-expanded")) !== "false")
+      throw new Error("More options doesn't start closed");
+    if ((await moreOptions(page).textContent()) !== "More options")
+      throw new Error("More options names an option changed in a new player's form");
+    if (await page.getByRole("checkbox", { name: "Punish me for my mistakes" }).isVisible())
+      throw new Error("the options under More options show while it is closed");
     await page.getByRole("button", { name: "Start game" }).click();
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 60_000 });
     // Select the pawn with the pointer and wait until e4 shows as a legal move, then move.
@@ -700,6 +722,7 @@ try {
     await dialog.getByRole("button", { name: "Start a new game" }).click();
     await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor();
     // The warning starts ticked; its label unticks and reticks it.
+    await openMoreOptions(page);
     const warnText = "Warn me when my opponent spots a weakness";
     const warn = page.getByRole("checkbox", { name: warnText });
     if (!(await warn.isChecked())) throw new Error("the warning checkbox doesn't start ticked");
@@ -719,6 +742,7 @@ try {
       .getByRole("button", { name: "Start a new game" })
       .click();
     await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor();
+    await openMoreOptions(page);
     // Random colour has no openings, and says why.
     await page
       .getByRole("radiogroup", { name: "Play as" })
@@ -3065,6 +3089,7 @@ try {
       await form.waitFor();
     }
     // Punishing starts ticked, whatever the last game was, and says what turning it off does.
+    await openMoreOptions(page);
     const punishText = "Punish me for my mistakes";
     const punish = page.getByRole("checkbox", { name: punishText });
     if (!(await punish.isChecked())) throw new Error("Punish me for my mistakes doesn't start ticked");
@@ -3178,6 +3203,7 @@ try {
           await confirm.getByRole("button", { name: "Start a new game" }).click();
         await form.waitFor();
       }
+      await openMoreOptions(page);
       const thinkTime = page.getByRole("radiogroup", { name: "Think time before a move plays" });
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
         throw new Error("think time doesn't start off");
@@ -3440,6 +3466,10 @@ try {
         .getByRole("button", { name: "Start a new game" })
         .click();
       await form.waitFor();
+      // Closed again, and naming the think time that differs from its default.
+      if ((await moreOptions(page).textContent()) !== "More options · 10s think time")
+        throw new Error("More options doesn't name the think time remembered");
+      await openMoreOptions(page);
       if (!(await thinkTime.getByRole("radio", { name: "10s", exact: true }).isChecked()))
         throw new Error("the think time chosen isn't remembered");
       await thinkTime.getByRole("radio", { name: "Off" }).check({ force: true });
