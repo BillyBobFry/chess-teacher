@@ -187,11 +187,19 @@ function rankConcepts(kind: MistakeKind, claims: Claim[]): ConceptId[] {
   return picked;
 }
 
-/** The main and secondary concepts the claims support (null where nothing matches). */
+/**
+ * The main and secondary concepts the claims support (null where nothing matches), but those
+ * the player turned off (`TeachingConfig.disabledLessons`): the next the claims support teaches
+ * instead. Null when they support some and every one is turned off, so the move teaches nothing,
+ * not a lesson with no idea to name.
+ */
 export function chooseConcepts(
   kind: MistakeKind,
   claims: Claim[],
-): { concept: ConceptId | null; secondary: ConceptId | null } {
-  const ranked = rankConcepts(kind, claims);
+  disabled: readonly string[],
+): { concept: ConceptId | null; secondary: ConceptId | null } | null {
+  const supported = rankConcepts(kind, claims);
+  const ranked = supported.filter((c) => !disabled.includes(c));
+  if (supported.length > 0 && ranked.length === 0) return null;
   return { concept: ranked[0] ?? null, secondary: ranked[1] ?? null };
 }

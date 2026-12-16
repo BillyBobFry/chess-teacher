@@ -699,8 +699,8 @@ export const MeResponseSchema = z.object({
    */
   canDebug: z.boolean(),
   /**
-   * Whether a finished game of the user's has a lesson to practise (not one of a rule the user
-   * has turned off): the app offers practice only then.
+   * Whether a finished game of the user's has a lesson to practise (not one the user has turned
+   * off, rule or concept): the app offers practice only then.
    */
   hasLessons: z.boolean(),
 });
@@ -721,13 +721,61 @@ export const LESSON_RULES = [
 export type LessonRule = (typeof LESSON_RULES)[number];
 
 /**
- * The player's own settings. `disabledRules`: the rules that teach nothing in the games they start
- * from now on, each at most once; a game keeps the ones it started with.
+ * The concepts a diagnosed lesson can name, which a player can turn off, in core's order
+ * (`CONCEPT_IDS`; a test in `apps/api` keeps the two the same). Bare ids, so none is ever a rule's.
+ */
+export const LESSON_CONCEPTS = [
+  "hanging_piece",
+  "count_attackers",
+  "free_material",
+  "removed_own_defender",
+  "false_defender",
+  "greedy_grab",
+  "fork",
+  "pin",
+  "skewer",
+  "discovered_attack",
+  "opened_line",
+  "trapped_piece",
+  "in_between_move",
+  "remove_the_guard",
+  "missed_threat",
+  "mate_threat",
+  "missed_mate",
+  "back_rank",
+  "king_in_centre",
+  "king_shelter",
+  "escape_square",
+  "perpetual_check",
+  "stalemate",
+  "attack_the_king",
+  "tempo_attack",
+  "lost_time",
+  "development",
+  "pawn_break",
+  "passed_pawn",
+  "pawn_weakness",
+  "centre_control",
+  "rook_activity",
+  "bad_placement",
+  "key_square",
+  "trade_decisions",
+  "endgame_knowledge",
+] as const;
+export type LessonConcept = (typeof LESSON_CONCEPTS)[number];
+
+/** Every lesson a player can turn off: a diagnosed lesson's concept, or a rule's full id. */
+export const LESSON_IDS = [...LESSON_CONCEPTS, ...LESSON_RULES] as const;
+export type LessonId = (typeof LESSON_IDS)[number];
+
+/**
+ * The player's own settings. `disabledLessons`: the lessons (`LESSON_IDS`) that teach nothing in
+ * the games they start from now on, each at most once; a game keeps the ones it started with.
  */
 export const PlayerSettingsSchema = z.object({
-  disabledRules: z
-    .array(z.enum(LESSON_RULES))
-    .refine((rules) => new Set(rules).size === rules.length, { error: "each rule at most once" }),
+  disabledLessons: z
+    .array(z.enum(LESSON_IDS))
+    .refine((lessons) => new Set(lessons).size === lessons.length, { error: "each lesson at most once" }),
 });
 export type PlayerSettings = z.infer<typeof PlayerSettingsSchema>;
 export const PlayerSettingsBody = PlayerSettingsSchema;
@@ -907,6 +955,11 @@ export type PrincipleLesson = z.infer<typeof PrincipleLessonSchema>;
 export const PrincipleGameSchema = z.object({
   game: GameSummarySchema,
   lessons: z.array(PrincipleLessonSchema),
+  /**
+   * The lessons the game had turned off (core's `TeachingConfig.disabledLessons`), as its state
+   * has them: a concept among them that the coach chose isn't shown.
+   */
+  disabledLessons: z.array(z.string()),
 });
 export type PrincipleGame = z.infer<typeof PrincipleGameSchema>;
 

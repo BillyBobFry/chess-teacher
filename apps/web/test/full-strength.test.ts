@@ -43,6 +43,7 @@ const row = (fullStrength: { count: number; first: number; last: number } | null
         mode: "standard",
         played: [],
         gameId: "g",
+        disabledLessons: [],
         open: false,
         note: null,
         fullStrength,

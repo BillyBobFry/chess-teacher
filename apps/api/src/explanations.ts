@@ -229,7 +229,15 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
       result =
         lesson.source === "features"
           ? await explainLesson(llm.client, llm.model, facts(lesson), soFar, locale, log)
-          : await explainDiagnosis(llm.client, llm.model, diagnosisFacts(lesson), soFar, locale, log);
+          : await explainDiagnosis(
+              llm.client,
+              llm.model,
+              diagnosisFacts(lesson),
+              soFar,
+              state.config.disabledLessons,
+              locale,
+              log,
+            );
     } finally {
       // The calls made before anything threw are the ones an operator most wants to see.
       await recorder?.save();

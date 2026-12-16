@@ -190,7 +190,7 @@ export function principleDetailOf(
     for (const { lesson, onGameLine } of treeLessons(reviewTree(state), true)) {
       if (matches(lesson)) lessons.push({ lesson, played: playedLine(state, lesson), onGameLine });
     }
-    occurrences.push({ game: summaryOf(row), lessons });
+    occurrences.push({ game: summaryOf(row), lessons, disabledLessons: state.config.disabledLessons });
   }
   return {
     games: rows.length,

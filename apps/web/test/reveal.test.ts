@@ -62,6 +62,7 @@ describe("a played game's review", () => {
         mode: "standard",
         played: [],
         gameId: "g",
+        disabledLessons: [],
         open: false,
         note: null,
         fullStrength: null,

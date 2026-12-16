@@ -1,8 +1,7 @@
-import { LESSON_RULES, type LessonRule } from "@chess-teacher/contract";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { playerSettingsQuery, progressQuery, savePlayerSettingsMutation } from "../api/queries.ts";
-import { LESSON_COPY, LESSON_GROUPS, lessonsByRule } from "../lib/lesson-rules.ts";
+import { LESSON_GROUPS, isOn, lessonCount, switched, type LessonRow } from "../lib/lesson-list.ts";
 import { m } from "../paraglide/messages.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
@@ -17,25 +16,26 @@ const LIST = "m-0 flex list-none flex-col gap-4 p-0";
 /**
  * The lessons the player's games teach, one switch each under a heading for their kind, applied
  * at once (UX-9, UX-56): shown on at once and put back if the save fails (UX-10). A game keeps
- * the lessons it started with; progress and reviews keep every lesson already had.
+ * the lessons it started with; progress and reviews keep every lesson already had. The headings
+ * are plain sections, all open: the list is long, but read once and changed rarely.
  */
 export function LessonSettings() {
   const settings = useQuery(playerSettingsQuery);
   // The counts are a nicety: without them (still loading, or failed) the rows show none.
   const progress = useQuery(progressQuery).data;
-  const counts = progress ? lessonsByRule(progress) : null;
+
   const save = useMutation(savePlayerSettingsMutation);
   // A retry in flight shows as loading, not as the error it is retrying; a reread that failed
   // leaves the settings read before, which the switches still show.
   const loadFailed = settings.isError && !settings.isFetching && !settings.data;
-  const disabled = settings.data?.disabledRules ?? [];
-  const toggle = (rule: LessonRule, on: boolean) =>
-    save.mutate({
-      disabledRules: on ? disabled.filter((r) => r !== rule) : [...disabled.filter((r) => r !== rule), rule],
-    });
+  const disabled = settings.data?.disabledLessons ?? [];
+  const toggle = (row: LessonRow, on: boolean) =>
+    save.mutate({ disabledLessons: switched(row, on, disabled) });
   // The one the failed save was about: what it asked for is not what the switch shows.
   const failed = save.isError
-    ? LESSON_RULES.find((rule) => save.variables.disabledRules.includes(rule) !== disabled.includes(rule))
+    ? LESSON_GROUPS.flatMap((group) => group.rows).find(
+        (row) => isOn(row, save.variables.disabledLessons) !== isOn(row, disabled),
+      )
     : undefined;
 
   return (
@@ -55,28 +55,26 @@ export function LessonSettings() {
       {settings.data && (
         <>
           {failed && (
-            <Alert className="mb-4">
-              {m.lesson_settings_save_error({ lessons: LESSON_COPY[failed].label() })}
-            </Alert>
+            <Alert className="mb-4">{m.lesson_settings_save_error({ lessons: failed.label() })}</Alert>
           )}
           <div className={GROUPS}>
             {LESSON_GROUPS.map((group) => (
-              <LessonGroup key={group.rules.join()} title={group.label()}>
-                {group.rules.map((rule) => (
-                  <li key={rule}>
+              <LessonGroup key={group.rows[0]?.lessons[0]} title={group.label()}>
+                {group.rows.map((row) => (
+                  <li key={row.lessons[0]}>
                     <Switch
-                      isSelected={!disabled.includes(rule)}
-                      onChange={(on) => toggle(rule, on)}
-                      description={LESSON_COPY[rule].description()}
+                      isSelected={isOn(row, disabled)}
+                      onChange={(on) => toggle(row, on)}
+                      description={row.description()}
                       aside={
-                        counts && (
+                        progress && (
                           <span className="text-sm text-fg-muted tabular-nums">
-                            {m.lesson_settings_count({ count: counts[rule] })}
+                            {m.lesson_settings_count({ count: lessonCount(row, progress) })}
                           </span>
                         )
                       }
                     >
-                      {LESSON_COPY[rule].label()}
+                      {row.label()}
                     </Switch>
                   </li>
                 ))}
@@ -107,11 +105,11 @@ function LessonSettingsSkeleton() {
     <Skeleton label={m.loading()}>
       <div className={GROUPS}>
         {LESSON_GROUPS.map((group) => (
-          <div key={group.rules.join()}>
+          <div key={group.rows[0]?.lessons[0]}>
             <SkeletonText className={`${HEADING} w-32`} />
             <div className={LIST}>
-              {group.rules.map((rule) => (
-                <div key={rule}>
+              {group.rows.map((row) => (
+                <div key={row.lessons[0]}>
                   {/* The switch's 44px row, then its description's line. */}
                   <SkeletonText className="my-[calc((2.75rem-1lh)/2)] w-48" />
                   <SkeletonText className="w-4/5 ps-13" />

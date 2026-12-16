@@ -159,6 +159,16 @@ describe("analyseGame", () => {
     expect(s.lessons).toMatchObject([{ ply: 6, userMove: "d2d3", bestMove: "h5f7", kind: "missed_chance" }]);
   });
 
+  it("teaches nothing a lesson turned off would have, as a game played here", async () => {
+    const start = at(SCHOLARS.slice(0, 6));
+    const played = { startFen: start, moves: ["d2d3"], userColour: "w" } as const;
+    const on = await analyseGame(played, engines(blunder()));
+    expect(on.lessons).toMatchObject([{ concept: "missed_mate", secondary: null }]);
+    const off = await analyseGame(played, engines(blunder()), { disabledLessons: ["missed_mate"] });
+    expect(off.lessons).toEqual([]);
+    expect(off.config.disabledLessons).toEqual(["missed_mate"]);
+  });
+
   it("closes a missed chance the opponent's last move took away", async () => {
     // White misses the mate with 4. d3, and the game stops after Black's reply, which the
     // analyst sees leaving White no mate.

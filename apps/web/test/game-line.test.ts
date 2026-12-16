@@ -120,8 +120,8 @@ describe("a game's line", () => {
       games: 3,
       progress: null,
       occurrences: [
-        { game: game({ id: "g1", userColour: "b", outcome: "lost" }), lessons: [] },
-        { game: game({ id: "g2", finished: false, outcome: null }), lessons: [] },
+        { game: game({ id: "g1", userColour: "b", outcome: "lost" }), lessons: [], disabledLessons: [] },
+        { game: game({ id: "g2", finished: false, outcome: null }), lessons: [], disabledLessons: [] },
       ],
       perGame: [],
     };

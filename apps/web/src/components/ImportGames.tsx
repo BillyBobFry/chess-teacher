@@ -70,9 +70,9 @@ const USERNAME_EMPTY: Record<FetchService, () => string> = {
 };
 
 /** Analyses a game on this device, at the depth a live game is analysed at here. */
-const analyse: Analyse = async (played, disabledRules, onProgress, signal) => {
+const analyse: Analyse = async (played, disabledLessons, onProgress, signal) => {
   const { engines, depth } = await getImportEngines();
-  return analyseGame(played, engines, { analysisDepth: depth, disabledRules }, { onProgress, signal });
+  return analyseGame(played, engines, { analysisDepth: depth, disabledLessons }, { onProgress, signal });
 };
 
 /** Where and when it was played, as far as the PGN says. */
@@ -318,10 +318,10 @@ export function ImportGames({
     let outcomes: ImportOutcome[];
     try {
       // Read now, not when the page opened: a change made since applies to this import.
-      const { disabledRules } = await queryClient.fetchQuery(playerSettingsQuery);
+      const { disabledLessons } = await queryClient.fetchQuery(playerSettingsQuery);
       outcomes = await importGames(choices, {
         analyse,
-        disabledRules,
+        disabledLessons,
         create: importGame,
         remember,
         signal: controller.signal,

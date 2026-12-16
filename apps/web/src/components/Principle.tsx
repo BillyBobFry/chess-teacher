@@ -185,7 +185,7 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
 
 /** One game's lessons on the principle, under what the player will remember it by. */
 function GameLessons({
-  occurrence: { game, lessons },
+  occurrence: { game, lessons, disabledLessons },
   open,
 }: {
   occurrence: PrincipleGame;
@@ -228,6 +228,7 @@ function GameLessons({
                 mode={game.mode}
                 played={played}
                 gameId={game.id}
+                disabledLessons={disabledLessons}
                 open={open === key}
                 note={onGameLine ? null : m.principle_earlier_try()}
                 // The server sends the lesson, not how the opponent chose its moves: the game's

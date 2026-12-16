@@ -141,7 +141,7 @@ async function teachWith(engine: Engine, item: BenchItemInput): Promise<TeacherO
     last === undefined
       ? null
       : { fen: new Game(STANDARD_START, item.moves_before.slice(0, -1)).fen, move: last };
-  const d = await diagnose(engine, item.fen, item.played, previous, DIAGNOSE_CONFIG);
+  const d = await diagnose(engine, item.fen, item.played, previous, [], DIAGNOSE_CONFIG);
   if (!d)
     return {
       flagged: false,

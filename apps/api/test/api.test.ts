@@ -16,6 +16,7 @@ import {
   GameRecordSchema,
   GameSummarySchema,
   IMPORTED_PGN_MAX,
+  LESSON_CONCEPTS,
   MeResponseSchema,
   OkResponseSchema,
   OpeningFamiliesResponseSchema,
@@ -33,6 +34,7 @@ import { API_ROUTES } from "@chess-teacher/contract/openapi";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
+  CONCEPT_IDS,
   DEFAULT_CONFIG,
   Game,
   MATE_SCORE,
@@ -150,6 +152,31 @@ function featureLesson(): FeatureLesson {
 
 /** Whether a request to the model asks for a coach's note, by the structure it asks for. */
 const asksForNote = (req?: LlmRequest): boolean => JSON.stringify(req?.schema ?? {}).includes('"note"');
+
+/**
+ * The concepts a request for a diagnosed lesson's explanation lets the coach choose from: the
+ * answer's (`schema`) and the prompt's list of them, or null for any other request.
+ */
+function conceptsOffered(req: LlmRequest): { answer: unknown; prompt: unknown } | null {
+  const schema = req.schema as { properties?: { concept?: { enum?: unknown } } };
+  if (!schema.properties || !("concept" in schema.properties)) return null;
+  const facts = JSON.parse(req.user.slice(req.user.indexOf("\n") + 1)) as { concepts: { id: string }[] };
+  return { answer: schema.properties.concept?.enum, prompt: facts.concepts.map((c) => c.id) };
+}
+
+/** Every concept but those the player turned off, in core's order. */
+const conceptsBut = (off: readonly string[]) => CONCEPT_IDS.filter((id) => !off.includes(id));
+
+/** Records each request made of `llm`. */
+function recording(llm: ReturnType<typeof fakeLlm>): LlmRequest[] {
+  const requests: LlmRequest[] = [];
+  const create = llm.complete;
+  llm.complete = async (req?: LlmRequest) => {
+    if (req) requests.push(req);
+    return create(req);
+  };
+  return requests;
+}
 
 /** A fake LLM that answers with whatever text the test sets: `note` for a coach's note, `parts` otherwise. */
 function fakeLlm() {
@@ -1870,42 +1897,46 @@ describe("remembered player names", () => {
 describe("the player's settings", () => {
   const QUEEN = "chess-teacher/opening/early_queen";
   const HANGING = "chess-teacher/material/hanging_piece";
+  const FORK = "fork";
   const save = (call: Awaited<ReturnType<typeof setup>>["call"], cookie: string | undefined, json: unknown) =>
     call("/api/me/settings", { method: "PUT", ...(cookie ? { cookie } : {}), json });
 
   it("need the player to be signed in", async () => {
     const { call } = await setup({ llm: null });
     expect((await call("/api/me/settings")).status).toBe(401);
-    expect((await save(call, undefined, { disabledRules: [] })).status).toBe(401);
+    expect((await save(call, undefined, { disabledLessons: [] })).status).toBe(401);
   });
 
   it("start with every lesson on", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("set@example.com");
-    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledRules: [] });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledLessons: [] });
   });
 
   it("keep the lessons turned off, as saved, until changed again", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("sea@example.com");
-    const saved = await save(call, cookie, { disabledRules: [QUEEN, HANGING] });
+    // A diagnosed lesson's concept and a rule's lesson of the same name are two lessons.
+    const lessons = [QUEEN, FORK, HANGING, "hanging_piece"];
+    const saved = await save(call, cookie, { disabledLessons: lessons });
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ disabledRules: [QUEEN, HANGING] });
-    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({
-      disabledRules: [QUEEN, HANGING],
-    });
-    await save(call, cookie, { disabledRules: [] });
-    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledRules: [] });
+    expect(await saved.json()).toEqual({ disabledLessons: lessons });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledLessons: lessons });
+    await save(call, cookie, { disabledLessons: [] });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledLessons: [] });
   });
 
   it("refuse a lesson the app doesn't have, a whole kind, a lesson twice, or no list, and change nothing", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("seb@example.com");
     for (const json of [
-      { disabledRules: ["chess-teacher/king/king_safety"] },
-      { disabledRules: ["chess-teacher/opening"] },
-      { disabledRules: ["early_queen"] },
-      { disabledRules: [QUEEN, QUEEN] },
+      { disabledLessons: ["chess-teacher/king/king_safety"] },
+      { disabledLessons: ["chess-teacher/opening"] },
+      { disabledLessons: ["early_queen"] },
+      { disabledLessons: ["chess-teacher/tactics/fork"] },
+      { disabledLessons: [QUEEN, QUEEN] },
+      { disabledLessons: [FORK, QUEEN, FORK] },
+      { disabledRules: [QUEEN] },
       { disabledPacks: ["chess-teacher/opening"] },
       {},
     ]) {
@@ -1913,59 +1944,59 @@ describe("the player's settings", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_request" });
     }
-    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledRules: [] });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledLessons: [] });
   });
 
   it("are each player's own", async () => {
     const { call, signUp } = await setup({ llm: null });
     const one = await signUp("sec@example.com");
     const two = await signUp("sed@example.com");
-    await save(call, one, { disabledRules: [QUEEN] });
-    expect(await (await call("/api/me/settings", { cookie: two })).json()).toEqual({ disabledRules: [] });
+    await save(call, one, { disabledLessons: [QUEEN] });
+    expect(await (await call("/api/me/settings", { cookie: two })).json()).toEqual({ disabledLessons: [] });
   });
 
   it("go with each game started after them, whatever the game was sent with, and stay with it", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("see@example.com");
     const before = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
-    expect(before.state.config.disabledRules).toEqual([]);
+    expect(before.state.config.disabledLessons).toEqual([]);
 
-    await save(call, cookie, { disabledRules: [QUEEN] });
-    const sent = newSession({ userColour: "w", config: { disabledRules: [HANGING] } });
+    await save(call, cookie, { disabledLessons: [QUEEN, FORK] });
+    const sent = newSession({ userColour: "w", config: { disabledLessons: [HANGING] } });
     const after = await (
       await call("/api/games", { method: "POST", cookie, json: newGameBody(sent) })
     ).json();
-    expect(after.state.config.disabledRules).toEqual([QUEEN]);
+    expect(after.state.config.disabledLessons).toEqual([QUEEN, FORK]);
 
     // Changing them again changes neither game.
-    await save(call, cookie, { disabledRules: [] });
+    await save(call, cookie, { disabledLessons: [] });
     const reload = async (id: string) => (await (await call(`/api/games/${id}`, { cookie })).json()).state;
-    expect((await reload(before.id)).config.disabledRules).toEqual([]);
-    expect((await reload(after.id)).config.disabledRules).toEqual([QUEEN]);
+    expect((await reload(before.id)).config.disabledLessons).toEqual([]);
+    expect((await reload(after.id)).config.disabledLessons).toEqual([QUEEN, FORK]);
   });
 
   it("go with a test game too", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("sef@example.com");
-    await save(call, cookie, { disabledRules: [QUEEN] });
+    await save(call, cookie, { disabledLessons: [QUEEN] });
     const test = newSession({ userColour: "w", mode: "test" });
     const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody(test) })).json();
-    expect(game.state.config.disabledRules).toEqual([QUEEN]);
+    expect(game.state.config.disabledLessons).toEqual([QUEEN]);
   });
 
   it("stay with a game as it began, whatever a save of it sends", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("seg@example.com");
-    await save(call, cookie, { disabledRules: [QUEEN] });
+    await save(call, cookie, { disabledLessons: [QUEEN] });
     const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
     const state = {
       ...game.state,
-      config: { ...game.state.config, disabledRules: [HANGING] },
+      config: { ...game.state.config, disabledLessons: [HANGING] },
     };
     const put = { ...newGameBody(state), expectedVersion: game.stateVersion };
     expect((await call(`/api/games/${game.id}`, { method: "PUT", cookie, json: put })).status).toBe(200);
     const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
-    expect(reloaded.state.config.disabledRules).toEqual([QUEEN]);
+    expect(reloaded.state.config.disabledLessons).toEqual([QUEEN]);
   });
 
   it("stay with a game started with whole kinds of lesson off, as the lessons of those kinds", async () => {
@@ -1977,17 +2008,32 @@ describe("the player's settings", () => {
       ...game.state.config,
       disabledPacks: ["chess-teacher/pieces", "chess-teacher/material"],
     };
-    delete config.disabledRules;
+    delete config.disabledLessons;
     const old = { ...game.state, version: 14, config };
     await server.db.update(games).set({ state: old }).where(eq(games.id, game.id));
     const put = { ...newGameBody(game.state), expectedVersion: game.stateVersion };
     expect((await call(`/api/games/${game.id}`, { method: "PUT", cookie, json: put })).status).toBe(200);
     const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
-    expect(reloaded.state.config.disabledRules).toEqual([
+    expect(reloaded.state.config.disabledLessons).toEqual([
       "chess-teacher/pieces/bishop_pair_given_up",
       HANGING,
       "chess-teacher/material/missed_free_piece",
     ]);
+  });
+
+  it("stay with a game started with rules off one by one, as those lessons, with every concept on", async () => {
+    const { server, call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("sek@example.com");
+    const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
+    // As a game started before diagnosed lessons could be turned off was kept (session state 15).
+    const config = { ...game.state.config, disabledRules: [QUEEN, HANGING] };
+    delete config.disabledLessons;
+    const old = { ...game.state, version: 15, config };
+    await server.db.update(games).set({ state: old }).where(eq(games.id, game.id));
+    const put = { ...newGameBody(game.state), expectedVersion: game.stateVersion };
+    expect((await call(`/api/games/${game.id}`, { method: "PUT", cookie, json: put })).status).toBe(200);
+    const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
+    expect(reloaded.state.config.disabledLessons).toEqual([QUEEN, HANGING]);
   });
 
   it("leave out a lesson the app no longer has, so the settings and new games still work", async () => {
@@ -1995,24 +2041,32 @@ describe("the player's settings", () => {
     const cookie = await signUp("seh@example.com");
     await server.db
       .update(user)
-      .set({ disabledRules: sql`array['chess-teacher/opening/retired', ${QUEEN}]` })
+      .set({
+        disabledLessons: sql`array['chess-teacher/opening/retired', ${QUEEN}, 'retired_concept', ${FORK}]`,
+      })
       .where(eq(user.email, "seh@example.com"));
-    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({ disabledRules: [QUEEN] });
+    expect(await (await call("/api/me/settings", { cookie })).json()).toEqual({
+      disabledLessons: [QUEEN, FORK],
+    });
     const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
-    expect(game.state.config.disabledRules).toEqual([QUEEN]);
+    expect(game.state.config.disabledLessons).toEqual([QUEEN, FORK]);
+  });
+
+  it("name every concept a diagnosed lesson can teach, so each can be turned off", () => {
+    expect([...LESSON_CONCEPTS]).toEqual([...CONCEPT_IDS]);
   });
 
   it("leave an import with the lessons it was analysed with, as a game keeps those it started with", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("sei@example.com");
-    await save(call, cookie, { disabledRules: [QUEEN] });
-    const state = { ...imported, config: { ...imported.config, disabledRules: [QUEEN] } };
+    await save(call, cookie, { disabledLessons: [QUEEN] });
+    const state = { ...imported, config: { ...imported.config, disabledLessons: [QUEEN] } };
     const game = await (
       await call("/api/games", { method: "POST", cookie, json: importBody({ state }) })
     ).json();
-    await save(call, cookie, { disabledRules: [] });
+    await save(call, cookie, { disabledLessons: [] });
     const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
-    expect(reloaded.state.config.disabledRules).toEqual([QUEEN]);
+    expect(reloaded.state.config.disabledLessons).toEqual([QUEEN]);
   });
 });
 
@@ -2035,6 +2089,26 @@ describe("explanations", () => {
     expect(again).toEqual({ status: "ready", parts: llm.parts, coachedGamesRemaining: 29 });
     expect(llm.calls).toBe(1);
     expect(await (await call(url, { cookie })).json()).toMatchObject({ status: "ready" });
+  });
+
+  it("lets the coach choose only from the concepts the game hadn't turned off", async () => {
+    const llm = fakeLlm();
+    const requests = recording(llm);
+    const { call, signUp } = await setup({ llm });
+    const cookie = await signUp("eld@example.com");
+    const off = ["fork", "hanging_piece"];
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: off } });
+    const game = await (
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(recorded) })
+    ).json();
+    // Turned back on since: the game keeps what it started with.
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: [] } });
+    await call(`/api/games/${game.id}/lessons/${lessonIds[0]}/explanation`, {
+      method: "POST",
+      cookie,
+      json: EN_GB,
+    });
+    expect(requests.map(conceptsOffered)).toEqual([{ answer: conceptsBut(off), prompt: conceptsBut(off) }]);
   });
 
   it("rejects explanations that mention squares not in the facts, without charging", async () => {
@@ -2252,6 +2326,20 @@ describe("a game's explanation", () => {
     expect(llm.calls).toBe(recorded.lessons.length + 1);
     const me = await (await call("/api/me", { cookie })).json();
     expect(me.coachedGames).toMatchObject({ used: 1, remaining: 29 });
+  });
+
+  it("lets the coach choose only from the concepts the game hadn't turned off", async () => {
+    const llm = fakeLlm();
+    const requests = recording(llm);
+    const { create, post, call, cookie } = await start({ llm });
+    const off = ["pin", "development"];
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: off } });
+    const gameId = await create(finishedBody());
+    await post(gameId);
+    const offered = requests.map(conceptsOffered).filter((c) => c !== null);
+    expect(offered).toEqual(
+      recorded.lessons.map(() => ({ answer: conceptsBut(off), prompt: conceptsBut(off) })),
+    );
   });
 
   it("explains an imported game's lessons, which were never revealed, on the same path", async () => {
@@ -3153,6 +3241,19 @@ describe("a principle's lessons", () => {
     );
   });
 
+  it("says which lessons each game had turned off, as the game started with them", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("idb@example.com");
+    const off = ["chess-teacher/opening/early_queen", "pin"];
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: off } });
+    const finished = { ...newGameBody({ ...recorded, resigned: true }), finished: true };
+    await call("/api/games", { method: "POST", cookie, json: finished });
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: [] } });
+
+    const detail = await (await call(`/api/me/progress/diagnosis/${concept}`, { cookie })).json();
+    expect(detail.occurrences.map((o: { disabledLessons: string[] }) => o.disabledLessons)).toEqual([off]);
+  });
+
   it("marks a lesson in an earlier try", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("jo@example.com");
@@ -3378,17 +3479,17 @@ describe("lessons from pack rules", () => {
     expect(await hasLessons()).toBe(true);
 
     // Another lesson of its kind turned off leaves it to practise.
-    const sibling = { disabledRules: ["chess-teacher/opening/same_piece_twice"] };
+    const sibling = { disabledLessons: ["chess-teacher/opening/same_piece_twice"] };
     await call("/api/me/settings", { method: "PUT", cookie, json: sibling });
     expect((await practice()).items).toMatchObject([{ gameId: game.id, lesson: { rule: RULE } }]);
 
-    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledRules: [RULE] } });
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: [RULE] } });
     expect(await practice()).toMatchObject({ items: [], positions: 0, nextDue: null });
     expect(await hasLessons()).toBe(false);
     // Progress and the review keep the lessons the player had.
     expect((await (await call("/api/me/progress", { cookie })).json()).lessons).toBe(1);
 
-    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledRules: [] } });
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: [] } });
     expect((await practice()).items).toMatchObject([{ gameId: game.id, lesson: { rule: RULE } }]);
   });
 
@@ -3411,10 +3512,14 @@ describe("AI prompt facts", () => {
   it("gives the moves really played apart from the engine's predictions", async () => {
     const { diagnosisPromptFacts, DIAGNOSIS_PROMPT } = await import("../src/explain.ts");
     const { diagnosisFacts } = await import("@chess-teacher/core");
-    const f = diagnosisPromptFacts(diagnosisFacts(diagnosed(recorded.lessons[0]!)), {
-      movesPlayed: "15. e4 dxe4 16. fxe4",
-      trigger: { kind: "losing_material" },
-    });
+    const f = diagnosisPromptFacts(
+      diagnosisFacts(diagnosed(recorded.lessons[0]!)),
+      {
+        movesPlayed: "15. e4 dxe4 16. fxe4",
+        trigger: { kind: "losing_material" },
+      },
+      CONCEPT_IDS,
+    );
     expect(f).toMatchObject({
       moves_played_in_the_game: "15. e4 dxe4 16. fxe4",
       what_happened_in_the_game: "You're about to lose material.",
@@ -3427,10 +3532,14 @@ describe("AI prompt facts", () => {
   it("words the verified facts and the concepts in en-GB from the catalogue", async () => {
     const { diagnosisPromptFacts } = await import("../src/explain.ts");
     const { diagnosisFacts } = await import("@chess-teacher/core");
-    const f = diagnosisPromptFacts(diagnosisFacts(diagnosed(recorded.lessons[0]!)), {
-      movesPlayed: "",
-      trigger: null,
-    });
+    const f = diagnosisPromptFacts(
+      diagnosisFacts(diagnosed(recorded.lessons[0]!)),
+      {
+        movesPlayed: "",
+        trigger: null,
+      },
+      CONCEPT_IDS,
+    );
     for (const value of [...f.verified_facts, ...f.concepts.map((c) => c.name)]) {
       expect(typeof value).toBe("string");
       expect(value).not.toBe("");
@@ -3609,6 +3718,7 @@ describe("structured explanations", () => {
       "claude-opus-5-5",
       diagnosisFacts(diagnosed(recorded.lessons[0]!)),
       { movesPlayed: "", trigger: null },
+      [],
       "en-GB",
       null,
     );
@@ -3647,6 +3757,32 @@ describe("practice", () => {
 
     await call("/api/games", { method: "POST", cookie, json: finishedGame });
     expect(await hasLessons()).toBe(true);
+    expect((await next()).positions).toBe(practisable.length);
+  });
+
+  it("leaves out the lessons of a concept turned off, and brings them back when it is on again", async () => {
+    const { call, cookie, next } = await practising("pac@example.com");
+    const concepts = [...new Set(practisable.flatMap((l) => diagnosed(l).concept ?? []))];
+    const [first, ...others] = concepts;
+    if (!first || others.length === 0) throw new Error("expected lessons on two concepts or more");
+    const off = (disabledLessons: string[]) =>
+      call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons } });
+    const hasLessons = async () => (await (await call("/api/me", { cookie })).json()).hasLessons;
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+
+    // One concept off leaves the others' lessons to practise.
+    await off([first]);
+    const shown = practisable.filter((l) => diagnosed(l).concept !== first).length;
+    expect((await next()).positions).toBe(shown);
+    expect(await hasLessons()).toBe(true);
+
+    await off(concepts);
+    expect(await next()).toEqual({ items: [], positions: 0, nextDue: null });
+    expect(await hasLessons()).toBe(false);
+    // Progress keeps the lessons the player had.
+    expect((await (await call("/api/me/progress", { cookie })).json()).lessons).toBe(recorded.lessons.length);
+
+    await off([]);
     expect((await next()).positions).toBe(practisable.length);
   });
 

@@ -26,6 +26,11 @@ interface Props {
   lesson: Lesson;
   /** The real moves from the mistake on. */
   played: string[];
+  /**
+   * The lessons the game had turned off (`TeachingConfig.disabledLessons`): a concept among them
+   * that the coach chose, in an explanation written before it couldn't, isn't shown.
+   */
+  disabledLessons: readonly string[];
 }
 
 /**
@@ -35,10 +40,11 @@ interface Props {
  * stand alone only as a last resort: no coach on the server, the allowance used up, or a
  * lesson the coach has failed on too often.
  */
-export function LessonExplanation({ explanation, fromGame, lesson, played }: Props) {
+export function LessonExplanation({ explanation, ...props }: Props) {
   // A rule's lesson is taught in its pack's own words, with no coach (ADR 0002).
-  if (!explanation || lesson.source === "rule") return <Explanation lesson={lesson} coachConcept={null} />;
-  return <CoachedExplanation explanation={explanation} fromGame={fromGame} lesson={lesson} played={played} />;
+  if (!explanation || props.lesson.source === "rule")
+    return <Explanation lesson={props.lesson} coachConcept={null} />;
+  return <CoachedExplanation explanation={explanation} {...props} />;
 }
 
 function CoachedExplanation({
@@ -46,6 +52,7 @@ function CoachedExplanation({
   fromGame,
   lesson,
   played,
+  disabledLessons,
 }: Props & { explanation: ExplanationQuery }) {
   const query = useQuery(explanation);
   const [withoutCoach, setWithoutCoach] = useState(false);
@@ -57,7 +64,7 @@ function CoachedExplanation({
     return (
       <>
         <AiExplanation result={result} lesson={lesson} played={played} />
-        <Explanation lesson={lesson} coachConcept={coachConcept(result)} />
+        <Explanation lesson={lesson} coachConcept={coachConcept(result, disabledLessons)} />
       </>
     );
   }
@@ -117,11 +124,17 @@ function CoachBox({ children }: { children: ReactNode }) {
   );
 }
 
-/** The concept the coach chose, once its explanation is ready (null otherwise). */
-function coachConcept(result: ExplanationResponse | null): ConceptId | null {
+/**
+ * The concept the coach chose, once its explanation is ready, unless the game had it turned off
+ * (null otherwise, so the lesson's own shows).
+ */
+function coachConcept(
+  result: ExplanationResponse | null,
+  disabledLessons: readonly string[],
+): ConceptId | null {
   if (result?.status !== "ready") return null;
   const concept = result.parts?.concept;
-  return isConceptId(concept) ? concept : null;
+  return isConceptId(concept) && !disabledLessons.includes(concept) ? concept : null;
 }
 
 const Note = ({ children }: { children: ReactNode }) => (
@@ -137,7 +150,7 @@ function AiExplanation({
   result,
   lesson,
   played,
-}: { result: ExplanationResponse | null } & Omit<Props, "explanation" | "fromGame">) {
+}: { result: ExplanationResponse | null } & Pick<Props, "lesson" | "played">) {
   const orientation = orientationOf(lesson.userColour);
   const { better } = lessonMoves(lesson);
   // The coach writes about the two lines it was given; the real moves may come up too.

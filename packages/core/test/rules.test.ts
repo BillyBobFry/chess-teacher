@@ -536,7 +536,7 @@ describe("a lesson the player turned off", () => {
   const TWICE = "chess-teacher/opening/same_piece_twice";
 
   it("teaches nothing in a game started with it off", async () => {
-    const made = await userMove(opening({ disabledRules: [QUEEN] }), "d1h5", {
+    const made = await userMove(opening({ disabledLessons: [QUEEN] }), "d1h5", {
       ...quiet("b8c6", LINES),
       rules: judge(() => [fired(QUEEN)]),
     });
@@ -545,7 +545,7 @@ describe("a lesson the player turned off", () => {
   });
 
   it("teaches as ever in a game started with it on", async () => {
-    const made = await userMove(opening({ disabledRules: [] }), "d1h5", {
+    const made = await userMove(opening({ disabledLessons: [] }), "d1h5", {
       ...quiet("b8c6", LINES),
       rules: judge(() => [fired(QUEEN)]),
     });
@@ -553,7 +553,7 @@ describe("a lesson the player turned off", () => {
   });
 
   it("leaves the other lessons of its kind teaching", async () => {
-    const made = await userMove(opening({ disabledRules: [QUEEN] }), "d1h5", {
+    const made = await userMove(opening({ disabledLessons: [QUEEN] }), "d1h5", {
       ...quiet("b8c6", LINES),
       rules: judge(() => [fired(QUEEN), fired(TWICE)]),
     });
@@ -561,7 +561,7 @@ describe("a lesson the player turned off", () => {
   });
 
   it("is a game's own: a new game starts with every lesson on", () => {
-    expect(newSession({ userColour: "w" }).config.disabledRules).toEqual([]);
+    expect(newSession({ userColour: "w" }).config.disabledLessons).toEqual([]);
   });
 });
 
@@ -577,22 +577,22 @@ describe("saving a game with rule lessons", () => {
 
   it("brings a version 12 save up to date with every lesson on", () => {
     const saved: SavedSessionState = { ...opening(), version: 12 };
-    delete saved.config.disabledRules;
+    delete saved.config.disabledLessons;
     expect(upgradeSession(saved)).toEqual({
       ...opening(),
       version: SESSION_STATE_VERSION,
       bestLines: OPENING.map(() => null),
     });
-    expect(upgradeSession(saved).config.disabledRules).toEqual([]);
+    expect(upgradeSession(saved).config.disabledLessons).toEqual([]);
   });
 
   it("brings a version 14 save up to date with every lesson of the packs it had off turned off", () => {
     const saved: SavedSessionState = { ...opening(), version: 14 };
-    delete saved.config.disabledRules;
+    delete saved.config.disabledLessons;
     saved.config.disabledPacks = ["chess-teacher/material", "chess-teacher/opening"];
     expect(upgradeSession(saved)).toEqual({
       ...opening({
-        disabledRules: [
+        disabledLessons: [
           "chess-teacher/material/hanging_piece",
           "chess-teacher/material/missed_free_piece",
           "chess-teacher/opening/early_queen",
@@ -606,15 +606,15 @@ describe("saving a game with rule lessons", () => {
   });
 
   it("keeps the lessons a game was started without through a save and a load", () => {
-    const s = opening({ disabledRules: ["chess-teacher/opening/early_queen"] });
+    const s = opening({ disabledLessons: ["chess-teacher/opening/early_queen"] });
     const loaded = upgradeSession(JSON.parse(JSON.stringify(s)) as SavedSessionState);
-    expect(loaded.config.disabledRules).toEqual(["chess-teacher/opening/early_queen"]);
+    expect(loaded.config.disabledLessons).toEqual(["chess-teacher/opening/early_queen"]);
   });
 
   it("brings a version 7 save up to date as it was, with the host's number of lessons a rule", () => {
     const saved: SavedSessionState = { ...opening(), version: 7 };
     delete saved.config.lessonsPerRule;
-    delete saved.config.disabledRules;
+    delete saved.config.disabledLessons;
     expect(upgradeSession(saved)).toEqual({
       ...opening(),
       version: SESSION_STATE_VERSION,

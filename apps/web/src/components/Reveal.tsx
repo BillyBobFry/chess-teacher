@@ -107,6 +107,7 @@ export function Reveal({ gameId, state, lesson, explanation, onRewind, onContinu
         fromGame={null}
         lesson={lesson}
         played={playedLine(state, lesson)}
+        disabledLessons={state.config.disabledLessons}
       />
       <Futures {...lessonFutures(lesson, playedLine(state, lesson))} end={null} />
       <LessonFeedback gameId={gameId} lessonId={lesson.id} />

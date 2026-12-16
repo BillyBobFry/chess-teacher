@@ -4087,47 +4087,90 @@ try {
     try {
       const desk = await classic.newContext({
         locale: "en-GB",
-        // Tall enough for Lessons, six switches with a line each under three headings (about
-        // 1000px with the header and Back), to fit with room to spare, while Instance's three
-        // forms (about 2100px) still scroll.
-        viewport: { width: 1280, height: 1400 },
+        // Short, to measure each area's height first: a page is never shorter than its viewport.
+        viewport: { width: 1280, height: 400 },
         storageState: await context.storageState(),
       });
       const p = await desk.newPage();
       p.on("pageerror", (e) => errors.push(e.message));
       const nav = p.getByRole("navigation", { name: "Settings" });
+      const areas = [
+        {
+          name: "Lessons",
+          ready: async () => {
+            await p.getByRole("heading", { name: "Lessons", level: 1 }).waitFor({ timeout: 30_000 });
+            await p.getByRole("switch").first().waitFor();
+          },
+        },
+        {
+          name: "Instance",
+          ready: async () => {
+            await p
+              .getByRole("heading", { name: "Instance settings", level: 1 })
+              .waitFor({ timeout: 30_000 });
+            await p.getByLabel("Coached games per player a month").waitFor();
+          },
+        },
+      ];
+      const open = async (area: (typeof areas)[number]) => {
+        await nav.getByRole("link", { name: area.name }).click();
+        await area.ready();
+      };
       const at = () =>
         p.evaluate(() => ({
           x: document.querySelector('nav[aria-label="Settings"]')?.getBoundingClientRect().x ?? NaN,
+          height: document.documentElement.scrollHeight,
           scrolls: document.documentElement.scrollHeight > document.documentElement.clientHeight,
           scrollbar: window.innerWidth - document.documentElement.clientWidth,
           // What the page's content is denied: Chromium leaves a kept but empty gutter out of
           // clientWidth, so only the content's width shows it.
           kept: window.innerWidth - document.body.getBoundingClientRect().width,
         }));
+
+      // Whichever area is shorter: the check needs one that fits and one that scrolls, and the
+      // lists in each change as the app does.
       await p.goto(`${BASE}/app/settings/lessons`);
-      await p.getByRole("heading", { name: "Lessons", level: 1 }).waitFor({ timeout: 30_000 });
+      await nav.waitFor({ timeout: 30_000 });
+      const measured: { area: (typeof areas)[number]; height: number }[] = [];
+      for (const area of areas) {
+        await open(area);
+        measured.push({ area, height: (await at()).height });
+      }
+      const [low, high] = measured.sort((a, b) => a.height - b.height);
+      if (!low || !high || high.height - low.height < 200)
+        throw new Error(
+          `the check needs one settings area well shorter than the other, but they are ${measured.map((m) => `${m.area.name} ${m.height}px`).join(" and ")}`,
+        );
+      const [shorter, longer] = [low.area, high.area];
+      // The shorter fits with room to spare, the longer still scrolls.
+      await p.setViewportSize({ width: 1280, height: low.height + 100 });
+
+      await open(shorter);
       const short = await at();
-      await nav.getByRole("link", { name: "Instance" }).click();
-      await p.getByRole("heading", { name: "Instance settings", level: 1 }).waitFor();
-      await p.getByLabel("Coached games per player a month").waitFor();
+      await open(longer);
       const long = await at();
       if (short.scrolls || !long.scrolls)
         throw new Error(
-          `the check needs Lessons to fit and Instance to scroll (Lessons scrolls: ${short.scrolls}, Instance: ${long.scrolls})`,
+          `the check needs ${shorter.name} to fit and ${longer.name} to scroll (${shorter.name} scrolls: ${short.scrolls}, ${longer.name}: ${long.scrolls})`,
         );
       // A scrollbar drawn over the page takes no room, and nothing could move: no check at all.
       if (long.scrollbar <= 0)
         throw new Error(
-          `the check needs a scrollbar that takes room, but Instance's takes ${long.scrollbar}px`,
+          `the check needs a scrollbar that takes room, but ${longer.name}'s takes ${long.scrollbar}px`,
         );
       if (short.kept !== long.scrollbar)
         throw new Error(
-          `Lessons keeps ${short.kept}px for the scrollbar it doesn't have, and Instance's takes ${long.scrollbar}px`,
+          `${shorter.name} keeps ${short.kept}px for the scrollbar it doesn't have, and ${longer.name}'s takes ${long.scrollbar}px`,
         );
       if (short.x !== long.x)
         throw new Error(
           `the settings' nav moved ${short.x - long.x}px sideways when the page began to scroll`,
+        );
+      await open(shorter);
+      const back = await at();
+      if (back.x !== long.x)
+        throw new Error(
+          `the settings' nav moved ${back.x - long.x}px sideways when the page stopped scrolling`,
         );
     } finally {
       await classic.close();

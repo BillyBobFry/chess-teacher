@@ -461,19 +461,25 @@ rules.ts`), passed with the engines (`Engines.rules`); the web app implements it
   start, in that order, which is the order their rules win in (material first, the most
   concrete lesson). Their examples are not run in the app: the pack tests run every one in CI,
   and they are most of what loading costs. A pack from anywhere else would be loaded with them.
-- **A player can turn a rule off.** The Lessons settings (`/settings/lessons`) list every rule
-  of the built-in packs (`LESSON_RULES` in `packages/contract`), each by the title its lessons
-  have, under a heading for its pack's kind; the ones a signed-in player turns off are kept on
-  their account (`/me/settings`, by full id) and copied into each game they start
-  (`TeachingConfig.disabledRules`, session state version 15), so changing them leaves a game in
-  progress as it began; a save of the game keeps the rules it began with, whatever it sends.
-  Versions 13 and 14 turned off whole packs (`disabledPacks`): such a game, and a player's
-  setting from then (migration 0024), has every rule those packs had turned off
-  (`RULES_BY_PACK_V14`). An import is analysed with the rules turned off when it runs, and keeps
-  them. A rule the app no longer has is left out. Every pack is still loaded and judged:
-  `userMove` drops a rule the game has off before it becomes a lesson. Practice leaves out the
-  lessons of a rule turned off now, and grades a lesson it does show against its rule, whatever
-  its game had off. Signed out, every rule is on.
+- **A player can turn a lesson off.** The Lessons settings (`/settings/lessons`) list every
+  lesson the app teaches (`LESSON_IDS` in `packages/contract`): each rule of the built-in packs
+  (`LESSON_RULES`) and each concept diagnosis names (`LESSON_CONCEPTS`, core's `CONCEPT_IDS`), by
+  the title its lessons have, under a heading for its kind (`apps/web/src/lib/lesson-list.ts`;
+  a concept and a rule of the same title share a switch). The ones a signed-in player turns off
+  are kept on their account (`/me/settings`, a rule by its full id, a concept by its own) and
+  copied into each game they start (`TeachingConfig.disabledLessons`, session state version 16),
+  so changing them leaves a game in progress as it began; a save of the game keeps the lessons
+  it began with, whatever it sends. Version 15 turned off rules alone (`disabledRules`, renamed;
+  the account's column likewise, migration 0025); versions 13 and 14 turned off whole packs
+  (`disabledPacks`): such a game, and a player's setting from then (migration 0024), has every
+  rule those packs had turned off (`RULES_BY_PACK_V14`). An import is analysed with the lessons
+  turned off when it runs, and keeps them. A lesson the app no longer has is left out. Every
+  pack is still loaded and judged: `userMove` drops a rule the game has off before it becomes a
+  lesson. A concept the game has off is dropped from those the claims support
+  (`chooseConcepts`), so the next one teaches the move; when every one is off, diagnosis makes no
+  lesson, and a rule's lesson on the move is shown on its own. Practice leaves out the lessons
+  turned off now (a diagnosed lesson by its own concept), and grades a lesson it does show
+  against its rule, whatever its game had off. Signed out, every lesson is on.
 - **A rule's lesson** (`RuleLesson`, session state version 8) holds the rule's full id, its
   pack's version, its squares and facts, and the pack's text by locale, so it reads as it was
   taught whether or not the app still has the pack. It waits for the opponent's reply; the

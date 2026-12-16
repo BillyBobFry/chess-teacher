@@ -143,7 +143,7 @@ describe("creating a game", () => {
   it("sends the game and returns it as the server keeps it, with its id, version and the lessons turned off", async () => {
     const kept = {
       ...state,
-      config: { ...state.config, disabledRules: ["chess-teacher/opening/early_queen"] },
+      config: { ...state.config, disabledLessons: ["chess-teacher/opening/early_queen"] },
     };
     const calls = serve(() => ({ id: "new", stateVersion: 0, state: kept }));
     const created = await createGame({ state, opponentRating: 1100, reveal: null, finished: false });

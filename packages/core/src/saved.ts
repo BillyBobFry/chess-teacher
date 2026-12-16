@@ -51,12 +51,13 @@ export type SavedSessionState = Omit<
   | "branches"
   | "rewinds"
 > & {
-  // Version 7 and earlier had no rules to count, version 12 and earlier nothing turned off, and
-  // versions 13 and 14 turned off whole packs. Saves from before the classical check was retired
+  // Version 7 and earlier had no rules to count, version 12 and earlier nothing turned off,
+  // versions 13 and 14 turned off whole packs, and version 15 rules alone. Saves from before the classical check was retired
   // say whether to run it, and version 13 and earlier how many moves to offer when finding a
   // lesson's cause.
-  config: Omit<TeachingConfig, "lessonsPerRule" | "disabledRules"> & {
+  config: Omit<TeachingConfig, "lessonsPerRule" | "disabledLessons"> & {
     lessonsPerRule?: number;
+    disabledLessons?: string[];
     disabledRules?: string[];
     disabledPacks?: string[];
     verifyStrategic?: boolean;
@@ -100,7 +101,8 @@ export type SavedSessionState = Omit<
  * kept no best lines (`bestLinesOf`). Version 12 and earlier turned no pack off. Version 13 and
  * earlier said whether the player found a lesson's cause (`revealedOf`), and kept how many moves
  * to offer them. Versions 13 and 14 turned off whole packs, which become every rule they had
- * (`RULES_BY_PACK_V14`).
+ * (`RULES_BY_PACK_V14`). Version 15 turned off rules alone (`disabledRules`), which stay turned
+ * off as lessons, with every diagnosed concept on.
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
@@ -124,7 +126,10 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
     config: {
       ...configOf(saved),
       lessonsPerRule: saved.config.lessonsPerRule ?? DEFAULT_CONFIG.lessonsPerRule,
-      disabledRules: saved.config.disabledRules ?? rulesOfPacks(saved.config.disabledPacks ?? []),
+      disabledLessons:
+        saved.config.disabledLessons ??
+        saved.config.disabledRules ??
+        rulesOfPacks(saved.config.disabledPacks ?? []),
     },
     lessons,
     // A tab running an older version may have taken moves back without their scores.
@@ -192,7 +197,13 @@ const withoutRetired = ({
 }: SavedSessionState) => rest;
 
 const configOf = ({
-  config: { verifyStrategic: _check, causeWindow: _offered, disabledPacks: _whole, ...config },
+  config: {
+    verifyStrategic: _check,
+    causeWindow: _offered,
+    disabledPacks: _whole,
+    disabledRules: _rulesAlone,
+    ...config
+  },
 }: SavedSessionState) => config;
 
 /**

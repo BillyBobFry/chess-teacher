@@ -84,7 +84,8 @@ export interface PreviousMove {
 }
 
 /**
- * Diagnose the user's move. Returns null when it wasn't a mistake worth a lesson. `scan` is
+ * Diagnose the user's move. Returns null when it wasn't a mistake worth a lesson, or when every
+ * concept it supports is one the player turned off (`disabled`, `chooseConcepts`). `scan` is
  * the analysis the game already ran at scan depth (searched here when missing).
  */
 export async function diagnose(
@@ -92,6 +93,7 @@ export async function diagnose(
   fenBefore: string,
   userMove: string,
   previous: PreviousMove | null,
+  disabled: readonly string[],
   cfg: DiagnoseConfig = DIAGNOSE_CONFIG,
   scan?: ScanResult,
 ): Promise<Dossier | null> {
@@ -184,7 +186,9 @@ export async function diagnose(
   if (bestLine.key?.index === 0 && gained >= 1 && kind !== "mated")
     claims.push({ kind: "free_capture", square: bestLine.key.square, took: bestLine.key.took });
 
-  const { concept, secondary } = chooseConcepts(kind, claims);
+  const chosen = chooseConcepts(kind, claims, disabled);
+  if (!chosen) return null;
+  const { concept, secondary } = chosen;
   return {
     fenBefore,
     userMove,

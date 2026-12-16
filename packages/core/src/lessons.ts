@@ -77,11 +77,12 @@ export interface TeachingConfig {
    */
   lessonsPerRule: number;
   /**
-   * The rules (full ids, `chess-teacher/opening/early_queen`) that teach nothing in this game: the
-   * player's choice when the game started, kept with it so changing it later leaves the game as
-   * it began. Disabled, not enabled, so a rule added later is on.
+   * The lessons that teach nothing in this game: rules, by their full id
+   * (`chess-teacher/opening/early_queen`), and diagnosed concepts, by theirs (`fork`, never with a
+   * `/`). The player's choice when the game started, kept with it so changing it later leaves the
+   * game as it began. Disabled, not enabled, so a lesson added later is on.
    */
-  disabledRules: string[];
+  disabledLessons: string[];
 }
 
 export const DEFAULT_CONFIG: TeachingConfig = {
@@ -100,7 +101,7 @@ export const DEFAULT_CONFIG: TeachingConfig = {
   opponentMargin: 60,
   opponentLookahead: 4,
   lessonsPerRule: 2,
-  disabledRules: [],
+  disabledLessons: [],
 };
 
 /** What every lesson has, however it was diagnosed. Plain data, so a game in progress can be saved and resumed anywhere. */

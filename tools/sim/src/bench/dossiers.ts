@@ -30,7 +30,7 @@ async function dossierFor(item: BenchItemInput): Promise<Dossier | null> {
       last === undefined
         ? null
         : { fen: new Game(STANDARD_START, item.moves_before.slice(0, -1)).fen, move: last };
-    return await diagnose(engine, item.fen, item.played, previous, DIAGNOSE_CONFIG);
+    return await diagnose(engine, item.fen, item.played, previous, [], DIAGNOSE_CONFIG);
   } finally {
     await engine.close();
   }

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gameExplanationMutation, queryClient, reviewExplanationQuery } from "../src/api/queries.ts";
 import { LessonExplanation } from "../src/components/AiExplanation.tsx";
 import { GameExplanationView } from "../src/components/GameExplanation.tsx";
+import { principleCopy } from "../src/lib/principles.ts";
 import { SCHOLARS, scholarsEngines } from "./scholars.ts";
 
 // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5, played as White.
@@ -175,14 +176,25 @@ describe("a lesson's explanation in the review", () => {
   };
   const fromGame: ExplanationResponse = { status: "ready", parts, coachedGamesRemaining: 29 };
 
-  /** The lesson's text when its own explanation is `own` and the game's has one for it. */
-  async function lessonText(own: ExplanationResponse | null): Promise<string> {
+  const scholarsLesson = async () => {
     const s = await analyseGame(
       { startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" },
       scholarsEngines,
     );
     const [lesson] = s.lessons;
     if (!lesson) throw new Error("expected a lesson");
+    return lesson;
+  };
+
+  /**
+   * The lesson's text when its own explanation is `own` and the game's has one for it, in a game
+   * that had `disabledLessons` turned off.
+   */
+  async function lessonText(
+    own: ExplanationResponse | null,
+    disabledLessons: readonly string[] = [],
+  ): Promise<string> {
+    const lesson = await scholarsLesson();
     const explanation = reviewExplanationQuery("g", lesson.id);
     const client = new QueryClient();
     client.setQueryData(explanation.queryKey, own);
@@ -190,7 +202,7 @@ describe("a lesson's explanation in the review", () => {
       createElement(
         QueryClientProvider,
         { client },
-        createElement(LessonExplanation, { explanation, fromGame, lesson, played: [] }),
+        createElement(LessonExplanation, { explanation, fromGame, lesson, played: [], disabledLessons }),
       ),
     )
       .replace(/<[^>]+>/g, " ")
@@ -205,6 +217,20 @@ describe("a lesson's explanation in the review", () => {
       { status: "error", coachedGamesRemaining: 29, canRetry: false },
     ] satisfies (ExplanationResponse | null)[])
       expect(await lessonText(own), JSON.stringify(own)).toContain(parts.headline);
+  });
+
+  it("shows the idea the coach chose, unless the game had it turned off: then the lesson's own", async () => {
+    const lesson = await scholarsLesson();
+    if (lesson.source !== "diagnosis" || !lesson.concept) throw new Error("expected a diagnosed concept");
+    const chosen = lesson.concept === "fork" ? "pin" : "fork";
+    const own = { status: "ready", parts: { ...parts, concept: chosen }, coachedGamesRemaining: 29 } as const;
+    const title = (id: string) => principleCopy({ source: "diagnosis", id }, "en-GB")?.title ?? id;
+    const coached = await lessonText(own);
+    expect(coached).toContain(title(chosen));
+    expect(coached).not.toContain(title(lesson.concept));
+    const turnedOff = await lessonText(own, [chosen]);
+    expect(turnedOff).toContain(title(lesson.concept));
+    expect(turnedOff).not.toContain(title(chosen));
   });
 
   it("shows a lesson's own explanation when it has one", async () => {

@@ -70,8 +70,10 @@ import type { Trigger } from "./text.ts";
  *    player found its cause in the reveal (`foundCause`), null if never asked.
  * 15: the rules that teach nothing in the game (`TeachingConfig.disabledRules`), one by one. It
  *    was whole packs (`disabledPacks`).
+ * 16: the lessons that teach nothing in the game, diagnosed concepts as well as rules
+ *    (`TeachingConfig.disabledLessons`). It was the rules alone (`disabledRules`).
  */
-export const SESSION_STATE_VERSION = 15;
+export const SESSION_STATE_VERSION = 16;
 
 /** How many plies of the engine's line a best line keeps. */
 const BEST_LINE_PLIES = 6;
@@ -444,10 +446,18 @@ export async function userMove(state: SessionState, move: string, engines: Engin
   const lastOpp = s.moves.length >= 2 ? s.moves[s.moves.length - 2] : undefined;
   const previous =
     lastOpp === undefined ? null : { fen: new Game(s.startFen, s.moves.slice(0, -2)).fen, move: lastOpp };
-  const dossier = await diagnose(engines.analyst, fenBefore, move, previous, DIAGNOSE_CONFIG, {
-    before: cands,
-    after,
-  });
+  const dossier = await diagnose(
+    engines.analyst,
+    fenBefore,
+    move,
+    previous,
+    s.config.disabledLessons,
+    DIAGNOSE_CONFIG,
+    {
+      before: cands,
+      after,
+    },
+  );
   if (dossier) {
     const lesson = lessonFromDossier(
       s.lessons.length + 1,
@@ -492,7 +502,7 @@ export async function userMove(state: SessionState, move: string, engines: Engin
     dossier !== null || (pursued !== null && lessonGap(pursued) >= (best?.score ?? userScore) - userScore);
   for (const rule of (broken ?? []).filter(
     (r) =>
-      !s.config.disabledRules.includes(r.rule) &&
+      !s.config.disabledLessons.includes(r.rule) &&
       ruleLessons(s, r.rule) < (r.maxPerGame ?? s.config.lessonsPerRule),
   )) {
     // A rule that advises a move is taught with it, and only if the engine thinks it good.

@@ -35,6 +35,7 @@ function rowText(lesson: Lesson, source: GameSource): string {
         mode: "standard",
         played: [],
         gameId: "g",
+        disabledLessons: [],
         open: false,
         note: null,
         fullStrength: null,

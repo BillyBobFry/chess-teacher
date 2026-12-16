@@ -76,7 +76,8 @@ function main() {
     const d = dossiers[item.id];
     const label = labels[item.id];
     if (!d || !label || item.type === "quiet") continue;
-    const { concept, secondary } = chooseConcepts(d.kind, d.claims);
+    // Nothing is turned off here, so the claims always choose (or find no concept).
+    const { concept, secondary } = chooseConcepts(d.kind, d.claims, []) ?? { concept: null, secondary: null };
     const t = tally.get(d.kind) ?? { c: 0, cn: 0, f: 0, fn: 0, none: 0 };
     const fam = concept ? (familyOf.get(concept) ?? null) : null;
     if (concept === null) t.none += 1;

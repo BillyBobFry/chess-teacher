@@ -12,6 +12,7 @@ import {
   CONSEQUENCE,
   Position,
   squareName,
+  type ConceptId,
   type DiagnosisFacts,
   type LessonFacts,
   type Trigger,
@@ -229,17 +230,28 @@ idea's title. Plain text in each part: no markdown.`;
 
 const diagnosisSystemPrompt = (locale: Locale): string => inLanguage(DIAGNOSIS_PROMPT, locale);
 
-const DIAGNOSIS_SCHEMA = {
+/**
+ * The answer asked for, choosing one of `concepts`: with none (the game had every one turned
+ * off), the three parts alone.
+ */
+const diagnosisSchema = (concepts: readonly ConceptId[]) => ({
   type: "object",
   properties: {
-    concept: { type: "string", enum: [...CONCEPT_IDS] },
+    ...(concepts.length > 0 && { concept: { type: "string", enum: [...concepts] } }),
     headline: { type: "string" },
     what_it_allowed: { type: "string" },
     why_better: { type: "string" },
   },
-  required: ["concept", "headline", "what_it_allowed", "why_better"],
+  required: [...(concepts.length > 0 ? ["concept"] : []), "headline", "what_it_allowed", "why_better"],
   additionalProperties: false,
-};
+});
+
+/**
+ * The concepts the coach may choose from for a game's lesson: every one but those the game had
+ * turned off (`TeachingConfig.disabledLessons`), so its note never brings one back.
+ */
+const conceptsLeft = (disabledLessons: readonly string[]): ConceptId[] =>
+  CONCEPT_IDS.filter((id) => !disabledLessons.includes(id));
 
 const MISTAKE_DESCRIPTION: Record<DiagnosisFacts["mistake"], string> = {
   mated: "the move allowed a forced checkmate",
@@ -249,8 +261,8 @@ const MISTAKE_DESCRIPTION: Record<DiagnosisFacts["mistake"], string> = {
   positional: "the move made the position worse without losing material at once",
 };
 
-/** A diagnosed lesson's facts as the model sees them, worded in en-GB. */
-export function diagnosisPromptFacts(f: DiagnosisFacts, game: GameSoFar) {
+/** A diagnosed lesson's facts as the model sees them, worded in en-GB, with the `concepts` it may choose. */
+export function diagnosisPromptFacts(f: DiagnosisFacts, game: GameSoFar, concepts: readonly ConceptId[]) {
   const locale = baseLocale;
   return {
     move_played: f.you_played,
@@ -265,7 +277,7 @@ export function diagnosisPromptFacts(f: DiagnosisFacts, game: GameSoFar) {
     verified_facts: f.claims.map((c) => claimText(c, locale)),
     predicted_continuation_after_your_move: f.your_line,
     predicted_continuation_after_better_move: f.better_line,
-    concepts: CONCEPT_IDS.map((id) => ({
+    concepts: concepts.map((id) => ({
       id,
       name: conceptTitle(id, locale),
       meaning: conceptText(id, locale),
@@ -286,10 +298,12 @@ export async function explainDiagnosis(
   model: string,
   facts: DiagnosisFacts,
   game: GameSoFar,
+  disabledLessons: readonly string[],
   locale: Locale,
   log: ModelCallLog | null,
 ): Promise<ExplanationResult> {
-  const prompt = diagnosisPromptFacts(facts, game);
+  const concepts = conceptsLeft(disabledLessons);
+  const prompt = diagnosisPromptFacts(facts, game, concepts);
   const factJson = JSON.stringify(prompt, null, 2);
   // The coach reads the position, so a square with a piece on it may be named too. The
   // concept list names a few squares as examples; only the facts about this move count.
@@ -300,9 +314,12 @@ export async function explainDiagnosis(
       model,
       diagnosisSystemPrompt(locale),
       `Facts about the mistake:\n${factJson}`,
-      DIAGNOSIS_SCHEMA,
+      diagnosisSchema(concepts),
       parseParts,
-      (parts) => inventedSquares(partsText(parts), allowed),
+      (parts) =>
+        parts.concept !== undefined && !concepts.some((id) => id === parts.concept)
+          ? `concept not offered: ${parts.concept}`
+          : inventedSquares(partsText(parts), allowed),
       log,
     ),
   );
