@@ -222,7 +222,11 @@ function GameApp({
           }}
         />
       )}
-      <AccountMenu userName={userName} me={g.me} />
+      <AccountMenu
+        userName={userName}
+        me={g.me}
+        onNewGame={saved && !choosing ? requestNewGame : undefined}
+      />
     </>
   );
 

@@ -5,13 +5,33 @@ import type { Theme } from "../lib/theme.ts";
 import { useTheme } from "../lib/useTheme.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
-import { Menu, MenuItem, MenuRadioSection, MenuSection, MenuSectionTitle, MenuTrigger } from "../ui/Menu.tsx";
+import {
+  Menu,
+  MenuItem,
+  MenuRadioSection,
+  MenuSection,
+  MenuSectionNote,
+  MenuSectionTitle,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/Menu.tsx";
 
 /**
- * The header's account button: practice, the theme, past games, progress, the instance's
- * settings (for its admin), licences and signing out, last.
+ * The header's account button: a new game and practice, the theme, past games, progress, the
+ * instance's settings (for its admin), licences and signing out, last. `onNewGame` is the
+ * header's own New game, shown under the same conditions, which asks first when a game is in
+ * progress (UX-15).
  */
-export function AccountMenu({ userName, me }: { userName: string; me: MeResponse | null }) {
+export function AccountMenu({
+  userName,
+  me,
+  onNewGame,
+}: {
+  userName: string;
+  me: MeResponse | null;
+  /** Absent when the header has no New game either: nothing to start, or the form is open (UX-54). */
+  onNewGame: (() => void) | undefined;
+}) {
   const [theme, setTheme] = useTheme();
   const themes: { value: Theme; label: string }[] = [
     { value: "system", label: m.account_theme_system() },
@@ -24,11 +44,18 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
         {userName.slice(0, 1).toUpperCase() || "?"}
       </Button>
       <Menu label={m.account_menu()}>
-        {/* Hidden, not disabled, until there is something to practise (UX-54). */}
-        {me?.hasLessons && (
-          <MenuSection header={<MenuSectionTitle>{m.account_section_play()}</MenuSectionTitle>}>
-            <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>
-          </MenuSection>
+        {/* A section with nothing in it is left out, with its rule (UX-54). */}
+        {(onNewGame || me?.hasLessons) && (
+          <>
+            <MenuSection header={<MenuSectionTitle>{m.account_section_play()}</MenuSectionTitle>}>
+              {onNewGame && <MenuItem onAction={onNewGame}>{m.nav_new_game()}</MenuItem>}
+              {/* Hidden, not disabled, until there is something to practise (UX-54). */}
+              {me?.hasLessons && (
+                <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>
+              )}
+            </MenuSection>
+            <MenuSeparator />
+          </>
         )}
         {/* Applies at once, with no Save (UX-9), and is remembered on this device (UX-18). */}
         <MenuRadioSection
@@ -37,20 +64,21 @@ export function AccountMenu({ userName, me }: { userName: string; me: MeResponse
           onChange={setTheme}
           options={themes}
         />
+        <MenuSeparator />
         <MenuSection
           header={
             <>
-              <span className="block font-semibold">{userName}</span>
+              <MenuSectionTitle verbatim>{userName}</MenuSectionTitle>
               {/* An instance with no limit has no allowance to tell. */}
               {me?.coachedGames.enabled &&
                 me.coachedGames.limit !== null &&
                 me.coachedGames.remaining !== null && (
-                  <span className="block text-sm text-fg-muted">
+                  <MenuSectionNote>
                     {m.account_allowance({
                       remaining: me.coachedGames.remaining,
                       limit: me.coachedGames.limit,
                     })}
-                  </span>
+                  </MenuSectionNote>
                 )}
             </>
           }
