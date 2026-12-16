@@ -6,6 +6,7 @@ import { principleCopy } from "../lib/principles.ts";
 import { hrefOf } from "../lib/router.ts";
 import {
   lossHeadline,
+  pickedIndex,
   rollingAverage,
   TREND_MIN_GAMES,
   TREND_WINDOW,
@@ -211,10 +212,11 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
     [losses],
   );
   const dates = useMemo(() => games.map((g) => g.date), [games]);
+  const ids = useMemo(() => games.map((g) => g.id), [games]);
   // Null until the player picks one, so a game played since shows as the latest.
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const headline = lossHeadline(losses);
-  const selected = Math.min(picked ?? games.length - 1, games.length - 1);
+  const selected = pickedIndex(ids, picked);
   const game = games[selected];
 
   if (headline.kind === "empty" || !game)
@@ -252,7 +254,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
           integers={false}
           dates={dates}
           selected={selected}
-          onSelect={setPicked}
+          onSelect={(i) => setPicked(ids[i] ?? null)}
           valueText={
             rating === null
               ? m.progress_trend_game_unrated({ date, loss: game.loss })

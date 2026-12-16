@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisScale, lessonsChange, lossHeadline, rollingAverage } from "../src/lib/trend.ts";
+import { axisScale, lessonsChange, lossHeadline, pickedIndex, rollingAverage } from "../src/lib/trend.ts";
 
 describe("the progress page's headline on points lost per move", () => {
   it("compares the last 10 games with the 10 before them, from 20 games on", () => {
@@ -77,5 +77,20 @@ describe("how a principle's lessons per game changed", () => {
 
   it("counts the lessons and games under 8 games", () => {
     expect(lessonsChange([0, 2, 1])).toEqual({ kind: "total", lessons: 3, games: 3 });
+  });
+});
+
+describe("the game picked on a chart", () => {
+  it("is the latest until one is picked", () => {
+    expect(pickedIndex(["a", "b", "c"], null)).toBe(2);
+  });
+
+  it("stays the same game when a refetch drops the oldest and adds a newer one", () => {
+    expect(pickedIndex(["a", "b", "c"], "b")).toBe(1);
+    expect(pickedIndex(["b", "c", "d"], "b")).toBe(0);
+  });
+
+  it("falls back to the latest once the picked game is no longer shown", () => {
+    expect(pickedIndex(["c", "d", "e"], "b")).toBe(2);
   });
 });

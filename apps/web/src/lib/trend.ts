@@ -46,6 +46,16 @@ export function rollingAverage(values: readonly number[], window: number): (numb
   return values.map((_, i) => (i + 1 < window ? null : mean(values.slice(i + 1 - window, i + 1))));
 }
 
+/**
+ * Where the picked game is among the games shown, by its id: a refetch can drop the oldest and
+ * add a newer one, so a position would point at another game. The latest until one is picked,
+ * or once the picked one is no longer shown.
+ */
+export function pickedIndex(ids: readonly string[], pickedId: string | null): number {
+  const index = pickedId === null ? -1 : ids.indexOf(pickedId);
+  return index === -1 ? ids.length - 1 : index;
+}
+
 /** Round steps between ticks, smallest first: 0.5, 1, 2, 5, 10, 20, 50... */
 function* steps(integers: boolean) {
   if (!integers) yield 0.5;

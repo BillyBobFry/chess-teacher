@@ -6,7 +6,7 @@ import { principleQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf } from "../lib/router.ts";
-import { LESSONS_CHART_GAMES, lessonsChange } from "../lib/trend.ts";
+import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
@@ -136,9 +136,10 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
   const shown = useMemo(() => perGame.slice(-LESSONS_CHART_GAMES), [perGame]);
   const counts = useMemo(() => shown.map((g) => g.count), [shown]);
   const dates = useMemo(() => shown.map((g) => g.date), [shown]);
+  const ids = useMemo(() => shown.map((g) => g.id), [shown]);
   // Null until the player picks one, so a game played since shows as the latest.
-  const [picked, setPicked] = useState<number | null>(null);
-  const selected = Math.min(picked ?? shown.length - 1, shown.length - 1);
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = pickedIndex(ids, picked);
   const game = shown[selected];
   if (!game || counts.every((c) => c === 0)) return null;
 
@@ -166,7 +167,7 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             integers
             dates={dates}
             selected={selected}
-            onSelect={setPicked}
+            onSelect={(i) => setPicked(ids[i] ?? null)}
             valueText={value}
           />
           <p className={`${CHART_VALUE} font-semibold`}>{value}</p>
