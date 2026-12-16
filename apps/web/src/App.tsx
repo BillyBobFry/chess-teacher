@@ -232,7 +232,12 @@ function GameApp({
       )}
       <AccountMenu userName={userName} me={g.me} onDebug={debugGame ? () => setDebugging(debugGame) : null} />
       {g.me?.canDebug && debugGame && (
-        <DebugSheet gameId={debugGame} isOpen={debugging === debugGame} onClose={() => setDebugging(null)} />
+        <DebugSheet
+          key={debugGame}
+          gameId={debugGame}
+          isOpen={debugging === debugGame}
+          onClose={() => setDebugging(null)}
+        />
       )}
     </>
   );

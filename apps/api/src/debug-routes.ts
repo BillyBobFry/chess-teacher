@@ -90,9 +90,13 @@ export function debugRoutes(app: ApiApp, { db, ownGame, canDebug, now }: DebugDe
     });
     // Calls are otherwise forgotten only when more are kept, which can be never (an operator
     // removed from DEBUG_USER_IDS): none older than LLM_CALL_DAYS is shown, and opening the sheet
-    // deletes them.
+    // deletes them. A failed delete doesn't stop the sheet: the reads below still skip them.
     const at = now();
-    await forgetOldCalls(db, at);
+    try {
+      await forgetOldCalls(db, at);
+    } catch (err) {
+      console.error(err);
+    }
     const [lessonRows, [gameRow], calls] = await Promise.all([
       db
         .select()

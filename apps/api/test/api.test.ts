@@ -2780,6 +2780,23 @@ describe("the debug sheet (DEBUG_USER_IDS)", () => {
     expect(await calls()).toEqual([]);
   });
 
+  it("shows the sheet when forgetting old calls fails", async () => {
+    const { server, create, explain, debug } = await start({ operator: true });
+    const gameId = await create(newGameBody(recorded));
+    await explain(gameId, first.id);
+    vi.spyOn(server.db, "delete").mockImplementation(() => {
+      throw new Error("the database went away");
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const res = await debug(gameId);
+    expect(res.status).toBe(200);
+    expect(GameDebugResponseSchema.parse(await res.json()).calls).toHaveLength(1);
+    expect(logged).toHaveBeenCalled();
+  });
+
   it("keeps the calls made before the request fails", async () => {
     const llm = fakeLlm();
     const { server, create, explain, explainGame, calls } = await start({ llm, operator: true });
