@@ -1618,8 +1618,12 @@ try {
       bestLines: end.bestLines.map(() => null),
       branches: end.branches.map((b) => ({ ...b, bestLines: b.bestLines.map(() => null) })),
     };
-    const first = moveCandidates(old, old)[0]?.index;
-    if (first === undefined) throw new Error("the recorded game's scores make no candidate to check");
+    // A check finished before Stop could be pressed tells nothing; a fast machine can do that, so
+    // up to three candidates are tried. A checked move is no candidate, hence one each.
+    const tries = moveCandidates(old, old)
+      .slice(0, 3)
+      .map((c) => c.index);
+    if (tries.length === 0) throw new Error("the recorded game's scores make no candidate to check");
     const id = await postFinished(gameBody(old));
     // The real engine, unheld, with what the page says to it and what it answers written down,
     // to see that Stop reaches the search and that every search is answered once.
@@ -1664,23 +1668,49 @@ try {
         .getByText(COSTLY_SAID)
         .or(panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/))
         .or(panel.getByRole("alert"));
-      await tableMove(tab, old.startFen, first).click();
-      await check.click();
-      // Stopped once the check's own search is under way, after the engine's first search, which
-      // measures the device: the second `go`, not yet answered.
-      await tab.waitForFunction(
-        () => {
-          const lines = (window as unknown as { uciSaid: Said }).uciSaid;
-          const searches = lines.filter((l) => (l.to && l.line.startsWith("go ")) || !l.to);
-          return searches.filter((l) => l.to).length >= 2 && searches[searches.length - 1]?.to === true;
-        },
-        undefined,
-        { timeout: SEARCH_TIMEOUT },
-      );
-      const before = await said(tab);
-      const from = before.map((l) => l.to && l.line.startsWith("go ")).lastIndexOf(true);
-      await stop.click();
-      const stoppedAt = await tab.evaluate(() => performance.now());
+      // The search Stop was pressed during, and when it had been pressed.
+      let interrupted: { move: number; from: number; stoppedAt: number } | null = null;
+      for (const move of tries) {
+        const mark = (await said(tab)).length;
+        await tableMove(tab, old.startFen, move).click();
+        await check.click();
+        // The check's own search: a `go` since Check was pressed, after the engine's first search,
+        // which measures the device (the second `go` of the page).
+        const handle = await tab.waitForFunction(
+          (mark) => {
+            const lines = (window as unknown as { uciSaid: Said }).uciSaid;
+            const goes = lines.flatMap((l, i) => (l.to && l.line.startsWith("go ") ? [i] : []));
+            const at = goes[goes.length - 1];
+            return goes.length >= 2 && at !== undefined && at >= mark ? at : null;
+          },
+          mark,
+          { timeout: SEARCH_TIMEOUT, polling: "raf" },
+        );
+        const from = Number(await handle.jsonValue());
+        // Gone once the check answered: then this attempt tells nothing, as a late press doesn't.
+        const stopPressed = await stop.click({ timeout: 2_000 }).then(
+          () => true,
+          () => false,
+        );
+        const stoppedAt = await tab.evaluate(() => performance.now());
+        const lines = (await said(tab)).slice(from);
+        const answer = lines.findIndex((l) => !l.to);
+        const stopSent = lines.findIndex((l) => l.to && l.line === "stop");
+        const stoppedFirst = stopSent !== -1 && (answer === -1 || stopSent < answer);
+        if (!stoppedFirst && answer !== -1 && (lines[answer]?.at ?? Infinity) < stoppedAt) {
+          console.log(`  · move ${move}: the check answered before Stop could be pressed; trying another`);
+          await answered.waitFor({ timeout: 30_000 });
+          continue;
+        }
+        if (!stopPressed) throw new Error(`move ${move}: no Stop to press while its check searched`);
+        interrupted = { move, from, stoppedAt };
+        break;
+      }
+      if (!interrupted)
+        throw new Error(
+          `every check (${tries.length}) answered before Stop could be pressed: Stop was never tried mid-search`,
+        );
+      const { move: first, from, stoppedAt } = interrupted;
       // Stopped, the move is a candidate again at once (UX-109).
       await check.waitFor({ timeout: 1_000 });
       const pressed = Date.now();
