@@ -142,9 +142,9 @@ export function NewGame({
       />
 
       {/* Closed on every visit, whatever was chosen last time: the summary says what differs. */}
-      <DisclosureSection className="-mx-1 mb-7" title={moreOptionsSummary(choices)}>
+      <DisclosureSection className="mb-7" title={moreOptionsSummary(choices)}>
         <Select
-          className="mt-2 mb-6"
+          className="mb-6"
           label={m.new_game_opening()}
           value={choiceId ?? NO_OPENING}
           onChange={(id) => setOpening(id === NO_OPENING ? null : id)}
@@ -199,7 +199,7 @@ export function NewGame({
         </Checkbox>
 
         {/* A test game warns of nothing, as its help just above says. */}
-        <Checkbox className="mt-2 mb-4" isSelected={easy && punish} isDisabled={!punish} onChange={setEasy}>
+        <Checkbox className="mt-2" isSelected={easy && punish} isDisabled={!punish} onChange={setEasy}>
           {m.new_game_warn()}
         </Checkbox>
       </DisclosureSection>
