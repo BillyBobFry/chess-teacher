@@ -56,7 +56,11 @@ export function Disclosure({ id, summary, children }: { id: Key; summary: ReactN
       >
         {summary}
       </Button>
-      <DisclosurePanel className="px-1 pb-4">{children}</DisclosurePanel>
+      {/* Closed, the panel stays in the layout (hidden="until-found"), so its spacing is inside it:
+          a closed row is its summary and its rule, as tall as its skeleton. */}
+      <DisclosurePanel>
+        <div className="px-1 pb-4">{children}</div>
+      </DisclosurePanel>
     </AriaDisclosure>
   );
 }

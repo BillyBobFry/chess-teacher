@@ -4,7 +4,14 @@
  * Platform-independent: transports are supplied by the caller.
  */
 
-import type { AnalyseOptions, Candidate, ClassicalEval, Engine, EvalTrace } from "@chess-teacher/core";
+import {
+  AnalysisCancelled,
+  type AnalyseOptions,
+  type Candidate,
+  type ClassicalEval,
+  type Engine,
+  type EvalTrace,
+} from "@chess-teacher/core";
 import { parseEvalTrace } from "./eval-trace.ts";
 import { AnalysisCollector } from "./uci.ts";
 
@@ -29,9 +36,15 @@ export class UciEngine implements Engine, ClassicalEval {
   private listener: ((line: string) => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private multipv = 1;
+  /**
+   * Whether the engine is searching: from a `go` to its `bestmove`. Only then is a `stop` sent,
+   * so the engine answers it with that search's `bestmove`, and no other.
+   */
+  private searching = false;
 
   private constructor(private readonly transport: UciTransport) {
     transport.onLine((line) => {
+      if (line.startsWith("bestmove")) this.searching = false;
       this.listener?.(line);
       const i = this.waiters.findIndex((w) => w.match(line));
       if (i !== -1) this.waiters.splice(i, 1)[0]!.resolve(line);
@@ -51,16 +64,31 @@ export class UciEngine implements Engine, ClassicalEval {
     return engine;
   }
 
+  /**
+   * Once `opts.signal` is aborted, a search waiting its turn is never sent, and one under way is
+   * stopped (UCI `stop`); either way the call rejects with `AnalysisCancelled`. A stopped search
+   * still ends with its own `bestmove`, waited for here, so the next search's answer is its own.
+   */
   analyse(fen: string, opts: AnalyseOptions): Promise<Candidate[]> {
+    const { signal } = opts;
     return this.serial(async () => {
+      if (signal?.aborted) throw new AnalysisCancelled();
       this.setMultipv(opts.multipv);
       const collector = new AnalysisCollector();
       this.listener = (line) => collector.add(line);
       this.transport.send(`position fen ${fen}`);
       const among = opts.moves?.length ? ` searchmoves ${opts.moves.join(" ")}` : "";
-      this.transport.send(`go depth ${opts.depth}${among}`);
-      await this.waitFor((l) => l.startsWith("bestmove"));
-      this.listener = null;
+      const stop = () => {
+        if (this.searching) this.transport.send("stop");
+      };
+      signal?.addEventListener("abort", stop);
+      try {
+        await this.search(`go depth ${opts.depth}${among}`);
+      } finally {
+        signal?.removeEventListener("abort", stop);
+        this.listener = null;
+      }
+      if (signal?.aborted) throw new AnalysisCancelled();
       return collector.candidates();
     });
   }
@@ -69,8 +97,7 @@ export class UciEngine implements Engine, ClassicalEval {
     return this.serial(async () => {
       this.setMultipv(1);
       this.transport.send(`position fen ${fen}`);
-      this.transport.send(`go movetime ${opts.movetimeMs}`);
-      const line = await this.waitFor((l) => l.startsWith("bestmove"));
+      const line = await this.search(`go movetime ${opts.movetimeMs}`);
       return line.split(/\s+/)[1]!;
     });
   }
@@ -99,6 +126,14 @@ export class UciEngine implements Engine, ClassicalEval {
       this.transport.send(`setoption name MultiPV value ${n}`);
       this.multipv = n;
     }
+  }
+
+  /** Sends a `go` command and waits for its `bestmove` line. */
+  private search(go: string): Promise<string> {
+    const answered = this.waitFor((l) => l.startsWith("bestmove"));
+    this.searching = true;
+    this.transport.send(go);
+    return answered;
   }
 
   private waitFor(match: (line: string) => boolean): Promise<string> {

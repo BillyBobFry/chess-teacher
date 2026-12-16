@@ -44,8 +44,9 @@ export function GameLayout({
   return (
     // A size container: the board and the drawer measure the screen from it. `--peek` is the
     // least the collapsed drawer shows: its handle, a heading row and a couple of moves.
+    // `--narrow` is 1 below the wide breakpoint, for an `extra` that holds more there.
     <main
-      className="flex min-h-0 flex-1 flex-col [--peek:11rem] [container-type:size] wide:flex-row"
+      className="flex min-h-0 flex-1 flex-col [--narrow:1] [--peek:11rem] [container-type:size] wide:flex-row wide:[--narrow:0]"
       style={{ "--extra": extra } as CSSProperties}
     >
       {/* Using the board means playing: put the drawer away so all of it shows (UX-105).

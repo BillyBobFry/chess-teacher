@@ -11,6 +11,7 @@ import {
   opponentMove,
   practiceHistory,
   reviewTree,
+  stoppedBy,
   startUserTurn,
   upgradeSession,
   userMove,
@@ -207,7 +208,7 @@ describe("analyseGame", () => {
   });
 
   it("stops at the next move once cancelled, asking the engine nothing more", async () => {
-    const cancel = { aborted: false };
+    const cancel = new AbortController();
     let asked = 0;
     const e = engines(blunder());
     const analyse = e.analyst.analyse;
@@ -219,9 +220,9 @@ describe("analyseGame", () => {
       },
     };
     const run = analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, e, undefined, {
-      signal: cancel,
+      signal: cancel.signal,
       onProgress: (ply) => {
-        if (ply === 2) cancel.aborted = true;
+        if (ply === 2) cancel.abort();
       },
     });
     await expect(run).rejects.toBeInstanceOf(AnalysisCancelled);
@@ -232,10 +233,47 @@ describe("analyseGame", () => {
     expect(asked).toBeGreaterThan(0);
   });
 
+  it("stops the engine's search under way once cancelled", async () => {
+    const cancel = new AbortController();
+    const e = engines(blunder());
+    // A search that goes on until stopped, as a deep one does for a while.
+    e.analyst = {
+      ...e.analyst,
+      analyse: (_fen, opts) =>
+        new Promise((_resolve, reject) => {
+          opts.signal?.addEventListener("abort", () => reject(new AnalysisCancelled()));
+          setTimeout(() => cancel.abort(), 0);
+        }),
+    };
+    await expect(
+      analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, e, undefined, {
+        signal: cancel.signal,
+      }),
+    ).rejects.toBeInstanceOf(AnalysisCancelled);
+  });
+
+  it("keeps a class engine's methods when its searches are made stoppable", async () => {
+    // A class instance's methods live on its prototype, as the Stockfish engine's do.
+    class Fake implements Engine {
+      readonly name = "fake";
+      analyse(_fen: string, opts: { signal?: unknown }): Promise<Candidate[]> {
+        return Promise.resolve([{ move: this.name, score: opts.signal ? 1 : 0, pv: [] }]);
+      }
+      play(): Promise<string> {
+        return Promise.resolve(this.name);
+      }
+    }
+    const stoppable = stoppedBy(new Fake(), new AbortController().signal);
+    expect(await stoppable.play(STANDARD_START, { movetimeMs: 1, history: [] })).toBe("fake");
+    expect(await stoppable.analyse(STANDARD_START, { depth: 1, multipv: 1 })).toEqual([
+      { move: "fake", score: 1, pv: [] },
+    ]);
+  });
+
   it("refuses to start once cancelled", async () => {
     await expect(
       analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, engines(), undefined, {
-        signal: { aborted: true },
+        signal: AbortSignal.abort(),
       }),
     ).rejects.toBeInstanceOf(AnalysisCancelled);
   });

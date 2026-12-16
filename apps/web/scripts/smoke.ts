@@ -927,8 +927,37 @@ try {
     await page.getByRole("button", { name: "Resign game" }).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor();
     await page.getByText("You resigned.").first().waitFor();
-    await page.locator(".review").getByRole("button", { expanded: false }).first().click();
+    // A closed lesson row is its summary and its rule, no taller: its closed panel takes no room,
+    // so its skeleton, the same summary and rule, comes at its size (UX-27).
+    const closedRowsFit = async (when: string) => {
+      const over = await page.locator(LESSON_ROWS).evaluateAll((triggers) =>
+        triggers.flatMap((trigger) => {
+          const row = trigger.parentElement;
+          if (!row || trigger.getAttribute("aria-expanded") !== "false") return [];
+          const rule = parseFloat(getComputedStyle(row).borderBottomWidth);
+          const extra = row.getBoundingClientRect().height - trigger.getBoundingClientRect().height - rule;
+          return Math.abs(extra) > 0.5 ? [extra] : [];
+        }),
+      );
+      if ((await page.locator(LESSON_ROWS).count()) === 0) throw new Error("the review has no lesson rows");
+      if (over.length > 0)
+        throw new Error(`${when}, closed lesson rows are taller than their summary by ${over.join(", ")}px`);
+    };
+    await closedRowsFit("before any opens");
+    const firstRow = page.locator(LESSON_ROWS).first();
+    await firstRow.click();
     await shot("5-review", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("5-review-dark", true);
+    // Closed again, it is as tall as it was before it opened.
+    await firstRow.click();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await closedRowsFit("once one has opened and closed");
+    await shot("5-review-closed-dark", true);
+    await page.emulateMedia({ colorScheme: null });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("5-review-closed", true);
 
     // The player's moves in the move table carry the engine's verdict on them (UX-115 to UX-120),
     // as the core judges the saved lines: a star on each best move, an arrow on each costly
@@ -1113,24 +1142,17 @@ try {
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
   };
   /**
-   * Where the move table is in the box that scrolls the review (a drawer on a phone): what moves
-   * if the table jumps.
-   * Known gap (ux-principles.md, Known gaps, UX-27): measured in the scroll box, not the page,
-   * this hides a move of the whole drawer on a 375px phone. The balance graph's value line
-   * (`BalanceGraph.tsx`, beside "About this graph") wraps to two lines at the costly move and fits
-   * on one at a best move, so the board column above the bottom-anchored drawer changes height by
-   * about 20px and the drawer, table and all, moves with it. Existing on `main`, not the panel's
-   * hold; measured from the page, the phone's selectAtEnd checks would fail on it.
+   * Where the move table is on the screen: what moves if the table jumps, whether the review
+   * scrolled under it or, on a phone, the whole drawer moved with the board's column above it.
    */
-  const tableInReview = (on: Page) =>
-    on.locator(".review .moves").evaluate((table) => {
-      for (let at = table.parentElement; at; at = at.parentElement) {
-        const { overflowY } = getComputedStyle(at);
-        if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight)
-          return table.getBoundingClientRect().top - at.getBoundingClientRect().top;
-      }
-      throw new Error("the review does not scroll");
-    });
+  const tableOnScreen = (on: Page) =>
+    on.locator(".review .moves").evaluate((table) => table.getBoundingClientRect().top);
+  /** The height of the board's column (on a phone, what the drawer is anchored under). */
+  const boardColumn = (on: Page) =>
+    on
+      .locator("main > div")
+      .first()
+      .evaluate((column) => column.getBoundingClientRect().height);
   /** Whether `el` is wholly in view in the review's panel, which scrolls it (a drawer on a phone). */
   const inPanelView = async (el: Locator) => {
     const box = await el.boundingBox();
@@ -1206,8 +1228,8 @@ try {
    * under the table that shortened would shorten the review and pull the table down, and fails if
    * the table moved (UX-27). There the table is above the view, so the move is pressed from the
    * keyboard, focused without scrolling: the selection changes with the review where it is, as
-   * when stepping with the keys. The table is measured in the box that scrolls the review: on a
-   * phone the drawer moves with the board's column above it, whose balance line can wrap.
+   * when stepping with the keys. The table is measured on the screen, so on a phone a drawer
+   * moved by the board's column above it fails too, as does the column changing height.
    */
   const selectAtEnd = async (move: Locator, shows: () => Promise<void>, what: string) => {
     const on = move.page();
@@ -1215,11 +1237,15 @@ try {
     // At its end the review shows its last part, with no empty space after it to scroll into.
     if (!(await inPanelView(on.locator(".review .actions"))))
       throw new Error("scrolled to its end, the review shows empty space, not its actions");
-    const top = await tableInReview(on);
+    const top = await tableOnScreen(on);
+    const column = await boardColumn(on);
     await on.keyboard.press("Enter");
     await shows();
     await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    const now = await tableInReview(on);
+    const now = await tableOnScreen(on);
+    const columnNow = await boardColumn(on);
+    if (Math.abs(columnNow - column) > 0.5)
+      throw new Error(`selecting ${what} changed the board's column from ${column}px to ${columnNow}px tall`);
     if (Math.abs(now - top) > 0.5) throw new Error(`selecting ${what} moved the table from ${top} to ${now}`);
   };
   /** A costly move's sentence in the panel, in words. */
@@ -1392,6 +1418,11 @@ try {
         await panel.getByText(COSTLY_SAID).waitFor();
         await shownWithMove(costlyMove, sentence, "on a phone, the costly move");
         await shot("5-review-costly-move-phone");
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-costly-move-phone-dark");
+        await page.emulateMedia({ colorScheme: null });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
         // In the drawer as in the panel: the table holds still at its end, and a best move's line
         // has no blank space under it away from its end.
         await selectAtEnd(costlyMove, costlySaid, "the costly move on a phone");
@@ -1403,6 +1434,13 @@ try {
           () => bestSaid.waitFor(),
           "a best move after a costly one on a phone",
         );
+        // The drawer put away, the board's column shows the balance line, two lines' room held.
+        await handle.click();
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-phone-balance");
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-phone-balance-dark");
       } finally {
         if (desktop) await page.setViewportSize(desktop);
         await page.emulateMedia({ colorScheme: null });
@@ -1593,6 +1631,140 @@ try {
       await page.emulateMedia({ colorScheme: null });
       await deleteGame(id);
       await page.goto(`${BASE}/app/games`);
+    }
+  });
+
+  await step("Stop interrupts the engine's search: checked again at once, the check answers", async () => {
+    const old = {
+      ...end,
+      lessons: [],
+      resigned: true,
+      bestLines: end.bestLines.map(() => null),
+      branches: end.branches.map((b) => ({ ...b, bestLines: b.bestLines.map(() => null) })),
+    };
+    // A check finished before Stop could be pressed tells nothing; a fast machine can do that, so
+    // up to three candidates are tried. A checked move is no candidate, hence one each.
+    const tries = moveCandidates(old, old)
+      .slice(0, 3)
+      .map((c) => c.index);
+    if (tries.length === 0) throw new Error("the recorded game's scores make no candidate to check");
+    const id = await postFinished(gameBody(old));
+    // The real engine, unheld, with what the page says to it and what it answers written down,
+    // to see that Stop reaches the search and that every search is answered once.
+    const real = await browser.newContext({
+      viewport: { width: 1280, height: 860 },
+      locale: "en-GB",
+      storageState: await context.storageState(),
+    });
+    await real.addInitScript(() => {
+      const said: { to: boolean; line: string; at: number }[] = [];
+      Object.assign(window, { uciSaid: said });
+      const Base = window.Worker;
+      window.Worker = class extends Base {
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          if (!String(url).includes("stockfish")) return;
+          this.addEventListener("message", (e: MessageEvent) => {
+            for (const line of String(e.data).split("\n"))
+              if (line.startsWith("bestmove")) said.push({ to: false, line, at: performance.now() });
+          });
+        }
+        override postMessage(message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
+          said.push({ to: true, line: String(message), at: performance.now() });
+          if (Array.isArray(options)) super.postMessage(message, options);
+          else super.postMessage(message, options);
+        }
+      };
+    });
+    type Said = { to: boolean; line: string; at: number }[];
+    const said = (on: Page) => on.evaluate(() => (window as unknown as { uciSaid: Said }).uciSaid);
+    const seen = errors.length;
+    try {
+      const tab = await real.newPage();
+      tab.on("pageerror", (e) => errors.push(e.message));
+      tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      await tab.goto(`${BASE}/app/games/${id}`);
+      await tab.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+      const panel = verdictPanel(tab);
+      const check = panel.getByRole("button", { name: "Check it", exact: true });
+      const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
+      const answered = panel
+        .getByText(COSTLY_SAID)
+        .or(panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/))
+        .or(panel.getByRole("alert"));
+      // The search Stop was pressed during, and when it had been pressed.
+      let interrupted: { move: number; from: number; stoppedAt: number } | null = null;
+      for (const move of tries) {
+        const mark = (await said(tab)).length;
+        await tableMove(tab, old.startFen, move).click();
+        await check.click();
+        // The check's own search: a `go` since Check was pressed, after the engine's first search,
+        // which measures the device (the second `go` of the page).
+        const handle = await tab.waitForFunction(
+          (mark) => {
+            const lines = (window as unknown as { uciSaid: Said }).uciSaid;
+            const goes = lines.flatMap((l, i) => (l.to && l.line.startsWith("go ") ? [i] : []));
+            const at = goes[goes.length - 1];
+            return goes.length >= 2 && at !== undefined && at >= mark ? at : null;
+          },
+          mark,
+          { timeout: SEARCH_TIMEOUT, polling: "raf" },
+        );
+        const from = Number(await handle.jsonValue());
+        // Gone once the check answered: then this attempt tells nothing, as a late press doesn't.
+        const stopPressed = await stop.click({ timeout: 2_000 }).then(
+          () => true,
+          () => false,
+        );
+        const stoppedAt = await tab.evaluate(() => performance.now());
+        const lines = (await said(tab)).slice(from);
+        const answer = lines.findIndex((l) => !l.to);
+        const stopSent = lines.findIndex((l) => l.to && l.line === "stop");
+        const stoppedFirst = stopSent !== -1 && (answer === -1 || stopSent < answer);
+        if (!stoppedFirst && answer !== -1 && (lines[answer]?.at ?? Infinity) < stoppedAt) {
+          console.log(`  · move ${move}: the check answered before Stop could be pressed; trying another`);
+          await answered.waitFor({ timeout: 30_000 });
+          continue;
+        }
+        if (!stopPressed) throw new Error(`move ${move}: no Stop to press while its check searched`);
+        interrupted = { move, from, stoppedAt };
+        break;
+      }
+      if (!interrupted)
+        throw new Error(
+          `every check (${tries.length}) answered before Stop could be pressed: Stop was never tried mid-search`,
+        );
+      const { move: first, from, stoppedAt } = interrupted;
+      // Stopped, the move is a candidate again at once (UX-109).
+      await check.waitFor({ timeout: 1_000 });
+      const pressed = Date.now();
+      await check.click();
+      await answered.waitFor({ timeout: 30_000 });
+      const took = Date.now() - pressed;
+      if (await panel.getByRole("alert").count())
+        throw new Error(
+          `checked again after Stop, the check failed: ${await panel.getByRole("alert").textContent()}`,
+        );
+      const lines = (await said(tab)).slice(from);
+      const goes = lines.filter((l) => l.to && l.line.startsWith("go ")).length;
+      const answers = lines.filter((l) => !l.to).length;
+      if (goes !== 2 || answers !== 2)
+        throw new Error(`stopped and checked again: ${goes} searches and ${answers} answers, not 2 and 2`);
+      const firstAnswer = lines.findIndex((l) => !l.to);
+      if ((lines[firstAnswer]?.at ?? 0) <= stoppedAt - 1_000)
+        throw new Error("the check's search ended well before Stop was pressed: nothing was interrupted");
+      const stopSent = lines.findIndex((l) => l.to && l.line === "stop");
+      if (stopSent === -1 || stopSent > firstAnswer)
+        throw new Error(
+          `Stop didn't reach the engine's search: ${lines.map((l) => (l.to ? "> " : "< ") + l.line).join(" | ")}`,
+        );
+      console.log(
+        `  · move ${first}: stopped mid-search, checked again in ${took}ms: ${await answered.first().textContent()}`,
+      );
+      if (errors.length > seen) throw new Error(errors.slice(seen).join(" | "));
+    } finally {
+      await real.close();
+      await deleteGame(id);
     }
   });
 

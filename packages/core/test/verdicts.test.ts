@@ -404,6 +404,8 @@ describe("an engine's line extended on the device", () => {
   const end = new Game(STANDARD_START, stored).fen;
   const next = ["g8f6", "f1c4", "f8c5", "d2d3", "d7d6", "c1e3"];
   const later = new Game(end, next).fen;
+  /** A run never stopped. */
+  const GOING = new AbortController().signal;
   const after = ["c5e3", "f2e3", "c8e6", "c4e6", "f7e6", "g1f3", "e8g8"];
 
   it("goes on from the end of the line, search after search, by EXTEND_PLIES at most", async () => {
@@ -418,15 +420,15 @@ describe("an engine's line extended on the device", () => {
       { fenBefore: STANDARD_START, line: stored },
       {
         progress: (plies) => progress.push(plies),
-        stopped: () => false,
+        signal: GOING,
       },
     );
     expect(EXTEND_PLIES).toBe(10);
     expect(line).toEqual([...stored, ...next, ...after.slice(0, 4)]);
     expect(progress).toEqual([6, 10]);
     expect(asked).toEqual([
-      { fen: end, opts: { depth: 12, multipv: 1 } },
-      { fen: later, opts: { depth: 12, multipv: 1 } },
+      { fen: end, opts: { depth: 12, multipv: 1, signal: GOING } },
+      { fen: later, opts: { depth: 12, multipv: 1, signal: GOING } },
     ]);
   });
 
@@ -438,7 +440,7 @@ describe("an engine's line extended on the device", () => {
       { fenBefore: STANDARD_START, line: stored },
       {
         progress: () => {},
-        stopped: () => false,
+        signal: GOING,
       },
     );
     expect(line).toEqual([...stored, ...next]);
@@ -456,7 +458,7 @@ describe("an engine's line extended on the device", () => {
       { fenBefore: STANDARD_START, line: toMate },
       {
         progress: () => {},
-        stopped: () => false,
+        signal: GOING,
       },
     );
     expect(line).toEqual([...toMate, "d8h4"]);
@@ -472,7 +474,7 @@ describe("an engine's line extended on the device", () => {
         { fenBefore: STANDARD_START, line: stored },
         {
           progress: () => {},
-          stopped: () => false,
+          signal: GOING,
         },
       ),
     ).rejects.toThrow();
@@ -483,14 +485,14 @@ describe("an engine's line extended on the device", () => {
       [end]: [{ move: "g8f6", score: 0, pv: next }],
       [later]: [{ move: "c5e3", score: 0, pv: after }],
     });
-    let stop = false;
+    const stop = new AbortController();
     await extendLine(
       engine,
       12,
       { fenBefore: STANDARD_START, line: stored },
       {
-        progress: () => (stop = true),
-        stopped: () => stop,
+        progress: () => stop.abort(),
+        signal: stop.signal,
       },
     );
     expect(asked.map((a) => a.fen)).toEqual([end]);

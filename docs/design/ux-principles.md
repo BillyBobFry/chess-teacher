@@ -572,8 +572,9 @@ Pressing "Check it" has the device's engine search the position the move was pla
 at the device's depth (architecture §5.4). While it searches, the button waits with its name
 unchanged (UX-12), with "Stop checking" beside it on the same line, so nothing moves (UX-27,
 UX-109); a single search has no steps to count, so it has no progress bar. Stop puts the panel
-back as it was. If the search finds the move costly, by the same difference and threshold as
-every costly move, the panel becomes that costly move's, with its comparison, and the move's mark
+back as it was at once and interrupts the engine's search, so checking again starts straight
+away. If the search finds the move costly, by the same difference and threshold as every costly
+move, the panel becomes that costly move's, with its comparison, and the move's mark
 in the table becomes the arrow. If not costly, the panel says, as text, that the move was checked
 and was not costly, or that it was best, only when it was the engine's own move (UX-116), and the
 move's mark becomes the star, or none. If the engine fails, the panel says so in an alert and
@@ -635,8 +636,9 @@ A saved engine line is short (architecture §5.4), and can end before the differ
 board. Then the comparison says so under the difference and offers "Extend the lines": the
 device's engine carries the engine's line on from its end, by up to 10 more moves (counted as the
 stepper counts them), with its progress in text and a progress bar and a Stop (UX-109), and what
-happened goes on beside it as far as the game went. Stop leaves the lines as they were, and
-selecting another move stops it as Stop does, as nothing would show its progress. If the engine
+happened goes on beside it as far as the game went. Stop leaves the lines as they were and
+interrupts the engine's search, and selecting another move stops it as Stop does, as nothing
+would show its progress. If the engine
 adds no move, extending failed, and the comparison says so and offers it again. The stepper and
 the boards then step through the longer lines, and the same difference is said again at their new
 end: it is still the two moves' difference, so its numbers do not change, and nothing claims the
@@ -699,7 +701,3 @@ drive-by changes in an unrelated PR:
 - UX-106: the board reads moves in words (`spokenMove` in `apps/web/src/lib/moves.ts`), and
   lesson moves go through `moveText()` in `@chess-teacher/lesson-text`, but lesson moves have no
   spoken form yet. Toasts (`ui/Toast` takes a string) show moves in letters, not figurines.
-- UX-27: on a 375px phone the board column's balance line (the balance graph's value, beside
-  "About this graph", `BalanceGraph.tsx`) wraps to two lines at some moves and fits on one at
-  others, so selecting a move can move the bottom-anchored review drawer by about 20px. The fix
-  is to reserve two lines for it on narrow screens.

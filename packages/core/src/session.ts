@@ -8,7 +8,15 @@
 
 import { Position, material, opposite, settledBalance, type Colour } from "./board.ts";
 import { DIAGNOSE_CONFIG, diagnose } from "./diagnose.ts";
-import { balanceOf, type Candidate, type Engine, type Engines } from "./engine.ts";
+import {
+  AnalysisCancelled,
+  balanceOf,
+  type Candidate,
+  type Engine,
+  type Engines,
+  type StopSignal,
+  stoppedBy,
+} from "./engine.ts";
 import { FEATURES_BY_NAME } from "./features.ts";
 import { Game, STANDARD_START, cleanLine, fullmoveOf, isGameFen, isLegal, plyOf, sanOf } from "./game.ts";
 import {
@@ -631,22 +639,11 @@ function replyPlayed(
   return checkConsequences(s, game, move, fenBeforeReply, paced);
 }
 
-/**
- * Following and stopping a long analysis. `signal` is an `AbortSignal`, typed by what is read
- * of it, since the core runs where the DOM's types don't.
- */
+/** Following and stopping a long analysis. */
 export interface AnalysisProgress {
   /** After each move: how many of the game's moves (`total`) have been analysed. */
   onProgress?: (ply: number, total: number) => void;
-  signal?: { readonly aborted: boolean };
-}
-
-/** Thrown by `analyseGame` once its `signal` is aborted. */
-export class AnalysisCancelled extends Error {
-  constructor() {
-    super("The analysis was cancelled.");
-    this.name = "AnalysisCancelled";
-  }
+  signal?: StopSignal;
 }
 
 /** An imported game's opponent: its moves were played already (`replyPlayed`), so it is never asked. */
@@ -665,8 +662,8 @@ const PLAYED_ALREADY: Engine = { analyse: playedAlready, play: playedAlready };
  * caller with time to spare can analyse deeper. Throws, before asking the engine anything, if
  * the start position or a move isn't legal (docs/gardener/adr/0003-an-imported-game-is-replayed.md).
  * `progress.onProgress` hears after each move how many of the game's moves are analysed, and
- * once `progress.signal` is aborted it throws `AnalysisCancelled` before the next move. It needs
- * no opponent: the game's own moves are its moves.
+ * once `progress.signal` is aborted it stops the engine's search and throws `AnalysisCancelled`.
+ * It needs no opponent: the game's own moves are its moves.
  */
 export async function analyseGame(
   played: { startFen: string; moves: readonly string[]; userColour: Colour },
@@ -684,7 +681,14 @@ export async function analyseGame(
   const goOn = () => {
     if (progress?.signal?.aborted) throw new AnalysisCancelled();
   };
-  const engines: Engines = { ...withoutOpponent, opponent: PLAYED_ALREADY };
+  const signal = progress?.signal;
+  const { analyst } = withoutOpponent;
+  const engines: Engines = {
+    ...withoutOpponent,
+    // Every search stops with the analysis, so Stop doesn't wait for the one under way.
+    analyst: signal ? stoppedBy(analyst, signal) : analyst,
+    opponent: PLAYED_ALREADY,
+  };
   // The opponent was no bot: it never levelled up.
   let s = newSession({
     userColour: played.userColour,

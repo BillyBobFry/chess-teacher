@@ -30,7 +30,27 @@ export interface Candidate {
   pv: string[];
 }
 
-/** How deep to analyse, how many lines to give, and, if given, the only moves to consider. */
+/**
+ * An `AbortSignal`, typed by what is read of it, since the core runs where the DOM's types don't.
+ */
+export interface StopSignal {
+  readonly aborted: boolean;
+  addEventListener(type: "abort", listener: () => void): void;
+  removeEventListener(type: "abort", listener: () => void): void;
+}
+
+/** Thrown by a search, or by `analyseGame`, once its signal is aborted. */
+export class AnalysisCancelled extends Error {
+  constructor() {
+    super("The analysis was cancelled.");
+    this.name = "AnalysisCancelled";
+  }
+}
+
+/**
+ * How deep to analyse, how many lines to give, and, if given, the only moves to consider and
+ * what stops the search.
+ */
 export interface AnalyseOptions {
   depth: number;
   multipv: number;
@@ -39,6 +59,11 @@ export interface AnalyseOptions {
    * when it isn't the engine's own best move. All legal moves when left out.
    */
   moves?: readonly string[];
+  /**
+   * Once aborted, the engine stops searching, and `analyse` rejects with `AnalysisCancelled`
+   * rather than answer with what it found: a search stopped is never anyone's answer.
+   */
+  signal?: StopSignal;
 }
 
 export interface Engine {
@@ -50,6 +75,17 @@ export interface Engine {
    * reads the last few to see how the position came about; Stockfish ignores it.
    */
   play(fen: string, opts: { movetimeMs: number; history: readonly string[] }): Promise<string>;
+}
+
+/**
+ * `engine`, with every search stopped once `signal` is aborted. Each method is delegated, not
+ * spread: a class engine's methods live on its prototype, which a spread drops.
+ */
+export function stoppedBy(engine: Engine, signal: StopSignal): Engine {
+  return {
+    analyse: (fen, opts) => engine.analyse(fen, { ...opts, signal }),
+    play: (fen, opts) => engine.play(fen, opts),
+  };
 }
 
 /** The engines a game needs: full-strength analysis, and the opponent's normal moves. */

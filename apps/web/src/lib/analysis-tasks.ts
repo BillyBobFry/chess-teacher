@@ -56,33 +56,39 @@ export function runningElsewhere<T>(tasks: AnalysisTasks<T>, key: string | null)
   return [...tasks].flatMap(([at, task]) => (at !== key && task.status === "running" ? [at] : []));
 }
 
-/** What a task's work hears and asks: how far it has got, and whether it was stopped. */
+/** What a task's work hears and is stopped by: how far it has got, and its search's signal. */
 export interface TaskRun {
   progress: (progress: number) => void;
-  stopped: () => boolean;
+  /** Aborted once the task is stopped, started again or left: its search in the engine stops. */
+  signal: AbortSignal;
 }
 
 /**
- * Runs tasks, telling `dispatch` where each is. Stopping one, or starting it again, leaves the
- * search already asked for to finish in the engine (it can't be interrupted), and ignores its
- * result; work that searches more than once asks `stopped` before each search.
+ * Runs tasks, telling `dispatch` where each is. Stopping one, starting it again or leaving the
+ * page aborts its signal, which stops its search in the engine, and ignores what it ends with.
  */
 export function taskRunner<T>(dispatch: (event: TaskEvent<T>) => void) {
-  const current = new Map<string, number>();
+  const current = new Map<string, { run: number; stop: AbortController }>();
   let runs = 0;
+  const end = (key: string) => {
+    current.get(key)?.stop.abort();
+    current.delete(key);
+  };
   return {
     /** Runs `work` for `key`; `onDone` hears its result, unless it was stopped first. */
     async start(key: string, work: (run: TaskRun) => Promise<T>, onDone: (result: T) => void): Promise<void> {
+      end(key);
       const run = ++runs;
-      current.set(key, run);
-      const live = () => current.get(key) === run;
+      const stop = new AbortController();
+      current.set(key, { run, stop });
+      const live = () => current.get(key)?.run === run;
       dispatch({ type: "start", key, run });
       try {
         const result = await work({
           progress: (progress) => {
             if (live()) dispatch({ type: "progress", key, run, progress });
           },
-          stopped: () => !live(),
+          signal: stop.signal,
         });
         if (!live()) return;
         current.delete(key);
@@ -96,12 +102,12 @@ export function taskRunner<T>(dispatch: (event: TaskEvent<T>) => void) {
       }
     },
     stop(key: string): void {
-      current.delete(key);
+      end(key);
       dispatch({ type: "stop", key });
     },
     /** Leaving the page stops every task (UX-109). */
     stopAll(): void {
-      current.clear();
+      for (const key of [...current.keys()]) end(key);
     },
   };
 }
@@ -116,9 +122,9 @@ export type Analyst = () => Promise<{ engine: Engine; depth: number }>;
  */
 export const checkWork =
   (analyst: Analyst, multipv: number, move: Parameters<typeof checkMove>[2]) =>
-  async (): Promise<MoveVerdict> => {
+  async ({ signal }: TaskRun): Promise<MoveVerdict> => {
     const { engine, depth } = await analyst();
-    return checkMove(engine, { depth, multipv }, move);
+    return checkMove(engine, { depth, multipv, signal }, move);
   };
 
 /** Extending an engine's line from its end (`extendLine`), its progress in plies added. */
