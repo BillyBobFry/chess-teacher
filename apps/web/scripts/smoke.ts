@@ -1619,6 +1619,8 @@ try {
     await page.getByText(/coached games left this month/).waitFor();
     // With a finished game's lessons, the menu offers practice, under Play.
     await page.getByRole("menuitem", { name: "Practice" }).waitFor();
+    // The menu's own item (a menuitem), not the header's New game button.
+    await page.getByRole("menuitem", { name: "New game" }).waitFor();
     await shot("6-account");
   });
 
