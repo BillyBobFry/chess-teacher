@@ -71,10 +71,6 @@ export type Trigger =
   /** Games saved before triggers were data, where the position can't be rebuilt (it was rewound). */
   | { kind: "legacy"; text: string };
 
-/** "Find the cause" hints, in the order they're given. */
-export type Hint =
-  { kind: "castled" } | { kind: "piece"; piece: PieceType } | { kind: "move"; move: MoveRef };
-
 /** A piece the user's move left undefended. `moved` is the piece that just moved. */
 export interface Undefended extends PieceOn {
   moved: boolean;

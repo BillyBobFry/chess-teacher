@@ -139,14 +139,10 @@ function lessonsOf(rows: GameRow[]): Pick<ProgressResponse, "lessons" | "princip
           ...principle,
           ...(title ? { title } : {}),
           lessons: 0,
-          foundYourself: 0,
-          revealed: 0,
           fixed: 0,
           recentGames: 0,
         } satisfies PrincipleProgress);
       p.lessons += 1;
-      if (l.status === "triggered" && l.foundCause !== null) p.revealed += 1;
-      if (l.foundCause === true) p.foundYourself += 1;
       if (l.status === "fixed") p.fixed += 1;
       if (gameIndex < 5 && !seenInGame.has(key)) {
         p.recentGames += 1;

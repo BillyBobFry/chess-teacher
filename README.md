@@ -1,7 +1,7 @@
 # Chess Teacher
 
 An app that teaches chess strategy by letting your mistakes come back to bite you, then
-helping you work out which move caused it.
+showing you which move caused it.
 
 - Product concept: [`docs/concept.md`](docs/concept.md)
 - Architecture and decisions: [`docs/architecture.md`](docs/architecture.md)

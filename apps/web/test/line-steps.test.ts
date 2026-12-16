@@ -79,7 +79,7 @@ describe("the futures, stepped", () => {
     resolvedPly: null,
     trigger: null,
     deferred: false,
-    foundCause: null,
+    revealed: false,
     chanceMove: null,
   });
 

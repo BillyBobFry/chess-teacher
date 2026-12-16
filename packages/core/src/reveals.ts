@@ -60,7 +60,7 @@ export function lessonFromDossier(
     resolvedPly: null,
     trigger: null,
     deferred: false,
-    foundCause: null,
+    revealed: false,
     chanceMove: null,
     mistake: d.kind,
     claims: d.claims,

@@ -61,8 +61,12 @@ describe("saves from before diagnosed lessons", () => {
   const withoutSource = <T>(value: T): T =>
     JSON.parse(JSON.stringify(value, (key, v: unknown) => (key === "source" ? undefined : v))) as T;
 
+  /** The lesson as saves before version 14 had it: never shown, so the player was never asked its cause. */
+  const { revealed: _revealed, ...unrevealed } = lesson; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const savedLesson = { ...unrevealed, foundCause: null };
+
   it("upgrades a version 3 save, whose lessons are feature lessons", () => {
-    const saved = withoutSource({ ...state, version: 3 }) as SavedSessionState;
+    const saved = withoutSource({ ...state, version: 3, lessons: [savedLesson] }) as SavedSessionState;
     const upgraded = upgradeSession(saved);
     expect(upgraded.lessons).toEqual([lesson]);
   });
@@ -70,7 +74,7 @@ describe("saves from before diagnosed lessons", () => {
   it("upgrades from a version 1 save, where lesson text was English", () => {
     // A version 1 save kept the trigger only as English text.
     const asV1 = (l: Lesson) => ({ ...l, trigger: triggerText(l.trigger) });
-    const { trigger, ...rest } = withoutSource(lesson);
+    const { trigger, ...rest } = withoutSource(savedLesson);
     const saved: SavedSessionState = {
       ...state,
       version: 1,
@@ -90,7 +94,7 @@ describe("saves from before diagnosed lessons", () => {
 
   it("upgrades a version 1 lesson whose position can't be read, with no details", () => {
     // Saved games come from storage: a lesson the board can't read loses its details, not the game.
-    const { trigger, ...rest } = withoutSource(lesson);
+    const { trigger, ...rest } = withoutSource(savedLesson);
     const saved: SavedSessionState = {
       ...state,
       version: 1,

@@ -6,7 +6,6 @@ import {
   gameOf,
   isUserTurn,
   playedLine,
-  recentUserMoves,
   reviewTree,
   rewind,
   startUserTurn,
@@ -32,7 +31,6 @@ describe("rewind", () => {
     })();
     expect(triggeredId).not.toBeNull();
     const lesson = state.lessons.find((l) => l.id === triggeredId)!;
-    expect(recentUserMoves(state, lesson).some(([ply]) => ply === lesson.ply)).toBe(true);
 
     // "What happened": the real moves from the mistake to the reveal, not the prediction.
     const played = playedLine(state, lesson);

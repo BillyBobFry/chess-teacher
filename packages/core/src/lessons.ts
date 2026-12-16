@@ -54,8 +54,6 @@ export interface TeachingConfig {
   linePlies: number;
   /** A pending lesson expires after this many opponent moves. */
   expiryMoves: number;
-  /** How many of the user's recent moves to offer in "find the cause". */
-  causeWindow: number;
   /** The teaching opponent exploits pending lessons. */
   levelUp: boolean;
   /** Warn when the opponent has spotted something. */
@@ -93,7 +91,6 @@ export const DEFAULT_CONFIG: TeachingConfig = {
   hopeless: -500,
   linePlies: 8,
   expiryMoves: 8,
-  causeWindow: 5,
   levelUp: true,
   easy: false,
   analysisDepth: 12,
@@ -133,7 +130,8 @@ interface LessonCommon {
   trigger: Trigger | null;
   /** Triggered at the same time as another lesson; shown in the review instead. */
   deferred: boolean;
-  foundCause: boolean | null;
+  /** Shown to the player in a reveal during the game. */
+  revealed: boolean;
   chanceMove: string | null;
 }
 
@@ -324,7 +322,7 @@ export function detectMistake(
     resolvedPly: null,
     trigger: null,
     deferred: false,
-    foundCause: null,
+    revealed: false,
     chanceMove: null,
   };
 

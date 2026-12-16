@@ -1130,7 +1130,7 @@ describe("imported games", () => {
 
   it("keeps an imported game finished with no reveal, whatever the request says", async () => {
     const { call, cookie, post } = await importing("fin@example.com");
-    const reveal = { lessonId: 0, step: "find", attempts: 0, wrong: [] };
+    const reveal = { lessonId: 0 };
     const game = await (await post(cookie, { ...importBody(), finished: false, reveal })).json();
     const stored = await (await call(`/api/games/${game.id}`, { cookie })).json();
     expect(stored).toMatchObject({ finished: true, reveal: null });
@@ -3076,14 +3076,10 @@ describe("progress", () => {
       trend: { games: [] },
     });
 
-    // Lessons with a concept are counted under it; the first such lesson is found once.
-    const index = recorded.lessons.findIndex((l) => diagnosed(l).concept !== null);
-    const concept = diagnosed(recorded.lessons[index]!).concept;
-    const found = structuredClone(recorded);
-    found.lessons[index]!.status = "triggered";
-    found.lessons[index]!.foundCause = true;
-    await call("/api/games", { method: "POST", cookie, json: newGameBody(found) });
-    await call("/api/games", { method: "POST", cookie, json: newGameBody(recorded) });
+    // Lessons with a concept are counted under it.
+    const concept = recorded.lessons.map((l) => diagnosed(l).concept).find((c) => c !== null);
+    for (let i = 0; i < 2; i++)
+      await call("/api/games", { method: "POST", cookie, json: newGameBody(recorded) });
 
     const progress = await (await call("/api/me/progress", { cookie })).json();
     expect(progress.games).toBe(2);
@@ -3094,7 +3090,6 @@ describe("progress", () => {
     const first = progress.principles.find(
       (p: { source: string; id: string }) => p.source === "diagnosis" && p.id === concept,
     );
-    expect(first.foundYourself).toBeGreaterThanOrEqual(1);
     expect(first.recentGames).toBe(2);
     expect((await call("/api/me/progress")).status).toBe(401);
   });
@@ -3288,8 +3283,6 @@ describe("lessons from pack rules", () => {
         id: RULE,
         title: { "en-GB": text["en-GB"].title, "en-US": text["en-US"].title },
         lessons: 1,
-        foundYourself: 0,
-        revealed: 0,
         fixed: 0,
         recentGames: 1,
       },

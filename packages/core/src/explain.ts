@@ -13,7 +13,6 @@ import { Game, sanOf, variationSan, uciParts } from "./game.ts";
 import {
   lessonBestSan,
   lessonGap,
-  lessonMove,
   lessonMoveNumber,
   lessonUserSan,
   type DiagnosedLesson,
@@ -23,7 +22,7 @@ import {
   type LessonKind,
 } from "./lessons.ts";
 import type { PrincipleId } from "./principles.ts";
-import type { Detail, Hint, PieceOn, Trigger, Undefended } from "./text.ts";
+import type { Detail, PieceOn, Trigger, Undefended } from "./text.ts";
 
 /** Round like Python's round(x, digits): correctly rounded, ties to even. */
 export function pyRound(x: number, digits: number): number {
@@ -91,14 +90,6 @@ export function facts(l: FeatureLesson): LessonFacts {
     ],
     principle: l.principle,
   };
-}
-
-export function hints(l: Lesson): Hint[] {
-  const before = new Position(l.fenBefore);
-  const { from, to } = uciParts(l.userMove);
-  const piece = before.pieceAt(parseSquare(from))?.type ?? "p";
-  const castling = piece === "k" && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2;
-  return [castling ? { kind: "castled" } : { kind: "piece", piece }, { kind: "move", move: lessonMove(l) }];
 }
 
 // --------------------------------------------------------------------------- diagnosed lessons

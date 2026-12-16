@@ -137,11 +137,12 @@ export const SessionStateSchema = z.looseObject({
   mode: z.enum(GAME_MODES).optional(),
 });
 
+/**
+ * The lesson a game is showing. Games saved before the reveal went straight to the lesson also
+ * have the player's search for its cause (`step`, `attempts`, `wrong`), which nothing reads.
+ */
 export const RevealSchema = z.object({
   lessonId: z.number().int(),
-  step: z.enum(["find", "explain"]),
-  attempts: z.number().int().min(0),
-  wrong: z.array(z.number().int()),
 });
 export type RevealState = z.infer<typeof RevealSchema>;
 
@@ -847,10 +848,6 @@ export const PrincipleProgressSchema = z.object({
   title: z.record(z.string(), z.string()).optional(),
   /** Lessons about this principle across the recent games. */
   lessons: count,
-  /** Revealed during a game and the user found the cause themselves. */
-  foundYourself: count,
-  /** Revealed during a game (found or not). */
-  revealed: count,
   /** The user fixed the weakness before it cost them. */
   fixed: count,
   /** Of the games counted, how many of the most recent 5 had a lesson on this. */

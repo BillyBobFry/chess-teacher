@@ -42,7 +42,7 @@ added later.
 - **Locales shipped:** en-GB (the source; Will writes in it) and en-US. Other languages are
   added when there's a reason to, each with a review of its own copy.
 - **Catalogues:** `apps/web/messages/<locale>.json`, inlang message format. Keys are snake_case
-  ids grouped by screen (`reveal_find`, `progress_title`), not English text.
+  ids grouped by screen (`progress_title`), not English text.
   - Placeholders: `{name}`.
   - Numbers: declare them so they're formatted for the locale (UX-33):
     `"declarations": ["input count", "local countValue = count: number"]`.

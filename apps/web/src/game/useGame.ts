@@ -12,8 +12,6 @@ import {
   CONSEQUENCE,
   finish,
   gameOf,
-  guessCause,
-  hints,
   isGameOver,
   isLegal,
   isUserTurn,
@@ -24,7 +22,6 @@ import {
   opponentMove,
   resign as resignGame,
   rewind,
-  showCause,
   startUserTurn,
   takeBack,
   canTakeBack,
@@ -35,7 +32,7 @@ import {
   type OpeningId,
   type SessionState,
 } from "@chess-teacher/core";
-import { hintText, moveText } from "@chess-teacher/lesson-text";
+import { moveText } from "@chess-teacher/lesson-text";
 import { errorText } from "../api/errors.ts";
 import { meQuery, queryClient, revealExplanationQuery } from "../api/queries.ts";
 import { getEngines, startEngines } from "../engine/engines.ts";
@@ -271,15 +268,14 @@ export function useGame(opts: {
   /** Apply events to the saved game: open a reveal, show toasts, queue explanations. */
   const handle = useCallback(
     (g: SavedGame, events: GameEvent[]): SavedGame => {
-      let reveal = g.reveal;
+      let { state, reveal } = g;
       for (const e of events) {
         const lesson = g.state.lessons.find((l) => l.id === e.lessonId);
         if (!lesson) continue;
         if ((e.kind === "triggered" || e.kind === "chanceGone") && !lesson.deferred && !reveal) {
-          reveal = openReveal(g.state, lesson);
-          // Written now, not when the lesson was created, so it can say what really happened;
-          // usually ready by the time the player has found the cause. A rule's lesson has none:
-          // its pack's text is the lesson.
+          ({ state, reveal } = openReveal(state, lesson.id));
+          // Written now, not when the lesson was created, so it can say what really happened. A
+          // rule's lesson has none: its pack's text is the lesson.
           if (lesson.source !== "rule") wantExplanation.current.add(lesson.id);
         } else if (e.kind === "fixed") {
           toast(
@@ -294,7 +290,7 @@ export function useGame(opts: {
       }
       // The redo moves would replay past a lesson the player has now been shown.
       if (reveal && !g.reveal) setRedoStates([]);
-      return { ...g, reveal };
+      return { ...g, state, reveal };
     },
     [setRedoStates, toast],
   );
@@ -481,23 +477,7 @@ export function useGame(opts: {
     [advance, attachSaver, commit, engines, setRedoStates, show],
   );
 
-  // ---- the reveal: find the cause, then the explanation
-
-  const guess = useCallback(
-    (ply: number) => {
-      const g = gameRef.current;
-      if (!g?.reveal) return;
-      const next = guessCause(g.state, g.reveal, ply);
-      if (next) commit({ ...g, ...next });
-    },
-    [commit],
-  );
-
-  const showAnswer = useCallback(() => {
-    const g = gameRef.current;
-    if (!g?.reveal) return;
-    commit({ ...g, ...showCause(g.state, g.reveal) });
-  }, [commit]);
+  // ---- the reveal
 
   const closeReveal = useCallback(() => {
     const g = gameRef.current;
@@ -546,14 +526,6 @@ export function useGame(opts: {
     commit({ ...g, state: resignGame(g.state), reveal: null, finished: true });
   }, [commit]);
 
-  const currentHint = (() => {
-    const g = game;
-    if (!g?.reveal || g.reveal.attempts === 0) return null;
-    const lesson = g.state.lessons.find((l) => l.id === g.reveal!.lessonId);
-    const hint = lesson ? hints(lesson)[g.reveal.attempts - 1] : undefined;
-    return hint ? hintText(hint, getLocale()) : null;
-  })();
-
   return {
     game,
     loaded,
@@ -570,11 +542,8 @@ export function useGame(opts: {
     toast,
     error,
     me,
-    currentHint,
     move,
     newGame,
-    guess,
-    showAnswer,
     closeReveal,
     rewindTo,
     undo,
