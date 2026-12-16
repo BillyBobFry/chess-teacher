@@ -95,10 +95,13 @@ export function Drawer({
         </div>
         {/* A flex column, so content that scrolls a part of itself (a list) can fill it.
             Positioned, so absolutely placed content (screen-reader text) scrolls inside it
-            rather than stretching the page. */}
+            rather than stretching the page. The scrollbar's room is kept, so content that grows
+            past the panel (the coach's explanation arriving) doesn't narrow and rewrap (UX-27).
+            A part that scrolls itself is marked `data-drawer-scroller` and keeps the room
+            instead: the body then never scrolls, and two gutters would leave an empty strip. */}
         <div
           id={bodyId}
-          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] wide:pt-4"
+          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-gutter-stable px-4 pb-[max(1rem,env(safe-area-inset-bottom))] has-data-drawer-scroller:scrollbar-gutter-auto wide:pt-4"
         >
           {children}
         </div>

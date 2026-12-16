@@ -181,6 +181,14 @@
 }
 
 @layer base {
+  /* A scrollbar that takes room (Windows, Linux, a mouse on macOS) would show only on a long
+     page, so going between a short page and a long one (the settings' areas) moved everything
+     sideways by half its width. Its room is kept on every page instead (UX-27). A browser
+     without scrollbar-gutter shifts as before. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   /* After an in-app navigation, focus moves to the new page's heading (App.tsx) so reading
      starts there, as it does to a stage's heading within a page (ImportGames.tsx). A heading
      isn't a control, so it shows no focus ring (UX-58). */

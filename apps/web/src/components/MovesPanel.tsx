@@ -13,6 +13,10 @@ import { OpeningPageLink } from "./OpeningPageLink.tsx";
 /** The panel's column, and its heading row, shared with the skeleton. */
 const PANEL = "flex min-h-0 flex-1 flex-col gap-2";
 const HEADING_ROW = "flex flex-wrap items-center gap-2";
+/** The list's scroller. It keeps its scrollbar's room, so the list doesn't narrow when the moves
+ * outgrow it (UX-27); marked `data-drawer-scroller` wherever it's used, so the drawer leaves it the
+ * gutter. */
+const LIST = "relative min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable";
 
 // Apple platforms use Cmd for shortcuts; everywhere else, Ctrl.
 const APPLE = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -71,7 +75,7 @@ export function MovesPanel({
           </>
         )}
       </div>
-      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className={LIST} data-drawer-scroller>
         {started && choice && (
           <p className="muted small">
             {/* Its page opens in this tab: the game is saved after every move, and the header
@@ -111,9 +115,15 @@ export function MovesPanelSkeleton() {
         <SkeletonBlock className="size-11 rounded-control" />
         <SkeletonBlock className="size-11 rounded-control" />
       </div>
-      <SkeletonText className="w-1/2" />
-      <SkeletonText className="w-1/2" />
-      <SkeletonText className="w-1/3" />
+      {/* The list's scroller, as the panel's, so the drawer gives up its gutter here too and the
+          heading row doesn't move when the panel arrives. */}
+      <div className={LIST} data-drawer-scroller>
+        <div className="flex flex-col gap-2">
+          <SkeletonText className="w-1/2" />
+          <SkeletonText className="w-1/2" />
+          <SkeletonText className="w-1/3" />
+        </div>
+      </div>
     </div>
   );
 }

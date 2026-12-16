@@ -174,8 +174,9 @@ export function Practice({
   );
 }
 
-/** A position's panel, shared with the skeleton. */
-const PANEL = "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain";
+/** A position's panel, shared with the skeleton. Keeps its scrollbar's room, so an answer that
+ * makes it scroll doesn't narrow it (UX-27). */
+const PANEL = "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain scrollbar-gutter-stable";
 
 /** The panel's heading, over `position`: which position this is. */
 function PracticeHeading({ position }: { position: ReactNode }) {
@@ -208,7 +209,7 @@ export function PracticeSkeleton({
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       panel={
-        <div className={PANEL}>
+        <div className={PANEL} data-drawer-scroller>
           <PracticeHeading
             position={
               <div aria-hidden>
@@ -394,7 +395,7 @@ function Exercise({
         </>
       }
       panel={
-        <div className={PANEL}>
+        <div className={PANEL} data-drawer-scroller>
           <PracticeHeading
             position={
               <p className="muted small m-0 tabular-nums">
