@@ -177,6 +177,7 @@ export async function explainLesson(
   facts: LessonFacts,
   game: GameSoFar,
   locale: Locale,
+  log: ModelCallLog | null,
 ): Promise<ExplanationResult> {
   const factJson = JSON.stringify(promptFacts(facts, game), null, 2);
   return asExplanation(
@@ -188,6 +189,7 @@ export async function explainLesson(
       PARTS_SCHEMA,
       parseParts,
       (parts) => inventedSquares(partsText(parts), factJson),
+      log,
     ),
   );
 }
@@ -285,6 +287,7 @@ export async function explainDiagnosis(
   facts: DiagnosisFacts,
   game: GameSoFar,
   locale: Locale,
+  log: ModelCallLog | null,
 ): Promise<ExplanationResult> {
   const prompt = diagnosisPromptFacts(facts, game);
   const factJson = JSON.stringify(prompt, null, 2);
@@ -300,6 +303,7 @@ export async function explainDiagnosis(
       DIAGNOSIS_SCHEMA,
       parseParts,
       (parts) => inventedSquares(partsText(parts), allowed),
+      log,
     ),
   );
 }
@@ -314,9 +318,27 @@ export function inventedSquares(said: string, allowedFrom: string): string | nul
   return invented.length ? `invented squares: ${invented.join(", ")}` : null;
 }
 
+/** One call to the model as it went, for the debug sheet: what it was asked and what came back. */
+export interface ModelCall {
+  model: string;
+  system: string;
+  prompt: string;
+  /** The answer as it came, before any check; null when none came. */
+  reply: string | null;
+  status: ModelResult<unknown>["status"];
+  error: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  durationMs: number;
+}
+
+/** Where `callModel` reports each call it makes: only for an operator on DEBUG_USER_IDS. */
+export type ModelCallLog = (call: ModelCall) => void;
+
 /**
  * Ask the model, and check its answer: `parse` reads it (null if it isn't the expected JSON),
- * and `check` says what's wrong with it, or null. One that fails the check is "rejected".
+ * and `check` says what's wrong with it, or null. One that fails the check is "rejected". Each
+ * call, whatever became of it, is reported to `log`.
  */
 export async function callModel<T>(
   client: LlmClient,
@@ -326,17 +348,47 @@ export async function callModel<T>(
   schema: object,
   parse: (raw: string) => T | null,
   check: (value: T) => string | null,
+  log: ModelCallLog | null,
 ): Promise<ModelResult<T>> {
+  const started = Date.now();
+  const { result, reply } = await ask(client, model, system, content, schema, parse, check);
+  log?.({
+    model: result.model,
+    system,
+    prompt: content,
+    reply,
+    status: result.status,
+    error: result.error ?? null,
+    inputTokens: result.inputTokens ?? null,
+    outputTokens: result.outputTokens ?? null,
+    durationMs: Date.now() - started,
+  });
+  return result;
+}
+
+/** `callModel`'s call, with the answer as it came (null when none did). */
+async function ask<T>(
+  client: LlmClient,
+  model: string,
+  system: string,
+  content: string,
+  schema: object,
+  parse: (raw: string) => T | null,
+  check: (value: T) => string | null,
+): Promise<{ result: ModelResult<T>; reply: string | null }> {
   let reply: LlmReply;
   try {
     reply = await client.complete({ model, system, user: content, schema, maxTokens: 2000 });
   } catch (err) {
-    if (err instanceof LlmProviderError) {
-      const { reason } = err;
-      if (reason.kind === "status") return { status: "error", model, error: `API error ${reason.status}` };
-      return { status: "error", model, error: reason.kind };
-    }
-    return { status: "error", model, error: err instanceof Error ? err.message : String(err) };
+    const error =
+      err instanceof LlmProviderError
+        ? err.reason.kind === "status"
+          ? `API error ${err.reason.status}`
+          : err.reason.kind
+        : err instanceof Error
+          ? err.message
+          : String(err);
+    return { result: { status: "error", model, error }, reply: null };
   }
 
   const [pin, pout] = PRICES[model] ?? [0, 0];
@@ -346,14 +398,15 @@ export async function callModel<T>(
     outputTokens: reply.outputTokens,
     costUsd: (reply.inputTokens * pin + reply.outputTokens * pout) / 1e6,
   };
-  if (reply.stop === "refusal") return { status: "error", error: "model declined", ...usage };
-  if (reply.stop === "max_tokens") return { status: "error", error: "cut off", ...usage };
+  const answered = (result: ModelResult<T>) => ({ result, reply: reply.text });
+  if (reply.stop === "refusal") return answered({ status: "error", error: "model declined", ...usage });
+  if (reply.stop === "max_tokens") return answered({ status: "error", error: "cut off", ...usage });
   const value = parse(reply.text);
-  if (!value) return { status: "error", error: "malformed response", ...usage };
+  if (!value) return answered({ status: "error", error: "malformed response", ...usage });
   const text = JSON.stringify(value);
   const problem = check(value);
-  if (problem) return { status: "rejected", text, error: problem, ...usage };
-  return { status: "ready", text, value, ...usage };
+  if (problem) return answered({ status: "rejected", text, error: problem, ...usage });
+  return answered({ status: "ready", text, value, ...usage });
 }
 
 /**

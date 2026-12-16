@@ -1621,6 +1621,9 @@ try {
     await page.getByRole("menuitem", { name: "Practice" }).waitFor();
     // The menu's own item (a menuitem), not the header's New game button.
     await page.getByRole("menuitem", { name: "New game" }).waitFor();
+    // The smoke's user isn't on DEBUG_USER_IDS: the operator's debug sheet isn't offered.
+    if (await page.getByRole("menuitem", { name: "Debug" }).count())
+      throw new Error("Debug offered to a player");
     await shot("6-account");
   });
 

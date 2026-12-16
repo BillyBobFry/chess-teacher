@@ -155,6 +155,13 @@
       "when": 1797194065281,
       "tag": "0021_open_signups_have_a_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797350553742,
+      "tag": "0022_llm_calls",
+      "breakpoints": true
     }
   ]
 }

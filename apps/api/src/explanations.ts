@@ -18,8 +18,15 @@ import { baseLocale, isLocale } from "@chess-teacher/lesson-text";
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { coachedGames, explanations, type GameRow, lessonFeedback } from "./db/schema.ts";
-import { PROMPT_VERSION, explainDiagnosis, explainLesson, parseParts } from "./explain.ts";
+import {
+  PROMPT_VERSION,
+  explainDiagnosis,
+  explainLesson,
+  parseParts,
+  type ExplanationResult,
+} from "./explain.ts";
 import { failure, type ApiApp, zValidator } from "./http.ts";
+import { callRecorder } from "./llm-calls.ts";
 import type { Coaching } from "./instance-settings.ts";
 import type { ResolvedLlm } from "./llm-config.ts";
 
@@ -43,10 +50,12 @@ interface ExplanationDeps {
   coaching: (userId: string) => Promise<Coaching>;
   remaining: (used: number, limit: number | null) => number | null;
   ownGame: (userId: string, id: string) => Promise<GameRow | null>;
+  /** Whether the user is on DEBUG_USER_IDS, so their calls to the model are kept. */
+  canDebug: (userId: string) => boolean;
 }
 
 export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
-  const { db, now, period, usedThisMonth, coachedThisMonth, coaching, remaining, ownGame } = deps;
+  const { db, now, period, usedThisMonth, coachedThisMonth, coaching, remaining, ownGame, canDebug } = deps;
 
   async function lessonOf(userId: string, gameId: string, lessonId: number) {
     const game = await ownGame(userId, gameId);
@@ -207,10 +216,24 @@ export function lessonExplanationRoutes(app: ApiApp, deps: ExplanationDeps) {
     if (!claim) return c.json(respond(await existing(game.id, lesson.id), used, limit, llm));
     const rowId = claim.id;
 
-    const result =
-      lesson.source === "features"
-        ? await explainLesson(llm.client, llm.model, facts(lesson), soFar, locale)
-        : await explainDiagnosis(llm.client, llm.model, diagnosisFacts(lesson), soFar, locale);
+    const recorder = canDebug(userId) ? callRecorder(db, userId, game.id, now) : null;
+    const log =
+      recorder?.log({
+        kind: lesson.source === "features" ? "lesson_explanation" : "diagnosis_explanation",
+        lessonId: lesson.id,
+        ply: lesson.ply,
+        promptVersion: PROMPT_VERSION,
+      }) ?? null;
+    let result: ExplanationResult;
+    try {
+      result =
+        lesson.source === "features"
+          ? await explainLesson(llm.client, llm.model, facts(lesson), soFar, locale, log)
+          : await explainDiagnosis(llm.client, llm.model, diagnosisFacts(lesson), soFar, locale, log);
+    } finally {
+      // The calls made before anything threw are the ones an operator most wants to see.
+      await recorder?.save();
+    }
     await db
       .update(explanations)
       .set({

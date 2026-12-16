@@ -29,6 +29,7 @@ const me = (fields: Partial<MeResponse> = {}): MeResponse => ({
   user: { id: "u1", name: "Ada", email: "ada@example.com" },
   coachedGames: { enabled: true, used: 2, limit: 10, remaining: 8 },
   isAdmin: false,
+  canDebug: false,
   hasLessons: false,
   ...fields,
 });
@@ -37,7 +38,12 @@ const me = (fields: Partial<MeResponse> = {}): MeResponse => ({
 const render = (fields: Partial<MeResponse> = {}, onNewGame: (() => void) | null = () => {}) => {
   rendered.length = 0;
   return renderToStaticMarkup(
-    createElement(AccountMenu, { userName: "Ada", me: me(fields), onNewGame: onNewGame ?? undefined }),
+    createElement(AccountMenu, {
+      userName: "Ada",
+      me: me(fields),
+      onNewGame: onNewGame ?? undefined,
+      onDebug: null,
+    }),
   );
 };
 
@@ -93,5 +99,30 @@ describe("the account menu", () => {
       "separator",
       "Ada8 of 10 coached games left this month",
     ]);
+  });
+});
+
+const debugMenu = (canDebug: boolean, onDebug: (() => void) | null = () => {}) =>
+  renderToStaticMarkup(
+    createElement(AccountMenu, {
+      userName: "Ada",
+      me: me({ isAdmin: true, canDebug }),
+      onNewGame: undefined,
+      onDebug,
+    }),
+  );
+
+describe("the account menu's Debug item", () => {
+  it("is offered to an operator on DEBUG_USER_IDS, with a game on screen", () => {
+    expect(debugMenu(true)).toContain(">Debug<");
+  });
+
+  it("isn't there at all for anyone else, the admin included", () => {
+    expect(debugMenu(false)).toContain(">Licences<");
+    expect(debugMenu(false)).not.toContain(">Debug<");
+  });
+
+  it("isn't there without a game on screen", () => {
+    expect(debugMenu(true, null)).not.toContain(">Debug<");
   });
 });

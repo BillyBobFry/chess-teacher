@@ -16,6 +16,19 @@ month the decision was made.
 
 ## 2026-12
 
+- **Debug sheet is operator-only (DEBUG_USER_IDS), not admin; prompts/raw replies captured only for
+  allowlisted users.** A "Debug" item in the account menu opens a full-height sheet over the game,
+  in progress or past: its lessons (mistake, concept, claims) and its calls to the coach's model
+  (kind, status, error, model, tokens, time, prompt and raw reply), each copied on its own or all
+  at once, to paste to an assistant. Who may see it is the server's `DEBUG_USER_IDS`
+  (comma-separated user ids), checked on every request (403 for anyone else), and `canDebug` in
+  `/me` only hides the item. Every call, rejected, refused, malformed and cut off ones included, is
+  kept in `llm_calls` for those users only, for 30 days: never shown after that, and deleted when
+  the next call is kept or a debug sheet is opened. Why: a self-hosted instance's admin is just
+  its owner, not someone diagnosing the coach; and keeping nothing for anyone else costs no storage
+  and keeps no other player's prompts. The sheet's entries are an English transcript, like the
+  prompts they quote; its controls are in the catalogue. Status: **decided**. Where:
+  `apps/api/src/debug-routes.ts`, `apps/api/src/llm-calls.ts`, `apps/web/src/components/DebugSheet.tsx`.
 - **Progress over time: average move loss per game, and lessons per game on each principle.** The
   progress page's trend is each finished standard game's average loss per move, in points of
   winning chances by the move verdicts (a best move loses nothing, a move the save can't judge is

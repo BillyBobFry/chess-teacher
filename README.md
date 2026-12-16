@@ -76,6 +76,7 @@ Both hosts read the same variables:
 | `DATABASE_DRIVER`                          | no                 | `neon` or `postgres`; by default a `*.neon.tech` host uses Neon's HTTP driver and any other host a standard connection pool                                                                |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in | see below                                                                                                                                                                                  |
 | `LLM_SETTINGS_SECRET`                      | no                 | what the API key an admin saves in the app is encrypted with; default `BETTER_AUTH_SECRET`. Change it (or `BETTER_AUTH_SECRET` without it) and the saved key can't be read: enter it again |
+| `DEBUG_USER_IDS`                           | no                 | comma-separated ids of the users who may open a game's debug sheet (account menu); their calls to the coach's model are shown for 30 days, then deleted. Unset: no one, not even the admin |
 
 ### Setting up the coach
 

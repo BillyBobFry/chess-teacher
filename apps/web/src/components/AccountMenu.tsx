@@ -18,19 +18,22 @@ import {
 
 /**
  * The header's account button: a new game and practice, the theme, past games, progress, the
- * instance's settings (for its admin), licences and signing out, last. `onNewGame` is the
- * header's own New game, shown under the same conditions, which asks first when a game is in
- * progress (UX-15).
+ * instance's settings (for its admin), the game's debug sheet (for an operator on
+ * DEBUG_USER_IDS), licences and signing out, last. `onNewGame` is the header's own New game,
+ * shown under the same conditions, which asks first when a game is in progress (UX-15).
  */
 export function AccountMenu({
   userName,
   me,
   onNewGame,
+  onDebug,
 }: {
   userName: string;
   me: MeResponse | null;
   /** Absent when the header has no New game either: nothing to start, or the form is open (UX-54). */
   onNewGame: (() => void) | undefined;
+  /** Opens the debug sheet of the game on screen; null when no game is. */
+  onDebug: (() => void) | null;
 }) {
   const [theme, setTheme] = useTheme();
   const themes: { value: Theme; label: string }[] = [
@@ -89,6 +92,8 @@ export function AccountMenu({
           {me?.isAdmin && (
             <MenuItem href={hrefOf({ page: "settings" })}>{m.account_instance_settings()}</MenuItem>
           )}
+          {/* An operator's tool: not rendered at all for anyone else (UX-54). */}
+          {me?.canDebug && onDebug && <MenuItem onAction={onDebug}>{m.account_debug()}</MenuItem>}
           <MenuItem href={hrefOf({ page: "licences" })}>{m.footer_licences()}</MenuItem>
           {/* Always the last item, where people look for it. A full load of the app's home:
               nothing of this account's state stays behind. */}
