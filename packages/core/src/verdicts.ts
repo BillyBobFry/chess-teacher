@@ -9,7 +9,7 @@
 
 import { settledBalance, type Colour } from "./board.ts";
 import { winChance } from "./diagnose.ts";
-import type { AnalyseOptions, Engine } from "./engine.ts";
+import type { AnalyseOptions, Engine, StopSignal } from "./engine.ts";
 import { Game, cleanLine, turnOf } from "./game.ts";
 import type { DiagnosedLesson, FeatureLesson, RuleLesson } from "./lessons.ts";
 import type { SavedSessionState } from "./saved.ts";
@@ -174,20 +174,21 @@ export const EXTEND_PLIES = 10;
 
 /**
  * `line` from `fenBefore`, extended by the engine's line from its end, search after search, by
- * EXTEND_PLIES at most: less where the engine's line stops or the game ends, or once `stopped`.
- * `progress` hears how many plies it has added after each search. Rejects if the engine adds
- * no move, as a line that goes no further is no extension.
+ * EXTEND_PLIES at most: less where the engine's line stops or the game ends. `progress` hears how
+ * many plies it has added after each search. Once `signal` is aborted it asks nothing more, and
+ * the search under way stops and rejects with `AnalysisCancelled`. Rejects if the engine adds no
+ * move, as a line that goes no further is no extension.
  */
 export async function extendLine(
   engine: Engine,
   depth: number,
   from: { fenBefore: string; line: readonly string[] },
-  run: { progress: (plies: number) => void; stopped: () => boolean },
+  run: { progress: (plies: number) => void; signal: StopSignal },
 ): Promise<string[]> {
   const game = new Game(from.fenBefore, from.line);
   const added: string[] = [];
-  while (added.length < EXTEND_PLIES && !game.isGameOver() && !run.stopped()) {
-    const [top] = await engine.analyse(game.fen, { depth, multipv: 1 });
+  while (added.length < EXTEND_PLIES && !game.isGameOver() && !run.signal.aborted) {
+    const [top] = await engine.analyse(game.fen, { depth, multipv: 1, signal: run.signal });
     const next = top ? cleanLine(game.fen, top.pv, EXTEND_PLIES - added.length) : [];
     if (next.length === 0) break;
     for (const move of next) {
@@ -196,7 +197,8 @@ export async function extendLine(
     }
     run.progress(added.length);
   }
-  if (added.length === 0 && !run.stopped()) throw new Error(`The engine found no move after ${game.fen}`);
+  if (added.length === 0 && !run.signal.aborted)
+    throw new Error(`The engine found no move after ${game.fen}`);
   return [...from.line, ...added];
 }
 

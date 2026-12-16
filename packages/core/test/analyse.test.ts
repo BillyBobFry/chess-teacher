@@ -207,7 +207,7 @@ describe("analyseGame", () => {
   });
 
   it("stops at the next move once cancelled, asking the engine nothing more", async () => {
-    const cancel = { aborted: false };
+    const cancel = new AbortController();
     let asked = 0;
     const e = engines(blunder());
     const analyse = e.analyst.analyse;
@@ -219,9 +219,9 @@ describe("analyseGame", () => {
       },
     };
     const run = analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, e, undefined, {
-      signal: cancel,
+      signal: cancel.signal,
       onProgress: (ply) => {
-        if (ply === 2) cancel.aborted = true;
+        if (ply === 2) cancel.abort();
       },
     });
     await expect(run).rejects.toBeInstanceOf(AnalysisCancelled);
@@ -232,10 +232,29 @@ describe("analyseGame", () => {
     expect(asked).toBeGreaterThan(0);
   });
 
+  it("stops the engine's search under way once cancelled", async () => {
+    const cancel = new AbortController();
+    const e = engines(blunder());
+    // A search that goes on until stopped, as a deep one does for a while.
+    e.analyst = {
+      ...e.analyst,
+      analyse: (_fen, opts) =>
+        new Promise((_resolve, reject) => {
+          opts.signal?.addEventListener("abort", () => reject(new AnalysisCancelled()));
+          setTimeout(() => cancel.abort(), 0);
+        }),
+    };
+    await expect(
+      analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, e, undefined, {
+        signal: cancel.signal,
+      }),
+    ).rejects.toBeInstanceOf(AnalysisCancelled);
+  });
+
   it("refuses to start once cancelled", async () => {
     await expect(
       analyseGame({ startFen: STANDARD_START, moves: SCHOLARS, userColour: "b" }, engines(), undefined, {
-        signal: { aborted: true },
+        signal: AbortSignal.abort(),
       }),
     ).rejects.toBeInstanceOf(AnalysisCancelled);
   });

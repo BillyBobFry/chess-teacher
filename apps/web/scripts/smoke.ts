@@ -1610,6 +1610,110 @@ try {
     }
   });
 
+  await step("Stop interrupts the engine's search: checked again at once, the check answers", async () => {
+    const old = {
+      ...end,
+      lessons: [],
+      resigned: true,
+      bestLines: end.bestLines.map(() => null),
+      branches: end.branches.map((b) => ({ ...b, bestLines: b.bestLines.map(() => null) })),
+    };
+    const first = moveCandidates(old, old)[0]?.index;
+    if (first === undefined) throw new Error("the recorded game's scores make no candidate to check");
+    const id = await postFinished(gameBody(old));
+    // The real engine, unheld, with what the page says to it and what it answers written down,
+    // to see that Stop reaches the search and that every search is answered once.
+    const real = await browser.newContext({
+      viewport: { width: 1280, height: 860 },
+      locale: "en-GB",
+      storageState: await context.storageState(),
+    });
+    await real.addInitScript(() => {
+      const said: { to: boolean; line: string; at: number }[] = [];
+      Object.assign(window, { uciSaid: said });
+      const Base = window.Worker;
+      window.Worker = class extends Base {
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          if (!String(url).includes("stockfish")) return;
+          this.addEventListener("message", (e: MessageEvent) => {
+            for (const line of String(e.data).split("\n"))
+              if (line.startsWith("bestmove")) said.push({ to: false, line, at: performance.now() });
+          });
+        }
+        override postMessage(message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
+          said.push({ to: true, line: String(message), at: performance.now() });
+          if (Array.isArray(options)) super.postMessage(message, options);
+          else super.postMessage(message, options);
+        }
+      };
+    });
+    type Said = { to: boolean; line: string; at: number }[];
+    const said = (on: Page) => on.evaluate(() => (window as unknown as { uciSaid: Said }).uciSaid);
+    const seen = errors.length;
+    try {
+      const tab = await real.newPage();
+      tab.on("pageerror", (e) => errors.push(e.message));
+      tab.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      await tab.goto(`${BASE}/app/games/${id}`);
+      await tab.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+      const panel = verdictPanel(tab);
+      const check = panel.getByRole("button", { name: "Check it", exact: true });
+      const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
+      const answered = panel
+        .getByText(COSTLY_SAID)
+        .or(panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/))
+        .or(panel.getByRole("alert"));
+      await tableMove(tab, old.startFen, first).click();
+      await check.click();
+      // Stopped once the check's own search is under way, after the engine's first search, which
+      // measures the device: the second `go`, not yet answered.
+      await tab.waitForFunction(
+        () => {
+          const lines = (window as unknown as { uciSaid: Said }).uciSaid;
+          const searches = lines.filter((l) => (l.to && l.line.startsWith("go ")) || !l.to);
+          return searches.filter((l) => l.to).length >= 2 && searches[searches.length - 1]?.to === true;
+        },
+        undefined,
+        { timeout: SEARCH_TIMEOUT },
+      );
+      const before = await said(tab);
+      const from = before.map((l) => l.to && l.line.startsWith("go ")).lastIndexOf(true);
+      await stop.click();
+      const stoppedAt = await tab.evaluate(() => performance.now());
+      // Stopped, the move is a candidate again at once (UX-109).
+      await check.waitFor({ timeout: 1_000 });
+      const pressed = Date.now();
+      await check.click();
+      await answered.waitFor({ timeout: 30_000 });
+      const took = Date.now() - pressed;
+      if (await panel.getByRole("alert").count())
+        throw new Error(
+          `checked again after Stop, the check failed: ${await panel.getByRole("alert").textContent()}`,
+        );
+      const lines = (await said(tab)).slice(from);
+      const goes = lines.filter((l) => l.to && l.line.startsWith("go ")).length;
+      const answers = lines.filter((l) => !l.to).length;
+      if (goes !== 2 || answers !== 2)
+        throw new Error(`stopped and checked again: ${goes} searches and ${answers} answers, not 2 and 2`);
+      const firstAnswer = lines.findIndex((l) => !l.to);
+      if ((lines[firstAnswer]?.at ?? 0) <= stoppedAt - 1_000)
+        throw new Error("the check's search ended well before Stop was pressed: nothing was interrupted");
+      const stopSent = lines.findIndex((l) => l.to && l.line === "stop");
+      if (stopSent === -1 || stopSent > firstAnswer)
+        throw new Error(
+          `Stop didn't reach the engine's search: ${lines.map((l) => (l.to ? "> " : "< ") + l.line).join(" | ")}`,
+        );
+      console.log(
+        `  · move ${first}: stopped mid-search, checked again in ${took}ms: ${await answered.first().textContent()}`,
+      );
+      if (errors.length > seen) throw new Error(errors.slice(seen).join(" | "));
+    } finally {
+      await real.close();
+      await deleteGame(id);
+    }
+  });
+
   await step("extend a costly move's lines on the device", async () => {
     // A recorded game whose costly moves' stored lines end before the difference shows on the
     // board (game-07's don't), with no lessons, so they are costly moves of their own. The first

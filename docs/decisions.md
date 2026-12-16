@@ -16,6 +16,19 @@ month the decision was made.
 
 ## 2026-12
 
+- **Follow-ups to move verdicts shipped in one PR (William's call), as three commits.** An exception
+  to one change per PR, so each can be reverted alone: (1) on a narrow screen (below the `wide`
+  breakpoint) the balance graph's value line keeps two lines' room, and the review's board leaves
+  room for it (`--narrow` in `GameLayout`), so selecting a move no longer moves the phone's review
+  drawer; (2) a closed `Disclosure` is as tall as its row and rule, as its skeleton, since the
+  panel's padding is on a div inside it, not on the panel React Aria keeps in the layout closed
+  (`hidden="until-found"`); (3) Stop interrupts the engine's search: the task's `AbortSignal`
+  reaches `UciEngine.analyse`, which sends UCI `stop` only while a search runs, waits for its
+  `bestmove` and rejects with `AnalysisCancelled`, so the next search's answer is its own. It
+  covers Check it, Extend the lines and, through `analyseGame`, stopping an import. The UX-27 known
+  gap for the balance line is removed. Why: each was a known flaw of the verdicts work, small
+  enough to review together. Status: **decided**. Where: `BalanceGraph.tsx`, `ui/Disclosure.tsx`,
+  `packages/engine/src/uci-engine.ts`, `apps/web/src/lib/analysis-tasks.ts`, architecture §5.4.
 - **Lessons are enabled per player, per pack, snapshotted at game start; signed-out get all.** A
   signed-in player turns the material, piece and opening lessons on or off on the Lessons page of
   the settings; the server keeps the packs turned off (so a new pack is on) and copies them into

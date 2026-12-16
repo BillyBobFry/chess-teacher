@@ -6,6 +6,7 @@ import {
   type Candidate,
   type Engine,
   type MoveVerdict,
+  type StopSignal,
 } from "@chess-teacher/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,13 +31,19 @@ function pending() {
   return { promise, answer, fail };
 }
 
-/** An analyst whose searches are answered in turn by the test, recording the positions asked. */
+/**
+ * An analyst whose searches are answered in turn by the test, recording the positions asked and
+ * whether each search has been stopped in the engine since.
+ */
 function analystOf() {
   const searches: ReturnType<typeof pending>[] = [];
   const asked: string[] = [];
+  const signals: (StopSignal | undefined)[] = [];
+  const stopped = () => signals.map((signal) => signal?.aborted ?? false);
   const engine: Engine = {
-    analyse: (fen) => {
+    analyse: (fen, opts) => {
       asked.push(fen);
+      signals.push(opts.signal);
       const search = pending();
       searches.push(search);
       return search.promise;
@@ -44,7 +51,7 @@ function analystOf() {
     play: () => Promise.reject(new Error("never asked to play")),
   };
   const analyst: Analyst = async () => ({ engine, depth: 12 });
-  return { analyst, searches, asked };
+  return { analyst, searches, asked, stopped };
 }
 
 /** The page's tasks, as the review keeps them, and what each task's end said. */
@@ -162,6 +169,44 @@ describe("checking a candidate on the device", () => {
     searches[1]?.answer([{ move: "g1f3", score: 40, pv: ["g1f3"] }]);
     await second;
     expect(p.heard).toEqual([{ kind: "best", index: 2 }]);
+  });
+});
+
+describe("stopping a search in the engine", () => {
+  it("stops a check's search when it is stopped, and the earlier one's when started again", async () => {
+    const { analyst, stopped } = analystOf();
+    const p = page<MoveVerdict>();
+    void p.runner.start(KEY, checkWork(analyst, 3, MOVE), p.onDone);
+    await settle();
+    expect(stopped()).toEqual([false]);
+    p.runner.stop(KEY);
+    void p.runner.start(KEY, checkWork(analyst, 3, MOVE), p.onDone);
+    await settle();
+    expect(stopped()).toEqual([true, false]);
+    void p.runner.start(KEY, checkWork(analyst, 3, MOVE), p.onDone);
+    await settle();
+    expect(stopped()).toEqual([true, true, false]);
+  });
+
+  it("stops an extension's search when the page is left", async () => {
+    const { analyst, stopped } = analystOf();
+    const p = page<string[]>();
+    void p.runner.start(KEY, extendWork(analyst, { fenBefore: BEFORE, line: ["b1c3"] }), p.onDone);
+    await settle();
+    p.runner.stopAll();
+    expect(stopped()).toEqual([true]);
+  });
+
+  it("leaves a finished check's search alone when its move is stopped after", async () => {
+    const { analyst, searches, stopped } = analystOf();
+    const p = page<MoveVerdict>();
+    const done = p.runner.start(KEY, checkWork(analyst, 3, MOVE), p.onDone);
+    await settle();
+    searches[0]?.answer([C3]);
+    await done;
+    p.runner.stop(KEY);
+    p.runner.stopAll();
+    expect(stopped()).toEqual([false]);
   });
 });
 

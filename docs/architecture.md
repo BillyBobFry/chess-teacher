@@ -348,10 +348,12 @@ the end of the stored one, search after search, by up to `EXTEND_PLIES` (10) mor
 if the analyst adds none), and what happened is shown for as many plies as the game has. The
 difference said at the end is unchanged, the two moves' (UX-119). The review's searches are tasks
 by move (`analysis-tasks.ts` in `apps/web/src/lib`, keyed by `verdictTaskKey`, `useAnalysisTasks`):
-running with their progress, failed, or done, in the review page's state only. A search can't be
-interrupted in the engine, so Stop, selecting another move (`runningElsewhere`, which stops a
-check and an extension alike), or leaving the page, ignores what it ends with and starts no
-further search. A finished check's result shows whenever its move is selected again.
+running with their progress, failed, or done, in the review page's state only. Stop, selecting
+another move (`runningElsewhere`, which stops a check and an extension alike), or leaving the page
+aborts the task's signal, which interrupts the engine's search under way (UCI `stop`, sent only
+while a search runs, and its `bestmove` waited for, so the next search's answer is its own:
+`UciEngine.analyse`) and starts no further search. Stopping an imported game's analysis
+interrupts its search the same way. A finished check's result shows whenever its move is selected again.
 
 Stage 1 needs no new analysis, no schema or contract change and no server change: `bestLines`
 (version 12) and `scores` are already saved with every game, and the server keeps them as the
