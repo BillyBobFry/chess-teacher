@@ -81,14 +81,23 @@ export function DisclosureSection({
   className?: string;
 }) {
   return (
-    <AriaDisclosure className={["group", className].filter(Boolean).join(" ")}>
+    // One box round the button and what it opens, so the options read as the section's. Clipped,
+    // so the button's hover fill keeps the box's corners; its focus ring is inset, so it isn't cut.
+    <AriaDisclosure
+      className={["group overflow-hidden rounded-panel border border-border", className]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <Button
         slot="trigger"
         className={[
-          "flex min-h-11 w-full items-center gap-2 rounded-control border-0 bg-transparent px-1 py-2 text-start font-semibold text-fg",
+          "flex min-h-11 w-full items-center gap-2 border-0 bg-transparent px-4 py-2 text-start font-semibold text-fg",
           ...pressable,
           // UX-8: a neutral step on hover; UX-46: one more when pressed.
-          "data-hovered:bg-surface-muted data-pressed:bg-border data-focus-visible:-outline-offset-2",
+          "data-hovered:bg-surface-muted data-pressed:bg-border",
+          // Inside the button, or the box would cut it off. Important, because Tailwind writes the
+          // negative offset before `pressable`'s outline-offset-2, which would otherwise win.
+          "data-focus-visible:-outline-offset-2!",
         ].join(" ")}
       >
         <span className="min-w-0 truncate" title={title}>
@@ -99,7 +108,12 @@ export function DisclosureSection({
           className="ms-auto size-5 shrink-0 transition-transform duration-150 ease-settle group-data-expanded:rotate-180 motion-reduce:transition-none"
         />
       </Button>
-      <DisclosurePanel className="px-1">{children}</DisclosurePanel>
+      {/* The padding is inside the panel, which stays in the layout while closed (hidden="until-found").
+          With the button's own py-2 above, the first field sits as far below its line as the box's edge
+          sits below the last. */}
+      <DisclosurePanel>
+        <div className="px-4 pt-2 pb-4">{children}</div>
+      </DisclosurePanel>
     </AriaDisclosure>
   );
 }

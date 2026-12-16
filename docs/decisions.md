@@ -77,7 +77,8 @@ month the decision was made.
   ellipsis where it doesn't fit, with the full text in its title, and "Test game (no progress)" or
   "Warnings off" comes first so a narrow phone still shows it. Why: a new player needs two choices
   to start a game, and a changed option still shows without opening the section. Status:
-  **decided** (Will, 15 Dec 2026). Where: `apps/web/src/components/NewGame.tsx`,
+  **decided** (Will, 15 Dec 2026); on 16 Dec 2026 the section was put in a bordered box, so its
+  contents are tied to it. Where: `apps/web/src/components/NewGame.tsx`,
   `apps/web/src/game/more-options.ts`.
 - **Lesson reveal no longer asks the player to find the causing move; Will always asked to be
   told.** A revealed lesson goes straight to the move that caused it (named under the headline,
