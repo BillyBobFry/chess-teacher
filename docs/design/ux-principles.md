@@ -320,6 +320,14 @@ entry in its legend (UX-107). A mark is 16px, an outline pictogram drawn with a 
 than an action's icon (2.5 on lucide's grid), in a colour with at least 3:1 contrast on both
 themes' backgrounds, so it reads at a glance beside a move without making its row taller.
 
+**UX-124 A chart says its direction in words, and is picked from by press.** A sentence with the
+chart says what changed ("Better by 1.4"), so the direction is never the picture's alone (UX-36).
+The value axis starts at 0, with a few round labels, and says which way is better where that isn't
+obvious. Touch has no hover (UX-23): a press anywhere on the chart picks the game nearest it, the
+arrow keys step one game at a time (a slider, each game read out in words), and a box under the
+chart shows the picked game, the latest to start with. Its marks are muted: the colours of a best
+move, a costly move and a lesson keep those meanings. One component draws them (`TrendChart`).
+
 **UX-37 Controls come from `ui/`.** Every control is a primitive in `apps/web/src/ui/`, wrapping
 React Aria Components (D15); feature code never builds its own. If one is missing, add it to `ui/`
 first. How to write one, and the tokens it may use: [`components.md`](components.md). An optional
