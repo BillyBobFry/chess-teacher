@@ -101,6 +101,7 @@ export function BalanceGraph({ state, replay }: { state: SessionState; replay: R
         value={step}
         maxValue={total}
         onChange={replay.go}
+        size="strip"
         valueText={m.balance_position({ move: last ? moveTitle(last) : m.replay_start(), balance: here })}
       >
         <div aria-hidden className="absolute inset-0 overflow-hidden rounded-inline border border-border">

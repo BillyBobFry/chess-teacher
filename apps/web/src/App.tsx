@@ -297,7 +297,7 @@ function GameApp({
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          <Progress onBack={() => goBack(PLAY)} />
+          <Progress onBack={() => goBack(PLAY)} onNewGame={requestNewGame} />
         </main>
       </Shell>
     );

@@ -1,11 +1,12 @@
-import type { PrincipleGame, PrincipleSource } from "@chess-teacher/contract";
+import type { PrincipleGame, PrincipleGameCount, PrincipleSource } from "@chess-teacher/contract";
 import type { Lesson } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { principleQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf } from "../lib/router.ts";
+import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
@@ -15,6 +16,7 @@ import { Link } from "../ui/Link.tsx";
 import { Skeleton, SkeletonText } from "../ui/Skeleton.tsx";
 import { LessonRow, LessonRowSkeleton } from "./LessonRow.tsx";
 import { PrincipleStats } from "./Progress.tsx";
+import { CHART_VALUE_BOX, chartDateFormat, TrendChart, TrendChartSkeleton } from "./TrendChart.tsx";
 
 /** A lesson's key in the page's one disclosure group: lesson ids are only unique within a game. */
 const keyOf = (gameId: string, lessonId: number) => `${gameId}:${lessonId}`;
@@ -56,6 +58,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           <PrincipleStats progress={data.progress} games={data.games} />
         </p>
       )}
+      {data && <LessonsPerGame perGame={data.perGame} />}
       {error && (
         <Alert className="mb-4">
           {m.principle_error()}{" "}
@@ -93,6 +96,14 @@ function PrincipleSkeleton() {
     <Skeleton label={m.loading()}>
       {/* The stats' paragraph: its margins, and a line of small text. */}
       <SkeletonText className="mt-4 mb-4 w-1/2 text-sm" />
+      {/* The chart, as most principles have: one game's sentence, or no chart at all, is the
+          other kind of content that changes the layout as it arrives (UX-27). */}
+      <SkeletonText className={`${CHART_HEADING} w-1/2`} />
+      <SkeletonText className={`${CHART_WORDS} w-2/5`} />
+      <TrendChartSkeleton />
+      <div className={CHART_VALUE}>
+        <SkeletonText className="w-1/3" />
+      </div>
       {[2, 1].map((lessons) => (
         <div key={lessons} className={GAME_SECTION}>
           <div className={GAME_HEADING}>
@@ -108,6 +119,67 @@ function PrincipleSkeleton() {
         </div>
       ))}
     </Skeleton>
+  );
+}
+
+/** The lessons per game chart's heading, sentence and picked game, shared with the skeleton. */
+const CHART_HEADING = "mt-6 mb-1 text-base font-semibold";
+const CHART_WORDS = "mt-0 mb-3";
+const CHART_VALUE = `${CHART_VALUE_BOX} mb-0 tabular-nums`;
+
+/**
+ * How many lessons on the principle each recent game had, oldest first, as bars: whether it comes
+ * up less often than it did, in words (UX-36), and the picked game (the latest to start with)
+ * under it. Nothing when none of them had one: the page says so already.
+ */
+function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
+  const locale = getLocale();
+  const headingId = useId();
+  const shown = useMemo(() => perGame.slice(-LESSONS_CHART_GAMES), [perGame]);
+  const counts = useMemo(() => shown.map((g) => g.count), [shown]);
+  const dates = useMemo(() => shown.map((g) => g.date), [shown]);
+  const ids = useMemo(() => shown.map((g) => g.id), [shown]);
+  // Null until the player picks one, so a game played since shows as the latest.
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = pickedIndex(ids, picked);
+  const game = shown[selected];
+  if (!game || counts.every((c) => c === 0)) return null;
+
+  const change = lessonsChange(counts);
+  const value = m.principle_chart_game({
+    date: chartDateFormat(dates, locale).format(new Date(game.date)),
+    count: game.count,
+  });
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className={CHART_HEADING}>
+        {m.principle_chart_title({ count: shown.length })}
+      </h2>
+      <p className={CHART_WORDS}>
+        {change.kind === "total"
+          ? m.principle_chart_total(change)
+          : change.before === change.now
+            ? m.principle_chart_same(change)
+            : m.principle_chart_change(change)}
+      </p>
+      {/* One game is a count, not a chart. */}
+      {shown.length > 1 && (
+        <>
+          <TrendChart
+            label={m.principle_chart_scrubber()}
+            kind="bars"
+            values={counts}
+            average={null}
+            integers
+            dates={dates}
+            selected={selected}
+            onSelect={(i) => setPicked(ids[i] ?? null)}
+            valueText={value}
+          />
+          <p className={`${CHART_VALUE} font-semibold`}>{value}</p>
+        </>
+      )}
+    </section>
   );
 }
 
