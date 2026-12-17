@@ -395,6 +395,8 @@
   "verdicts_checked_best_label": "Move {moveNumber}, {move}: checked, best.",
   "verdicts_checked_not_costly": "{move} · checked: not costly · {choice} was the engine's choice",
   "verdicts_checked_not_costly_label": "Move {moveNumber}, {move}: checked, not costly. {choice} was the engine's choice.",
+  "verdicts_checked_not_costly_only": "{move} · checked: not costly",
+  "verdicts_checked_not_costly_only_label": "Move {moveNumber}, {move}: checked, not costly.",
   "verdicts_engine_choice": "{move} · {choice} was the engine's choice",
   "verdicts_engine_choice_label": "Move {moveNumber}, {move}. {choice} was the engine's choice.",
   "verdicts_engine_line": "The engine's line: {line}",

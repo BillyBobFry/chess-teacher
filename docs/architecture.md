@@ -299,21 +299,22 @@ function returns each of the player's moves as one of four verdicts: best, when 
 function (`COSTLY_THRESHOLD`); or silent, any other judged move (under 10 points and not the
 engine's choice, including a move of equal value), which the table does not mark and no figure
 is shown for, and which carries the engine's best line, so its panel can name the engine's choice
-once the player selects it (UX-127). The two
-scores come from different searches at the device's depth (the engine's top three before the move,
-its best line after it), so a small difference between them is noise. The working hypothesis is that
-the clamp and the threshold absorb that noise and nothing below the threshold is shown; PR 1
-measures it (below). A player's move with no `bestLines[i]` or no `scores[i]` (a null entry in a
-version 12 save; a game-ending move still has its score) gets no cost: the function returns it as
-not judged, and the review shows no mark and no panel for it (UX-116). A lesson's move shows no
-verdict: its lesson's own figures, from depth 16, are in the lesson. `lessonLoss` gives a
-diagnosed lesson's figures and points only when the points reach the threshold (a lesson from the missed-mate path
-can differ by about 1 point, and a lesson from a pack's rule has no diagnosed figures); the
-review does not show it; the live lesson view does (UX-125), and `tools/sim/src/verdict-rates.ts` measures with it. Mates go through `winChance` as any score, so a slower mate costs next to nothing, as in
-diagnosis. Whether a move is costly is decided on the exact difference; the points the panel and the
-comparison say are counted between the whole percentages they show (`shownLoss`), as a lesson's
-are between the whole percentages its coach's note is given, so "62% ... 44% ... 18 points" always
-adds up, and a costly move never says fewer than 10.
+once the player selects it (UX-127). The two scores come from different searches at the device's
+depth (the engine's top three before the move, its best line after it), so a small difference
+between them is noise. The working hypothesis is that the clamp and the threshold absorb that noise
+and nothing below the threshold is shown; PR 1 measures it (below). A player's move with no
+`bestLines[i]` or no `scores[i]` (a null entry in a version 12 save; a game-ending move still has
+its score) gets no cost: the function returns it as not judged, and the review shows no mark and no
+panel for it (UX-116). A lesson's move shows no verdict: its lesson's own figures, from depth 16,
+are in the lesson. `lessonLoss` gives a diagnosed lesson's figures and points only when the points
+reach the threshold (a lesson from the missed-mate path can differ by about 1 point, and a lesson
+from a pack's rule has no diagnosed figures); the review does not show it; the live lesson view does
+(UX-125), and `tools/sim/src/verdict-rates.ts` measures with it. Mates go through `winChance` as any
+score, so a slower mate costs next to nothing, as in diagnosis. Whether a move is costly is decided
+on the exact difference; the points the panel and the comparison say are counted between the whole
+percentages they show (`shownLoss`), as a lesson's are between the whole percentages its coach's
+note is given, so "62% ... 44% ... 18 points" always adds up, and a costly move never says fewer
+than 10.
 
 A game saved before version 12 has no `bestLines`, so no verdicts: `moveCandidates`, beside
 `moveVerdicts`, picks its candidates from `scores` alone, the player's moves where the score before
@@ -334,12 +335,12 @@ move's mark from the verdicts and candidates, a candidate's taking its check's r
 one, and none on a lesson's move, which keeps its lesson's mark (UX-118). Under the table,
 `VerdictPanel.tsx` says what the engine says of the move selected (the move the replay's board
 has just played, `replay.step - 1`), and nothing for a move not judged or the opponent's (UX-117).
-A silent move, a lesson's move that was not the engine's choice, and a candidate checked and not
-costly name the engine's choice, with no figure, and its line as a `BlockLineButton` (a
-`LineButton`'s popover and stepper with a full target). Its
-slot (`VerdictSlot`) holds, when its panel shrinks, only the height that stops the review's scroll
-being clamped (`heldHeight`: the old height less the room left to scroll below the view),
-recomputed by a `ResizeObserver`, on each scroll and on window resize, so a shrinking panel never moves the table
+A silent move, a lesson's move that was not the engine's choice and has a stored line, and a
+candidate checked and not costly name the engine's choice, with no figure, and its line as a
+`BlockLineButton` (a `LineButton`'s popover and stepper with a full target). Its slot
+(`VerdictSlot`) holds, when its panel shrinks, only the height that stops the review's scroll being
+clamped (`heldHeight`: the old height less the room left to scroll below the view), recomputed by a
+`ResizeObserver`, on each scroll and on window resize, so a shrinking panel never moves the table
 and no blank space stays once the review is away from its end, and when
 a move is pressed in the table it scrolls the review, at once, just enough to show the panel
 without scrolling the move pressed out of view. The table itself stays a box of at most 20rem

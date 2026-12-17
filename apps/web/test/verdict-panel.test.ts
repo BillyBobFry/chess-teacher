@@ -66,6 +66,9 @@ const silent: MoveVerdict = {
 /** 6. Qb3, where the engine's choice was 6. O-O, its line 6. O-O O-O. */
 const castles = { move: "e1g1", line: ["e1g1", "e8g8"], score: 40 };
 
+/** A saved line that is not a legal move anywhere in this game. */
+const unplayable = { move: "a1a8", line: ["a1a8", "e8g8"], score: 40 };
+
 const verdicts: MoveVerdict[] = [
   { kind: "best", index: 0 },
   { kind: "best", index: 2 },
@@ -171,15 +174,20 @@ describe("the panel under the move table", () => {
     expect(heard(button?.[2] ?? "")).toContain(
       "(White's move 3: bishop to b5) (Black's move 3: pawn to a6) (White's move 4: bishop to a4)",
     );
-    expect(button?.[1]).toContain("pointer-coarse:min-h-11");
-    // It opens the line's board and stepper, as every line button does (UX-58).
-    expect(button?.[1]).toContain('aria-expanded="false"');
   });
 
   it("shows nothing for a move not judged, the opponent's move or the start", () => {
     expect(render({ selected: 8 })).toBe("");
     expect(render({ selected: 7 })).toBe("");
     expect(render({ selected: null })).toBe("");
+  });
+
+  it("shows nothing for a silent or costly move whose saved line will not play from it", () => {
+    // The client sends the best lines it saves, so the server can't vouch for them (D4).
+    for (const best of [unplayable, { move: "e1c1", line: ["e1c1"], score: 30 }]) {
+      expect(render({ selected: 4, listed: [{ ...silent, best }] })).toBe("");
+      expect(render({ selected: 6, listed: [{ ...costly, best }] })).toBe("");
+    }
   });
 
   it("offers a lesson's move's lesson, then the engine's choice and its line, with no figure", () => {
@@ -202,6 +210,16 @@ describe("the panel under the move table", () => {
       });
       expect(text(html)).not.toMatch(/points|better/);
       expect(html).not.toContain("data-mark");
+    }
+  });
+
+  it("offers only the lesson for a lesson's move whose saved line will not play from it", () => {
+    for (const verdict of [
+      { kind: "silent" as const, index: 10, cost: 6, best: unplayable },
+      { ...costly, index: 10, best: unplayable },
+    ]) {
+      const html = render({ selected: 10, lesson: lessonAt(62, 44), listed: [verdict] });
+      expect(shown(html)).toEqual("See its lesson");
     }
   });
 
@@ -297,6 +315,20 @@ describe("a game saved before best lines", () => {
     });
     expect(buttonsOf(html).map(([, , b = ""]) => shown(b))).toEqual(["The engine's line: 4. d3 ♘f6 5. O-O"]);
     expect(html).not.toContain("data-mark");
+  });
+
+  it("still says a candidate found not costly was checked when the line found will not play", () => {
+    const html = render({
+      selected: 6,
+      listed: candidates,
+      checks: checked({ kind: "silent", index: 6, cost: 4, best: unplayable }),
+    });
+    // The sentence is where focus goes when the check ends (UX-22).
+    expect(sentence(html)).toEqual({
+      shown: "4. c3 · checked: not costly",
+      heard: "Move 4, pawn to c3: checked, not costly.",
+    });
+    expect(buttonsOf(html)).toEqual([]);
   });
 
   it("calls a checked candidate best only when it was the search's own move", () => {

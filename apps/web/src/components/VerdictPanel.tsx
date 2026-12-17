@@ -11,7 +11,7 @@ import type { Move } from "chess.js";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { canExtend, type AnalysisTask, type AnalysisTasks } from "../lib/analysis-tasks.ts";
 import { heldHeight } from "../lib/held-height.ts";
-import { lineMoves, moveTitle, playableMoves, shortLineText, spokenMove } from "../lib/moves.ts";
+import { moveTitle, playableMoves, shortLineText, spokenMove } from "../lib/moves.ts";
 import { verdictTaskKey, type ListedVerdict } from "../lib/verdict-marks.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -86,7 +86,9 @@ export function VerdictPanel({
   const lesson = lessons.get(selected);
   const verdict = verdicts.get(selected);
   const orientation = orientationOf(userColour);
-  if (lesson)
+  if (lesson) {
+    const lessonLine =
+      verdict?.kind === "silent" || verdict?.kind === "costly" ? engineLine(move, verdict.best) : null;
     return (
       <Panel key={key} status={undefined}>
         <Button
@@ -97,13 +99,14 @@ export function VerdictPanel({
           {m.verdicts_see_lesson()}
         </Button>
         {/* The lesson already shows what the move lost, so only the engine's choice, as for a silent move. */}
-        {(verdict?.kind === "silent" || verdict?.kind === "costly") && (
+        {lessonLine && (
           <div className="mt-3">
-            <EngineChoice move={move} best={verdict.best} orientation={orientation} checked={false} />
+            <EngineChoice move={move} line={lessonLine} orientation={orientation} checked={false} />
           </div>
         )}
       </Panel>
     );
+  }
   if (!verdict) return null;
   const check = verdict.kind === "candidate" ? searches.checks.get(key) : undefined;
   const judged = check?.status === "done" ? check.result : verdict;
@@ -123,7 +126,8 @@ export function VerdictPanel({
       />
     </>
   );
-  if (judged.kind === "costly")
+  // A saved line that won't play from the move leaves nothing to compare, so no panel at all.
+  if (judged.kind === "costly" && betterMove(move, judged))
     return (
       <Panel key={key} status={check?.status}>
         {comparison(judged)}
@@ -158,14 +162,31 @@ export function VerdictPanel({
         />
       </Panel>
     );
-  if (judged.kind === "silent")
+  if (judged.kind !== "silent") return null;
+  const choiceLine = engineLine(move, judged.best);
+  if (choiceLine)
     return (
       <Panel key={key} status={check?.status}>
         <EngineChoice
           move={move}
-          best={judged.best}
+          line={choiceLine}
           orientation={orientation}
           checked={check?.status === "done"}
+        />
+      </Panel>
+    );
+  // A check whose line won't play still says what it found, where focus goes as it ends (UX-22);
+  // a saved line that won't play leaves nothing to say.
+  if (check?.status === "done")
+    return (
+      <Panel key={key} status={check.status}>
+        <Sentence
+          mark={null}
+          text={m.verdicts_checked_not_costly_only({ move: moveTitle(move) })}
+          label={m.verdicts_checked_not_costly_only_label({
+            moveNumber: fullmoveOf(move.before),
+            move: spokenMove(move),
+          })}
         />
       </Panel>
     );
@@ -289,9 +310,18 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
 
 type Costly = Extract<MoveVerdict, { kind: "costly" }>;
 
-/** The engine's better move, played from where the costly move was. */
+/** The engine's better move, played from where the costly move was, if the saved one plays there. */
 const betterMove = (move: Move, verdict: Costly): Move | undefined =>
-  lineMoves(move.before, [verdict.best.move])[0];
+  playableMoves(move.before, [verdict.best.move])[0];
+
+/**
+ * The engine's line before `move`, as far as it plays from there, or null if it doesn't start with
+ * the engine's choice: the line as the save keeps it, which nothing on the device has checked (D4).
+ */
+function engineLine(move: Move, best: BestLine): [Move, ...Move[]] | null {
+  const [choice, ...rest] = playableMoves(move.before, best.line);
+  return choice && choice.lan === best.move ? [choice, ...rest] : null;
+}
 
 /**
  * A line of the panel: its mark, its text with the move in figurines, and the same said in words
@@ -348,19 +378,18 @@ function CheckedSentence({ move }: { move: Move }) {
  */
 function EngineChoice({
   move,
-  best,
+  line,
   orientation,
   checked,
 }: {
   move: Move;
-  best: BestLine;
+  /** The engine's line, from its choice (`engineLine`). */
+  line: [Move, ...Move[]];
   orientation: Orientation;
   /** A candidate the device's search found not costly, which says it was checked. */
   checked: boolean;
 }) {
-  // The engine's line as the save keeps it, which nothing on the device has checked.
-  const [choice, ...rest] = playableMoves(move.before, best.line);
-  if (!choice || choice.lan !== best.move) return null;
+  const [choice] = line;
   const params = { move: moveTitle(move), choice: choice.san };
   const words = {
     moveNumber: fullmoveOf(move.before),
@@ -376,8 +405,8 @@ function EngineChoice({
       />
       {/* Under the sentence's text, past its mark's box. */}
       <div className="mt-1 ps-6">
-        <BlockLineButton moves={[choice, ...rest]} orientation={orientation}>
-          {m.verdicts_engine_line({ line: shortLineText([choice, ...rest]) })}
+        <BlockLineButton moves={line} orientation={orientation}>
+          {m.verdicts_engine_line({ line: shortLineText(line) })}
         </BlockLineButton>
       </div>
     </>

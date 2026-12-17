@@ -528,13 +528,13 @@ it is the same move as the engine's best line before it (`bestLines[i].move`), a
 called best and marked with the star. A move that is not the engine's choice and cost under the
 threshold is silent: it has no mark, label or claim in the table, and no figure anywhere, because
 so small a cost may be noise (architecture §5.4) and we are never confidently wrong; selected, its
-panel names the engine's choice and nothing more (UX-117). A move the engine judged equal in value to its choice, but not the same move, is silent too:
-it is not called best. The table and the board show a silent move as a normal move. A move the
-engine has no verdict on (a null engine line or score for it in its save) has no mark and no panel
-either, as nothing judged it. A lesson's move shows its lesson's mark whatever its verdict (UX-118):
-a lesson from a pack's rule needs no engine line. Silent means nothing draws the player's attention
-to the move while they are not looking at it; once they select it, its panel may say what the
-engine wanted (UX-117, UX-127).
+panel names the engine's choice and nothing more (UX-117). A move the engine judged equal in value
+to its choice, but not the same move, is silent too: it is not called best. The table and the board
+show a silent move as a normal move. A move the engine has no verdict on (a null engine line or
+score for it in its save) has no mark and no panel either, as nothing judged it. A lesson's move
+shows its lesson's mark whatever its verdict (UX-118): a lesson from a pack's rule needs no engine
+line. Silent means nothing draws the player's attention to the move while they are not looking at
+it; once they select it, its panel may say what the engine wanted (UX-117, UX-127).
 
 **UX-117 Selecting a move shows what the engine says of it, under the table.** Selecting one of
 the player's moves (pressing it in the table, or stepping the replay onto it) puts it on the board
@@ -563,9 +563,10 @@ move only:
 - A move not judged, the opponent's move or the start: no panel.
 
 The engine's choice is named only once the move is selected: the table says nothing of a silent
-move (UX-116). Each line says whose move it is about, and the engine's move is "the engine's
-choice", never "the best move", and "better" only on a costly move's line (UX-59). UX-127 adds
-"Explain why" to these panels, decided and not built yet.
+move (UX-116). Each line starts with the move it is about, by its number ("Move 3, bishop to c4"
+in words), and the engine's move is "the engine's choice", never "the best move", and "better"
+only on a costly move's line (UX-59). UX-127 adds "Explain why" to these panels, decided and not
+built yet.
 
 One move has one number. A move with a diagnosed lesson shows the lesson's own figures, from its
 deeper search, everywhere they appear, and a coach's note on a move (D18) quotes the figures of
@@ -599,10 +600,10 @@ in the table becomes the arrow. If not costly, the panel says, as text, that the
 and was not costly, or that it was best, only when it was the engine's own move (UX-116), and the
 move's mark becomes the star, or none. A move checked and not costly also names the engine's
 choice the search found, with its line to step through, as a silent move's panel does (William's
-decision, 17 Dec 2026: the check has just found the line). If the engine fails, the panel says so in an alert and
-stays a candidate's, so pressing "Check it" again tries again (UX-14). Focus goes to what replaced
-the control that had it. Selecting another move stops a check as Stop does, as nothing would
-show its progress or offer Stop, so the move is a candidate again; what a finished check found
+decision, 17 Dec 2026: the check has just found the line). If the engine fails, the panel says so in
+an alert and stays a candidate's, so pressing "Check it" again tries again (UX-14). Focus goes to
+what replaced the control that had it. Selecting another move stops a check as Stop does, as nothing
+would show its progress or offer Stop, so the move is a candidate again; what a finished check found
 shows whenever its move is selected again, kept while the review is open, never saved, and
 searched again the next time.
 
@@ -631,6 +632,7 @@ searched again the next time.
 | A check that failed               | "The engine stopped before it finished checking move 14. Check it again."                                                                |
 | A checked move, not costly        | "14. Bd3 · checked: not costly · Nf3 was the engine's choice", then the engine's line                                                    |
 | Its words for screen readers      | "Move 14, bishop to d3: checked, not costly. Knight to f3 was the engine's choice."                                                      |
+| Its line, if it won't play        | "14. Bd3 · checked: not costly", and in words "Move 14, bishop to d3: checked, not costly."                                              |
 | A checked move, the engine's own  | "14. Bd3 · checked: best"                                                                                                                |
 | Its words for screen readers      | "Move 14, bishop to d3: checked, best."                                                                                                  |
 | Offer to extend a comparison      | "The lines end before the difference shows in the pieces on the board." and "Extend the lines"                                           |
@@ -645,10 +647,9 @@ searched again the next time.
 it carries its lesson's mark in the table and no verdict mark, selecting it names its lesson under
 the board as before, and its panel offers "See its lesson", where the engine's comparison (its
 futures) already is, then names the engine's choice with its line and no figure (UX-117); "Explain
-why" comes with UX-127. A costly
-move with no lesson shows its comparison in its panel, with no principle, concept or claim of why
-(UX-104), except the explanation the player asks for (UX-127). Selecting a move opens and closes no
-lesson.
+why" comes with UX-127. A costly move with no lesson shows its comparison in its panel, with no
+principle, concept or claim of why (UX-104), except the explanation the player asks for (UX-127).
+Selecting a move opens and closes no lesson.
 
 **UX-119 An engine line steps like every line.** A costly move's comparison is the futures' layout
 (`Futures`): what happened after the move played beside how the better move could have gone, with
@@ -692,14 +693,13 @@ opponent, our opponent or a stronger player would have done.
 **UX-127 A selected move names the engine's choice, and explains it on request.** Decided by William
 (17 Dec 2026). Built: the engine's choice and its line in the panel of a silent move, a lesson's
 move and a candidate checked and not costly (UX-117 describes them). Planned, not built yet:
-"Explain why", below. It is planned instead of
-stage 4 of architecture §5.4 (decisions.md), and clarifies what UX-104, UX-116, UX-117 and UX-118 mean for
-a move the player has selected: nothing about it shows while they are not looking at it (no mark,
-label or reason), and once they select it the panel may say what the engine wanted and, if they ask,
-what the engine's choice pursued and how it differs from the move played (for a silent move the two
-may be equal in value). It covers each of the player's own moves with a stored engine line
-(`bestLines[i]`), never the opponent's, a move not judged, or the moves of an opening the player
-chose to start from. The panel's rows:
+"Explain why", below. It is planned instead of stage 4 of architecture §5.4 (decisions.md), and
+clarifies what UX-104, UX-116, UX-117 and UX-118 mean for a move the player has selected: nothing
+about it shows while they are not looking at it (no mark, label or reason), and once they select it
+the panel may say what the engine wanted and, if they ask, what the engine's choice pursued and how
+it differs from the move played (for a silent move the two may be equal in value). It covers each of
+the player's own moves with a stored engine line (`bestLines[i]`), never the opponent's, a move not
+judged, or the moves of an opening the player chose to start from. The panel's rows:
 
 - A best move: "best: the engine's own choice", as UX-117, then "Explain why" (why it was best).
 - A silent move: the engine's choice and its line, as UX-117 (built), then "Explain why".

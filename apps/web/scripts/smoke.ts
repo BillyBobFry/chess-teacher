@@ -1424,9 +1424,12 @@ try {
         await engineLine.getByRole("grid", { name: `Board after ${choiceTitle}` }).waitFor();
         await shot("5-review-engine-choice", true);
         await page.emulateMedia({ colorScheme: "dark" });
-        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-        await shot("5-review-engine-choice-dark", true);
-        await page.emulateMedia({ colorScheme: null });
+        try {
+          await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+          await shot("5-review-engine-choice-dark", true);
+        } finally {
+          await page.emulateMedia({ colorScheme: null });
+        }
         await page.keyboard.press("Escape");
         await engineLine.waitFor({ state: "hidden" });
         const afterLine = await gapUnder(sentence);
@@ -1434,6 +1437,31 @@ try {
           throw new Error(
             `stepping the engine's line moved the page: what is under it went from ${beforeLine} to ${afterLine}`,
           );
+        // On a touch phone the engine's line is a 44px target, like every button (UX-127).
+        const phone = await browser.newContext({
+          viewport: { width: 375, height: 812 },
+          deviceScaleFactor: scale,
+          isMobile: true,
+          hasTouch: true,
+          locale: "en-GB",
+          storageState: await context.storageState(),
+        });
+        try {
+          const mobile = await phone.newPage();
+          mobile.on("pageerror", (e) => errors.push(e.message));
+          mobile.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+          await mobile.goto(`${BASE}/app/games/${id}`);
+          const handle = mobile.getByRole("button", { name: "Game review", exact: true });
+          await handle.waitFor({ timeout: 30_000 });
+          if ((await handle.getAttribute("aria-expanded")) !== "true") await handle.click();
+          await tableMove(mobile, bare.startFen, silentAt).tap();
+          const phoneLine = verdictPanel(mobile).getByRole("button", { name: /^The engine's line: / });
+          await phoneLine.waitFor();
+          const tall = (await phoneLine.boundingBox())?.height ?? 0;
+          if (tall < 44) throw new Error(`on a phone, the engine's line is ${tall}px tall, not 44px`);
+        } finally {
+          await phone.close();
+        }
         // With the review at its end the panel holds its height, so whatever is selected, the
         // table holds still (UX-27): from the costly move's comparison to a best move's line, to
         // a silent move's engine's choice, and back.
