@@ -36,6 +36,7 @@ import { moveText } from "@chess-teacher/lesson-text";
 import { errorText } from "../api/errors.ts";
 import { meQuery, queryClient, revealExplanationQuery } from "../api/queries.ts";
 import { getEngines, startEngines } from "../engine/engines.ts";
+import { useOpeningBook } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ConflictError, Saver, createGame, loadActiveGame, type SavedGame } from "./storage.ts";
@@ -144,6 +145,8 @@ export function useGame(opts: {
   const [waitBack, setWaitBack] = useState(false);
 
   const me = useQuery(meQuery).data ?? null;
+  /** Null while it loads: the engines load it too, before the player's first move is judged. */
+  const book = useOpeningBook();
 
   /** A lesson's AI explanation, once the moves since are saved (D5). */
   const explanationQuery = useCallback(
@@ -412,7 +415,7 @@ export function useGame(opts: {
       const g = gameRef.current;
       if (running.current || !playable(g, uci)) return false;
       const thinkTime = skipRef.current === "skipped" ? 0 : thinkTimeRef.current;
-      const at = playsAt(g.state, uci, thinkTime, turn.current.start);
+      const at = playsAt(g.state, uci, thinkTime, turn.current.start, book);
       const now = performance.now();
       if (at === null || now >= at) {
         setCandidate(null);
@@ -436,7 +439,7 @@ export function useGame(opts: {
       candidateTimer.current = setTimeout(due, at - now);
       return true;
     },
-    [play, playHeld, setCandidate],
+    [book, play, playHeld, setCandidate],
   );
 
   /** Cancel a held move: the turn goes on, and its think time with it. */
@@ -535,7 +538,10 @@ export function useGame(opts: {
     candidate,
     cancelCandidate,
     skipOffered:
-      !!game && !game.finished && offersSkip(game.state, thinkTime, skip) && (turnWaiting || !!candidate),
+      !!game &&
+      !game.finished &&
+      offersSkip(game.state, thinkTime, skip, book) &&
+      (turnWaiting || !!candidate),
     skipWait,
     waitBack,
     toasts,
