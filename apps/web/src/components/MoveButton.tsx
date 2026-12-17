@@ -98,8 +98,6 @@ export function LineButton({
   orientation: Orientation;
   children: ReactNode;
 }) {
-  const first = moves[0];
-  const last = moves.at(-1) ?? first;
   // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
   const spoken = moves.map(spokenNumberedMove).join(" ");
   return (
@@ -111,10 +109,48 @@ export function LineButton({
         {notated(children)}
         <span className="sr-only select-none"> {spoken}</span>
       </InlineButton>
-      <Popover label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })} size="large">
-        <LineSteps moves={moves} orientation={orientation} openAt={0} listed={false} />
-      </Popover>
+      <LinePopover moves={moves} orientation={orientation} />
     </PopoverTrigger>
+  );
+}
+
+/**
+ * A line of moves on a line of its own, not inside a sentence, with `LineButton`'s popover: a
+ * control rather than text, so it takes a full target (UX-23), as `ListMoveButton` does.
+ */
+export function BlockLineButton({
+  moves,
+  orientation,
+  children,
+}: {
+  moves: [Move, ...Move[]];
+  orientation: Orientation;
+  children: ReactNode;
+}) {
+  // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
+  const spoken = moves.map(spokenNumberedMove).join(" ");
+  return (
+    <PopoverTrigger>
+      <Button variant="inline" className="text-start">
+        {/* One span, so the button's gap doesn't open around each move. */}
+        <span>
+          {notated(children)}
+          <span className="sr-only select-none"> {spoken}</span>
+        </span>
+      </Button>
+      <LinePopover moves={moves} orientation={orientation} />
+    </PopoverTrigger>
+  );
+}
+
+/** A line's popover: the board before its first move, then a stepper through the line. */
+function LinePopover({ moves, orientation }: { moves: [Move, ...Move[]]; orientation: Orientation }) {
+  const first = moves[0];
+  const last = moves.at(-1) ?? first;
+  return (
+    <Popover label={m.moves_line({ first: moveTitle(first), last: moveTitle(last) })} size="large">
+      <LineSteps moves={moves} orientation={orientation} openAt={0} listed={false} />
+    </Popover>
   );
 }
 

@@ -90,12 +90,22 @@ describe("move verdicts", () => {
 
   it("leaves a move of equal value that isn't the engine's choice silent, not best", () => {
     const line = lineWith({ ...allBest, 2: { best: best("b1c3", 30), score: 30 } });
-    expect(moveVerdicts(white, line)[1]).toEqual({ kind: "silent", index: 2, cost: 0 });
+    expect(moveVerdicts(white, line)[1]).toEqual({
+      kind: "silent",
+      index: 2,
+      cost: 0,
+      best: best("b1c3", 30),
+    });
   });
 
   it("never costs below 0, when the move played scored better than the engine's", () => {
     const line = lineWith({ ...allBest, 2: { best: best("b1c3", 30), score: 90 } });
-    expect(moveVerdicts(white, line)[1]).toEqual({ kind: "silent", index: 2, cost: 0 });
+    expect(moveVerdicts(white, line)[1]).toEqual({
+      kind: "silent",
+      index: 2,
+      cost: 0,
+      best: best("b1c3", 30),
+    });
   });
 
   it("is costly from exactly COSTLY_THRESHOLD points, with what the row and comparison need", () => {
@@ -110,6 +120,13 @@ describe("move verdicts", () => {
       best: engine,
       score: EXACTLY_TEN,
     });
+  });
+
+  it("gives a silent move the engine's choice and its line, for its panel, but no figure", () => {
+    const engine: BestLine = { move: "b1c3", line: ["b1c3", "g8f6", "d2d3"], score: 0 };
+    const verdict = moveVerdicts(white, lineWith({ ...allBest, 2: { best: engine, score: -40 } }))[1];
+    expect(verdict).toMatchObject({ kind: "silent", index: 2, best: engine });
+    expect(verdict).not.toHaveProperty("shown");
   });
 
   it("leaves a move just under the threshold silent", () => {
@@ -379,12 +396,18 @@ describe("a move checked by a search on the device", () => {
       kind: "silent",
       index: 2,
       cost: winChance(0) - winChance(-50),
+      best: { move: "b1c3", line: C3_LINE.slice(0, 6), score: 0 },
     });
   });
 
   it("never costs below 0, when the move played scored better than the search's best", async () => {
     const { engine } = fakeEngine({ [BEFORE_NF3]: [{ move: "b1c3", score: 0, pv: C3_LINE }] });
-    expect(await check(engine, 80)).toEqual({ kind: "silent", index: 2, cost: 0 });
+    expect(await check(engine, 80)).toEqual({
+      kind: "silent",
+      index: 2,
+      cost: 0,
+      best: { move: "b1c3", line: C3_LINE.slice(0, 6), score: 0 },
+    });
   });
 
   it("is best only when it is the search's own move, whatever the scores", async () => {

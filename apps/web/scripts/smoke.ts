@@ -160,16 +160,16 @@ const verdictPanel = (on: Page) => on.getByRole("region", { name: "About this mo
  * The move at `index` in a review's move table, by its place: its row, then White's cell or
  * Black's (a row is its number, then the two), as moves' names differ only in words.
  */
-const tableMove = (on: Page, startFen: string, index: number) => {
+const tableCell = (on: Page, startFen: string, index: number) => {
   const ply = index + (turnOf(startFen) === "b" ? 1 : 0);
   return on
     .locator(".review .moves li")
     .nth(Math.floor(ply / 2))
     .locator(":scope > span")
-    .nth(1 + (ply % 2))
-    .getByRole("button")
-    .first();
+    .nth(1 + (ply % 2));
 };
+const tableMove = (on: Page, startFen: string, index: number) =>
+  tableCell(on, startFen, index).getByRole("button").first();
 
 /** Wait until move row `row` (from 1) has both White's and Black's moves. */
 const opponentReplied = (page: Page, row = 1) =>
@@ -1250,6 +1250,8 @@ try {
   };
   /** A costly move's sentence in the panel, in words. */
   const COSTLY_SAID = /^Move \d+, .+: \d+ points of winning chances lost\. .+ was better\.$/;
+  /** A checked candidate's sentence, in words: best, or not costly and the engine's choice (UX-127). */
+  const CHECKED_SAID = /^Move \d+, .+: checked, (best|not costly\. .+ was the engine's choice)\.$/;
   /** The difference at the end of a costly move's comparison. */
   const DIFFERENCE =
     /^With .+, the engine gave you \d+% winning chances\. After .+, \d+%\. \d+ points lost\.$/;
@@ -1297,7 +1299,7 @@ try {
   };
 
   await step(
-    "review a game with no lessons: a costly move selected in the move table shows its comparison under it",
+    "review a game with no lessons: a costly move selected in the move table shows its comparison under it, a silent move the engine's choice",
     async () => {
       // The same game with no lessons, saved finished, so its costly moves carry their own mark,
       // not a lesson's. Deleted after, so the games list the steps after count is as it was.
@@ -1305,9 +1307,10 @@ try {
       const verdicts = moveVerdicts(bare, bare);
       const costlyAt = verdicts.flatMap((v) => (v.kind === "costly" ? [v.index] : []));
       const bestAt = verdicts.find((v) => v.kind === "best")?.index;
-      const silentAt = verdicts.find((v) => v.kind === "silent")?.index;
+      const silent = verdicts.find((v) => v.kind === "silent");
+      const silentAt = silent?.index;
       const firstCostly = costlyAt[0];
-      if (firstCostly === undefined || bestAt === undefined || silentAt === undefined)
+      if (firstCostly === undefined || bestAt === undefined || silent === undefined || silentAt === undefined)
         throw new Error(
           `the recorded game lacks a costly, a best or a silent move: ${[costlyAt, bestAt, silentAt]}`,
         );
@@ -1381,17 +1384,63 @@ try {
           throw new Error("the best move's panel is out of view once selected");
         await shot("5-review-star", true);
 
-        // A silent move: no mark, and no panel at all (UX-116).
+        // A silent move: no mark and nothing said of it in the table (UX-116). Selected, its panel
+        // names the engine's choice, with no figure and no verdict, and a button that steps
+        // through the engine's line (UX-127).
         const silentMove = tableMove(page, bare.startFen, silentAt);
-        if (/\((best move|a costly move|may be costly)\)$/.test((await silentMove.textContent()) ?? ""))
-          throw new Error(`a silent move is named with a verdict: ${await silentMove.textContent()}`);
+        const verdictMark = '[data-mark="best"], [data-mark="costly"], [data-mark="candidate"]';
+        const unmarked = async (when: string) => {
+          if (/\((best move|a costly move|may be costly)\)$/.test((await silentMove.textContent()) ?? ""))
+            throw new Error(
+              `${when}, a silent move is named with a verdict: ${await silentMove.textContent()}`,
+            );
+          if ((await tableCell(page, bare.startFen, silentAt).locator(verdictMark).count()) > 0)
+            throw new Error(`${when}, a silent move has a verdict mark in the table`);
+        };
+        await unmarked("unselected");
+        const choiceSaid = panel.getByText(/^Move \d+, .+\. .+ was the engine's choice\.$/);
+        await silentMove.click();
+        await choiceSaid.waitFor();
+        await unmarked("selected");
+        if (!(await inPanelView(sentence)))
+          throw new Error("the silent move's panel is out of view once selected");
+        const silentText = (await panel.textContent()) ?? "";
+        if ((await panel.locator("figcaption").count()) > 0 || /points|better|best|costly/.test(silentText))
+          throw new Error(`a silent move's panel says more than the engine's choice: ${silentText}`);
+        const choice = new Game(bare.startFen, bare.moves.slice(0, silentAt)).push(silent.best.move);
+        const choiceTitle = moveText(
+          { moveNumber: fullmoveOf(choice.before), colour: choice.color, san: choice.san },
+          "en-GB",
+        );
+        // The line opens over the review, so stepping through it moves nothing under the table (UX-27).
+        const beforeLine = await gapUnder(sentence);
+        await panel.getByRole("button", { name: /^The engine's line: / }).click();
+        const engineLine = page.getByRole("dialog", { name: /^Moves .+ to .+$/ });
+        await engineLine.getByRole("grid", { name: `Board before ${choiceTitle}` }).waitFor();
+        await engineLine
+          .getByRole("group", { name: "Step through the moves", exact: true })
+          .getByRole("button", { name: "Forward", exact: true })
+          .click();
+        await engineLine.getByRole("grid", { name: `Board after ${choiceTitle}` }).waitFor();
+        await shot("5-review-engine-choice", true);
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        await shot("5-review-engine-choice-dark", true);
+        await page.emulateMedia({ colorScheme: null });
+        await page.keyboard.press("Escape");
+        await engineLine.waitFor({ state: "hidden" });
+        const afterLine = await gapUnder(sentence);
+        if (beforeLine <= 0 || Math.abs(beforeLine - afterLine) > 0.5)
+          throw new Error(
+            `stepping the engine's line moved the page: what is under it went from ${beforeLine} to ${afterLine}`,
+          );
         // With the review at its end the panel holds its height, so whatever is selected, the
         // table holds still (UX-27): from the costly move's comparison to a best move's line, to
-        // no panel, and back.
+        // a silent move's engine's choice, and back.
         const costlySaid = () => panel.getByText(COSTLY_SAID).waitFor();
         await selectAtEnd(costlyMove, costlySaid, "the costly move");
         await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one");
-        await selectAtEnd(silentMove, () => panel.waitFor({ state: "detached" }), "a silent move");
+        await selectAtEnd(silentMove, () => choiceSaid.waitFor(), "a silent move");
         await selectAtEnd(costlyMove, costlySaid, "the costly move again");
         await selectAtEnd(bestMove, () => bestSaid.waitFor(), "the best move again");
         // Held at the end, the comparison's height is given up once the review scrolls away from it.
@@ -1512,7 +1561,7 @@ try {
       await context.unroute(ENGINE_SCRIPT);
 
       const costly = panel.getByText(COSTLY_SAID);
-      const checked = panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
+      const checked = panel.getByText(CHECKED_SAID);
       const failed = panel.getByRole("alert");
       await costly.or(checked).or(failed).waitFor({ timeout: SEARCH_TIMEOUT });
       if (await failed.count()) throw new Error(`the check failed: ${await failed.textContent()}`);
@@ -1529,9 +1578,13 @@ try {
           throw new Error("the move found costly isn't named costly in the table");
         console.log(`  · move ${first} was checked and found costly`);
       } else {
-        // Checked, as text: nothing to press, and nothing under it moved.
-        if (await panel.getByRole("button").count())
-          throw new Error("a checked move's panel still has a button");
+        // Checked, as text, and nothing under it moved. A best move has nothing to press; a move
+        // not costly only the engine's line the check found (UX-127).
+        const said = (await checked.textContent()) ?? "";
+        const buttons = (await panel.getByRole("button").allTextContents()).map((b) => b.trim());
+        const lineOnly = buttons.length === 1 && buttons[0]?.startsWith("The engine's line: ");
+        if (said.includes("checked, best") ? buttons.length > 0 : !lineOnly)
+          throw new Error(`a checked move's panel has the wrong buttons for "${said}": ${buttons}`);
         const after = await gapUnder(sentence);
         if (Math.abs(before - after) > 0.5)
           throw new Error(`the checked move moved what is under it from ${before} to ${after}`);
@@ -1601,7 +1654,7 @@ try {
               );
           }
           const found = onPhone.getByText(COSTLY_SAID);
-          const done = onPhone.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/);
+          const done = onPhone.getByText(CHECKED_SAID);
           const alert = onPhone.getByRole("alert");
           await found.or(done).or(alert).waitFor({ timeout: SEARCH_TIMEOUT });
           if (await alert.count())
@@ -1610,6 +1663,11 @@ try {
             await onPhone.locator("figcaption").first().waitFor();
             console.log(`  · phone: move ${index} found costly`);
           } else {
+            const engineLine = onPhone.getByRole("button", { name: /^The engine's line: / });
+            if (await engineLine.count()) {
+              const tall = (await engineLine.boundingBox())?.height ?? 0;
+              if (tall < 44) throw new Error(`on a phone, the engine's line is ${tall}px tall, not 44px`);
+            }
             const after = await gapUnder(said);
             if (Math.abs(was - after) > 0.5)
               throw new Error(
@@ -1690,7 +1748,7 @@ try {
       const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
       const answered = panel
         .getByText(COSTLY_SAID)
-        .or(panel.getByText(/^Move \d+, .+: checked, (not costly|best)\.$/))
+        .or(panel.getByText(CHECKED_SAID))
         .or(panel.getByRole("alert"));
       // The search Stop was pressed during, and when it had been pressed.
       let interrupted: { move: number; from: number; stoppedAt: number } | null = null;

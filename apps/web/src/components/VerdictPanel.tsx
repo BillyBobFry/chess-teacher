@@ -1,17 +1,26 @@
 import { isImportedSource, type GameSource } from "@chess-teacher/contract";
-import { EXTEND_PLIES, fullmoveOf, type Colour, type Lesson, type MoveVerdict } from "@chess-teacher/core";
+import {
+  EXTEND_PLIES,
+  fullmoveOf,
+  type BestLine,
+  type Colour,
+  type Lesson,
+  type MoveVerdict,
+} from "@chess-teacher/core";
 import type { Move } from "chess.js";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { canExtend, type AnalysisTask, type AnalysisTasks } from "../lib/analysis-tasks.ts";
 import { heldHeight } from "../lib/held-height.ts";
-import { lineMoves, moveTitle, spokenMove } from "../lib/moves.ts";
+import { lineMoves, moveTitle, playableMoves, shortLineText, spokenMove } from "../lib/moves.ts";
 import { verdictTaskKey, type ListedVerdict } from "../lib/verdict-marks.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { ProgressBar } from "../ui/ProgressBar.tsx";
+import { orientationOf, type Orientation } from "./Board.tsx";
 import { Futures } from "./Futures.tsx";
+import { BlockLineButton } from "./MoveButton.tsx";
 import { BestMark, CandidateMark, CostlyMark } from "./MoveList.tsx";
 import { Notation } from "./Notation.tsx";
 
@@ -38,10 +47,11 @@ export interface VerdictSearches {
 
 /**
  * Under the review's move table, what the engine says of the move selected there (UX-115 to
- * UX-121), when it is one of the player's with something to say: a costly move's sentence and
- * comparison, a line saying a move was the engine's own choice, or, in a game saved before best
- * lines, a candidate to check on the device (`searches`). A lesson's move offers its lesson
- * instead (`onShowLesson`). Nothing for a silent move, a move not judged or the opponent's.
+ * UX-121, UX-127), when it is one of the player's with something to say: a costly move's sentence
+ * and comparison, a line saying a move was the engine's own choice, a silent move's engine's
+ * choice and its line, with no figure, or, in a game saved before best lines, a candidate to
+ * check on the device (`searches`). A lesson's move offers its lesson (`onShowLesson`), then the
+ * engine's choice as a silent move's. Nothing for a move not judged or the opponent's.
  */
 export function VerdictPanel({
   line,
@@ -74,6 +84,8 @@ export function VerdictPanel({
   if (selected === null || !move) return null;
   const key = verdictTaskKey(line, selected);
   const lesson = lessons.get(selected);
+  const verdict = verdicts.get(selected);
+  const orientation = orientationOf(userColour);
   if (lesson)
     return (
       <Panel key={key} status={undefined}>
@@ -84,9 +96,14 @@ export function VerdictPanel({
         >
           {m.verdicts_see_lesson()}
         </Button>
+        {/* The lesson already shows what the move lost, so only the engine's choice, as for a silent move. */}
+        {(verdict?.kind === "silent" || verdict?.kind === "costly") && (
+          <div className="mt-3">
+            <EngineChoice move={move} best={verdict.best} orientation={orientation} checked={false} />
+          </div>
+        )}
       </Panel>
     );
-  const verdict = verdicts.get(selected);
   if (!verdict) return null;
   const check = verdict.kind === "candidate" ? searches.checks.get(key) : undefined;
   const judged = check?.status === "done" ? check.result : verdict;
@@ -123,11 +140,12 @@ export function VerdictPanel({
         />
       </Panel>
     );
-  // A check says what it found, best only when it was the search's own move (UX-116).
-  if (check?.status === "done")
+  // A check says what it found, best only when it was the search's own move (UX-116), and
+  // otherwise, below, the engine's choice it found, with its line.
+  if (check?.status === "done" && judged.kind === "best")
     return (
       <Panel key={key} status={check.status}>
-        <CheckedSentence move={move} best={judged.kind === "best"} />
+        <CheckedSentence move={move} />
       </Panel>
     );
   if (judged.kind === "best")
@@ -137,6 +155,17 @@ export function VerdictPanel({
           mark={<BestMark />}
           text={m.verdicts_best({ move: moveTitle(move) })}
           label={m.verdicts_best_label({ moveNumber: fullmoveOf(move.before), move: spokenMove(move) })}
+        />
+      </Panel>
+    );
+  if (judged.kind === "silent")
+    return (
+      <Panel key={key} status={check?.status}>
+        <EngineChoice
+          move={move}
+          best={judged.best}
+          orientation={orientation}
+          checked={check?.status === "done"}
         />
       </Panel>
     );
@@ -299,21 +328,59 @@ function CostlySentence({ move, verdict }: { move: Move; verdict: Costly }) {
   );
 }
 
-/** A checked candidate the search found not costly: that it was checked, and best only if so. */
-function CheckedSentence({ move, best }: { move: Move; best: boolean }) {
-  const title = moveTitle(move);
-  const moveNumber = fullmoveOf(move.before);
-  const words = spokenMove(move);
+/** A checked candidate the search found was its own move: checked, and best. */
+function CheckedSentence({ move }: { move: Move }) {
   return (
     <Sentence
-      mark={best ? <BestMark /> : null}
-      text={best ? m.verdicts_checked_best({ move: title }) : m.verdicts_checked_not_costly({ move: title })}
-      label={
-        best
-          ? m.verdicts_checked_best_label({ moveNumber, move: words })
-          : m.verdicts_checked_not_costly_label({ moveNumber, move: words })
-      }
+      mark={<BestMark />}
+      text={m.verdicts_checked_best({ move: moveTitle(move) })}
+      label={m.verdicts_checked_best_label({ moveNumber: fullmoveOf(move.before), move: spokenMove(move) })}
     />
+  );
+}
+
+/**
+ * The engine's choice before a move that was not it (UX-127): "14. Bd3 · Nf3 was the engine's
+ * choice", or after a check, that the move was checked and not costly, said in words too, then
+ * the engine's line as a button that steps through it like every line (UX-58). It names the
+ * choice and nothing more: no figure and no verdict, as a silent move's alternative may be of
+ * equal value, so never "better" or "best" (UX-59).
+ */
+function EngineChoice({
+  move,
+  best,
+  orientation,
+  checked,
+}: {
+  move: Move;
+  best: BestLine;
+  orientation: Orientation;
+  /** A candidate the device's search found not costly, which says it was checked. */
+  checked: boolean;
+}) {
+  // The engine's line as the save keeps it, which nothing on the device has checked.
+  const [choice, ...rest] = playableMoves(move.before, best.line);
+  if (!choice || choice.lan !== best.move) return null;
+  const params = { move: moveTitle(move), choice: choice.san };
+  const words = {
+    moveNumber: fullmoveOf(move.before),
+    move: spokenMove(move),
+    choice: capitalised(spokenMove(choice)),
+  };
+  return (
+    <>
+      <Sentence
+        mark={null}
+        text={checked ? m.verdicts_checked_not_costly(params) : m.verdicts_engine_choice(params)}
+        label={checked ? m.verdicts_checked_not_costly_label(words) : m.verdicts_engine_choice_label(words)}
+      />
+      {/* Under the sentence's text, past its mark's box. */}
+      <div className="mt-1 ps-6">
+        <BlockLineButton moves={[choice, ...rest]} orientation={orientation}>
+          {m.verdicts_engine_line({ line: shortLineText([choice, ...rest]) })}
+        </BlockLineButton>
+      </div>
+    </>
   );
 }
 

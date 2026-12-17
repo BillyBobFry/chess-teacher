@@ -55,10 +55,21 @@ const lessonAt = (winBefore: number, winAfter: number): Lesson => ({
   ply: 10,
 });
 
+/** 3. Bc4, where the engine's choice was 3. Bb5, its line 3. Bb5 a6 4. Ba4. */
+const silent: MoveVerdict = {
+  kind: "silent",
+  index: 4,
+  cost: 4,
+  best: { move: "f1b5", line: ["f1b5", "a7a6", "b5a4"], score: 30 },
+};
+
+/** 6. Qb3, where the engine's choice was 6. O-O, its line 6. O-O O-O. */
+const castles = { move: "e1g1", line: ["e1g1", "e8g8"], score: 40 };
+
 const verdicts: MoveVerdict[] = [
   { kind: "best", index: 0 },
   { kind: "best", index: 2 },
-  { kind: "silent", index: 4, cost: 4 },
+  silent,
   costly,
   { kind: "notJudged", index: 8 },
   { kind: "best", index: 10 },
@@ -142,20 +153,60 @@ describe("the panel under the move table", () => {
     expect(boards).toEqual([]);
   });
 
-  it("shows nothing for a silent move, a move not judged, the opponent's move or the start", () => {
-    expect(render({ selected: 4 })).toBe("");
+  it("names a silent move's engine's choice, with no figure and no verdict, in words too", () => {
+    const html = render({ selected: 4 });
+    expect(sentence(html)).toEqual({
+      shown: "3. ♗c4 · ♗b5 was the engine's choice",
+      heard: "Move 3, bishop to c4. Bishop to b5 was the engine's choice.",
+    });
+    expect(html).not.toContain("data-mark");
+    expect(text(html)).not.toMatch(/points|better|best|costly/);
+  });
+
+  it("steps through a silent move's engine's line from a button with a full target", () => {
+    const html = render({ selected: 4 });
+    const [button, ...others] = buttonsOf(html);
+    expect(others).toEqual([]);
+    expect(shown(button?.[2] ?? "")).toEqual("The engine's line: 3. ♗b5 a6 4. ♗a4");
+    expect(heard(button?.[2] ?? "")).toContain(
+      "(White's move 3: bishop to b5) (Black's move 3: pawn to a6) (White's move 4: bishop to a4)",
+    );
+    expect(button?.[1]).toContain("pointer-coarse:min-h-11");
+    // It opens the line's board and stepper, as every line button does (UX-58).
+    expect(button?.[1]).toContain('aria-expanded="false"');
+  });
+
+  it("shows nothing for a move not judged, the opponent's move or the start", () => {
     expect(render({ selected: 8 })).toBe("");
     expect(render({ selected: 7 })).toBe("");
     expect(render({ selected: null })).toBe("");
   });
 
-  it("offers a lesson's move's lesson, whatever its verdict, and nothing else", () => {
-    const html = render({
-      selected: 10,
-      lesson: lessonAt(62, 44),
-      listed: [...verdicts.slice(0, 5), { ...costly, index: 10 }],
-    });
-    expect(buttonsOf(html).map(([, , b = ""]) => shown(b))).toEqual(["See its lesson"]);
+  it("offers a lesson's move's lesson, then the engine's choice and its line, with no figure", () => {
+    for (const verdict of [
+      { kind: "silent" as const, index: 10, cost: 6, best: castles },
+      { ...costly, index: 10, best: castles },
+    ]) {
+      const html = render({
+        selected: 10,
+        lesson: lessonAt(62, 44),
+        listed: [...verdicts.slice(0, 5), verdict],
+      });
+      expect(buttonsOf(html).map(([, , b = ""]) => shown(b))).toEqual([
+        "See its lesson",
+        "The engine's line: 6. O-O O-O",
+      ]);
+      expect(sentence(html)).toEqual({
+        shown: "6. ♕b3 · O-O was the engine's choice",
+        heard: "Move 6, queen to b3. Castles kingside was the engine's choice.",
+      });
+      expect(text(html)).not.toMatch(/points|better/);
+      expect(html).not.toContain("data-mark");
+    }
+  });
+
+  it("offers only the lesson for a lesson's move that was the engine's own choice", () => {
+    const html = render({ selected: 10, lesson: lessonAt(62, 44) });
     expect(shown(html)).toEqual("See its lesson");
     expect(boards).toEqual([]);
   });
@@ -234,22 +285,24 @@ describe("a game saved before best lines", () => {
     expect(boards.map((b) => b.label)).toEqual(["Your line", "The engine's line"]);
   });
 
-  it("says a candidate found not costly was checked, with nothing to press", () => {
+  it("says a candidate found not costly was checked, and names the engine's choice the check found", () => {
     const html = render({
       selected: 6,
       listed: candidates,
-      checks: checked({ kind: "silent", index: 6, cost: 4 }),
+      checks: checked({ kind: "silent", index: 6, cost: 4, best: costly.best }),
     });
     expect(sentence(html)).toEqual({
-      shown: "4. c3 · checked: not costly",
-      heard: "Move 4, pawn to c3: checked, not costly.",
+      shown: "4. c3 · checked: not costly · d3 was the engine's choice",
+      heard: "Move 4, pawn to c3: checked, not costly. Pawn to d3 was the engine's choice.",
     });
-    expect(buttonsOf(html)).toEqual([]);
+    expect(buttonsOf(html).map(([, , b = ""]) => shown(b))).toEqual(["The engine's line: 4. d3 ♘f6 5. O-O"]);
+    expect(html).not.toContain("data-mark");
   });
 
   it("calls a checked candidate best only when it was the search's own move", () => {
     const html = render({ selected: 6, listed: candidates, checks: checked({ kind: "best", index: 6 }) });
     expect(sentence(html).shown).toEqual("4. c3 · checked: best");
+    expect(buttonsOf(html)).toEqual([]);
   });
 
   it("keeps each check to its own move", () => {
@@ -300,7 +353,9 @@ describe("the verdict marks in the move table", () => {
     ]);
     expect(marks([candidate], done(costly), [])).toEqual([[6, "costly"]]);
     expect(marks([candidate], done({ kind: "best", index: 6 }), [])).toEqual([[6, "best"]]);
-    expect(marks([candidate], done({ kind: "silent", index: 6, cost: 2 }), [])).toEqual([]);
+    expect(marks([candidate], done({ kind: "silent", index: 6, cost: 2, best: costly.best }), [])).toEqual(
+      [],
+    );
     // A check on another line is another move's.
     expect(
       marks([candidate], new Map([[verdictTaskKey(1, 6), { status: "done" as const, result: costly }]]), []),

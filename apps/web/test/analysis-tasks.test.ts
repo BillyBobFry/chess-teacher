@@ -109,7 +109,12 @@ describe("checking a candidate on the device", () => {
     await done;
     expect(p.tasks().get(KEY)).toEqual({
       status: "done",
-      result: { kind: "silent", index: 2, cost: winChance(0) - winChance(-40) },
+      result: {
+        kind: "silent",
+        index: 2,
+        cost: winChance(0) - winChance(-40),
+        best: { move: "b1c3", line: ["b1c3", "g8f6"], score: 0 },
+      },
     });
   });
 
