@@ -160,8 +160,10 @@ behave differently look different. Nothing that cannot be pressed is styled like
 alone (UX-36). Things that already look pressable need no underline.
 
 **UX-112 A link that opens a new tab says so.** Links open in the same tab, except a page outside
-the app (a source, a licence) and a page opened from the middle of a choice the player would lose
-by leaving (the opening picker's "Read more"). Such a link carries the cue before it is pressed:
+the app (a source, a licence), a page opened from the middle of a choice the player would lose
+by leaving (the opening picker's "Read more"), and an opening's page from the game in progress:
+the game is saved after every move, but the point is to read about the opening while playing it,
+with the game still there in its tab. Such a link carries the cue before it is pressed:
 an icon beside its text, and "(opens in a new tab)" for screen readers, never colour alone
 (UX-36). It is `rel="noopener"`, and on its own (not inside a sentence) it takes a 44px target on
 touch (UX-23). One component draws it (`NewTabLink`).
@@ -466,7 +468,18 @@ never shown. Wherever the app shows an opening's name (the review, the game in p
 a game left the book, the opening picker's "Read more"), the name is a link to the page of the
 most specific entry that matches it, and only then: a name without a page stays plain text, with
 no placeholder or "coming soon" (UX-54). The name is plain until the registry has loaded and
-then becomes a link in place, in the same words and size, so nothing moves (UX-27). A principle
+then becomes a link in place, in the same words and size, so nothing moves (UX-27). In the game
+in progress the name is worked out from both sides' moves so far, as the review's is, and follows
+the game (the Italian Game becomes the Giuoco Piano); it is one line at the top of the moves
+panel, outside the list that scrolls, so it shows in the collapsed drawer. Its page opens in a new
+tab (UX-112). An opening that is one side's says whose, in words: "You" or "Opponent". The
+variation decides when it is a gambit or an attack (the Smith-Morra Gambit is White's, though the
+Sicilian is Black's), otherwise the family (a defence or a Black system is Black's, an attack
+White's). A gambit is the side's that offered it (From's Gambit is Black's); once answered, a White
+gambit is both sides' and says nothing. Only one-sided openings say whose; one both sides play into
+(the Italian Game) says nothing. Once the game leaves the book the line keeps the name it had
+there, whatever the game transposes into later, and adds "Left the opening book at move 4." Until the book names a move, and for a game from
+another start, there is no line, and no room is kept for one. A principle
 on the page links to the principle's page only when signed in, as that page needs an account.
 Words in its idea and sections that its author bound to a line of moves open that line's board
 (UX-114); the rest of its text is plain.

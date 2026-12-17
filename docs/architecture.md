@@ -279,7 +279,8 @@ their text and the loader are lazy chunks, fetched by `openingRegistryQuery`
 (`apps/web/src/lib/opening-pages.ts`) when a page or a name that may have one is first shown.
 Wherever the app shows an opening's name (the review, the game in progress, where a game left
 the book, the opening picker), the name links to its page once the registry has loaded and
-only if it has one (`OpeningPageLink`); the review block is never read.
+only if it has one (`OpeningPageLink`; in the game in progress, a `NewTabLink`, UX-112); the
+review block is never read.
 
 An author can bind words in an entry's text to a line of moves (`openings.md`, Text bound to a
 line). The loader reads that markup and checks each line with chess.js, so a host gets the text

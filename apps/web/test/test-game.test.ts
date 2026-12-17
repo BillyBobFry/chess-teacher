@@ -74,7 +74,6 @@ describe("a test game in progress", () => {
         onRedo: () => {},
         canUndo: false,
         canRedo: false,
-        openingChoiceId: null,
         mode,
       }),
       "loaded",

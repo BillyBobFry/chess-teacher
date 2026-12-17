@@ -12,8 +12,8 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 
 /**
- * The opening book: a chunk of its own, fetched when a review first needs it rather than with
- * the app. Never stale: it's the same table until the app changes.
+ * The opening book: a chunk of its own, fetched when a game or a review first needs it rather
+ * than with the app. Never stale: it's the same table until the app changes.
  */
 export const openingBookQuery = queryOptions({
   queryKey: ["openingBook"],
@@ -87,4 +87,67 @@ export function openingText(id: string): { name: string; idea: string } | null {
   if (!choice) return null;
   const text = OPENING_TEXT[choice.id];
   return { name: text.name(), idea: text.idea() };
+}
+
+type Side = "white" | "black";
+
+/** Black's lines the table names as it names White's attacks, wherever they are played. */
+const BLACK_LINE = /Counter(gambit|attack)\b|\bSchliemann Defense\b|^Ruy Lopez: Marshall Attack\b/;
+/** Black's defences and the systems Black sets up, whatever White plays. */
+const BLACK_SYSTEM =
+  /Defen[sc]e|\b(Sicilian|French|Caro-Kann|Pirc|Modern|Scandinavian|Alekhine|Nimzo-Indian|King's Indian|Queen's Indian|Gr[uü]nfeld|Benoni|Dutch|Slav)\b/;
+/** White's attacks, and either side's gambits. The Queen's Gambit is both sides' game, as its names say. */
+const ONE_SIDED = /\b(Attack|Gambit)\b/;
+/** A gambit that has been answered, and the rest of its name. */
+const ANSWERED = / (Accepted|Declined)\b.*/;
+
+const movers = new WeakMap<OpeningBook, ReadonlyMap<string, Side>>();
+
+/** Which side played the last move of each named line in the book. */
+function moverOf(book: OpeningBook): ReadonlyMap<string, Side> {
+  let found = movers.get(book);
+  if (!found) {
+    const byName = new Map<string, Side>();
+    for (const [key, { named }] of book.positions) {
+      // The key's second field is the side to move, so the other side moved last.
+      if (named && !byName.has(named.name))
+        byName.set(named.name, key.split(" ")[1] === "w" ? "black" : "white");
+    }
+    found = byName;
+    movers.set(book, found);
+  }
+  return found;
+}
+
+/**
+ * Whose opening a name of the opening table's is, when it is one side's. The line decides when
+ * it is a gambit or an attack ("Sicilian Defense: Smith-Morra Gambit", "Italian Game: Evans
+ * Gambit"), and the family when it isn't: a defence or system is Black's. In Black's defences only
+ * the line's first part counts, so Black's opening stays Black's when White's attack comes later
+ * ("Sicilian Defense: Najdorf Variation, English Attack"). An attack is White's, unless the table
+ * names Black's lines that way too (a counterattack, the Marshall Attack). A gambit is the side's
+ * that offered it, which the table shows: its named line ends on the gambit's move ("Bird Opening:
+ * From's Gambit" is Black's, after 1. f4 e5). Once answered, Black's gambit is still Black's and
+ * White's is both sides' line. Null for an opening both sides play into (the Italian Game, the
+ * Queen's Gambit).
+ */
+export function openingSide(book: OpeningBook, name: string): Side | null {
+  if (BLACK_LINE.test(name)) return "black";
+  const [family = "", line = ""] = name.split(": ");
+  const parts = line ? line.split(", ") : [];
+  const blackFamily = BLACK_SYSTEM.test(family) && !ONE_SIDED.test(family);
+  // The one-sided part that decides, and the name up to it, which the table names on its own.
+  const candidates = [
+    { part: family, upTo: family },
+    ...parts.map((part, i) => ({ part, upTo: `${family}: ${parts.slice(0, i + 1).join(", ")}` })),
+  ].filter((_, i) => !family.startsWith("Queen's Gambit") || i > 0);
+  const decides = (blackFamily ? candidates.slice(1, 2) : candidates).find(({ part }) =>
+    ONE_SIDED.test(part),
+  );
+  if (!decides) return blackFamily ? "black" : null;
+  const { part, upTo } = decides;
+  const answered = ANSWERED.test(part);
+  const offered = upTo.slice(0, upTo.length - part.length) + part.replace(ANSWERED, "");
+  const side: Side = /\bGambit\b/.test(part) ? (moverOf(book).get(offered) ?? "white") : "white";
+  return side === "white" && answered ? null : side;
 }
