@@ -54,6 +54,12 @@ describe("think time", () => {
     expect(playsAt(after(["e2e4", "e7e5", "g1f3"], "b"), "b8c6", 30, 0, null)).toBe(30_000);
   });
 
+  it("never holds the player's first move in a game set up from another position", () => {
+    const s = newSession({ userColour: "b", startFen: gameOf(after(["e2e4"])).fen });
+    expect(playsAt(s, "c7c5", 30, 0, book)).toBeNull();
+    expect(playsAt({ ...s, moves: ["c7c5", "g1f3"] }, "d7d6", 30, 0, book)).toBe(30_000);
+  });
+
   it("counts none of an opening's moves as the player's", () => {
     const choice = openingChoice("italian");
     if (!choice) throw new Error("expected the Italian");
@@ -80,6 +86,32 @@ describe("think time", () => {
       // 2. Ng1 left the book; 2... Ng8 is back at the start, a book position.
       const back = ["g1f3", "g8f6", "f3g1", "f6g8"];
       expect(playsAt(after(back), "e2e4", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("holds a move once the game left the book after its first 20 moves, though it came back", () => {
+      // The Breyer, 22 moves in the book, then 12. Nh4 Nh5 13. Nhf3 Nhf6: back where it was.
+      const breyer = [
+        ...["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7", "f1e1"],
+        ...["b7b5", "a4b3", "d7d6", "c2c3", "e8g8", "h2h3", "c6b8", "d2d4", "b8d7", "b1d2", "c8b7"],
+      ];
+      expect(playsAt(after(breyer), "a2a4", 10, 1_000, book)).toBeNull();
+      const back = [...breyer, "f3h4", "f6h5", "h4f3", "h5f6"];
+      expect(playsAt(after(back), "a2a4", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("holds a move once the game left the book where a named line ends, though it came back", () => {
+      // 1. a3 e5 2. e4, where no named line goes on, then 2... Nf6 3. Nf3 Ng8 4. Ng1: back there.
+      const back = ["a2a3", "e7e5", "e2e4", "g8f6", "g1f3", "f6g8", "f3g1"];
+      expect(playsAt(after(back.slice(0, 3), "b"), "g8f6", 10, 1_000, book)).toBeNull();
+      expect(playsAt(after(back, "b"), "g8f6", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("plays a move at once after an opening's moves, which are on its line", () => {
+      const choice = openingChoice("italian");
+      if (!choice) throw new Error("expected the Italian");
+      const s = newSession({ userColour: choice.colour, openingChoice: choice });
+      const moves = [...s.moves, "c2c3", "g8f6"];
+      expect(playsAt({ ...s, moves }, "d2d4", 10, 1_000, book)).toBeNull();
     });
 
     it("holds a move while the book has not loaded, or failed to", () => {

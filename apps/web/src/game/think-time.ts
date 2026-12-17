@@ -8,10 +8,10 @@
 
 import {
   Game,
-  bookExit,
   gameOf,
   inBook,
   isUserTurn,
+  leftBook,
   type Candidate,
   type OpeningBook,
   type SessionState,
@@ -39,11 +39,11 @@ export function hasUserMoved(
 /**
  * Whether the game is still in the opening `book` (null while it loads, or when it failed to): the
  * position on the board is on a line of the opening table, and the game has not left the book on
- * the way there (`bookExit`), so a transposition back into it doesn't count. Book moves are known,
+ * the way there (`leftBook`), so a transposition back into it doesn't count. Book moves are known,
  * so there is nothing to stop and look for yet.
  */
 export const inOpening = (book: OpeningBook | null, s: Pick<SessionState, "startFen" | "moves">): boolean =>
-  !!book && inBook(book, s.startFen, gameOf(s).fen) && !bookExit(book, s.startFen, s.moves);
+  !!book && inBook(book, s.startFen, gameOf(s).fen) && !leftBook(book, s.startFen, s.moves);
 
 /**
  * Whether `uci` is the better move a lesson the player was shown set beside their mistake, played
