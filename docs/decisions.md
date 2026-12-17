@@ -16,6 +16,18 @@ month the decision was made.
 
 ## 2026-12
 
+- **The game in progress names its opening from the moves.** William decided on 17 Dec 2026: the
+  moves panel names the opening from both sides' moves so far, with the review's lookup, after
+  every move, and the name follows the game. It replaces "Playing the Italian Game" with the
+  picked opening's idea, which named only an opening the player picked and never changed; the
+  idea is on the opening's page, one click away. The line is pinned above the scrolling move
+  list, so the collapsed drawer on a phone shows it. Its page opens in a new tab, an exception to
+  UX-112's same tab, since the point is reading while playing. "You" or "Opponent" only for an
+  opening that is one side's (`openingSide`: a defence or Black system is Black's, an unanswered
+  attack or gambit White's), none for one both sides play into. After the game leaves the book
+  the line keeps the last name and says at which move. Nothing at all before a name is found or
+  if the book fails to load: no placeholder, no room kept. Status: **decided**. Where: UX-112,
+  UX-113, `MovesPanel.tsx`.
 - **A move checked on the device gets the engine's choice and Explain why, like a move with a
   stored line.** William decided both on 17 Dec 2026 ("I'm happy with all your suggestions"):
   (a) in a game saved before version 12, a candidate the player has checked (`checkMove`) and
