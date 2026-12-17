@@ -80,5 +80,7 @@ severity, `file:line` and why it was not fixed.
   `git status` and `git diff` first, so none of your own work goes with it); its findings
   still count for that round.
 - Never spend real LLM tokens to test a fix; follow `AGENTS.md` (`FAKE_LLM=1`).
-- The loop never merges and never changes guidance files. A finding about guidance goes in the
-  PR description for William.
+- The loop never merges and never changes agent guidance files (`AGENTS.md`, `CLAUDE.md`,
+  `.claude/skills/**`). A finding about those goes in the PR description for William. A feature
+  that adds or alters a UX rule, a glossary word or a primitive's documented props updates
+  `docs/design/**` in the same PR, and the review checks that it did.
