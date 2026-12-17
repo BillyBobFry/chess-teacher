@@ -16,6 +16,38 @@ month the decision was made.
 
 ## 2026-12
 
+- **Every one of the player's moves, once selected, shows the engine's choice (or that it was that
+  choice) and can be explained on request.** In the review, selecting one of the player's own moves
+  (never the opponent's) shows, under the move table: for a best move, "best: the engine's own
+  choice" as now; for any other move with a stored line, the engine's choice and a button that steps
+  through the engine's line. A silent move gets no figure and no verdict; a costly move keeps its
+  comparison and figure; a lesson's move keeps "See its lesson" and gains the engine's choice. Every
+  such move also has an "Explain why" button: the coach's text on what the engine's move pursued,
+  and how it differs from the move played (for a silent move the two may be equal in value; for a
+  best move, why it was best). One press per move, stored, so reopening it asks the model nothing.
+  The server builds the facts from the saved `bestLines` line with chess.js (captures, checks,
+  settled material, hanging pieces, motifs through `judgeLine` and `winFacts`), and drops any text
+  that names a square or a SAN move not in those facts or not legal there: no text beats a wrong
+  text. The text says what the engine's line does, never more than the line shows. A game saved
+  before version 12 has no stored line, and a check's line is found on the device and not saved, so
+  its moves get no Explain why. It is planned instead of stage 4 of the engine review (LLM wording
+  of a checked reason, architecture §5.4). Why: a player who has opened a move wants to know what
+  the engine wanted and why. Status: **decided** (William, 17 Dec 2026), not built yet. Where:
+  UX-127, architecture §5.4 (Explain why) and D18.
+- **What earlier rules meant, now that a move can be explained (clarifications, not
+  supersessions).** (1) D18: the server still runs no engine. Only the prompt rule that kept the
+  better move out of the coach's text changes, for Explain why: the engine's choice it names is the
+  saved `bestLines` move, which the client worked out and the server cannot check (D4). (2) UX-104,
+  UX-118 and "Reasons for costly moves without a lesson: not built" (below) meant: don't offer a
+  reason the player did not ask for. An explanation the player asks for, on a move they opened, is
+  allowed; unprompted, there is still none. (3) UX-116's "silent" means: don't draw attention to an
+  imperfect move the player is not looking at, so no mark, label or anything unprompted. Once the
+  player has selected it, the panel may name the engine's choice and offer Explain why. William:
+  "Don't draw the user's attention to an imperfect move when they're not looking at it. But if
+  they're already inspecting it, 'This was the best move and here's why' is relevant." (4) UX-117
+  gave a best move "no line and no claim of why"; it now has Explain why on request, and still no
+  figure. Why: the player opened the move, so the information is wanted; marks the player did not
+  ask for stay silent. Status: **decided** (William, 17 Dec 2026). Where: UX-127, D18.
 - **Diagnosed lessons are turned off one by one too, in one list with the rules' lessons.** The
   Lessons settings list every lesson the app teaches: the concepts diagnosis names
   (`CONCEPT_FAMILIES`) under a heading for their family (Material, Tactics, Threats, King safety,
