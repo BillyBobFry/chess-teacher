@@ -25,23 +25,32 @@ export interface Practisable {
 }
 
 /**
- * Whether a lesson is a rule's the player turned off. It stays in its game and in progress, and
- * is practised again once the rule is on: hidden, never graded as if the rule had gone.
+ * Whether a lesson is one the player turned off: a rule's, or a diagnosed lesson's by the concept
+ * it teaches (its own, not the secondary one, nor one a coach's note named). It stays in its game
+ * and in progress, and is practised again once it is on: hidden, never graded as if it had gone.
  */
-const turnedOff = (lesson: Lesson, disabledRules: readonly string[]): boolean =>
-  lesson.source === "rule" && disabledRules.includes(lesson.rule);
+const turnedOff = (lesson: Lesson, disabledLessons: readonly string[]): boolean => {
+  switch (lesson.source) {
+    case "rule":
+      return disabledLessons.includes(lesson.rule);
+    case "diagnosis":
+      return lesson.concept !== null && disabledLessons.includes(lesson.concept);
+    case "features":
+      return false;
+  }
+};
 
 /**
  * The positions `rows` (the user's games, newest first) give to practise, in the review's order,
- * but those of the rules the player has turned off now (`disabledRules`).
+ * but those of the lessons the player has turned off now (`disabledLessons`).
  */
-export function practisableOf(rows: GameRow[], disabledRules: readonly string[]): Practisable[] {
+export function practisableOf(rows: GameRow[], disabledLessons: readonly string[]): Practisable[] {
   return rows
     .filter((row) => row.finished && reviewLessons({ lessons: savedLessons(row) }).length > 0)
     .flatMap((row) => {
       const state = upgradeSession(row.state as SavedSessionState);
       return reviewLessons(state)
-        .filter((lesson) => isPractisable(lesson) && !turnedOff(lesson, disabledRules))
+        .filter((lesson) => isPractisable(lesson) && !turnedOff(lesson, disabledLessons))
         .map((lesson) => {
           const principle = principleOf(lesson);
           return {

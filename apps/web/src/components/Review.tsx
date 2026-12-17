@@ -307,6 +307,7 @@ function Line({
               mode={state.mode ?? "standard"}
               played={playedLine(state, item.lesson)}
               gameId={gameId}
+              disabledLessons={state.config.disabledLessons}
               open={open === item.lesson.id}
               // The tree already shows which try it was in.
               note={null}

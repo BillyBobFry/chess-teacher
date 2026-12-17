@@ -395,7 +395,7 @@
     "/me/settings": {
       "get": {
         "operationId": "getPlayerSettings",
-        "summary": "The player's own settings: the rules they turned off",
+        "summary": "The player's own settings: the lessons they turned off",
         "description": "A player who never changed them has every rule on. A rule the app no longer has is left out.",
         "security": [
           {
@@ -436,7 +436,7 @@
       "put": {
         "operationId": "savePlayerSettings",
         "summary": "Replace the player's own settings",
-        "description": "Applies to the games the player starts from now on: a new game keeps the rules turned off when it is created (`state.config.disabledRules`), and practice leaves out the lessons of a rule turned off.",
+        "description": "Applies to the games the player starts from now on: a new game keeps the lessons turned off when it is created (`state.config.disabledLessons`), and practice leaves out the lessons turned off.",
         "security": [
           {
             "session": []
@@ -503,7 +503,7 @@
       "get": {
         "operationId": "nextPractice",
         "summary": "A practice session: positions from past lessons that are due, mixed across principles",
-        "description": "Lessons of a rule the player has turned off (`/me/settings`) are left out while it is off.",
+        "description": "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off.",
         "security": [
           {
             "session": []
@@ -4248,11 +4248,47 @@
       "PlayerSettings": {
         "type": "object",
         "properties": {
-          "disabledRules": {
+          "disabledLessons": {
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
+                "hanging_piece",
+                "count_attackers",
+                "free_material",
+                "removed_own_defender",
+                "false_defender",
+                "greedy_grab",
+                "fork",
+                "pin",
+                "skewer",
+                "discovered_attack",
+                "opened_line",
+                "trapped_piece",
+                "in_between_move",
+                "remove_the_guard",
+                "missed_threat",
+                "mate_threat",
+                "missed_mate",
+                "back_rank",
+                "king_in_centre",
+                "king_shelter",
+                "escape_square",
+                "perpetual_check",
+                "stalemate",
+                "attack_the_king",
+                "tempo_attack",
+                "lost_time",
+                "development",
+                "pawn_break",
+                "passed_pawn",
+                "pawn_weakness",
+                "centre_control",
+                "rook_activity",
+                "bad_placement",
+                "key_square",
+                "trade_decisions",
+                "endgame_knowledge",
                 "chess-teacher/material/hanging_piece",
                 "chess-teacher/material/missed_free_piece",
                 "chess-teacher/pieces/bishop_pair_given_up",
@@ -4263,18 +4299,54 @@
             }
           }
         },
-        "required": ["disabledRules"],
+        "required": ["disabledLessons"],
         "additionalProperties": false
       },
       "PlayerSettingsBody": {
-        "description": "`disabledRules` names each rule at most once.",
+        "description": "`disabledLessons` names each lesson at most once.",
         "type": "object",
         "properties": {
-          "disabledRules": {
+          "disabledLessons": {
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
+                "hanging_piece",
+                "count_attackers",
+                "free_material",
+                "removed_own_defender",
+                "false_defender",
+                "greedy_grab",
+                "fork",
+                "pin",
+                "skewer",
+                "discovered_attack",
+                "opened_line",
+                "trapped_piece",
+                "in_between_move",
+                "remove_the_guard",
+                "missed_threat",
+                "mate_threat",
+                "missed_mate",
+                "back_rank",
+                "king_in_centre",
+                "king_shelter",
+                "escape_square",
+                "perpetual_check",
+                "stalemate",
+                "attack_the_king",
+                "tempo_attack",
+                "lost_time",
+                "development",
+                "pawn_break",
+                "passed_pawn",
+                "pawn_weakness",
+                "centre_control",
+                "rook_activity",
+                "bad_placement",
+                "key_square",
+                "trade_decisions",
+                "endgame_knowledge",
                 "chess-teacher/material/hanging_piece",
                 "chess-teacher/material/missed_free_piece",
                 "chess-teacher/pieces/bishop_pair_given_up",
@@ -4285,7 +4357,7 @@
             }
           }
         },
-        "required": ["disabledRules"]
+        "required": ["disabledLessons"]
       },
       "PracticeItem": {
         "type": "object",
@@ -4428,9 +4500,15 @@
             "items": {
               "$ref": "#/components/schemas/PrincipleLesson"
             }
+          },
+          "disabledLessons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
-        "required": ["game", "lessons"],
+        "required": ["game", "lessons", "disabledLessons"],
         "additionalProperties": false
       },
       "PrincipleGameCount": {

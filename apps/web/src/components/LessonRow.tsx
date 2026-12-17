@@ -57,6 +57,7 @@ export function LessonRow({
   mode,
   played,
   gameId,
+  disabledLessons,
   open,
   note,
   fullStrength,
@@ -70,6 +71,8 @@ export function LessonRow({
   /** The moves really played from the mistake on (`playedLine`). */
   played: string[];
   gameId: string;
+  /** The lessons its game had turned off (`TeachingConfig.disabledLessons`). */
+  disabledLessons: readonly string[];
   open: boolean;
   /** Said after the outcome, where the row's place doesn't already say it. */
   note: string | null;
@@ -100,7 +103,9 @@ export function LessonRow({
         </span>
       }
     >
-      {open && <LessonBody lesson={lesson} played={played} gameId={gameId} />}
+      {open && (
+        <LessonBody lesson={lesson} played={played} gameId={gameId} disabledLessons={disabledLessons} />
+      )}
     </Disclosure>
   );
 }
@@ -109,7 +114,17 @@ export function LessonRow({
  * An open lesson: the coach's explanation saved at its reveal, or else the one the game's
  * explanation wrote for it (D18), the facts, the futures.
  */
-function LessonBody({ lesson, played, gameId }: { lesson: Lesson; played: string[]; gameId: string }) {
+function LessonBody({
+  lesson,
+  played,
+  gameId,
+  disabledLessons,
+}: {
+  lesson: Lesson;
+  played: string[];
+  gameId: string;
+  disabledLessons: readonly string[];
+}) {
   const coach = useQuery(configQuery).data?.llmEnabled ?? false;
   const game = useQuery({ ...gameExplanationQuery(gameId), enabled: coach }).data;
   const parts =
@@ -123,6 +138,7 @@ function LessonBody({ lesson, played, gameId }: { lesson: Lesson; played: string
         }
         lesson={lesson}
         played={played}
+        disabledLessons={disabledLessons}
       />
       <Futures {...lessonFutures(lesson, played)} end={null} />
       <LessonFeedback gameId={gameId} lessonId={lesson.id} />

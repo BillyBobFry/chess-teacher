@@ -119,7 +119,7 @@ const BODY_NOTES: Partial<Record<string, string>> = {
     "`username` is trimmed, then must be 1 to 40 characters, each a letter, a digit, `_` or `-`.",
   PlayerNameBody:
     '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
-  PlayerSettingsBody: "`disabledRules` names each rule at most once.",
+  PlayerSettingsBody: "`disabledLessons` names each lesson at most once.",
   LlmSettingsBody:
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
     `slash; it is ignored for "anthropic", and unset is the provider's preset (${presets}). "ollama" needs ` +
@@ -379,7 +379,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     method: "get",
     path: "/me/settings",
     operationId: "getPlayerSettings",
-    summary: "The player's own settings: the rules they turned off",
+    summary: "The player's own settings: the lessons they turned off",
     description:
       "A player who never changed them has every rule on. A rule the app no longer has is left out.",
     signedIn: true,
@@ -392,8 +392,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     operationId: "savePlayerSettings",
     summary: "Replace the player's own settings",
     description:
-      "Applies to the games the player starts from now on: a new game keeps the rules turned off when it " +
-      "is created (`state.config.disabledRules`), and practice leaves out the lessons of a rule turned off.",
+      "Applies to the games the player starts from now on: a new game keeps the lessons turned off when it " +
+      "is created (`state.config.disabledLessons`), and practice leaves out the lessons turned off.",
     signedIn: true,
     body: "PlayerSettingsBody",
     success: { status: 200, description: "The settings as saved.", schema: "PlayerSettings" },
@@ -404,7 +404,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     path: "/me/practice/next",
     operationId: "nextPractice",
     summary: "A practice session: positions from past lessons that are due, mixed across principles",
-    description: "Lessons of a rule the player has turned off (`/me/settings`) are left out while it is off.",
+    description:
+      "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off.",
     signedIn: true,
     success: { status: 200, description: "The session's positions.", schema: "PracticeResponse" },
     errors: {},

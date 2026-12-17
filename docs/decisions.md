@@ -16,6 +16,40 @@ month the decision was made.
 
 ## 2026-12
 
+- **Diagnosed lessons are turned off one by one too, in one list with the rules' lessons.** The
+  Lessons settings list every lesson the app teaches: the concepts diagnosis names
+  (`CONCEPT_FAMILIES`) under a heading for their family (Material, Tactics, Threats, King safety,
+  Time, Pawns, Pieces, Trades and endgames), each by the title its lessons have and a line on when
+  it comes up, with the rules' lessons beside the family they belong to; the opening's rules have
+  no family, so keep their Opening heading, beside Time. Diagnosis's `hanging_piece` and the
+  material pack's rule of that name have the same title, so they are one switch, on only while
+  both teach: either one off shows it off, and turning it on turns both on. A switch shows how many lessons the recent games had, as the rules' did. A
+  concept turned off is dropped from those the claims support (`chooseConcepts`), main and
+  secondary, so the next one teaches the move; when the claims support some and all are off, the
+  move gets no diagnosed lesson (`diagnose` returns null, so no lesson is ever made with a concept
+  the player turned off), and a rule may still teach it, shown on its own. A move whose claims
+  support no concept is taught as before, by its kind of mistake. One setting, not two: the
+  player's lessons turned off are one list of ids, a concept's (`fork`) or a rule's full id
+  (`chess-teacher/opening/early_queen`), which never collide (a concept's has no `/`). It is
+  `disabledRules` renamed through every layer (`user.disabled_lessons`, migration 0025, which
+  renames the column and so keeps every rule turned off, and adds `hanging_piece` where the
+  material pack's `hanging_piece` rule was off: a #225 choice to switch Keep your pieces defended
+  off now turns the diagnosed lesson of that title off as well, which is what it meant; games
+  already started keep what they began with; `PlayerSettings.disabledLessons` and
+  `LESSON_IDS` in the contract; `TeachingConfig.disabledLessons`, session state version 16, whose
+  upgrade keeps a version 15 game's rules off), not a parallel `disabledConcepts`. Why: a concept
+  and a rule are both a lesson to the player, one list is what the settings show, and a second
+  field would double every layer (column, schema, config, upgrade, practice filter) for no gain.
+  Disabled ids, not enabled, so a new lesson is on; an id the app no longer has is left out when
+  read. Imports, practice and `/me`'s `hasLessons` honour it as they did for rules (practice by
+  the lesson's own concept); progress and reviews are unchanged. The coach's note never brings back
+  a concept the game had off: it chooses only from the concepts the game's
+  `config.disabledLessons` leaves (the answer's schema and the prompt's list, for a lesson's
+  explanation and a game's), and the web ignores a concept the coach chose before that, showing
+  the lesson's own (the principle page gets each game's `disabledLessons` for this). Why: William: "even
+  if there are if chains, I don't see how we can't simply ignore a lesson in that chain." Status:
+  **decided**. Where: `docs/spec/rules.md` (How the app runs rules),
+  `apps/web/src/lib/lesson-list.ts`, `packages/core/src/concepts.ts`, `apps/api/src/explain.ts`.
 - **Lessons are turned off one by one, not by pack.** The Lessons settings list each lesson a rule
   gives, by its own title and a line on when it comes up, with a switch each, under a heading for
   its kind (Material, Pieces, Opening); there is no switch for a whole kind. The server keeps the
@@ -25,8 +59,8 @@ month the decision was made.
   likewise, `RULES_BY_PACK_V14`), so no choice is lost; a rule the app no longer has is left out
   when they are read. Imports, practice, progress and reviews behave as they did per pack, per
   rule. Why: William wants to turn off a single lesson without losing the rest of its kind.
-  Status: **decided**. Where: `docs/spec/rules.md` (How the app runs rules),
-  `apps/web/src/lib/lesson-rules.ts`.
+  Status: **superseded** by "Diagnosed lessons are turned off one by one too" (above). Where:
+  `docs/spec/rules.md` (How the app runs rules), `apps/web/src/lib/lesson-rules.ts` (removed).
 - **Follow-ups to move verdicts shipped in one PR (William's call), as three commits.** An exception
   to one change per PR, so each can be reverted alone: (1) on a narrow screen (below the `wide`
   breakpoint) the balance graph's value line keeps two lines' room, and the review's board leaves

@@ -71,7 +71,8 @@ function main() {
       }
       if (!family.has(pick.main)) unknown += 1;
       if (!d || !label?.agreed.length) return;
-      const rules = chooseConcepts(d.kind, d.claims).concept;
+      // Nothing is turned off here, so the claims always choose (or find no concept).
+      const rules = chooseConcepts(d.kind, d.claims, [])?.concept ?? null;
       const t = tally.get(d.kind) ?? { n: 0, llm: 0, rules: 0, llmFam: 0, rulesFam: 0, llmAny: 0 };
       t.n += 1;
       const llmRight = label.agreed.includes(pick.main);

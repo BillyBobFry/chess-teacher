@@ -385,7 +385,7 @@ function savedLessonCall(
       return () => explainLesson(client, model, f, soFar, locale, log);
     }
     const f = diagnosisFacts(lesson);
-    return () => explainDiagnosis(client, model, f, soFar, locale, log);
+    return () => explainDiagnosis(client, model, f, soFar, state.config.disabledLessons, locale, log);
   } catch {
     return null;
   }

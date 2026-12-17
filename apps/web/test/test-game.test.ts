@@ -130,6 +130,7 @@ describe("a test game afterwards", () => {
               mode,
               played: [],
               gameId: "g",
+              disabledLessons: [],
               open: false,
               note: null,
               fullStrength: null,
