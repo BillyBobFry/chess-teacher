@@ -98,6 +98,14 @@ The two layers never compete. A move with a lesson is its lesson: it carries the
 and the engine's comparison is inside the lesson. A costly move with no lesson shows the comparison and claims no principle: the engine
 says how much it cost and how the better move goes on, and the app does not yet say why.
 
+Decided, not built yet (December 2026): once the player selects one of their moves, the panel may
+say more, because they are already looking at it. Each of their moves with a stored engine line says
+it was the engine's choice or names that choice, with its line to step through, and offers "Explain
+why": the coach's text, asked for by the player, on what the engine's move pursued, and how it
+differs from the move played (for a silent move the two may be equal in value), or why a best move
+was best, from facts the server works out from that line. A silent move still has no mark and no
+figure, and nothing is said about a move the player has not opened (UX-127).
+
 Chess.com and Lichess mark moves this way, so the marks alone are table stakes. What makes this
 one ours is the first layer, and later a measured reason for each costly move: one line, taken
 from the same probes diagnosis runs (§5.1) and checked by the engine, before any LLM wording
