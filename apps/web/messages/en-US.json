@@ -169,7 +169,7 @@
   "new_game_opening_read_more": "Read more",
   "new_game_think_time": "Think time before a move plays",
   "new_game_think_time_off": "Off",
-  "new_game_think_time_help": "Each move waits until this long after your turn starts, so you take a moment to look. Moves play at once while you are in a known opening. So does a better move a lesson showed you, where the lesson was.",
+  "new_game_think_time_help": "Each move waits until this long after your turn starts, so you take a moment to look. Your first move and moves in the opening book play at once. So does a better move a lesson showed you, where the lesson was.",
   "live_opening_yours": "You",
   "live_opening_yours_label": "(your opening)",
   "live_opening_theirs": "Opponent",

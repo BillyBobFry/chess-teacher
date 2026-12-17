@@ -28,7 +28,7 @@
  *   paste, one new with the side chosen), import it, see it listed as from Lichess, fetch again
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
- *   the list → a think time: the first move plays at once, and in a known opening so does a
+ *   the list → a think time: the first move plays at once, and in the opening book so does a
  *   later one; out of the book the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show; clearly winning, Stop waiting
@@ -3516,7 +3516,7 @@ try {
       const thinkTime = page.getByRole("radiogroup", { name: "Think time before a move plays" });
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
         throw new Error("think time doesn't start off");
-      await page.getByText("Moves play at once while you are in a known opening.").waitFor();
+      await page.getByText("Your first move and moves in the opening book play at once.").waitFor();
       // Shown short, and named as shown (WCAG 2.5.3).
       await thinkTime.getByRole("radio", { name: "10s", exact: true }).check({ force: true });
       // As Black, whatever the opponent opens with, 1... Nf6 is legal.
@@ -3560,7 +3560,7 @@ try {
         return loading;
       };
 
-      // In a known opening, after 1. e4 e5 2. Nf3, a move plays at once though it isn't the first.
+      // In the opening book, after 1. e4 e5 2. Nf3, a move plays at once though it isn't the first.
       const bookLoading = await playAsBlack(["e2e4", "e7e5", "g1f3"], "e5");
       await page.locator("#main-square-b8").click();
       await page.locator("#main-square-c6").click();
@@ -3571,7 +3571,7 @@ try {
           "getting ready for the book move took all 10 seconds: it can't show it plays at once",
         );
       await cancel.or(moves.nth(3)).first().waitFor({ timeout: 10_000 });
-      if (await cancel.isVisible()) throw new Error("a move in a known opening was held");
+      if (await cancel.isVisible()) throw new Error("a move in the opening book was held");
       await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
 
       // Out of the book since 1... b5, which no line of the opening table plays after 1. e4, the

@@ -296,9 +296,9 @@ describe("choosing a think time for a new game", () => {
     expect((await form(20)).chosen).toBe("20s");
   });
 
-  it("says moves in a known opening, and a lesson's better move where the lesson was, are not held", async () => {
+  it("says the first move, moves in the opening book, and a lesson's better move where the lesson was, are not held", async () => {
     const { group } = await form(0);
-    expect(group).toContain("Moves play at once while you are in a known opening.");
+    expect(group).toContain("Your first move and moves in the opening book play at once.");
     expect(group).toContain("So does a better move a lesson showed you, where the lesson was.");
   });
 
