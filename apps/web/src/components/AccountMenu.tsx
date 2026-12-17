@@ -17,21 +17,23 @@ import {
 } from "../ui/Menu.tsx";
 
 /**
- * The header's account button: a new game and practice, the theme, past games, progress,
- * settings, the game's debug sheet (for an operator on DEBUG_USER_IDS), licences and signing out,
- * last. `onNewGame` is the header's own New game, shown under the same conditions, which asks
- * first when a game is in progress (UX-15).
+ * The header's account button: the game in progress or a new one, and practice, the theme, past
+ * games, progress, settings, the game's debug sheet (for an operator on DEBUG_USER_IDS), licences
+ * and signing out, last.
  */
 export function AccountMenu({
   userName,
   me,
   onNewGame,
+  onBackToGame,
   onDebug,
 }: {
   userName: string;
   me: MeResponse | null;
-  /** Absent when the header has no New game either: nothing to start, or the form is open (UX-54). */
-  onNewGame: (() => void) | undefined;
+  /** Asks for a new game (confirming first if one is in progress); offered when none is. */
+  onNewGame: () => void;
+  /** Goes back to the game in progress, offered in place of a new game; null when none is. */
+  onBackToGame: (() => void) | null;
   /** Opens the debug sheet of the game on screen; null when no game is. */
   onDebug: (() => void) | null;
 }) {
@@ -47,19 +49,16 @@ export function AccountMenu({
         {userName.slice(0, 1).toUpperCase() || "?"}
       </Button>
       <Menu label={m.account_menu()}>
-        {/* A section with nothing in it is left out, with its rule (UX-54). */}
-        {(onNewGame || me?.hasLessons) && (
-          <>
-            <MenuSection header={<MenuSectionTitle>{m.account_section_play()}</MenuSectionTitle>}>
-              {onNewGame && <MenuItem onAction={onNewGame}>{m.nav_new_game()}</MenuItem>}
-              {/* Hidden, not disabled, until there is something to practise (UX-54). */}
-              {me?.hasLessons && (
-                <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>
-              )}
-            </MenuSection>
-            <MenuSeparator />
-          </>
-        )}
+        <MenuSection header={<MenuSectionTitle>{m.account_section_play()}</MenuSectionTitle>}>
+          {onBackToGame ? (
+            <MenuItem onAction={onBackToGame}>{m.account_resume_game()}</MenuItem>
+          ) : (
+            <MenuItem onAction={onNewGame}>{m.nav_new_game()}</MenuItem>
+          )}
+          {/* Hidden, not disabled, until there is something to practise (UX-54). */}
+          {me?.hasLessons && <MenuItem href={hrefOf({ page: "practice" })}>{m.account_practice()}</MenuItem>}
+        </MenuSection>
+        <MenuSeparator />
         {/* Applies at once, with no Save (UX-9), and is remembered on this device (UX-18). */}
         <MenuRadioSection
           header={<MenuSectionTitle>{m.account_section_theme()}</MenuSectionTitle>}

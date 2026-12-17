@@ -179,7 +179,7 @@ games. Cheap, because the positions and verified answers already exist.
   each time, up to 90 days (`PRACTICE_INTERVAL`); a solve at the second try or a miss starts
   over, due again after 10 minutes. The server keeps one `practice_items` row per lesson
   offered (architecture §7), made the first time it is offered: no backfill.
-- **Entry points.** A Play section in the account menu, shown once a finished game has a
+- **Entry points.** A Practice item in the account menu's Play section, shown once a finished game has a
   lesson (`MeResponse.hasLessons`), and a card on the progress page's focus. Both start the
   same mixed session: practice on one principle would cue the answer.
 - **Not built:** the threat question, decoy positions with no mistake, test mode, and

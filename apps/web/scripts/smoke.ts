@@ -1975,8 +1975,12 @@ try {
     await page.getByText(/coached games left this month/).waitFor();
     // With a finished game's lessons, the menu offers practice, under Play.
     await page.getByRole("menuitem", { name: "Practice" }).waitFor();
-    // The menu's own item (a menuitem), not the header's New game button.
-    await page.getByRole("menuitem", { name: "New game" }).waitFor();
+    // The menu's own item (a menuitem), not the header's button: the game in progress to resume,
+    // else a new game, never both.
+    const inProgress = (await page.getByRole("button", { name: "Back to the current game" }).count()) > 0;
+    await page.getByRole("menuitem", { name: inProgress ? "Resume game" : "New game" }).waitFor();
+    if (await page.getByRole("menuitem", { name: inProgress ? "New game" : "Resume game" }).count())
+      throw new Error("The menu offers both a new game and a resume");
     // The smoke's user isn't on DEBUG_USER_IDS: the operator's debug sheet isn't offered.
     if (await page.getByRole("menuitem", { name: "Debug" }).count())
       throw new Error("Debug offered to a player");
