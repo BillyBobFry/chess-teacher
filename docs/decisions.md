@@ -23,9 +23,15 @@ month the decision was made.
   idea is on the opening's page, one click away. The line is pinned above the scrolling move
   list, so the collapsed drawer on a phone shows it. Its page opens in a new tab, an exception to
   UX-112's same tab, since the point is reading while playing. "You" or "Opponent" only for an
-  opening that is one side's (`openingSide`: a defence or Black system is Black's, an unanswered
-  attack or gambit White's), none for one both sides play into. After the game leaves the book
-  the line keeps the last name and says at which move. Nothing at all before a name is found or
+  opening that is one side's (`openingSide`), none for one both sides play into. The variation
+  decides when it is a gambit or an attack ("Sicilian Defense: Smith-Morra Gambit" is White's),
+  otherwise the family (a defence or Black system is Black's, an attack White's). A gambit is the
+  side's that offered it, read from the book: the side that played the last move of the line
+  named after it (From's Gambit, the Rousseau Gambit and the Stafford Gambit are Black's); the
+  table names Black's counterattacks, the Schliemann and the Marshall Attack in the Ruy Lopez
+  like White's lines, so those are listed. A White gambit once accepted or declined is both
+  sides'. After the game leaves the book the line keeps the name it had when it left, so a later
+  transposition doesn't rename it, and says at which move. Nothing at all before a name is found or
   if the book fails to load: no placeholder, no room kept. Status: **decided**. Where: UX-112,
   UX-113, `MovesPanel.tsx`.
 - **A move checked on the device gets the engine's choice and Explain why, like a move with a
