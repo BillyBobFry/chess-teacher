@@ -58,9 +58,10 @@ All are in `AGENTS.md` (Rules, Conventions, User-facing text); read the detail t
   over our own data.
 - A behaviour tied to one caller is a required parameter, not an optional one with a default.
 - `packages/core` stays platform-independent (D3); the server never runs Stockfish (D4).
-- One change per PR; guidance (`AGENTS.md`, `CLAUDE.md`, `docs/design/**`, `.claude/skills/**`)
-  only in its own PR. The gardener never edits guidance, `docs/architecture.md` or
-  `docs/concept.md`: it files a `guidance` item for William instead.
+- One change per PR; agent guidance (`AGENTS.md`, `CLAUDE.md`, `.claude/skills/**`) only in its
+  own PR. `docs/design/**` changes ship in the PR of the change they describe. The gardener never
+  edits guidance, `docs/design/**`, `docs/architecture.md` or `docs/concept.md`: it files a
+  `guidance` item for William instead.
 
 ## Frozen code and content
 

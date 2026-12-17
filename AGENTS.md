@@ -48,8 +48,10 @@ it as mandatory; don't load everything up front.
 - **Migrations:** generate them with Drizzle from `apps/api/src/db/schema.ts`. Never run a
   migration against a production `DATABASE_URL`; production migrates during the Vercel build,
   and a self-hosted server when it starts (unless `MIGRATE=0`).
-- **One change per PR.** Work on a branch. Guidance (this file, `CLAUDE.md`, `docs/design/**`,
-  `.claude/skills/**`) changes in its own PR, never mixed with code.
+- **One change per PR.** Work on a branch. Agent guidance (this file, `CLAUDE.md`,
+  `.claude/skills/**`) changes in its own PR, never mixed with code. The design docs
+  (`docs/design/**`) are the exception: a change that adds or alters a UX rule, a glossary word
+  or a primitive's documented props updates them in the same PR, so the docs never lag the code.
 - **Every PR targets `main`**, the trunk. Branch from `origin/main` and merge back into it; never
   base a PR on another feature branch. Work that needs an unmerged PR waits for it to merge.
   `main` requires a linear history, so merge with squash or rebase.

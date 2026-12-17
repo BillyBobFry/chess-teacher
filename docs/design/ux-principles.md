@@ -122,7 +122,11 @@ above each. A field's width says how much it expects; only free text is full wid
 **UX-56 Pick the control by the number of options.** One choice from 2 to 4 short options: a
 segmented control. From about 5 to 10: radio buttons, all visible. More: a select. A choice that
 applies when the form is submitted is a checkbox; one that applies at once is a switch. Checkbox
-and switch labels say what happens when on, never a negative.
+and switch labels say what happens when on, never a negative. The exception: a switch that turns
+a lesson on or off is named by the lesson's own title, whatever its wording ("Don't waste
+moves"), so the setting reads as the lesson the player sees in a game. Settings group such
+switches under a heading per kind of lesson. Two detectors that teach under one title share one
+switch, on only while both teach.
 
 **UX-57 Every field says what it wants.** A visible label above, in sentence case, without "my" or
 "your" ("Email", not "Your email"). An optional field says so in its label ("Comment
@@ -263,7 +267,7 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | think time        | the minimum wait before a move plays, set when a game starts (UX-122)                  | delay, timer, cooldown                 |
 | held move         | a move the player has made that waits for the think time to end                        | queued, pending, premove               |
 | stop waiting      | turn the think-time wait off while the player's lead lasts, once clearly winning       | skip, disable, cancel                  |
-| lesson            | one mistake or missed chance, with its explanation                                     | tip, card                              |
+| lesson            | a mistake or missed chance, explained; what Settings turns on and off                  | tip, card                              |
 | principle         | one idea from the curriculum ("Keep your king safe")                                   | rule, tip, theme                       |
 | coach             | the voice of the AI explanation ("Your coach")                                         | AI tutor, assistant, bot               |
 | AI explanation    | one explanation written by the coach; the unit of the monthly allowance                | credit, token, analysis                |

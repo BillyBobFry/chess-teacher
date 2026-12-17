@@ -35,6 +35,11 @@ on react-chessboard (UX-100), not a primitive.
   never a `min-h-11` that would stretch the line. A span can't take a 44px target, so a move
   in the move list is a `Button` instead, whose `inline` variant gives it the target on a coarse
   pointer (UX-23) rather than a caller's `className`.
+- **`Switch`** (`ui/Switch`) is an on or off choice that applies at once (UX-56). `description`
+  is required: one line under the label, lined up with its text and read out with the switch.
+  `aside` is required too (pass `null` for none): data about the choice, such as a count, at
+  the end of the label's line and outside its name; when a long label wraps it onto a line of
+  its own it lines up with the label's text.
 - **Variants are a small, closed union** declared with `tv()` from `tailwind-variants`
   (`variant: "primary" | "secondary" | "critical" | "link"`). A default must be what nearly
   every caller wants (UX-37); otherwise the prop is required.
