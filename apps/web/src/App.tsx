@@ -238,7 +238,8 @@ function GameApp({
       <AccountMenu
         userName={userName}
         me={g.me}
-        onNewGame={saved && !choosing ? requestNewGame : undefined}
+        onNewGame={requestNewGame}
+        onBackToGame={inProgress ? backToGame : null}
         onDebug={debugGame ? () => setDebugging(debugGame) : null}
       />
       {g.me?.canDebug && debugGame && (

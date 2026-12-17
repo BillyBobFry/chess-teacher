@@ -34,14 +34,19 @@ const me = (fields: Partial<MeResponse> = {}): MeResponse => ({
   ...fields,
 });
 
-/** `onNewGame: null` is a header with no New game of its own. */
-const render = (fields: Partial<MeResponse> = {}, onNewGame: (() => void) | null = () => {}) => {
+/** `onBackToGame: null` is no game in progress. */
+const render = (
+  fields: Partial<MeResponse> = {},
+  onBackToGame: (() => void) | null = null,
+  onNewGame: () => void = () => {},
+) => {
   rendered.length = 0;
   return renderToStaticMarkup(
     createElement(AccountMenu, {
       userName: "Ada",
       me: me(fields),
-      onNewGame: onNewGame ?? undefined,
+      onNewGame,
+      onBackToGame,
       onDebug: null,
     }),
   );
@@ -73,14 +78,9 @@ describe("the account menu", () => {
     expect(play).toMatchObject({ heading: "Play", items: ["New game"] });
   });
 
-  it("leaves Play out, with its rule, when there is no new game to start and nothing to practise", () => {
-    const [first] = sections(render({ hasLessons: false }, null));
-    expect(first).toMatchObject({ heading: "Theme" });
-  });
-
-  it("offers practice alone under Play when the header has no new game", () => {
-    const [play] = sections(render({ hasLessons: true }, null));
-    expect(play).toMatchObject({ heading: "Play", items: ["Practice"] });
+  it("offers to resume the game in progress in place of a new game", () => {
+    const [play] = sections(render({ hasLessons: false }, () => {}));
+    expect(play).toMatchObject({ heading: "Play", items: ["Resume game"] });
   });
 
   it("offers practice after a new game once there are lessons", () => {
@@ -88,13 +88,28 @@ describe("the account menu", () => {
     expect(play).toMatchObject({ heading: "Play", items: ["New game", "Practice"] });
   });
 
-  it("asks for a new game as the header's button does, rather than linking to one", () => {
+  it("offers practice after resuming the game in progress once there are lessons", () => {
+    const [play] = sections(render({ hasLessons: true }, () => {}));
+    expect(play).toMatchObject({ heading: "Play", items: ["Resume game", "Practice"] });
+  });
+
+  it("opens the new game form rather than linking to one", () => {
     const onNewGame = vi.fn();
-    const html = render({}, onNewGame);
+    const html = render({}, null, onNewGame);
     expect(html).not.toMatch(/<a[^>]*role="menuitem"[^>]*>New game/);
     const item = rendered.find((p) => p.children === "New game");
     item?.onAction?.();
     expect(onNewGame).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to the game in progress, not to a new one, when resuming", () => {
+    const onBackToGame = vi.fn();
+    const onNewGame = vi.fn();
+    render({}, onBackToGame, onNewGame);
+    const item = rendered.find((p) => p.children === "Resume game");
+    item?.onAction?.();
+    expect(onBackToGame).toHaveBeenCalledOnce();
+    expect(onNewGame).not.toHaveBeenCalled();
   });
 
   it("sets its sections apart with a rule between each, none before the first or after the last", () => {
@@ -120,7 +135,8 @@ const debugMenu = (canDebug: boolean, onDebug: (() => void) | null = () => {}) =
     createElement(AccountMenu, {
       userName: "Ada",
       me: me({ isAdmin: true, canDebug }),
-      onNewGame: undefined,
+      onNewGame: () => {},
+      onBackToGame: null,
       onDebug,
     }),
   );
