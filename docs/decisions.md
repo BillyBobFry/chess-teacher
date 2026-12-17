@@ -16,6 +16,18 @@ month the decision was made.
 
 ## 2026-12
 
+- **A move checked on the device gets the engine's choice and Explain why, like a move with a
+  stored line.** William decided both on 17 Dec 2026 ("I'm happy with all your suggestions"):
+  (a) in a game saved before version 12, a candidate the player has checked (`checkMove`) and
+  found not costly gets the engine's-choice row, naming the engine's choice the check found with
+  its line to step through, as a silent move does; found best, it stays "checked: best". What a
+  check finds is still never saved. (b) Old saves get Explain why on a checked move: the client
+  sends the line its check found with the request, which the server cannot verify, as it cannot
+  verify `bestLines` (D4), and the allowance bounds the cost of faking it; an unchecked candidate
+  gets none. Why: the check has just found the line, so the player who asked for it can see it
+  and ask about it. Status: **decided** (William, 17 Dec 2026); (a) is built, (b) is built in the
+  Explain-why PR. It supersedes the entry below's "a check's line is found on the device and not
+  saved, so its moves get no Explain why". Where: UX-117, UX-127, architecture §5.4.
 - **Every one of the player's moves, once selected, shows the engine's choice (or that it was that
   choice) and can be explained on request.** In the review, selecting one of the player's own moves
   (never the opponent's) shows, under the move table: for a best move, "best: the engine's own
@@ -33,7 +45,9 @@ month the decision was made.
   its moves get no Explain why. It is planned instead of stage 4 of the engine review (LLM wording
   of a checked reason, architecture §5.4). Why: a player who has opened a move wants to know what
   the engine wanted and why. Status: **decided** (William, 17 Dec 2026), not built yet. Where:
-  UX-127, architecture §5.4 (Explain why) and D18.
+  UX-127, architecture §5.4 (Explain why) and D18. Its "a check's line ... so its moves get no
+  Explain why" is **superseded** by "A move checked on the device gets the engine's choice and
+  Explain why" (17 Dec 2026, above).
 - **What earlier rules meant, now that a move can be explained (clarifications, not
   supersessions).** (1) D18: the server still runs no engine. Only the prompt rule that kept the
   better move out of the coach's text changes, for Explain why: the engine's choice it names is the

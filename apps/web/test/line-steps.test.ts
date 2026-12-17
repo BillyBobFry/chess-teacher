@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type * as BoardModule from "../src/components/Board.tsx";
 import type { Board } from "../src/components/Board.tsx";
 import { Futures, lessonFutures } from "../src/components/Futures.tsx";
-import { LineButton } from "../src/components/MoveButton.tsx";
+import { BlockLineButton, LineButton } from "../src/components/MoveButton.tsx";
 import type * as PopoverModule from "../src/ui/Popover.tsx";
 
 type BoardProps = Parameters<typeof Board>[0];
@@ -123,10 +123,13 @@ describe("the futures, stepped", () => {
   });
 });
 
-describe("a line's popover, stepped", () => {
+describe.each([
+  ["in a sentence", LineButton],
+  ["on a line of its own", BlockLineButton],
+])("a line's popover, stepped, %s", (_, button) => {
   const popover = (step: number) => {
     if (!e4 || !e5 || !nf3) throw new Error("no move");
-    const element = createElement(LineButton, {
+    const element = createElement(button, {
       moves: [e4, e5, nf3],
       orientation: "white",
       children: "1. e4 e5 2. Nf3",

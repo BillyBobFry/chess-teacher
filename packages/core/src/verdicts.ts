@@ -45,8 +45,12 @@ export type MoveVerdict =
    * `shown` is how the review says it.
    */
   | { kind: "costly"; index: number; cost: number; shown: ShownLoss; best: BestLine; score: number }
-  /** Under the threshold, or of equal value but not the engine's choice: so small it may be noise. */
-  | { kind: "silent"; index: number; cost: number }
+  /**
+   * Under the threshold, or of equal value but not the engine's choice: so small it may be noise,
+   * so it has no figure. `best` is the engine's choice, which its panel names once the player
+   * selects the move (UX-127).
+   */
+  | { kind: "silent"; index: number; cost: number; best: BestLine }
   /** The save has no best line or no score for it. */
   | { kind: "notJudged"; index: number };
 
@@ -109,7 +113,7 @@ function verdictOf(index: number, played: string | undefined, best: BestLine, sc
   const cost = Math.max(0, before - after);
   return cost >= COSTLY_THRESHOLD
     ? { kind: "costly", index, cost, shown: shownLoss(before, after), best, score }
-    : { kind: "silent", index, cost };
+    : { kind: "silent", index, cost, best };
 }
 
 /**
