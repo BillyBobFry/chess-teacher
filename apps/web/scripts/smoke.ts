@@ -791,10 +791,24 @@ try {
       const handle = page.getByRole("button", { name: "Moves", exact: true });
       if ((await handle.getAttribute("aria-expanded")) !== "false") await handle.click();
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-      const box = await opening.boundingBox();
-      if (!box || box.y < 0 || box.y + box.height > 667)
+      // Inside the drawer's body, which clips what it can't show, and on top there: in the
+      // viewport isn't enough, as the body can cut the line off or the board can cover it.
+      const body = page.locator(`[id="${(await handle.getAttribute("aria-controls")) ?? ""}"]`);
+      const [box, bodyBox] = await Promise.all([opening.boundingBox(), body.boundingBox()]);
+      const onTop = await opening.evaluate((link) => {
+        const { x, y, width, height } = link.getBoundingClientRect();
+        return link.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+      if (
+        !box ||
+        !bodyBox ||
+        box.y < bodyBox.y ||
+        box.y + box.height > bodyBox.y + bodyBox.height ||
+        box.y + box.height > 667 ||
+        !onTop
+      )
         throw new Error(
-          `the game's opening isn't in view on a phone with the drawer put away (${JSON.stringify(box)})`,
+          `the game's opening isn't in view on a phone with the drawer put away (${JSON.stringify({ box, bodyBox, onTop })})`,
         );
       await shot("2f-opening-game-phone");
     } finally {
