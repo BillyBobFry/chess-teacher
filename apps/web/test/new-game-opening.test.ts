@@ -1,7 +1,6 @@
 import { OPENING_CHOICES, STANDARD_START, identifyOpening, loadOpeningBook } from "@chess-teacher/core";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { MovesPanel } from "../src/components/MovesPanel.tsx";
 import { NewGame, newGameStart, openingOptions } from "../src/components/NewGame.tsx";
 import {
   DEFAULT_NEW_GAME_SETTINGS,
@@ -134,41 +133,5 @@ describe("a new game's start", () => {
     expect(newGameSession(start.game, "b", 10).moves).toEqual(
       OPENING_CHOICES.find((c) => c.id === "sicilian")?.moves,
     );
-  });
-});
-
-describe("the moves beside the board", () => {
-  const panel = (openingChoiceId: Parameters<typeof MovesPanel>[0]["openingChoiceId"], without?: string) =>
-    withRegistry(
-      createElement(MovesPanel, {
-        startFen: STANDARD_START,
-        moves: [],
-        orientation: "white",
-        onUndo: () => {},
-        onRedo: () => {},
-        canUndo: false,
-        canRedo: false,
-        openingChoiceId,
-        mode: "standard",
-      }),
-      "loaded",
-      { without },
-    );
-
-  it("say which opening the game started from, and its idea", async () => {
-    expect(text(await panel("italian"))).toMatch(/Playing the Italian Game ?\. \S/);
-    expect(text(await panel(null))).not.toContain("Playing the");
-  });
-
-  it("link the opening's name to its page when it has one", async () => {
-    expect(await panel("italian")).toMatch(
-      new RegExp(
-        `Playing the <a [^>]*href="${hrefOf({ page: "opening", id: "italian" })}"[^>]*>Italian Game</a>\\.`,
-      ),
-    );
-    // Every opening offered has a page, so the Ruy Lopez's is left out of the registry here.
-    const ruy = await panel("ruy-lopez", "ruy-lopez");
-    expect(text(ruy)).toMatch(/Playing the Ruy Lopez ?\. \S/);
-    expect(ruy).not.toContain("<a");
   });
 });

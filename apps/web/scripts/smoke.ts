@@ -6,7 +6,7 @@
  *   new instance's first, so its admin → sign-ups opened, after a limit is set, as an instance from before invite-only → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox, under More options, closed on every visit → choose an opening, with a link to read
- *   more in a new tab → reload and resume →
+ *   more in a new tab, then named from its moves in the game, in view on a phone → reload and resume →
  *   a recorded game at a reveal (the move that caused it, light and dark → AI explanation →
  *   futures → rewind) → resign and see the earlier try in the review, and go back to the game from its
  *   end → resign a game and review it, with the engine's verdict on its moves, and show a lesson
@@ -777,8 +777,29 @@ try {
     )
       throw new Error("the opening's Read more doesn't open in a new tab");
     await page.getByRole("button", { name: "Start game" }).click();
-    await page.getByText(/^Playing the Italian Game\./).waitFor({ timeout: 30_000 });
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
+    // The opening is named from the moves played, and its page opens in a new tab, so the game
+    // stays where it is (UX-112, UX-113).
+    const opening = page.getByRole("link", { name: /^Italian Game.* \(opens in a new tab\)$/ });
+    await opening.waitFor({ timeout: 30_000 });
+    if ((await opening.getAttribute("target")) !== "_blank")
+      throw new Error("the game's opening doesn't open its page in a new tab");
+    // On a phone it shows with the drawer put away: it sits above the list of moves, which scrolls.
+    const desktop = page.viewportSize();
+    try {
+      await page.setViewportSize({ width: 375, height: 667 });
+      const handle = page.getByRole("button", { name: "Moves", exact: true });
+      if ((await handle.getAttribute("aria-expanded")) !== "false") await handle.click();
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+      const box = await opening.boundingBox();
+      if (!box || box.y < 0 || box.y + box.height > 667)
+        throw new Error(
+          `the game's opening isn't in view on a phone with the drawer put away (${JSON.stringify(box)})`,
+        );
+      await shot("2f-opening-game-phone");
+    } finally {
+      if (desktop) await page.setViewportSize(desktop);
+    }
     // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 are on the move list already, and it is White's move 4.
     const played = (
       await page

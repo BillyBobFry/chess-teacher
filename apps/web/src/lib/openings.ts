@@ -12,8 +12,8 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 
 /**
- * The opening book: a chunk of its own, fetched when a review first needs it rather than with
- * the app. Never stale: it's the same table until the app changes.
+ * The opening book: a chunk of its own, fetched when a game or a review first needs it rather
+ * than with the app. Never stale: it's the same table until the app changes.
  */
 export const openingBookQuery = queryOptions({
   queryKey: ["openingBook"],
@@ -87,4 +87,33 @@ export function openingText(id: string): { name: string; idea: string } | null {
   if (!choice) return null;
   const text = OPENING_TEXT[choice.id];
   return { name: text.name(), idea: text.idea() };
+}
+
+/** Gambits Black offers, accepted or not. */
+const BLACK_GAMBIT = /\b(Benko|Budapest|Englund|Elephant|Latvian)\b|Countergambit/;
+/** Black's defences and the systems Black sets up, whatever White plays. */
+const BLACK_SYSTEM =
+  /Defen[sc]e|\b(Sicilian|French|Caro-Kann|Pirc|Modern|Scandinavian|Alekhine|Nimzo-Indian|King's Indian|Queen's Indian|Gr[uü]nfeld|Benoni|Dutch|Slav)\b/;
+/** White's attacks and gambits. The Queen's Gambit is both sides' game, as its names say. */
+const WHITE_LINE = /\b(Attack|Gambit)\b/;
+/** A gambit that has been answered is both sides' line from then on. */
+const ANSWERED = /\b(Accepted|Declined)\b/;
+
+/**
+ * Whose opening a name of the opening table's is, when it is one side's: a defence or system is
+ * Black's, an attack or gambit White's (a Black gambit's, Black's). Null for an opening both
+ * sides play into (the Italian Game, the Queen's Gambit), or a gambit that has been answered. The
+ * family ("Sicilian Defense" of "Sicilian Defense: Smith-Morra Gambit") decides; a line inside a
+ * family that is neither side's counts only as a gambit or an attack ("Italian Game: Evans
+ * Gambit"), as nearly every line of the Ruy Lopez is some "Defense".
+ */
+export function openingSide(name: string): "white" | "black" | null {
+  const [family = "", line = ""] = name.split(": ");
+  if (BLACK_GAMBIT.test(family)) return "black";
+  if (WHITE_LINE.test(family) && !ANSWERED.test(family) && !family.startsWith("Queen's Gambit"))
+    return "white";
+  if (BLACK_SYSTEM.test(family)) return "black";
+  if (BLACK_GAMBIT.test(line)) return "black";
+  if (ANSWERED.test(name)) return null;
+  return WHITE_LINE.test(line) ? "white" : null;
 }
