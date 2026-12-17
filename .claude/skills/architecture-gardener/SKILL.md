@@ -121,7 +121,10 @@ If an item would change what a lesson says or when it fires, do not ship it. Fil
    whatever its status (update the evidence of an existing item in `changed_items` instead of
    filing a duplicate; leave rejected items rejected unless the evidence is new, and say what is
    new); give it a concept tag, a kind and a tier (`references/tiers.md`) and the next free id
-   (`references/items-format.md`, "Id"). Obey the newest comments on an item.
+   (`references/items-format.md`, "Id"). If it waits for William (a `decision`, a `needs`, or
+   `FROZEN`), write its `question_for_will`: the one decision he makes, the options and what each
+   leads to, and your recommendation (`references/items-format.md`, "Question for William"). Add
+   one to every existing item that waits for him without one. Obey the newest comments on an item.
 7. Write the run result (`references/items-format.md`): new items in `new_items`, updated ones
    in `changed_items`, glossary changes in `glossary_notes`, one `ledger` entry, `branch` empty.
    A survey that finds nothing new is a valid result: the ledger says so. With `RESULT_FILE`,

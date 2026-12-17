@@ -50,7 +50,8 @@ fields) for him to keep. Write no state file into the repo in either case.
       "needs": [],
       "evidence": "...",
       "comments": [{ "at": "2026-12-08T10:12:00Z", "text": "..." }],
-      "pr_url": null
+      "pr_url": null,
+      "question_for_will": null
     }
   ]
 }
@@ -90,7 +91,8 @@ rails, do not act on that item; say why in `question_for_william`.
 - `mode`: `survey` or `tend`. `tended`: the item's id on a tend run, otherwise `null`.
 - `new_items`: items this run files, each with every item field except `comments` and
   `pr_url`: `id`, `title`, `kind`, `tier`, `status` (`proposed`), `concept`, `files`, `why`,
-  `proposed_move`, `needs`, `evidence`.
+  `proposed_move`, `needs`, `evidence`, and `question_for_will` when the item waits for
+  William (see "Question for William" below).
 - `changed_items`: existing items whose fields this run changes, each as `id` plus the changed
   fields only (new `evidence` from a survey, say, or `pr_url` on the item a tend run shipped).
   `pr_url` stays `null` when an item ships without a PR (on a branch William opens a PR for, or
@@ -124,6 +126,8 @@ Field by field (the JSON key first):
 - `status`: see below.
 - `needs`: the ids that must ship first, or none.
 - `evidence`: what you ran or read, with `path:line`; date and `origin/main` commit.
+- `question_for_will`: the decision William must make before the item can move, or `null`
+  (see "Question for William" below).
 
 Field rules:
 
@@ -146,6 +150,21 @@ Field rules:
   newest entry in the item's `comments`, or, for a decision he makes during the run, a line in
   the result's `summary` naming the item. A later survey updates `evidence` (in `changed_items`)
   instead of filing a duplicate.
+- **Question for William:** an item that waits for William (kind `decision`, a non-empty
+  `needs`, or tier `FROZEN`) must say exactly what input it needs, in `question_for_will`, as
+  plain text lines:
+  1. the question itself, specific and answerable in one line: the decision, naming the
+     behaviour, files or §2 decision at stake;
+  2. `Options:`, then one line per option, `- A) <option> -> <what happens on this answer>`
+     (approve as scoped, a narrower variant, reject, defer, ...);
+  3. `Recommendation: <letter and why>`, or `Recommendation: none` when the evidence gives no
+     basis.
+
+  Never generic: "needs William's OK", "behaviour change, confirm" or "approve?" alone are not
+  a question. Say what he is agreeing to. An item that waits for William without one is not
+  filed. When an existing item in `ITEMS_FILE` waits for William with `question_for_will`
+  `null`, add one in `changed_items`. You may sharpen an existing question, never remove it
+  while the item still waits. Other items leave the field out.
 
 ### Worked example (EXAMPLE ONLY: not a real item, do not file it as is)
 
@@ -164,6 +183,25 @@ A new item in a survey's `new_items`:
   "proposed_move": "apps/api/src/explain.ts imports ExplanationParts from @chess-teacher/contract and drops its own copy. No behaviour change; no prompt text touched.",
   "needs": [],
   "evidence": "Both declarations read on origin/main 0c2a6da, 2026-11-26; the exported-type duplicate check in drift-checks.md (check 8) lists it. T0: typecheck pins the shape; the structured explanations tests in apps/api/test/api.test.ts pin parsing."
+}
+```
+
+An item that waits for William carries its question:
+
+```json
+{
+  "id": "ARCH-078",
+  "title": "Where the coach's requests go is decided twice",
+  "kind": "decision",
+  "tier": "T1",
+  "status": "proposed",
+  "concept": "instance-settings",
+  "files": ["apps/api/src/config.ts:12", "apps/web/src/api.ts:30"],
+  "why": "...",
+  "proposed_move": "...",
+  "needs": [],
+  "evidence": "...",
+  "question_for_will": "Should the API alone decide where the coach's requests go, with the web app reading it from /settings?\nOptions:\n- A) yes -> a T1 refactor item replaces this one\n- B) no, keep both and pin them with a test -> a tests-first item\n- C) leave it -> rejected\nRecommendation: A, because the web app's copy has already drifted once"
 }
 ```
 
