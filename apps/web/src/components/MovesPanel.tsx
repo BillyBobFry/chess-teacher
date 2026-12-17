@@ -1,9 +1,9 @@
-import { bookExit, identifyOpening, type GameMode } from "@chess-teacher/core";
+import { identifyOpening, type GameMode } from "@chess-teacher/core";
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { Redo2, Undo2 } from "lucide-react";
 import { useMemo } from "react";
 import { openingPageFor, useOpeningRegistry } from "../lib/opening-pages.ts";
-import { openingSide, useOpeningBook } from "../lib/openings.ts";
+import { namedBookExit, openingSide, useOpeningBook } from "../lib/openings.ts";
 import { hrefOf } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { IconButton } from "../ui/IconButton.tsx";
@@ -110,23 +110,31 @@ function LiveOpening({
 }) {
   const book = useOpeningBook();
   const registry = useOpeningRegistry();
-  const opening = useMemo(() => book && identifyOpening(book, startFen, moves), [book, startFen, moves]);
-  const exit = useMemo(() => book && bookExit(book, startFen, moves), [book, startFen, moves]);
-  if (!opening) return null;
-  const page = openingPageFor(registry, opening.name);
-  const side = openingSide(opening.name);
+  // Once the game has left the book, the name it had then: a later transposition into another
+  // named line isn't the opening the game played.
+  const named = useMemo(() => {
+    if (!book) return null;
+    const exit = namedBookExit(book, startFen, moves);
+    const name = exit ? exit.opening : (identifyOpening(book, startFen, moves)?.name ?? null);
+    return name === null ? null : { book, name, exit };
+  }, [book, startFen, moves]);
+  if (!named) return null;
+  const { name, exit } = named;
+  const page = openingPageFor(registry, name);
+  const side = openingSide(named.book, name);
   return (
     // As tall as the link will be on a touch screen, so the line doesn't grow when the registry
     // loads and the name becomes one (UX-27).
     <p data-live-opening className="m-0 flex flex-wrap items-center gap-x-2 small pointer-coarse:min-h-11">
       {page ? (
-        <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>{opening.name}</NewTabLink>
+        <NewTabLink href={hrefOf({ page: "opening", id: page.id })}>{name}</NewTabLink>
       ) : (
-        <span>{opening.name}</span>
+        <span>{name}</span>
       )}
       {side && (
-        // In words, not a colour (UX-36): short on screen, whole for screen readers.
-        <span className="rounded-full border border-border px-2 text-xs leading-5 text-fg-muted">
+        // In words, not a colour (UX-36): short on screen, whole for screen readers. A chip in text,
+        // a fill with no border, so it doesn't read as a control; on a fill, `fg` (UX-47).
+        <span className="rounded-inline bg-surface-muted px-1.5 text-xs leading-5 text-fg">
           <span aria-hidden>{side === orientation ? m.live_opening_yours() : m.live_opening_theirs()}</span>
           <span className="sr-only">
             {side === orientation ? m.live_opening_yours_label() : m.live_opening_theirs_label()}

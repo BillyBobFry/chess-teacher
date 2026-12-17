@@ -17,6 +17,8 @@ const ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"];
 const GIUOCO_PIANO = [...ITALIAN, "f8c5"];
 // 4. h4 leaves the book; the game goes on.
 const OUT_OF_BOOK = [...GIUOCO_PIANO, "h2h4", "h7h5", "a2a4"];
+// 3. Ng1 leaves the Petrov's Defense; both knights go home and the game reaches the Italian Game.
+const TRANSPOSED = ["e2e4", "e7e5", "g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "b8c6", "f1c4"];
 const SICILIAN = ["e2e4", "c7c5"];
 // 1. e4 e5 2. Bc4: the Bishop's Opening, which has no page.
 const BISHOPS_OPENING = ["e2e4", "e7e5", "f1c4"];
@@ -96,6 +98,10 @@ describe("the opening of a game in progress", () => {
   it("keeps the last name once the game has left the book, and says at which move", () => {
     expect(openingLine(panel(OUT_OF_BOOK))).toBe(
       "Italian Game: Giuoco Piano (opens in a new tab) Left the opening book at move 4.",
+    );
+    // A later transposition doesn't rename it.
+    expect(openingLine(panel(TRANSPOSED))).toBe(
+      "Petrov's Defense Opponent (your opponent's opening) Left the opening book at move 3.",
     );
   });
 
