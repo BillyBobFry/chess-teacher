@@ -1466,6 +1466,10 @@ try {
         // table holds still (UX-27): from the costly move's comparison to a best move's line, to
         // a silent move's engine's choice, and back.
         const costlySaid = () => panel.getByText(COSTLY_SAID).waitFor();
+        // The silent move is still selected, with a shorter panel than the costly move's: a panel
+        // that grows is shown by scrolling (see below), so start from the costly move's.
+        await costlyMove.click();
+        await costlySaid();
         await selectAtEnd(costlyMove, costlySaid, "the costly move");
         await selectAtEnd(bestMove, () => bestSaid.waitFor(), "a best move after a costly one");
         await selectAtEnd(silentMove, () => choiceSaid.waitFor(), "a silent move");
@@ -1692,7 +1696,9 @@ try {
             console.log(`  · phone: move ${index} found costly`);
           } else {
             const engineLine = onPhone.getByRole("button", { name: /^The engine's line: / });
-            if (await engineLine.count()) {
+            if (/not costly/.test((await done.textContent()) ?? "")) {
+              if (!(await engineLine.count()))
+                throw new Error("on a phone, a move checked not costly has no engine's line to press");
               const tall = (await engineLine.boundingBox())?.height ?? 0;
               if (tall < 44) throw new Error(`on a phone, the engine's line is ${tall}px tall, not 44px`);
             }

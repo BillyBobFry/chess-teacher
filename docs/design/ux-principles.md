@@ -633,6 +633,7 @@ searched again the next time.
 | A checked move, not costly        | "14. Bd3 · checked: not costly · Nf3 was the engine's choice", then the engine's line                                                    |
 | Its words for screen readers      | "Move 14, bishop to d3: checked, not costly. Knight to f3 was the engine's choice."                                                      |
 | Its line, if it won't play        | "14. Bd3 · checked: not costly", and in words "Move 14, bishop to d3: checked, not costly."                                              |
+| A saved line that won't play      | Nothing: a silent, lesson or costly move with a line that won't play from the move shows no panel and no row, as a move not judged does  |
 | A checked move, the engine's own  | "14. Bd3 · checked: best"                                                                                                                |
 | Its words for screen readers      | "Move 14, bishop to d3: checked, best."                                                                                                  |
 | Offer to extend a comparison      | "The lines end before the difference shows in the pieces on the board." and "Extend the lines"                                           |
