@@ -16,6 +16,17 @@ month the decision was made.
 
 ## 2026-12
 
+- **Think time doesn't hold a move while the game is in the opening book.** William decided on 17
+  Dec 2026: with a think time set, a move made while the position on the board is in the opening
+  book (`inBook`, any position on a line of the opening table, as for "no lessons on book moves")
+  plays at once, and so does the move that leaves the book; the wait starts on the next turn. Once
+  the game has left the book (`bookExit`, as the moves panel and the review read it), it does not
+  come back: a transposition into the book still waits. Without the book (still loading, or failed
+  to load) and in a game set up from a position, moves wait as before; the player's first move
+  still never waits. Stop waiting isn't offered in the book, as no move there would wait. The
+  new-game form says "Moves play at once while you are in a known opening." Why: book moves are
+  known moves, with nothing yet to stop and look for, so waiting on them costs time and teaches
+  nothing. Status: **decided**. Where: UX-122, `inOpening` (`apps/web/src/game/think-time.ts`).
 - **The game in progress names its opening from the moves.** William decided on 17 Dec 2026: the
   moves panel names the opening from both sides' moves so far, with the review's lookup, after
   every move, and the name follows the game. It replaces "Playing the Italian Game" with the
