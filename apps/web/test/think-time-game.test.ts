@@ -135,6 +135,9 @@ const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 /** Out of the opening book since Black's first move, 1... b5, so the player's moves wait. */
 const GAME = ["e2e4", "b7b5", "g1f3", "b8c6"];
 const ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
+/** Out of the book after 2. a3 or 2. d4. 1. f3 e5 2. a3 Qh4+: only 3. g3 gets out of check; after 2. d4 Qh4+, 3. Kd2 does too. */
+const ONE_REPLY = ["f2f3", "e7e5", "a2a3", "d8h4"];
+const TWO_REPLIES = ["f2f3", "e7e5", "d2d4", "d8h4"];
 
 /** A game in progress, loaded with the player to move and a think time of 10 seconds. */
 async function loaded(moves = GAME) {
@@ -203,6 +206,23 @@ describe("think time before a move plays", () => {
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(render(10).move("c2c3")).toBe(true);
     expect(render(10).candidate?.uci).toBe("c2c3");
+  });
+
+  it("plays the only legal move at once", async () => {
+    await loaded(ONE_REPLY);
+    expect(render(10).move("g2g3")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "g2g3", expect.anything());
+  });
+
+  it("holds a move where there are two legal moves", async () => {
+    await loaded(TWO_REPLIES);
+    expect(render(10).move("g2g3")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("g2g3");
+    await wait(9_999);
+    expect(vi.mocked(userMove)).not.toHaveBeenCalled();
   });
 
   it("holds a move in a book position while the book is still loading", async () => {
@@ -350,6 +370,13 @@ describe("stopping the wait for the rest of the game", () => {
 
   it("is not offered in the opening book, where no move waits", async () => {
     server.active = savedGame(scored(ITALIAN, 600));
+    render(10);
+    await wait();
+    expect(render(10).skipOffered).toBe(false);
+  });
+
+  it("is not offered when the player has only one legal move, which doesn't wait", async () => {
+    server.active = savedGame(scored(ONE_REPLY, 600));
     render(10);
     await wait();
     expect(render(10).skipOffered).toBe(false);

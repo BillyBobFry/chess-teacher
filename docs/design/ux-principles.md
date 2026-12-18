@@ -425,15 +425,18 @@ before the move is on a line of the opening table, as for "no lessons on book mo
 leaves the book too. Once any move of the game has reached a position on no line, moves wait even if
 it transposes back into the book, however late it left and though no named line went on from where
 it was, as they do without the book (still loading, or failed) or from a set-up position. A move
-already held when the book finishes loading still waits. The new-game form says so: "Your first move
-and moves in the opening book play at once." Everything about that wait is in the status line above
-the board (UX-102): the count, Cancel move and, when it applies, Stop waiting, on one 44px line on a
-phone (UX-23, UX-27; the count shrinks to the time alone beside Stop waiting). Stop waiting is a
-button there, never a dialog: nothing covers the board on the player's move (UX-105). It is offered
-only while the player can move and a later move would wait (never before the first, nor in the book)
-and the player is clearly winning: at least +500 centipawns by the engine's score for the position
-on the board (a mate counts), the same score the review's winning chances come from (UX-59). One
-press turns the wait off for the rest of the game, or until the lead falls away (below), and plays a
+already held when the book finishes loading still waits. Nor does a move wait when it is the only
+legal one in the position at the start of the player's turn (out of check, a recapture or anything
+else), in the book or out of it; otherwise the wait applies as before. The new-game form says so:
+"Your first move, moves in the opening book and your only legal move play at once." Everything
+about that wait is in the status line above the board (UX-102): the count, Cancel move and, when it
+applies, Stop waiting, on one 44px line on a phone (UX-23, UX-27; the count shrinks to the time
+alone beside Stop waiting). Stop waiting is a button there, never a dialog: nothing covers the board
+on the player's move (UX-105). It is offered only while the player can move and a later move would
+wait (never before the first, nor in the book, nor with only one legal move) and the player is
+clearly winning: at least +500 centipawns by the engine's score for the position on the board (a
+mate counts), the same score the review's winning chances come from (UX-59). One press turns the
+wait off for the rest of the game, or until the lead falls away (below), and plays a
 held move at once. It is per game, in memory only, never saved (UX-18), and a new game starts
 waiting again. The wait comes back when the score falls below +300 centipawns, a lower line than the
 offer's so that a lead near the line does not switch it on and off; the status line says "Waiting is

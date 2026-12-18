@@ -16,6 +16,16 @@ month the decision was made.
 
 ## 2026-12
 
+- **Think time doesn't hold the only legal move.** William decided on 18 Dec 2026: with a think
+  time set, when the position at the start of the player's turn leaves them one legal move (out of
+  check, a forced recapture or anything else), that move plays at once, with no held move, no count
+  and no Stop waiting offer. Otherwise the wait applies as before. It sits beside
+  the other moves that never wait (the first move, the opening book, a lesson's better move), and
+  either exemption is enough; Stop waiting, once pressed, still lets every move play at once. The
+  new-game form now says "Your first move, moves in the opening book and your only legal move play
+  at once." Why: with one legal move there is nothing to choose between, so waiting costs time and
+  teaches nothing. Status: **decided**. Where: UX-122, `hasOnlyMove`
+  (`apps/web/src/game/think-time.ts`).
 - **Think time doesn't hold a move while the game is in the opening book.** William decided on 17
   Dec 2026: with a think time set, a move made while the game is in the opening book plays at
   once, and so does the move that leaves the book; the wait starts on the next turn. In the book
