@@ -6,7 +6,16 @@
  * whose timers run late never makes the wait shorter.
  */
 
-import { Game, gameOf, isUserTurn, type Candidate, type SessionState } from "@chess-teacher/core";
+import {
+  Game,
+  gameOf,
+  inBook,
+  isUserTurn,
+  leftBook,
+  type Candidate,
+  type OpeningBook,
+  type SessionState,
+} from "@chess-teacher/core";
 import { betterMoveOf } from "../lib/practice.ts";
 
 /** The think times offered, in seconds; 0 is none. */
@@ -28,6 +37,15 @@ export function hasUserMoved(
 }
 
 /**
+ * Whether the game is still in the opening `book` (null while it loads, or when it failed to): the
+ * position on the board is on a line of the opening table, and the game has not left the book on
+ * the way there (`leftBook`), so a transposition back into it doesn't count. Book moves are known,
+ * so there is nothing to stop and look for yet.
+ */
+export const inOpening = (book: OpeningBook | null, s: Pick<SessionState, "startFen" | "moves">): boolean =>
+  !!book && inBook(book, s.startFen, gameOf(s).fen) && !leftBook(book, s.startFen, s.moves);
+
+/**
  * Whether `uci` is the better move a lesson the player was shown set beside their mistake, played
  * where they made it: they went back to it, or undo or redo brought them there. Any lesson
  * counts, as going back to it more than once leaves one lesson for each time, but not a deferred
@@ -42,7 +60,8 @@ export function isLessonFix(s: Pick<SessionState, "lessons">, fen: string, uci: 
 /**
  * When the move `uci`, made in a turn that started at `turnStart`, may play, or null when it plays
  * at once whenever it's made: with no think time, for the player's first move, which has nothing
- * before it to have missed, and for a lesson's better move where the lesson was (`isLessonFix`),
+ * before it to have missed, for a move made while the game is in the opening `book` (`inOpening`),
+ * the move that leaves it too, and for a lesson's better move where the lesson was (`isLessonFix`),
  * which the player has already been shown.
  */
 export function playsAt(
@@ -50,8 +69,10 @@ export function playsAt(
   uci: string,
   thinkTime: ThinkTime,
   turnStart: number,
+  book: OpeningBook | null,
 ): number | null {
-  if (thinkTime === 0 || !hasUserMoved(s) || isLessonFix(s, gameOf(s).fen, uci)) return null;
+  if (thinkTime === 0 || !hasUserMoved(s) || inOpening(book, s) || isLessonFix(s, gameOf(s).fen, uci))
+    return null;
   return turnStart + thinkTime * 1000;
 }
 
@@ -86,12 +107,16 @@ export function nextWaitSkip(skip: WaitSkip, scoreCp: number | null): WaitSkip {
   return scoreCp !== null && scoreCp >= SKIP_OFFER_CP ? "offered" : "waiting";
 }
 
-/** Whether stopping the wait is offered: only when a later move would wait, so not before the first. */
+/**
+ * Whether stopping the wait is offered: only when a later move would wait, so not before the first
+ * or while the game is in the opening `book`.
+ */
 export const offersSkip = (
   s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
   thinkTime: ThinkTime,
   skip: WaitSkip,
-): boolean => thinkTime > 0 && skip === "offered" && hasUserMoved(s);
+  book: OpeningBook | null,
+): boolean => thinkTime > 0 && skip === "offered" && hasUserMoved(s) && !inOpening(book, s);
 
 /** The engine's moves in the position on the board, once it is the player's turn and analysed. */
 export function turnAnalysis(s: SessionState): Candidate[] | null {

@@ -1,6 +1,7 @@
 import {
   MATE_SCORE,
   gameOf,
+  loadOpeningBook,
   newSession,
   openingChoice,
   type Lesson,
@@ -31,20 +32,32 @@ const after = (moves: string[], userColour: "w" | "b" = "w"): SessionState => ({
   moves,
 });
 
+const book = await loadOpeningBook();
+
+/** Out of the book since Black's first move: 1. e4 b5 is not on any line of the opening table. */
+const OFF_BOOK = ["e2e4", "b7b5"];
+
 describe("think time", () => {
   it("lets a move play at once when it is off", () => {
-    expect(playsAt(after(["e2e4", "e7e5"]), "d2d4", 0, 1_000)).toBeNull();
+    expect(playsAt(after(OFF_BOOK), "d2d4", 0, 1_000, book)).toBeNull();
   });
 
   it("holds a move until the time after the turn started", () => {
-    expect(playsAt(after(["e2e4", "e7e5"]), "d2d4", 10, 1_000)).toBe(11_000);
+    expect(playsAt(after(OFF_BOOK), "d2d4", 10, 1_000, book)).toBe(11_000);
   });
 
   it("never holds the player's first move, as White or as Black", () => {
-    expect(playsAt(after([]), "e2e4", 30, 0)).toBeNull();
+    // Without the book, which would let these moves play at once anyway.
+    expect(playsAt(after([]), "e2e4", 30, 0, null)).toBeNull();
     // As Black, the reply to White's first move is the player's first.
-    expect(playsAt(after(["e2e4"], "b"), "e7e5", 30, 0)).toBeNull();
-    expect(playsAt(after(["e2e4", "e7e5", "g1f3"], "b"), "b8c6", 30, 0)).toBe(30_000);
+    expect(playsAt(after(["e2e4"], "b"), "e7e5", 30, 0, null)).toBeNull();
+    expect(playsAt(after(["e2e4", "e7e5", "g1f3"], "b"), "b8c6", 30, 0, null)).toBe(30_000);
+  });
+
+  it("never holds the player's first move in a game set up from another position", () => {
+    const s = newSession({ userColour: "b", startFen: gameOf(after(["e2e4"])).fen });
+    expect(playsAt(s, "c7c5", 30, 0, book)).toBeNull();
+    expect(playsAt({ ...s, moves: ["c7c5", "g1f3"] }, "d7d6", 30, 0, book)).toBe(30_000);
   });
 
   it("counts none of an opening's moves as the player's", () => {
@@ -52,11 +65,67 @@ describe("think time", () => {
     if (!choice) throw new Error("expected the Italian");
     const s = newSession({ userColour: choice.colour, openingChoice: choice });
     expect(hasUserMoved(s)).toBe(false);
-    expect(playsAt(s, "d2d4", 10, 0)).toBeNull();
+    expect(playsAt(s, "d2d4", 10, 0, null)).toBeNull();
+  });
+
+  describe("while the game is in the opening book", () => {
+    const ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
+
+    it("plays a move at once from a position on a line of the opening table", () => {
+      expect(playsAt(after(ITALIAN), "c2c3", 10, 1_000, book)).toBeNull();
+      // As Black too.
+      expect(playsAt(after(ITALIAN.slice(0, 5), "b"), "f8c5", 10, 1_000, book)).toBeNull();
+    });
+
+    it("plays the move that leaves the book at once, and holds the next", () => {
+      expect(playsAt(after(ITALIAN), "h2h4", 10, 1_000, book)).toBeNull();
+      expect(playsAt(after([...ITALIAN, "h2h4", "h7h6"]), "c2c3", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("holds a move once the game has left the book, though it came back to a book position", () => {
+      // 2. Ng1 left the book; 2... Ng8 is back at the start, a book position.
+      const back = ["g1f3", "g8f6", "f3g1", "f6g8"];
+      expect(playsAt(after(back), "e2e4", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("holds a move once the game left the book after its first 20 moves, though it came back", () => {
+      // The Breyer, 22 moves in the book, then 12. Nh4 Nh5 13. Nhf3 Nhf6: back where it was.
+      const breyer = [
+        ...["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7", "f1e1"],
+        ...["b7b5", "a4b3", "d7d6", "c2c3", "e8g8", "h2h3", "c6b8", "d2d4", "b8d7", "b1d2", "c8b7"],
+      ];
+      expect(playsAt(after(breyer), "a2a4", 10, 1_000, book)).toBeNull();
+      const back = [...breyer, "f3h4", "f6h5", "h4f3", "h5f6"];
+      expect(playsAt(after(back), "a2a4", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("holds a move once the game left the book where a named line ends, though it came back", () => {
+      // 1. a3 e5 2. e4, where no named line goes on, then 2... Nf6 3. Nf3 Ng8 4. Ng1: back there.
+      const back = ["a2a3", "e7e5", "e2e4", "g8f6", "g1f3", "f6g8", "f3g1"];
+      expect(playsAt(after(back.slice(0, 3), "b"), "g8f6", 10, 1_000, book)).toBeNull();
+      expect(playsAt(after(back, "b"), "g8f6", 10, 1_000, book)).toBe(11_000);
+    });
+
+    it("plays a move at once after an opening's moves, which are on its line", () => {
+      const choice = openingChoice("italian");
+      if (!choice) throw new Error("expected the Italian");
+      const s = newSession({ userColour: choice.colour, openingChoice: choice });
+      const moves = [...s.moves, "c2c3", "g8f6"];
+      expect(playsAt({ ...s, moves }, "d2d4", 10, 1_000, book)).toBeNull();
+    });
+
+    it("holds a move while the book has not loaded, or failed to", () => {
+      expect(playsAt(after(ITALIAN), "c2c3", 10, 1_000, null)).toBe(11_000);
+    });
+
+    it("holds a move in a book position when the game was set up from another position", () => {
+      const s = newSession({ userColour: "w", startFen: gameOf(after(["e2e4", "e7e5"])).fen });
+      expect(playsAt({ ...s, moves: ["g1f3", "b8c6"] }, "f1c4", 10, 1_000, book)).toBe(11_000);
+    });
   });
 
   describe("after going back to before a lesson's mistake", () => {
-    const BEFORE = ["e2e4", "e7e5", "g1f3", "b8c6"];
+    const BEFORE = [...OFF_BOOK, "g1f3", "b8c6"];
     const fenBefore = gameOf(after(BEFORE)).fen;
     const lesson = (bestMove: string, status: LessonStatus = "triggered"): Lesson => ({
       ...shownLesson(fenBefore, "d2d4", bestMove),
@@ -65,22 +134,22 @@ describe("think time", () => {
     const at = (lessons: Lesson[], moves = BEFORE): SessionState => ({ ...after(moves), lessons });
 
     it("plays the move a lesson showed as better at once, where the lesson's mistake was made", () => {
-      expect(playsAt(at([lesson("f1b5")]), "f1b5", 10, 1_000)).toBeNull();
+      expect(playsAt(at([lesson("f1b5")]), "f1b5", 10, 1_000, book)).toBeNull();
     });
 
     it("holds any other move there", () => {
-      expect(playsAt(at([lesson("f1b5")]), "f1c4", 10, 1_000)).toBe(11_000);
-      expect(playsAt(at([lesson("f1b5")]), "d2d4", 10, 1_000)).toBe(11_000);
+      expect(playsAt(at([lesson("f1b5")]), "f1c4", 10, 1_000, book)).toBe(11_000);
+      expect(playsAt(at([lesson("f1b5")]), "d2d4", 10, 1_000, book)).toBe(11_000);
     });
 
     it("holds the same move in another position", () => {
-      const elsewhere = ["e2e4", "e7e5", "g1f3", "g8f6"];
-      expect(playsAt(at([lesson("f1b5")], elsewhere), "f1b5", 10, 1_000)).toBe(11_000);
+      const elsewhere = [...OFF_BOOK, "g1f3", "g8f6"];
+      expect(playsAt(at([lesson("f1b5")], elsewhere), "f1b5", 10, 1_000, book)).toBe(11_000);
     });
 
     it("holds it when the lesson was never shown", () => {
       for (const status of ["pending", "fixed", "expired", "superseded", "rewound"] as const) {
-        expect(playsAt(at([lesson("f1b5", status)]), "f1b5", 10, 1_000)).toBe(11_000);
+        expect(playsAt(at([lesson("f1b5", status)]), "f1b5", 10, 1_000, book)).toBe(11_000);
       }
     });
 
@@ -96,19 +165,19 @@ describe("think time", () => {
         engine,
       });
       // A rule that ignores the engine shows no line; one whose best move was the move played has none better.
-      expect(playsAt(at([rule("ignored", "f1b5")]), "f1b5", 10, 1_000)).toBe(11_000);
-      expect(playsAt(at([rule("required", "d2d4")]), "d2d4", 10, 1_000)).toBe(11_000);
-      expect(playsAt(at([rule("required", "f1b5")]), "f1b5", 10, 1_000)).toBeNull();
+      expect(playsAt(at([rule("ignored", "f1b5")]), "f1b5", 10, 1_000, book)).toBe(11_000);
+      expect(playsAt(at([rule("required", "d2d4")]), "d2d4", 10, 1_000, book)).toBe(11_000);
+      expect(playsAt(at([rule("required", "f1b5")]), "f1b5", 10, 1_000, book)).toBeNull();
     });
 
     it("plays the better move of any lesson made in that position at once", () => {
       const both = at([lesson("f1b5"), { ...lesson("f1c4"), id: 2 }]);
-      expect(playsAt(both, "f1b5", 10, 1_000)).toBeNull();
-      expect(playsAt(both, "f1c4", 10, 1_000)).toBeNull();
+      expect(playsAt(both, "f1b5", 10, 1_000, book)).toBeNull();
+      expect(playsAt(both, "f1c4", 10, 1_000, book)).toBeNull();
     });
 
     it("holds it when the lesson waited for the review, never shown during play", () => {
-      expect(playsAt(at([{ ...lesson("f1b5"), deferred: true }]), "f1b5", 10, 1_000)).toBe(11_000);
+      expect(playsAt(at([{ ...lesson("f1b5"), deferred: true }]), "f1b5", 10, 1_000, book)).toBe(11_000);
     });
 
     it("plays only the shown lesson's better move at once when another there waited for the review", () => {
@@ -116,8 +185,8 @@ describe("think time", () => {
         { ...lesson("f1b5"), deferred: true },
         { ...lesson("f1c4"), id: 2 },
       ]);
-      expect(playsAt(both, "f1b5", 10, 1_000)).toBe(11_000);
-      expect(playsAt(both, "f1c4", 10, 1_000)).toBeNull();
+      expect(playsAt(both, "f1b5", 10, 1_000, book)).toBe(11_000);
+      expect(playsAt(both, "f1c4", 10, 1_000, book)).toBeNull();
     });
   });
 
@@ -170,12 +239,18 @@ describe("stopping the wait for the rest of a game", () => {
   });
 
   it("offers it only with a think time, and not before the player's first move, which never waits", () => {
-    expect(offersSkip(after(["e2e4", "e7e5"]), 10, "offered")).toBe(true);
-    expect(offersSkip(after(["e2e4", "e7e5"]), 0, "offered")).toBe(false);
-    expect(offersSkip(after(["e2e4", "e7e5"]), 10, "waiting")).toBe(false);
-    expect(offersSkip(after(["e2e4", "e7e5"]), 10, "skipped")).toBe(false);
-    expect(offersSkip(after([]), 10, "offered")).toBe(false);
-    expect(offersSkip(after(["e2e4"], "b"), 10, "offered")).toBe(false);
+    expect(offersSkip(after(OFF_BOOK), 10, "offered", book)).toBe(true);
+    expect(offersSkip(after(OFF_BOOK), 0, "offered", book)).toBe(false);
+    expect(offersSkip(after(OFF_BOOK), 10, "waiting", book)).toBe(false);
+    expect(offersSkip(after(OFF_BOOK), 10, "skipped", book)).toBe(false);
+    expect(offersSkip(after([]), 10, "offered", null)).toBe(false);
+    expect(offersSkip(after(["e2e4"], "b"), 10, "offered", null)).toBe(false);
+  });
+
+  it("is not offered in the opening book, where no move waits", () => {
+    const ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
+    expect(offersSkip(after(ITALIAN), 10, "offered", book)).toBe(false);
+    expect(offersSkip(after(ITALIAN), 10, "offered", null)).toBe(true);
   });
 
   it("reads the player's score only from the analysis of the position on the board, on their turn", () => {
@@ -221,9 +296,9 @@ describe("choosing a think time for a new game", () => {
     expect((await form(20)).chosen).toBe("20s");
   });
 
-  it("says the first move, and a lesson's better move where the lesson was, are not held", async () => {
+  it("says the first move, moves in the opening book, and a lesson's better move where the lesson was, are not held", async () => {
     const { group } = await form(0);
-    expect(group).toContain("Your first move plays at once.");
+    expect(group).toContain("Your first move and moves in the opening book play at once.");
     expect(group).toContain("So does a better move a lesson showed you, where the lesson was.");
   });
 

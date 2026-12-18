@@ -267,7 +267,7 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | costly move       | a move of the player's that lost 10 or more points of winning chances (UX-115)         | inaccuracy, blunder, bad move          |
 | best              | in the review, a move of the player's that was the engine's own choice (UX-116)        | correct, perfect, good                 |
 | engine's choice   | the move the engine's line before one of the player's moves starts with (UX-127)       | best move; better move if not costly   |
-| think time        | the minimum wait before a move plays, set when a game starts (UX-122)                  | delay, timer, cooldown                 |
+| think time        | the minimum wait before a move plays, set per game; none in the opening book (UX-122)  | delay, timer, cooldown                 |
 | held move         | a move the player has made that waits for the think time to end                        | queued, pending, premove               |
 | stop waiting      | turn the think-time wait off while the player's lead lasts, once clearly winning       | skip, disable, cancel                  |
 | lesson            | a mistake or missed chance, explained; what Settings turns on and off                  | tip, card                              |
@@ -418,21 +418,29 @@ lesson's reveal still gives its principle.
 (an error, a toast, the allowance) waits or appears in context, and never covers the board while
 it is the player's move.
 
-**UX-122 Think time can be stopped when the player is clearly winning.** With a think time set (UX-18), a held
-move waits for it. Everything about that wait is in the status line above the board (UX-102): the
-count, Cancel move and, when it applies, Stop waiting, on one 44px line on a phone (UX-23, UX-27;
-the count shrinks to the time alone beside Stop waiting). Stop waiting is a button there, never a
-dialog: nothing covers the board on the player's move (UX-105). It is offered only while the
-player can move and a later move would wait (never before the first) and the player is clearly winning: at least +500
-centipawns by the engine's score for the position on the board (a mate counts), the same score
-the review's winning chances come from (UX-59). One press turns the wait off for the rest of
-the game, or until the lead falls away (below), and plays a held move at once. It is per game, in memory only, never saved (UX-18),
-and a new game starts waiting again. The wait comes back when the score falls below +300
-centipawns, a lower line than the offer's so that a lead near the line does not switch it on and
-off; the status line says "Waiting is back" once, as a live region (UX-102). No score is ever
-shown. A take-back does not restore the wait by itself: only the score does. The words (en-GB):
-button "Stop waiting" (its visible text is its accessible name), count "Move plays in
-10s" or just "10s" beside Stop waiting, status "Your move. Waiting is back."
+**UX-122 Think time can be stopped when the player is clearly winning.** With a think time set
+(UX-18), a held move waits for it. Some moves never wait: the player's first, a lesson's better move
+where the lesson was, and every move made while the game is still in the opening book (the position
+before the move is on a line of the opening table, as for "no lessons on book moves"), the move that
+leaves the book too. Once any move of the game has reached a position on no line, moves wait even if
+it transposes back into the book, however late it left and though no named line went on from where
+it was, as they do without the book (still loading, or failed) or from a set-up position. A move
+already held when the book finishes loading still waits. The new-game form says so: "Your first move
+and moves in the opening book play at once." Everything about that wait is in the status line above
+the board (UX-102): the count, Cancel move and, when it applies, Stop waiting, on one 44px line on a
+phone (UX-23, UX-27; the count shrinks to the time alone beside Stop waiting). Stop waiting is a
+button there, never a dialog: nothing covers the board on the player's move (UX-105). It is offered
+only while the player can move and a later move would wait (never before the first, nor in the book)
+and the player is clearly winning: at least +500 centipawns by the engine's score for the position
+on the board (a mate counts), the same score the review's winning chances come from (UX-59). One
+press turns the wait off for the rest of the game, or until the lead falls away (below), and plays a
+held move at once. It is per game, in memory only, never saved (UX-18), and a new game starts
+waiting again. The wait comes back when the score falls below +300 centipawns, a lower line than the
+offer's so that a lead near the line does not switch it on and off; the status line says "Waiting is
+back" once, as a live region (UX-102). No score is ever shown. A take-back does not restore the wait
+by itself: only the score does. The words (en-GB): button "Stop waiting" (its visible text is its
+accessible name), count "Move plays in 10s" or just "10s" beside Stop waiting, status "Your move.
+Waiting is back."
 
 **UX-106 Moves go through one formatter.** Moves are written in standard algebraic notation with move
 numbers ("12. Nf3", "12… Nf6"), always through one formatter, never hand-built, and shown in

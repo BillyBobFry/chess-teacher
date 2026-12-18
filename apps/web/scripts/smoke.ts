@@ -28,7 +28,8 @@
  *   paste, one new with the side chosen), import it, see it listed as from Lichess, fetch again
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
- *   the list → a think time: the first move plays at once, the next waits with a count, Cancel
+ *   the list → a think time: the first move plays at once, and in the opening book so does a
+ *   later one; out of the book the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show; clearly winning, Stop waiting
  *   shows beside them, the count short, on one line down to 320px and the board unmoved, plays
@@ -3497,7 +3498,7 @@ try {
   });
 
   await step(
-    "think time: the first move plays at once, a later one waits with a count, is cancelled, then plays",
+    "think time: the first move and a book move play at once, one out of the book waits with a count, is cancelled, then plays",
     async () => {
       await page.goto(`${BASE}/app/`);
       const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
@@ -3515,10 +3516,10 @@ try {
       const thinkTime = page.getByRole("radiogroup", { name: "Think time before a move plays" });
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
         throw new Error("think time doesn't start off");
-      await page.getByText("Your first move plays at once.").waitFor();
+      await page.getByText("Your first move and moves in the opening book play at once.").waitFor();
       // Shown short, and named as shown (WCAG 2.5.3).
       await thinkTime.getByRole("radio", { name: "10s", exact: true }).check({ force: true });
-      // As Black, whatever the opponent opens with, 1... Nf6 and 2... Nc6 are legal.
+      // As Black, whatever the opponent opens with, 1... Nf6 is legal.
       await page
         .getByRole("radiogroup", { name: "Play as" })
         .getByRole("radio", { name: "Black" })
@@ -3542,9 +3543,42 @@ try {
         await yourMove.waitFor({ timeout: 30_000 });
       }
 
-      // The next, made at once, waits on the board, not yet played. The turn's 10 seconds start
-      // when the reply is shown, before the engine is ready for the player's move, so a slow
+      // The opponent's moves decide whether a game is still in the book, so the games from here
+      // are posted, as Black after 1. e4 and Black's first move, and loaded with this device's
+      // think time, the 10 seconds chosen. Saved last, each is the game in progress, as Black's
+      // first move shows (the game above played 1... Nf6).
+      const playAsBlack = async (moves: string[], blackFirst: string) => {
+        await page.waitForTimeout(500); // let the last game's save finish
+        await postGame(page, gameBody({ ...newSession({ userColour: "b" }), moves }));
+        const loading = Date.now();
+        await page.goto(`${BASE}/app/`);
+        await page
+          .locator(".moves")
+          .getByRole("button", { name: new RegExp(`^${blackFirst} \\(Black's move 1: `) })
+          .waitFor({ timeout: 30_000 });
+        await yourMove.waitFor({ timeout: 60_000 });
+        return loading;
+      };
+
+      // In the opening book, after 1. e4 e5 2. Nf3, a move plays at once though it isn't the first.
+      const bookLoading = await playAsBlack(["e2e4", "e7e5", "g1f3"], "e5");
+      await page.locator("#main-square-b8").click();
+      await page.locator("#main-square-c6").click();
+      // The turn started after the page began to load: within 10 seconds of that, a held move
+      // would still be held.
+      if (Date.now() - bookLoading >= 10_000)
+        throw new Error(
+          "getting ready for the book move took all 10 seconds: it can't show it plays at once",
+        );
+      await cancel.or(moves.nth(3)).first().waitFor({ timeout: 10_000 });
+      if (await cancel.isVisible()) throw new Error("a move in the opening book was held");
+      await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
+
+      // Out of the book since 1... b5, which no line of the opening table plays after 1. e4, the
+      // same move, made at once, waits on the board, not yet played. The turn's 10 seconds start
+      // when the game is shown, before the engine is ready for the player's move, so a slow
       // machine eats into them: 10 leaves room for that and for the checks below.
+      await playAsBlack(["e2e4", "b7b5", "g1f3"], "b5");
       const board = page.locator('[data-board-id="main"]');
       const boardBefore = await board.boundingBox();
       await page.locator("#main-square-b8").click();

@@ -68,6 +68,20 @@ export const inBook = (book: OpeningBook, startFen: string, fen: string): boolea
   isStandardStart(startFen) && book.positions.has(positionKey(fen));
 
 /**
+ * Whether a game from `startFen` has left the book: one of its moves reached a position on no
+ * named line, at any ply, even where the book ran out, though a later move came back to one. A
+ * game set up from another position was never in it.
+ */
+export function leftBook(book: OpeningBook, startFen: string, moves: readonly string[]): boolean {
+  if (!isStandardStart(startFen)) return true;
+  const chess = new Chess(startFen);
+  return moves.some((uci) => {
+    chess.move(uciParts(uci));
+    return !book.positions.has(positionKey(chess.fen()));
+  });
+}
+
+/**
  * The last named position the game reaches in its first moves (as many as the longest named line
  * has), or null: the deepest named line it followed, by any move order.
  */

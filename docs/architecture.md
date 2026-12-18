@@ -222,6 +222,10 @@ Only the name is also stored, so the list of games can show it and be narrowed b
   book ran out; it wasn't left). The move list marks that one move (UX-107); the mark opens the
   book's moves, and the replay says the same under the board on that move. The mark is
   information only.
+- **Having left the book** (`leftBook`): whether any move of the game landed on a position that
+  isn't in the table, at any ply and including a line's end. Think time uses it (with `inBook`) so a
+  transposition back into the book still waits (UX-122), where lessons use `inBook` alone and a
+  transposition back is not taught.
 - **No lessons in the book** (William's decision, Dec 2026). A move of the player's into a book
   position (`inBook`: any position a named line passes through, in a game from the standard
   start) is never taught: `userMove` records its evaluation and resolves the lessons it fixes,

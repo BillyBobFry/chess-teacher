@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { BOOK_EXIT_PLIES, STANDARD_START, bookExit, identifyOpening, loadOpeningBook } from "../src/index.ts";
+import {
+  BOOK_EXIT_PLIES,
+  STANDARD_START,
+  bookExit,
+  identifyOpening,
+  leftBook,
+  loadOpeningBook,
+} from "../src/index.ts";
 import { OPENINGS_DATA, openingsSource } from "../scripts/openings-source.ts";
 
 const book = await loadOpeningBook();
@@ -113,6 +120,37 @@ describe("bookExit", () => {
 
   it("finds nothing for a game from another start", () => {
     expect(bookExit(book, AFTER_E4, ["h7h5", "d1h5"])).toBeNull();
+  });
+});
+
+describe("leftBook", () => {
+  it("finds the game still in the book while every position it reached is on a line", () => {
+    expect(leftBook(book, STANDARD_START, [])).toBe(false);
+    expect(leftBook(book, STANDARD_START, BREYER)).toBe(false);
+  });
+
+  it("finds the game left the book once a move reached a position on no line", () => {
+    expect(leftBook(book, STANDARD_START, [...KNIGHTS, "d1e2"])).toBe(true);
+  });
+
+  it("finds it left the book though a later move came back to a position on a line", () => {
+    // 1. Nf3 Nf6 2. Ng1 Ng8: back at the start.
+    expect(leftBook(book, STANDARD_START, ["g1f3", "g8f6", "f3g1", "f6g8"])).toBe(true);
+  });
+
+  it(`finds it left the book after its first ${BOOK_EXIT_PLIES} moves, and came back`, () => {
+    // 12. Nh4 Nh5 13. Nhf3 Nhf6: back where the Breyer was.
+    expect(leftBook(book, STANDARD_START, [...BREYER, "f3h4", "f6h5", "h4f3", "h5f6"])).toBe(true);
+  });
+
+  it("finds it left the book from where a named line ends, and came back", () => {
+    // 1. a3 e5 2. e4, where no named line goes on: then 2... Nf6 3. Nf3 Ng8 4. Ng1.
+    const moves = ["a2a3", "e7e5", "e2e4", "g8f6", "g1f3", "f6g8", "f3g1"];
+    expect(leftBook(book, STANDARD_START, moves)).toBe(true);
+  });
+
+  it("finds a game from another start never in the book", () => {
+    expect(leftBook(book, AFTER_E4, [])).toBe(true);
   });
 });
 

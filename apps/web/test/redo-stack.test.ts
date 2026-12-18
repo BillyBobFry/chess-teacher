@@ -49,7 +49,10 @@ vi.mock("react", () => {
     },
   };
 });
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: null }) }));
+vi.mock("@tanstack/react-query", () => ({
+  queryOptions: <T>(options: T) => options,
+  useQuery: () => ({ data: null }),
+}));
 vi.mock("../src/api/queries.ts", () => ({
   meQuery: {},
   queryClient: { prefetchQuery: () => Promise.resolve() },

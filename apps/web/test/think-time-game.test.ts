@@ -1,9 +1,11 @@
 import {
   gameOf,
+  loadOpeningBook,
   newSession,
   startUserTurn,
   takeBack,
   userMove,
+  type OpeningBook,
   type SessionState,
 } from "@chess-teacher/core";
 import type * as core from "@chess-teacher/core";
@@ -46,7 +48,18 @@ vi.mock("react", () => {
     },
   };
 });
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: null }) }));
+/** The opening book, as the query cache holds it: null while it loads. */
+const cache = vi.hoisted(() => {
+  const c = {
+    book: null as OpeningBook | null,
+    get: (queryKey: unknown) => (Array.isArray(queryKey) && queryKey[0] === "openingBook" ? c.book : null),
+  };
+  return c;
+});
+vi.mock("@tanstack/react-query", () => ({
+  queryOptions: <T>(options: T) => options,
+  useQuery: ({ queryKey }: { queryKey?: unknown }) => ({ data: cache.get(queryKey) }),
+}));
 vi.mock("../src/api/queries.ts", () => ({
   meQuery: {},
   queryClient: { prefetchQuery: () => Promise.resolve() },
@@ -119,7 +132,9 @@ function render(thinkTime: ThinkTime) {
 /** Let `ms` pass, and the promises due by then (loading, saving, the engine stubs) run. */
 const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
-const GAME = ["e2e4", "e7e5", "g1f3", "b8c6"];
+/** Out of the opening book since Black's first move, 1... b5, so the player's moves wait. */
+const GAME = ["e2e4", "b7b5", "g1f3", "b8c6"];
+const ITALIAN = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
 
 /** A game in progress, loaded with the player to move and a think time of 10 seconds. */
 async function loaded(moves = GAME) {
@@ -128,7 +143,8 @@ async function loaded(moves = GAME) {
   await wait();
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  cache.book = await loadOpeningBook();
   vi.useFakeTimers();
   react.cells = [];
   react.mounted = false;
@@ -177,6 +193,23 @@ describe("think time before a move plays", () => {
     expect(render(10).candidate).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays a move at once while the game is in the opening book, and holds one once it has left", async () => {
+    await loaded(ITALIAN);
+    expect(render(10).move("h2h4")).toBe(true);
+    expect(render(10).candidate).toBeNull();
+    await wait();
+    expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
+    expect(render(10).move("c2c3")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("c2c3");
+  });
+
+  it("holds a move in a book position while the book is still loading", async () => {
+    cache.book = null;
+    await loaded(ITALIAN);
+    expect(render(10).move("c2c3")).toBe(true);
+    expect(render(10).candidate?.uci).toBe("c2c3");
   });
 
   it("holds a move made early, without playing it, and plays it once the time is up", async () => {
@@ -315,6 +348,13 @@ describe("stopping the wait for the rest of the game", () => {
     expect(render(10).skipOffered).toBe(false);
   });
 
+  it("is not offered in the opening book, where no move waits", async () => {
+    server.active = savedGame(scored(ITALIAN, 600));
+    render(10);
+    await wait();
+    expect(render(10).skipOffered).toBe(false);
+  });
+
   it("is not offered while the game is close, or with no think time", async () => {
     await ahead(400);
     expect(render(10).skipOffered).toBe(false);
@@ -430,6 +470,10 @@ describe("stopping the wait for the rest of the game", () => {
       mode: "standard",
     });
     await wait();
+    // Out of the book at once, so the player's second move would wait.
+    vi.mocked(userMove).mockImplementationOnce((s, uci) =>
+      Promise.resolve({ state: ready([...s.moves, uci, "b7b5"]), events: [] }),
+    );
     render(10).move("e2e4");
     await wait();
     // The player's second move of the new game waits again.
