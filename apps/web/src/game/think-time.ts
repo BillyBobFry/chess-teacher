@@ -46,6 +46,13 @@ export const inOpening = (book: OpeningBook | null, s: Pick<SessionState, "start
   !!book && inBook(book, s.startFen, gameOf(s).fen) && !leftBook(book, s.startFen, s.moves);
 
 /**
+ * Whether the position on the board leaves one legal move: out of check, a recapture or anything
+ * else, there is nothing to choose between, so nothing to stop and look for.
+ */
+export const hasOnlyMove = (s: Pick<SessionState, "startFen" | "moves">): boolean =>
+  gameOf(s).chess.moves().length === 1;
+
+/**
  * Whether `uci` is the better move a lesson the player was shown set beside their mistake, played
  * where they made it: they went back to it, or undo or redo brought them there. Any lesson
  * counts, as going back to it more than once leaves one lesson for each time, but not a deferred
@@ -61,8 +68,8 @@ export function isLessonFix(s: Pick<SessionState, "lessons">, fen: string, uci: 
  * When the move `uci`, made in a turn that started at `turnStart`, may play, or null when it plays
  * at once whenever it's made: with no think time, for the player's first move, which has nothing
  * before it to have missed, for a move made while the game is in the opening `book` (`inOpening`),
- * the move that leaves it too, and for a lesson's better move where the lesson was (`isLessonFix`),
- * which the player has already been shown.
+ * the move that leaves it too, for the only legal move (`hasOnlyMove`), and for a lesson's better
+ * move where the lesson was (`isLessonFix`), which the player has already been shown.
  */
 export function playsAt(
   s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice" | "lessons">,
@@ -71,7 +78,13 @@ export function playsAt(
   turnStart: number,
   book: OpeningBook | null,
 ): number | null {
-  if (thinkTime === 0 || !hasUserMoved(s) || inOpening(book, s) || isLessonFix(s, gameOf(s).fen, uci))
+  if (
+    thinkTime === 0 ||
+    !hasUserMoved(s) ||
+    inOpening(book, s) ||
+    hasOnlyMove(s) ||
+    isLessonFix(s, gameOf(s).fen, uci)
+  )
     return null;
   return turnStart + thinkTime * 1000;
 }
@@ -108,15 +121,16 @@ export function nextWaitSkip(skip: WaitSkip, scoreCp: number | null): WaitSkip {
 }
 
 /**
- * Whether stopping the wait is offered: only when a later move would wait, so not before the first
- * or while the game is in the opening `book`.
+ * Whether stopping the wait is offered: only when a later move would wait, so not before the first,
+ * while the game is in the opening `book` or when the player has only one legal move.
  */
 export const offersSkip = (
   s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
   thinkTime: ThinkTime,
   skip: WaitSkip,
   book: OpeningBook | null,
-): boolean => thinkTime > 0 && skip === "offered" && hasUserMoved(s) && !inOpening(book, s);
+): boolean =>
+  thinkTime > 0 && skip === "offered" && hasUserMoved(s) && !inOpening(book, s) && !hasOnlyMove(s);
 
 /** The engine's moves in the position on the board, once it is the player's turn and analysed. */
 export function turnAnalysis(s: SessionState): Candidate[] | null {

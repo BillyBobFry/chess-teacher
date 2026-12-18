@@ -16,6 +16,7 @@ import { DEFAULT_NEW_GAME_SETTINGS } from "../src/game/new-game-settings.ts";
 import {
   REENABLE_CP,
   SKIP_OFFER_CP,
+  hasOnlyMove,
   hasUserMoved,
   nextWaitSkip,
   offersSkip,
@@ -121,6 +122,33 @@ describe("think time", () => {
     it("holds a move in a book position when the game was set up from another position", () => {
       const s = newSession({ userColour: "w", startFen: gameOf(after(["e2e4", "e7e5"])).fen });
       expect(playsAt({ ...s, moves: ["g1f3", "b8c6"] }, "f1c4", 10, 1_000, book)).toBe(11_000);
+    });
+  });
+
+  describe("when the player has only one legal move", () => {
+    // Out of the book after 2. a3 or 2. d4. 1. f3 e5 2. a3 Qh4+: only 3. g3 gets out of check; after 2. d4 Qh4+, 3. Kd2 does too.
+    const ONE_REPLY = ["f2f3", "e7e5", "a2a3", "d8h4"];
+    const TWO_REPLIES = ["f2f3", "e7e5", "d2d4", "d8h4"];
+    // 1. e4 b5 2. Qh5 b4 3. Qxf7+: only 3... Kxf7; after 2... Nh6 3. Qxf7+, 3... Nxf7 too.
+    const ONE_CAPTURE = [...OFF_BOOK, "d1h5", "b5b4", "h5f7"];
+    const TWO_CAPTURES = [...OFF_BOOK, "d1h5", "g8h6", "h5f7"];
+
+    it("finds the position on the board leaves the player one legal move, and no more", () => {
+      expect(hasOnlyMove(after(ONE_REPLY))).toBe(true);
+      expect(hasOnlyMove(after(ONE_CAPTURE, "b"))).toBe(true);
+      expect(hasOnlyMove(after(TWO_REPLIES))).toBe(false);
+      expect(hasOnlyMove(after(TWO_CAPTURES, "b"))).toBe(false);
+      expect(hasOnlyMove(after(OFF_BOOK))).toBe(false);
+    });
+
+    it("plays the only legal move at once, out of check or taking back, as White or as Black", () => {
+      expect(playsAt(after(ONE_REPLY), "g2g3", 10, 1_000, book)).toBeNull();
+      expect(playsAt(after(ONE_CAPTURE, "b"), "e8f7", 10, 1_000, book)).toBeNull();
+    });
+
+    it("holds a move where there are two", () => {
+      expect(playsAt(after(TWO_REPLIES), "g2g3", 10, 1_000, book)).toBe(11_000);
+      expect(playsAt(after(TWO_CAPTURES, "b"), "e8f7", 10, 1_000, book)).toBe(11_000);
     });
   });
 
@@ -253,6 +281,11 @@ describe("stopping the wait for the rest of a game", () => {
     expect(offersSkip(after(ITALIAN), 10, "offered", null)).toBe(true);
   });
 
+  it("is not offered when the player has only one legal move, which doesn't wait", () => {
+    expect(offersSkip(after(["f2f3", "e7e5", "a2a3", "d8h4"]), 10, "offered", book)).toBe(false);
+    expect(offersSkip(after(["f2f3", "e7e5", "d2d4", "d8h4"]), 10, "offered", book)).toBe(true);
+  });
+
   it("reads the player's score only from the analysis of the position on the board, on their turn", () => {
     const s = after(["e2e4", "e7e5"]);
     const candidates = [{ move: "g1f3", score: 600, pv: ["g1f3"] }];
@@ -296,9 +329,11 @@ describe("choosing a think time for a new game", () => {
     expect((await form(20)).chosen).toBe("20s");
   });
 
-  it("says the first move, moves in the opening book, and a lesson's better move where the lesson was, are not held", async () => {
+  it("says the first move, moves in the opening book, the only legal move, and a lesson's better move where the lesson was, are not held", async () => {
     const { group } = await form(0);
-    expect(group).toContain("Your first move and moves in the opening book play at once.");
+    expect(group).toContain(
+      "Your first move, moves in the opening book and your only legal move play at once.",
+    );
     expect(group).toContain("So does a better move a lesson showed you, where the lesson was.");
   });
 

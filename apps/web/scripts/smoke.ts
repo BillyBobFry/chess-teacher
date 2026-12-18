@@ -29,7 +29,7 @@
  *   with the name remembered and find nothing new, a name Lichess doesn't know, and a fetch from
  *   a fake Chess.com → a test game, punishing turned off: nothing to undo, tagged and filtered in
  *   the list → a think time: the first move plays at once, and in the opening book so does a
- *   later one; out of the book the next waits with a count, Cancel
+ *   later one, as does an only legal move; out of the book the next waits with a count, Cancel
  *   move beside the count takes it back to the board (focus too), made again it plays; on a phone,
  *   with the drawer open, the count and Cancel move still show; clearly winning, Stop waiting
  *   shows beside them, the count short, on one line down to 320px and the board unmoved, plays
@@ -3498,7 +3498,7 @@ try {
   });
 
   await step(
-    "think time: the first move and a book move play at once, one out of the book waits with a count, is cancelled, then plays",
+    "think time: the first move, a book move and an only legal move play at once, one out of the book waits with a count, is cancelled, then plays",
     async () => {
       await page.goto(`${BASE}/app/`);
       const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
@@ -3516,7 +3516,9 @@ try {
       const thinkTime = page.getByRole("radiogroup", { name: "Think time before a move plays" });
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
         throw new Error("think time doesn't start off");
-      await page.getByText("Your first move and moves in the opening book play at once.").waitFor();
+      await page
+        .getByText("Your first move, moves in the opening book and your only legal move play at once.")
+        .waitFor();
       // Shown short, and named as shown (WCAG 2.5.3).
       await thinkTime.getByRole("radio", { name: "10s", exact: true }).check({ force: true });
       // As Black, whatever the opponent opens with, 1... Nf6 is legal.
@@ -3572,6 +3574,21 @@ try {
         );
       await cancel.or(moves.nth(3)).first().waitFor({ timeout: 10_000 });
       if (await cancel.isVisible()) throw new Error("a move in the opening book was held");
+      await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
+
+      // Out of the book, after 1. e4 b5 2. Qh5 b4 3. Qxf7+, Black's only legal move, 3... Kxf7,
+      // plays at once too.
+      const onlyLoading = await playAsBlack(["e2e4", "b7b5", "d1h5", "b5b4", "h5f7"], "b5");
+      if (await page.getByRole("button", { name: "Stop waiting" }).isVisible())
+        throw new Error("Stop waiting was offered with only one legal move");
+      await page.locator("#main-square-e8").click();
+      await page.locator("#main-square-f7").click();
+      if (Date.now() - onlyLoading >= 10_000)
+        throw new Error(
+          "getting ready for the only legal move took all 10 seconds: it can't show it plays at once",
+        );
+      await cancel.or(moves.nth(5)).first().waitFor({ timeout: 10_000 });
+      if (await cancel.isVisible()) throw new Error("the only legal move was held");
       await yourMove.or(carryOn).first().waitFor({ timeout: 60_000 });
 
       // Out of the book since 1... b5, which no line of the opening table plays after 1. e4, the
