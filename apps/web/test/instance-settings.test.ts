@@ -19,12 +19,8 @@ import {
 } from "../src/api/queries.ts";
 import { HttpError } from "../src/api/client.ts";
 import { errorText } from "../src/api/errors.ts";
-import {
-  InstanceSettings,
-  ModelField,
-  TestResult,
-  type ModelNote,
-} from "../src/components/InstanceSettings.tsx";
+import { ModelField, TestResult, type ModelNote } from "../src/components/CoachSettings.tsx";
+import { InstanceSettings } from "../src/components/InstanceSettings.tsx";
 import {
   addressChanged,
   addressLeft,
