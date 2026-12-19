@@ -1075,9 +1075,12 @@ export type LlmSettingsBody = z.infer<typeof LlmSettingsBody>;
 export const LlmModelsBody = LlmSettingsBody.omit({ model: true });
 export type LlmModelsBody = z.infer<typeof LlmModelsBody>;
 
+/** The most coached games a month an admin may allow each player, short of no limit. */
+export const COACHED_GAMES_MAX = 100_000;
+
 /** The instance's monthly allowance of coached games per player: null for no limit. */
 export const CoachedGamesSettingsBody = z.object({
-  limit: z.number().int().min(0).max(100_000).nullable(),
+  limit: z.number().int().min(0).max(COACHED_GAMES_MAX).nullable(),
 });
 export type CoachedGamesSettingsBody = z.infer<typeof CoachedGamesSettingsBody>;
 

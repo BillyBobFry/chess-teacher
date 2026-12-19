@@ -8,6 +8,7 @@ import {
   ALLOWLIST_PER_REQUEST,
   allowlistEntriesOf,
   allowlistEntryOf,
+  COACHED_GAMES_MAX,
   LLM_DEFAULT_BASE_URLS,
   llmKeyRequired,
   type AllowlistAddResponse,
@@ -259,8 +260,6 @@ export function testResultText(result: LlmTestResponse): string {
 
 // ------------------------------------------------------------------ the allowance
 
-export const MAX_COACHED_GAMES = 100_000;
-
 export interface AllowanceForm {
   unlimited: boolean;
   /** As typed. */
@@ -279,19 +278,19 @@ export const allowanceFormOf = (coachedGames: InstanceSettingsResponse["coachedG
   limit: String(coachedGames.limit ?? SUGGESTED_LIMIT),
 });
 
-/** The limit typed, as a number, or null when it isn't a whole number from 0 to 100,000. */
+/** The limit typed, as a number, or null when it isn't a whole number from 0 to `COACHED_GAMES_MAX`. */
 function limitOf(text: string): number | null {
   const trimmed = text.trim();
   if (!/^\d{1,6}$/.test(trimmed)) return null;
   const n = Number(trimmed);
-  return n <= MAX_COACHED_GAMES ? n : null;
+  return n <= COACHED_GAMES_MAX ? n : null;
 }
 
 export function allowanceErrors(form: AllowanceForm): AllowanceErrors {
   if (form.unlimited || limitOf(form.limit) !== null) return {};
   return {
     limit: m.settings_allowance_invalid({
-      max: new Intl.NumberFormat(getLocale()).format(MAX_COACHED_GAMES),
+      max: new Intl.NumberFormat(getLocale()).format(COACHED_GAMES_MAX),
     }),
   };
 }
