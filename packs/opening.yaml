@@ -3,7 +3,7 @@
 # not recorded from any implementation.
 
 pack: chess-teacher/opening
-version: 3
+version: 4
 primitives: chess-teacher/primitives@7
 
 defs:
@@ -144,15 +144,21 @@ rules:
       attacker's tempo. So is a forced move (`forced`): a piece that blocks a check had no
       choice. Moving a piece twice is a proxy for lost time, so the engine must agree the move
       cost at least 30 cp: a piece that goes again because that is the best move is let off.
+      And the engine's best move (`eval.best`) must not itself be a second move of a knight,
+      bishop, rook or queen that takes nothing: the lesson shows that move as the better one,
+      and it can't teach moving each piece once beside a better move that doesn't.
     severity: lesson
     engine: required
     min_drop: 30
+    requires: [engine_eval]
     when: >-
       move.piece in ['n', 'b', 'r', 'q'] && move.captured == null && fullmove(before) <= 10 &&
       phase(before) != 'endgame' &&
       history.exists(h, h.side == me && h.to == move.from) &&
       size(attackers(before, move.from, opp)) == 0 && undeveloped(before, me) > 0 &&
-      !forced(before, me, legal_move_count)
+      !forced(before, me, legal_move_count) &&
+      !(eval.best.piece in ['n', 'b', 'r', 'q'] && eval.best.captured == null &&
+        history.exists(h, h.side == me && h.to == eval.best.from))
     squares: "[move.from, move.to]"
     text:
       en-GB:
@@ -170,6 +176,22 @@ rules:
         eval: { before: 30, after: 1, best: d2d4 }
         expect: vetoed
         note: 29 cp is near enough the best move
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        eval: { before: 30, after: 0, best: f3h4 }
+        expect: quiet
+        note: >-
+          the engine's best move moves the knight again too, so the better move the lesson
+          shows would break the principle it teaches
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        eval: { before: 30, after: 0, best: b1c3 }
+        expect: fires
+        squares: [f3, g5]
+        note: the engine's best move develops a new piece, so the lesson stands
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        eval: { before: 30, after: 0, best: f3e5 }
+        expect: fires
+        squares: [f3, g5]
+        note: the engine's best move takes with the knight, and a capture is no second move
       - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
         expect: skipped
         note: no engine verdict, so the rule can't be asked

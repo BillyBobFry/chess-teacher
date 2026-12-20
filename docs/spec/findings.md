@@ -603,3 +603,23 @@ What it costs:
 - Counting the legal moves costs the facts about 0.15 ms a move (benchmark.md, Rules).
 - `opening.yaml` is version 2 of its pack: its rules mean something else. Lessons already
   saved keep version 1, as a `RuleLesson` records it.
+
+### R21. `same_piece_twice` taught a move the engine's best move also made
+
+A player was told "Move each piece once in the opening" (`same_piece_twice`) for Nd4 at ply
+15, a knight's second move that cost more than 30 cp, and the reveal's better move moved a
+piece for the second time too. The rule asked only what the move cost (R20), not what the
+engine would have played, so the lesson contradicted the move set beside it.
+
+**Resolved** (2026-12-20): the rule reads the engine's best move (`eval.best`, `requires:
+[engine_eval]`, as `missed_free_piece` does) and is `quiet` when that move is itself a second
+move: a knight, bishop, rook or queen, taking nothing, leaving a
+square one of the mover's earlier moves ended on. A best move that captures with such a piece
+doesn't stop it, as a capture isn't a second move for the rule either. No new primitive or
+input: `eval.best` is a `Move` and `history` already says which pieces have moved. The
+clause leaves out the rule's "attacked" and `forced` excuses, so a best move that retreats an
+attacked piece also makes the rule quiet, and a rook that castled still counts as unmoved.
+`opening.yaml` is version 4 of its pack.
+
+On the eight recorded games (`rule-rates.ts`) it fires 3 times, as before; of the 2 moves the
+engine vetoed, one is now `quiet`, since its best move moved a piece again too.

@@ -164,7 +164,7 @@ taught 32 of them). These are firings: the session's one lesson a move and two l
 | `hanging_piece`        |    17 |                   31 |                           5 |
 | `missed_free_piece`    |     8 |                   20 |                           4 |
 | `early_queen`          |     0 |                    2 |                           0 |
-| `same_piece_twice`     |     3 |                    2 |                           0 |
+| `same_piece_twice`     |     3 |                    1 |                           0 |
 | `castling_delayed`     |    35 |                   26 |                           7 |
 | `bishop_pair_given_up` |     0 |                    1 |                           0 |
 

@@ -40,7 +40,7 @@ describe("a book of rules", () => {
     expect(b.judge(queenOut)).toEqual([
       {
         rule: "chess-teacher/opening/early_queen",
-        packVersion: 3,
+        packVersion: 4,
         squares: ["h5"],
         facts: {},
         text: { "en-GB": expect.objectContaining({ title: "Develop before you bring the queen out" }) },

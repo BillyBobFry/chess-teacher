@@ -89,7 +89,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and six rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 61 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 65 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
   `missed_free_piece` (material).
@@ -151,7 +151,7 @@ Done:
 | Rule                   | Tier                       | What it needed                                                                            |
 | :--------------------- | :------------------------- | :---------------------------------------------------------------------------------------- |
 | `early_queen`          | 1, composable              | `undeveloped` (the `development` feature's def, given a position), `fullmove`.            |
-| `same_piece_twice`     | 1, composable              | `history`, a rule input rather than a primitive (R3).                                     |
+| `same_piece_twice`     | 1, composable              | `history`, a rule input rather than a primitive (R3); `eval.best` (R21).                  |
 | `bishop_pair_given_up` | 1, composable; engine gate | `has_bishop_pair`, `settled_balance`, `history`; "gives up" had to be predicted (R1).     |
 | `hanging_piece`        | 1, composable; engine gate | A `hanging` def from version 2 functions (`range`, `square`, `min`), equal to the core's. |
 | `castling_delayed`     | 2, new primitive           | `castling` (version 4): castling rights were parsed but never readable.                   |
