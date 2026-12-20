@@ -225,7 +225,7 @@ Had it defaulted, every pack written in the meantime would silently change meani
 
 `engine: required` does not bind `eval`: the gate is the host's, outside the expression. A
 rule that reads `eval` (its best move, its scores) declares `requires: [engine_eval]`, and the
-loader refuses one that reads `eval` without it. `missed_free_piece` does both.
+loader refuses one that reads `eval` without it. `missed_free_piece` and `same_piece_twice` do both.
 
 ## `advice`: a rule that says what to play instead
 
@@ -386,7 +386,7 @@ The format is built to grow by **adding**:
 | Rule                   | Pack          | Engine           | Tier                                                                  |
 | :--------------------- | :------------ | :--------------- | :-------------------------------------------------------------------- |
 | `early_queen`          | opening.yaml  | required, 30 cp  | Composable (`undeveloped`, `fullmove`); `forced` (version 6).         |
-| `same_piece_twice`     | opening.yaml  | required, 30 cp  | Composable, with `history` (an input); `forced` (version 6).          |
+| `same_piece_twice`     | opening.yaml  | required, 30 cp  | `history` (an input), `forced` (6); reads `eval.best` (R21).          |
 | `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (4), `phase` (5), `forced` (6), `advice` (7). Once a game. |
 | `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).     |
 | `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate.   |
