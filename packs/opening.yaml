@@ -183,6 +183,11 @@ rules:
           the engine's best move moves the knight again too, so the better move the lesson
           shows would break the principle it teaches
       - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
+        eval: { before: 30, after: 0, best: b1c3 }
+        expect: fires
+        squares: [f3, g5]
+        note: the engine's best move develops a new piece, so the lesson stands
+      - moves: [e2e4, e7e5, g1f3, b8c6, f3g5]
         eval: { before: 30, after: 0, best: f3e5 }
         expect: fires
         squares: [f3, g5]

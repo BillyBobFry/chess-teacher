@@ -89,7 +89,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and six rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 64 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 65 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece` and
   `missed_free_piece` (material).
