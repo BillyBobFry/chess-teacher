@@ -7,6 +7,7 @@ import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
 import { DebugSheet } from "./components/DebugSheet.tsx";
 import { Board, orientationOf } from "./components/Board.tsx";
+import { FinishedGameActions } from "./components/GameActions.tsx";
 import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./components/GameLayout.tsx";
 import { GameReview } from "./components/GameReview.tsx";
 import { HeldMove, StatusLineButton } from "./components/HeldMove.tsx";
@@ -501,7 +502,9 @@ function GameApp({
           onExpandedChange={drawer.setExpanded}
           aboveBoard={statusLine}
           belowBoard={error}
-          aboveReview={null}
+          aboveReview={
+            g.finishedAt && <FinishedGameActions game={saved} finishedAt={g.finishedAt} toast={g.toast} />
+          }
           onNewGame={() => setChoosing(true)}
           onBackToGame={null}
           onProgress={() => navigate({ page: "progress" })}

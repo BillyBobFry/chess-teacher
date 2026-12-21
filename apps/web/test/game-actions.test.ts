@@ -1,5 +1,5 @@
 import type { GameRecord } from "@chess-teacher/contract";
-import { newSession, parsePgn } from "@chess-teacher/core";
+import { loadOpeningBook, newSession, parsePgn, resign } from "@chess-teacher/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,10 +7,10 @@ import type * as Rac from "react-aria-components";
 import { describe, expect, it, vi } from "vitest";
 import { contractState, sessionState } from "../src/api/client.ts";
 import { deleteGameMutation, queryClient } from "../src/api/queries.ts";
-import { DeleteGameDialog, GameActions } from "../src/components/GameActions.tsx";
+import { DeleteGameDialog, FinishedGameActions, GameActions } from "../src/components/GameActions.tsx";
 import { ConfirmDialog } from "../src/ui/Dialog.tsx";
 import { answerDeleteConfirm, copyGamePgn, downloadGamePgn } from "../src/lib/game-actions.ts";
-import { gamePgn, type PgnFile } from "../src/lib/game-pgn.ts";
+import { finishedGameEnd, gamePgn, playedGamePgn, type PgnFile } from "../src/lib/game-pgn.ts";
 import { gameDate } from "../src/lib/result.ts";
 import { SCHOLARS } from "./scholars.ts";
 
@@ -82,6 +82,75 @@ describe("a game's actions menu", () => {
 
   it("doesn't offer deleting a game still being played", () => {
     expect(items(menu({ onRequestDelete: null }))).toEqual(["Download PGN", "Copy PGN"]);
+  });
+});
+
+describe("the actions of a game just finished, on the screen it ended on", () => {
+  /** 1. e4 e5 2. Bc4 Nc6, and the player, White, resigns. */
+  const resigned = () => ({
+    id: "g1",
+    state: resign({ ...newSession({ userColour: "w" }), moves: SCHOLARS.slice(0, 4) }),
+    opponentRating: 1350,
+  });
+
+  it("offers downloading and copying its PGN, and not deleting it", () => {
+    const html = renderToStaticMarkup(
+      createElement(FinishedGameActions, {
+        game: resigned(),
+        finishedAt: new Date(2026, 11, 21, 23, 10),
+        toast: () => {},
+      }),
+    );
+    expect(items(html)).toEqual(["Download PGN", "Copy PGN"]);
+    expect(html).toMatch(/aria-label="Actions for this game"/);
+    expect(html).not.toMatch(/role="separator"/);
+  });
+
+  it("writes its PGN from the game as played here, resigned, without waiting for it to be saved", async () => {
+    const book = await loadOpeningBook();
+    const file = playedGamePgn(resigned(), book, new Date(2026, 11, 21, 23, 10), "https://chess.example");
+    expect(file.name).toBe("chess-teacher-2026-12-21-vs-opponent.pgn");
+    expect(file.text).toContain('[Date "2026.12.21"]');
+    expect(file.text).toContain('[White "You"]');
+    expect(file.text).toContain('[Result "0-1"]');
+    expect(file.text).toContain('[BlackElo "1350"]');
+    expect(file.text).toMatch(/\[Opening "[^"]+"\]/);
+    expect(file.text).toContain("1. e4 e5 2. Bc4 Nc6 0-1");
+    const parsed = parsePgn(file.text);
+    expect(parsed.kind === "games" && parsed.games[0]).toMatchObject({
+      ok: true,
+      moves: SCHOLARS.slice(0, 4),
+    });
+  });
+
+  it("dates its PGN the day it ended, not the day it is downloaded", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 22, 0, 5) });
+    try {
+      // Ended at 23:10 on 21 December on the player's clock, and downloaded after midnight.
+      const file = playedGamePgn(resigned(), null, new Date(2026, 11, 21, 23, 10), "https://chess.example");
+      expect(file.name).toBe("chess-teacher-2026-12-21-vs-opponent.pgn");
+      expect(file.text).toContain('[Date "2026.12.21"]');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is dated by the server's save that ended it once that is loaded, else by when it ended here", () => {
+    const ended = new Date(2026, 11, 21, 23, 10);
+    const saved = new Date(2026, 11, 21, 23, 10, 2);
+    expect(finishedGameEnd({ finished: true, updatedAt: saved.toISOString() }, ended)).toEqual(saved);
+    expect(finishedGameEnd(undefined, ended)).toEqual(ended);
+    // Loaded while it was still being played.
+    expect(finishedGameEnd({ finished: false, updatedAt: saved.toISOString() }, ended)).toEqual(ended);
+    // Loaded when it ended before, and was taken back to a lesson and played on.
+    const before = new Date(2026, 11, 21, 22, 40).toISOString();
+    expect(finishedGameEnd({ finished: true, updatedAt: before }, ended)).toEqual(ended);
+  });
+
+  it("leaves the opening out when the opening book couldn't load", () => {
+    const file = playedGamePgn(resigned(), null, new Date(2026, 11, 21), "https://chess.example");
+    expect(file.text).not.toContain("[Opening ");
+    expect(file.text).toContain('[Result "0-1"]');
   });
 });
 

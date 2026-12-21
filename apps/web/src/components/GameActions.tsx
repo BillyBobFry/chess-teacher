@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { Ellipsis } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { deleteGameMutation } from "../api/queries.ts";
+import { deleteGameMutation, queryClient, savedGameQuery } from "../api/queries.ts";
+import type { SavedGame } from "../game/storage.ts";
 import {
   answerDeleteConfirm,
   copyGamePgn,
@@ -9,7 +10,8 @@ import {
   saveTextFile,
   type Toast,
 } from "../lib/game-actions.ts";
-import type { PgnFile } from "../lib/game-pgn.ts";
+import { finishedGameEnd, playedGamePgn, type PgnFile } from "../lib/game-pgn.ts";
+import { openingBookQuery } from "../lib/openings.ts";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog } from "../ui/Dialog.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
@@ -42,7 +44,8 @@ export function GameActions({
   toast: Toast;
   /**
    * Asks the player to confirm deleting the game. Null for a game still being played, which
-   * isn't offered it: a game in progress is resigned, not deleted.
+   * isn't offered it: a game in progress is resigned, not deleted. Null too for a game just
+   * finished here, which the player has only just played.
    */
   onRequestDelete: (() => void) | null;
 }) {
@@ -85,6 +88,42 @@ export function GameActions({
         )}
       </Menu>
     </MenuTrigger>
+  );
+}
+
+/**
+ * The actions of the game just finished, above its review where a past game's page has them
+ * (UX-44). Not deleting it: the player has only just played it. Its PGN is made from the game on
+ * screen, as saving it may still be on its way.
+ */
+export function FinishedGameActions({
+  game,
+  finishedAt,
+  toast,
+}: {
+  game: Pick<SavedGame, "id" | "state" | "opponentRating">;
+  /** When it ended here (`useGame`'s `finishedAt`). */
+  finishedAt: Date;
+  toast: Toast;
+}) {
+  return (
+    <div className="mb-3 flex justify-end">
+      <GameActions
+        label={m.game_actions()}
+        place="page"
+        pgn={async () =>
+          playedGamePgn(
+            game,
+            // The review has it loaded already; without it, the PGN just names no opening.
+            await queryClient.fetchQuery(openingBookQuery).catch(() => null),
+            finishedGameEnd(queryClient.getQueryData(savedGameQuery(game.id).queryKey), finishedAt),
+            window.location.origin,
+          )
+        }
+        toast={toast}
+        onRequestDelete={null}
+      />
+    </div>
   );
 }
 

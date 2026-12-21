@@ -143,6 +143,10 @@ export function useGame(opts: {
   const skipTurn = useRef("");
   /** A stopped wait came back this turn: the status line says so. */
   const [waitBack, setWaitBack] = useState(false);
+  /** When the game on the board ended here, which its PGN is dated by, however late it is made. */
+  const [finishedAt, setFinishedAt] = useState<Date | null>(null);
+  /** The game `finishedAt` is for, so each ending is timed once. */
+  const finishedGame = useRef<string | null>(null);
 
   const me = useQuery(meQuery).data ?? null;
   /** Null while it loads: the engines load it too, before the player's first move is judged. */
@@ -201,6 +205,11 @@ export function useGame(opts: {
         setWaitBack(false);
       }
       if (candidateRef.current && (newTurn || !g || g.finished)) setCandidate(null);
+      const ended = g?.finished ? g.id : null;
+      if (ended !== finishedGame.current) {
+        finishedGame.current = ended;
+        setFinishedAt(ended === null ? null : new Date());
+      }
       const id = g?.id ?? null;
       if (id !== skipGame.current) {
         skipGame.current = id;
@@ -531,6 +540,7 @@ export function useGame(opts: {
 
   return {
     game,
+    finishedAt,
     loaded,
     busy,
     pendingMove,
