@@ -9,8 +9,8 @@
  *   more in a new tab, then named from its moves in the game, in view on a phone → reload and resume →
  *   a recorded game at a reveal (the move that caused it, light and dark → AI explanation →
  *   futures → rewind) → resign and see the earlier try in the review, and go back to the game from its
- *   end → resign a game and review it, with the engine's verdict on its moves, and show a lesson
- *   from it →
+ *   end → resign a game and review it, with its actions (its PGN, not deleting it), the engine's
+ *   verdict on its moves, and show a lesson from it →
  *   replay it, step by step, along the balance of power and from a lesson, and read what its
  *   move list's marks mean →
  *   review the same game with no lessons: a costly move's comparison, on a phone and dark too →
@@ -963,6 +963,16 @@ try {
     await page.getByRole("button", { name: "Resign game" }).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor();
     await page.getByText("You resigned.").first().waitFor();
+    // The game just finished has its actions above its review, as a past game's page does, but
+    // no deleting it.
+    await page.getByRole("button", { name: "Actions for this game" }).click();
+    const finishedActions = page.getByRole("menu", { name: "Actions for this game" });
+    for (const name of ["Download PGN", "Copy PGN"])
+      await finishedActions.getByRole("menuitem", { name }).waitFor();
+    if (await finishedActions.getByRole("menuitem", { name: "Delete game" }).count())
+      throw new Error("the game just finished offers deleting it");
+    await page.keyboard.press("Escape");
+    await finishedActions.waitFor({ state: "hidden" });
     // A closed lesson row is its summary and its rule, no taller: its closed panel takes no room,
     // so its skeleton, the same summary and rule, comes at its size (UX-27).
     const closedRowsFit = async (when: string) => {

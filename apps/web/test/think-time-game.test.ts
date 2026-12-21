@@ -508,3 +508,32 @@ describe("stopping the wait for the rest of the game", () => {
     expect(render(10).candidate?.uci).toBe("g1f3");
   });
 });
+
+describe("when a game ended", () => {
+  it("keeps the time it ended, however long it stays on screen after", async () => {
+    vi.setSystemTime(new Date(2026, 11, 21, 23, 0));
+    await loaded();
+    expect(render(10).finishedAt).toBeNull();
+    vi.setSystemTime(new Date(2026, 11, 21, 23, 10));
+    render(10).resign();
+    // Past midnight, the finished game still on screen.
+    vi.setSystemTime(new Date(2026, 11, 22, 0, 5));
+    await wait();
+    expect(render(10).finishedAt).toEqual(new Date(2026, 11, 21, 23, 10));
+  });
+
+  it("has no end for the next game, until it ends", async () => {
+    await loaded();
+    render(10).resign();
+    await render(10).newGame({
+      colour: "w",
+      opponentRating: 1500,
+      easy: false,
+      openingChoice: null,
+      thinkTime: 10,
+      mode: "standard",
+    });
+    await wait();
+    expect(render(10).finishedAt).toBeNull();
+  });
+});
