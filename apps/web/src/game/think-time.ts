@@ -7,8 +7,8 @@
  */
 
 import {
-  Game,
   gameOf,
+  hasUserMoved,
   inBook,
   isUserTurn,
   leftBook,
@@ -24,17 +24,6 @@ export const THINK_TIMES = [0, 5, 10, 20, 30] as const;
 export type ThinkTime = (typeof THINK_TIMES)[number];
 
 export const isThinkTime = (value: unknown): value is ThinkTime => THINK_TIMES.some((t) => t === value);
-
-/** Whether the player has made a move of their own: an opening's line chose its moves, not them. */
-export function hasUserMoved(
-  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
-): boolean {
-  const userFirst = new Game(s.startFen).turn === s.userColour;
-  for (let i = s.openingChoice?.plies ?? 0; i < s.moves.length; i++) {
-    if ((i % 2 === 0) === userFirst) return true;
-  }
-  return false;
-}
 
 /**
  * Whether the game is still in the opening `book` (null while it loads, or when it failed to): the

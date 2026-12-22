@@ -1,6 +1,7 @@
 import {
   MATE_SCORE,
   gameOf,
+  hasUserMoved,
   loadOpeningBook,
   newSession,
   openingChoice,
@@ -17,7 +18,6 @@ import {
   REENABLE_CP,
   SKIP_OFFER_CP,
   hasOnlyMove,
-  hasUserMoved,
   nextWaitSkip,
   offersSkip,
   playsAt,

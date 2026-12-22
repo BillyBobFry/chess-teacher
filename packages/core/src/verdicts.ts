@@ -10,7 +10,8 @@
 import { settledBalance, type Colour } from "./board.ts";
 import { winChance } from "./diagnose.ts";
 import type { AnalyseOptions, Engine, StopSignal } from "./engine.ts";
-import { Game, cleanLine, turnOf } from "./game.ts";
+import { Game, cleanLine } from "./game.ts";
+import { playersMoves } from "./going-back.ts";
 import type { DiagnosedLesson, FeatureLesson, RuleLesson } from "./lessons.ts";
 import type { SavedSessionState } from "./saved.ts";
 import { bestLineOf, type BestLine, type Branch, type SessionState } from "./session.ts";
@@ -91,18 +92,6 @@ export function gameLoss(s: SavedSessionState): { loss: number; judged: number }
     if (v.kind !== "best") total += v.cost;
   }
   return judged === 0 ? null : { loss: total / judged, judged };
-}
-
-/**
- * The indices of the player's moves in `moves`, in order, but for those of an opening the
- * player chose to start from, which weren't their choices.
- */
-function playersMoves(s: Pick<SessionState, "startFen" | "userColour" | "openingChoice">, moves: string[]) {
-  const first = turnOf(s.startFen) === s.userColour ? 0 : 1;
-  const indices: number[] = [];
-  for (let index = first; index < moves.length; index += 2)
-    if (index >= (s.openingChoice?.plies ?? 0)) indices.push(index);
-  return indices;
 }
 
 /** The verdict on the move `played` at `index`, against the engine's `best` before it. */
