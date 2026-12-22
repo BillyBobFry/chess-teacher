@@ -77,7 +77,7 @@ export function rewind(state: SessionState, lessonId: number): SessionState {
 export function playersMoves(
   s: Pick<SessionState, "startFen" | "userColour" | "openingChoice">,
   moves: string[],
-) {
+): number[] {
   const first = turnOf(s.startFen) === s.userColour ? 0 : 1;
   const indices: number[] = [];
   for (let index = first; index < moves.length; index += 2)

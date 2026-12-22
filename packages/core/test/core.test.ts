@@ -14,6 +14,7 @@ import {
   canTakeBack,
   diagnosisFacts,
   finish,
+  hasUserMoved,
   judgeLine,
   lessonFromDossier,
   lessonIndex,
@@ -1085,6 +1086,24 @@ describe("one lesson at a time", () => {
       { status: "triggered", deferred: false },
       { status: "expired", resolvedPly: plyOf(start) + 2 },
     ]);
+  });
+});
+
+describe("hasUserMoved", () => {
+  it("is true once the player has moved, and not before", () => {
+    const s = newSession({ userColour: "w" });
+    expect(hasUserMoved(s)).toBe(false);
+    expect(hasUserMoved({ ...s, moves: ["e2e4"] })).toBe(true);
+  });
+
+  it("counts only Black's moves for a player who plays Black from a Black-to-move start", () => {
+    const start = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const black = newSession({ userColour: "b", startFen: start });
+    expect(hasUserMoved(black)).toBe(false);
+    expect(hasUserMoved({ ...black, moves: ["e7e5"] })).toBe(true);
+    // The same move is the opponent's for a player who plays White.
+    const white = newSession({ userColour: "w", startFen: start });
+    expect(hasUserMoved({ ...white, moves: ["e7e5"] })).toBe(false);
   });
 });
 
