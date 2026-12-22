@@ -71,15 +71,31 @@ export function rewind(state: SessionState, lessonId: number): SessionState {
 }
 
 /**
- * Index in `moves` of the user's latest move, or -1 if they haven't moved yet. The moves of an
- * opening the game started from were the line's, not the player's: they are the game's start.
+ * The indices of the player's moves in `moves`, in order, but for those of an opening the
+ * player chose to start from, which weren't their choices.
  */
-function lastUserMoveIndex(s: SessionState): number {
+export function playersMoves(
+  s: Pick<SessionState, "startFen" | "userColour" | "openingChoice">,
+  moves: string[],
+) {
   const first = turnOf(s.startFen) === s.userColour ? 0 : 1;
-  if (s.moves.length <= first) return -1;
-  const index = first + 2 * Math.floor((s.moves.length - 1 - first) / 2);
-  return index < (s.openingChoice?.plies ?? 0) ? -1 : index;
+  const indices: number[] = [];
+  for (let index = first; index < moves.length; index += 2)
+    if (index >= (s.openingChoice?.plies ?? 0)) indices.push(index);
+  return indices;
 }
+
+/** Index in `moves` of the user's latest move (`playersMoves`), or -1 if they haven't moved yet. */
+function lastUserMoveIndex(
+  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
+): number {
+  return playersMoves(s, s.moves).at(-1) ?? -1;
+}
+
+/** Whether the player has made a move of their own: an opening's line chose its moves, not them. */
+export const hasUserMoved = (
+  s: Pick<SessionState, "startFen" | "moves" | "userColour" | "openingChoice">,
+): boolean => lastUserMoveIndex(s) >= 0;
 
 export const canTakeBack = (s: SessionState): boolean => !isTestGame(s) && lastUserMoveIndex(s) >= 0;
 
