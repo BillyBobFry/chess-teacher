@@ -3,6 +3,7 @@ import {
   identifyOpening,
   loadOpeningBook,
   openingChoice,
+  turnOf,
   type BookExit,
   type OpeningBook,
   type OpeningId,
@@ -109,9 +110,8 @@ function moverOf(book: OpeningBook): ReadonlyMap<string, Side> {
   if (!found) {
     const byName = new Map<string, Side>();
     for (const [key, { named }] of book.positions) {
-      // The key's second field is the side to move, so the other side moved last.
-      if (named && !byName.has(named.name))
-        byName.set(named.name, key.split(" ")[1] === "w" ? "black" : "white");
+      // The key keeps the side to move, so the other side moved last.
+      if (named && !byName.has(named.name)) byName.set(named.name, turnOf(key) === "w" ? "black" : "white");
     }
     found = byName;
     movers.set(book, found);
