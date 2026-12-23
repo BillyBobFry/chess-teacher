@@ -104,3 +104,30 @@ describe("turning diagnosed lessons off too", () => {
     ]);
   });
 });
+
+describe("a new rule under the Count attackers and defenders switch", () => {
+  it("is off for a player who had that switch off, and on for everyone else", async () => {
+    const { db, rest } = await migratedTo("0025_player_disabled_lessons");
+    await db.execute(sql`insert into "user" (id, name, email, disabled_lessons) values
+      ('a', 'A', 'a@example.com', array['fork', 'count_attackers', 'pin']),
+      ('b', 'B', 'b@example.com', array['count_attackers', 'chess-teacher/material/lost_in_exchanges']),
+      ('c', 'C', 'c@example.com', array['chess-teacher/material/hanging_piece', 'hanging_piece']),
+      ('d', 'D', 'd@example.com', '{}')`);
+    await rest();
+    const rows = await db
+      .select({ id: user.id, disabledLessons: user.disabledLessons })
+      .from(user)
+      .orderBy(asc(user.id));
+    expect(rows).toEqual([
+      {
+        id: "a",
+        disabledLessons: ["fork", "count_attackers", "pin", "chess-teacher/material/lost_in_exchanges"],
+      },
+      // Already off: not turned off twice.
+      { id: "b", disabledLessons: ["count_attackers", "chess-teacher/material/lost_in_exchanges"] },
+      // Keep your pieces defended off leaves the new rule on (docs/decisions.md, open).
+      { id: "c", disabledLessons: ["chess-teacher/material/hanging_piece", "hanging_piece"] },
+      { id: "d", disabledLessons: [] },
+    ]);
+  });
+});
