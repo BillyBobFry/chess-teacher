@@ -563,7 +563,9 @@ PUT  /api/me/settings                             replace them; a lesson the app
                                                   them into its config (rules.md)
 GET  /api/me/practice/next                        a practice session: due positions, mixed
                                                   across principles (lesson-core-design §4.6),
-                                                  less the lessons turned off now
+                                                  less the lessons turned off now;
+                                                  `?source=&id=` for one lesson's alone (one
+                                                  without the other is 400)
 POST /api/me/practice/:id/result                  how one went; says when it comes back
 GET  /api/games?status=active                     recent unfinished games, newest first by game date
 GET  /api/games?status=finished                   recent finished games by game date, with source, outcome, opponent rating, lesson count, rewind count, when played and opening
@@ -753,7 +755,8 @@ item is made the first time its lesson is offered, so there is nothing to backfi
 client grades the answer with its own engine and reports the result; the server can't check
 it, but it only moves that user's own schedule. Because grading happens on the device, each
 practice item carries its whole lesson, better move included; the web app doesn't render
-anything from it that names the principle or the moves until the answer is shown.
+anything from it that names the principle or the moves until the answer is shown (practice of
+one lesson, which the player chose, names that lesson).
 
 Lessons are stored as data from day one, in their game's `state` (there is no lessons table):
 they drive progress tracking, and the data is there for improving the teaching (which principles
@@ -776,7 +779,7 @@ example.com/api/...   the Hono API
 ```
 
 Each page of the app has its own URL (`/app/`, `/app/games`, `/app/games/:id`,
-`/app/progress`, `/app/practice`, `/app/import`, `/app/licences`, `/app/settings/:area`, which `/app/settings` opens on its first; `apps/web/src/lib/router.ts`), so a refresh stays put and
+`/app/progress`, `/app/practice`, `/app/practice/concept/:id` (one lesson's, as on its progress page), `/app/import`, `/app/licences`, `/app/settings/:area`, which `/app/settings` opens on its first; `apps/web/src/lib/router.ts`), so a refresh stays put and
 the browser's back and forward work; the build rewrites every `/app/*` path to the SPA.
 Visiting `/app` signed out redirects to `/app/sign-in`; the marketing pages' "Sign in" and
 "Start learning" buttons link there. Mobile apps call the same API with token-based

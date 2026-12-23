@@ -15,6 +15,7 @@ import {
   LISTED_OPENING_FAMILIES,
   PlayerNameBody,
   PlayerSettingsBody,
+  PracticeQuery,
   PracticeResultBody,
   PROGRESS_GAMES,
   SaveGameBody,
@@ -393,9 +394,12 @@ export function createApp(deps: AppDeps) {
    * games (the ones `/me`'s `hasLessons` reads) that are due, mixed across principles. A lesson becomes a practice item the first time it is offered,
    * due at once; there is nothing to set up beforehand.
    */
-  app.get("/me/practice/next", async (c) => {
+  app.get("/me/practice/next", zValidator("query", PracticeQuery), async (c) => {
+    const { source, id } = c.req.valid("query");
     const userId = c.get("userId");
-    const positions = await practisableFor(userId);
+    const practisable = await practisableFor(userId);
+    const positions =
+      source === undefined ? practisable : practisable.filter((p) => p.principle === `${source}:${id}`);
     if (positions.length > 0) {
       const at = now();
       await db

@@ -3552,6 +3552,12 @@ describe("lessons from pack rules", () => {
     expect((await practice()).items).toMatchObject([{ gameId: game.id, lesson: { rule: RULE } }]);
     expect(await hasLessons()).toBe(true);
 
+    // Practice scoped to the rule has it too, by the rule's full id.
+    const scoped = async (id: string) =>
+      (await call(`/api/me/practice/next?${new URLSearchParams({ source: "rule", id })}`, { cookie })).json();
+    expect((await scoped(RULE)).items).toMatchObject([{ gameId: game.id, lesson: { rule: RULE } }]);
+    expect((await scoped("chess-teacher/opening/same_piece_twice")).items).toEqual([]);
+
     // Another lesson of its kind turned off leaves it to practise.
     const sibling = { disabledLessons: ["chess-teacher/opening/same_piece_twice"] };
     await call("/api/me/settings", { method: "PUT", cookie, json: sibling });
@@ -3813,7 +3819,7 @@ describe("practice", () => {
     const clock = { at: Date.UTC(2026, 11, 2, 9) };
     const { call, signUp } = await setup({ llm: null, now: () => new Date(clock.at) });
     const cookie = await signUp(email);
-    const next = async () => (await call("/api/me/practice/next", { cookie })).json();
+    const next = async (query = "") => (await call(`/api/me/practice/next${query}`, { cookie })).json();
     const report = (id: string, result: string) =>
       call(`/api/me/practice/${id}/result`, { method: "POST", cookie, json: { result } });
     return { call, cookie, clock, next, report, signUp };
@@ -3924,6 +3930,62 @@ describe("practice", () => {
     expect(done.positions).toBe(practisable.length);
     expect(done.nextDue).not.toBeNull();
   });
+
+  it("scoped to one lesson, serves only that lesson's positions, and all of them", async () => {
+    const { call, cookie, next } = await practising("lea@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    const concepts = [...new Set(practisable.flatMap((l) => diagnosed(l).concept ?? []))];
+    expect(concepts.length).toBeGreaterThan(1);
+    for (const concept of concepts) {
+      const ids = practisable.filter((l) => diagnosed(l).concept === concept).map((l) => l.id);
+      const session = await next(`?source=diagnosis&id=${concept}`);
+      expect(session.positions).toBe(ids.length);
+      expect(session.items).toHaveLength(Math.min(PRACTICE_SESSION_SIZE, ids.length));
+      for (const item of session.items) expect(ids).toContain(item.lesson.id);
+    }
+    // Unscoped practice still has them all.
+    expect((await next()).positions).toBe(practisable.length);
+  });
+
+  it("scoped to one lesson, keeps to its schedule and says when its next position is due", async () => {
+    const { call, cookie, clock, next, report } = await practising("lou@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    const concept = practisable.map((l) => diagnosed(l).concept).find((c) => c !== null);
+    const query = `?source=diagnosis&id=${concept}`;
+    const { positions } = await next(query);
+    for (let session = await next(query); session.items.length > 0; session = await next(query)) {
+      for (const item of session.items) await report(item.id, "first_try");
+    }
+    // The other lessons' positions, due now, don't count towards when this one's come back.
+    expect(await next(query)).toEqual({
+      items: [],
+      positions,
+      nextDue: new Date(clock.at + DAY).toISOString(),
+    });
+    expect((await next()).items.length).toBeGreaterThan(0);
+  });
+
+  it("scoped to a lesson turned off, or one the player hasn't had, has nothing to practise", async () => {
+    const { call, cookie, next } = await practising("lil@example.com");
+    await call("/api/games", { method: "POST", cookie, json: finishedGame });
+    const none = { items: [], positions: 0, nextDue: null };
+    const concept = practisable.map((l) => diagnosed(l).concept).find((c) => c !== null);
+    // The same id is another lesson under another source.
+    expect(await next(`?source=features&id=${concept}`)).toEqual(none);
+    expect(await next("?source=diagnosis&id=no_such_lesson")).toEqual(none);
+    await call("/api/me/settings", { method: "PUT", cookie, json: { disabledLessons: [concept] } });
+    expect(await next(`?source=diagnosis&id=${concept}`)).toEqual(none);
+  });
+
+  it.each(["?source=diagnosis", "?id=lost_time", "?source=nowhere&id=lost_time", "?source=rule&id="])(
+    "refuses a scope that doesn't name a lesson: %s",
+    async (query) => {
+      const { call, cookie } = await practising("lyn@example.com");
+      const res = await call(`/api/me/practice/next${query}`, { cookie });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_request" });
+    },
+  );
 
   it("refuses a result it can't record, and keeps each user's positions private", async () => {
     const { call, cookie, next, report, signUp } = await practising("tam@example.com");

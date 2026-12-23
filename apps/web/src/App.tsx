@@ -282,7 +282,11 @@ function GameApp({
           {route.page === "pastGame" ? (
             <PastGameSkeleton expanded={PAST_GAME_EXPANDED} onExpandedChange={() => {}} />
           ) : (
-            <PracticeSkeleton expanded={PRACTICE_EXPANDED} onExpandedChange={() => {}} />
+            <PracticeSkeleton
+              lesson={route.page === "practice" ? (route.lesson ?? null) : null}
+              expanded={PRACTICE_EXPANDED}
+              onExpandedChange={() => {}}
+            />
           )}
         </Shell>
       );
@@ -313,6 +317,9 @@ function GameApp({
   if (route.page === "practice") {
     return (
       <Practice
+        // Another lesson, or all of them, is another session.
+        key={hrefOf(route)}
+        lesson={route.lesson ?? null}
         frame={(layout, view) => (
           <Shell nav={nav} layout={layout} toasts={g.toasts}>
             {view}

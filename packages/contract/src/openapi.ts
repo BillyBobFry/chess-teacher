@@ -50,6 +50,7 @@ import {
   PlayerSettingsBody,
   PlayerSettingsSchema,
   PracticeItemSchema,
+  PracticeQuery,
   PracticeResponseSchema,
   PracticeResultBody,
   PracticeResultResponseSchema,
@@ -94,6 +95,7 @@ const BODIES = {
   FetchGamesBody,
   PlayerNameBody,
   PlayerSettingsBody,
+  PracticeQuery,
   PracticeResultBody,
   ExplanationBody,
   GameExplanationBody,
@@ -120,6 +122,7 @@ const BODY_NOTES: Partial<Record<string, string>> = {
   PlayerNameBody:
     '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
   PlayerSettingsBody: "`disabledLessons` names each lesson at most once.",
+  PracticeQuery: "`source` and `id` come together or not at all.",
   LlmSettingsBody:
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
     `slash; it is ignored for "anthropic", and unset is the provider's preset (${presets}). "ollama" needs ` +
@@ -405,10 +408,13 @@ export const API_ROUTES: readonly ApiRoute[] = [
     operationId: "nextPractice",
     summary: "A practice session: positions from past lessons that are due, mixed across principles",
     description:
-      "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off.",
+      "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off. " +
+      "With `source` and `id`, only the positions of that lesson, identified as in `/me/progress/{source}/{id}`; " +
+      "a lesson the player hasn't had has none.",
     signedIn: true,
+    queryFrom: "PracticeQuery",
     success: { status: 200, description: "The session's positions.", schema: "PracticeResponse" },
-    errors: {},
+    errors: { 400: ["invalid_request"] },
   },
   {
     method: "post",

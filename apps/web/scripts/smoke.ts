@@ -2058,6 +2058,52 @@ try {
     }
   });
 
+  // Before the general session answers anything, so the lesson's positions are all due.
+  await step("practice of one lesson, from its page: the lesson named, and only its positions", async () => {
+    const row = page.getByRole("grid", { name: "Your lessons by principle" }).getByRole("row").first();
+    const title = (await row.locator(".font-semibold").first().textContent())?.trim() ?? "";
+    const detail = page.waitForResponse((r) => /\/api\/me\/progress\/[^/]+\/[^/]+$/.test(r.url()));
+    await row.click();
+    await page.getByRole("heading", { level: 1, name: title }).waitFor();
+    const lessonUrl = page.url();
+    const { occurrences } = (await (await detail).json()) as {
+      occurrences: { lessons: { lesson: PracticeLesson }[] }[];
+    };
+    const its = occurrences.flatMap((o) => o.lessons.map((l) => l.lesson));
+
+    const served = page.waitForResponse((r) => r.url().includes("/api/me/practice/next?"));
+    await page.getByRole("button", { name: "Practise this lesson" }).click();
+    await page.waitForURL(/\/app\/practice\/(principle|concept|rule)\/[^/]+$/);
+    await page.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
+    const panel = page.getByRole("complementary", { name: "Practice" });
+    await panel.getByText(title, { exact: true }).waitFor();
+    await page
+      .getByRole("status")
+      .filter({ hasText: /^Find a better move$/ })
+      .waitFor({ timeout: 60_000 });
+    const { items } = (await (await served).json()) as { items: { lesson: PracticeLesson }[] };
+    // The position on the board is one of the lesson's, and so is each still to come.
+    await shownLesson(page, its);
+    const same = (a: PracticeLesson, b: PracticeLesson) =>
+      a.fenBefore === b.fenBefore && a.userMove === b.userMove;
+    if (!items.every(({ lesson }) => its.some((l) => same(l, lesson))))
+      throw new Error(`practice of "${title}" has another lesson's position`);
+    await panel.getByText(new RegExp(`\\b1\\b.*\\b${items.length}\\b`)).waitFor();
+    // Named, but otherwise as unlabelled as general practice.
+    if (await page.getByText("What this position teaches").count())
+      throw new Error("the answer shows before the player's move");
+    await shot("7b-practice-lesson");
+
+    await panel.getByRole("button", { name: "Back to this lesson" }).click();
+    await page.waitForURL(lessonUrl);
+    await page.getByRole("button", { name: "Practise this lesson" }).click();
+    await panel.getByRole("link", { name: "Practise all lessons" }).click();
+    await page.waitForURL(/\/app\/practice$/);
+    await panel.getByRole("link", { name: "Practise all lessons" }).waitFor({ state: "detached" });
+    await page.goto(`${BASE}/app/progress`);
+    await page.getByText("Your focus").waitFor();
+  });
+
   // A phone, 375px wide, opens practice before the desktop answers, so its positions are still due.
   const practicePhone = await browser.newContext({
     viewport: { width: 375, height: 812 },

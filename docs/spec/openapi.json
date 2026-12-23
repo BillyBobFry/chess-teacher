@@ -503,10 +503,31 @@
       "get": {
         "operationId": "nextPractice",
         "summary": "A practice session: positions from past lessons that are due, mixed across principles",
-        "description": "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off.",
+        "description": "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off. With `source` and `id`, only the positions of that lesson, identified as in `/me/progress/{source}/{id}`; a lesson the player hasn't had has none. `source` and `id` come together or not at all.",
         "security": [
           {
             "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["features", "diagnosis", "rule"]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
           }
         ],
         "responses": {
@@ -516,6 +537,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PracticeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
                 }
               }
             }
@@ -4404,6 +4440,21 @@
         },
         "required": ["id", "gameId", "lesson", "history"],
         "additionalProperties": false
+      },
+      "PracticeQuery": {
+        "description": "`source` and `id` come together or not at all.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["features", "diagnosis", "rule"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
       },
       "PracticeResponse": {
         "type": "object",

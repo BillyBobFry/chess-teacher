@@ -5,7 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { principleQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
-import { goBackTo, hrefOf } from "../lib/router.ts";
+import { goBackTo, hrefOf, navigate } from "../lib/router.ts";
 import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -13,7 +13,7 @@ import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { DisclosureGroup, type Key } from "../ui/Disclosure.tsx";
 import { Link } from "../ui/Link.tsx";
-import { Skeleton, SkeletonText } from "../ui/Skeleton.tsx";
+import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 import { LessonRow, LessonRowSkeleton } from "./LessonRow.tsx";
 import { PrincipleStats } from "./Progress.tsx";
 import { CHART_VALUE_BOX, chartDateFormat, TrendChart, TrendChartSkeleton } from "./TrendChart.tsx";
@@ -58,6 +58,11 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           <PrincipleStats progress={data.progress} games={data.games} />
         </p>
       )}
+      {data && data.occurrences.length > 0 && (
+        <Button variant="primary" onPress={() => navigate({ page: "practice", lesson: { source, id } })}>
+          {m.principle_practice()}
+        </Button>
+      )}
       {data && <LessonsPerGame perGame={data.perGame} />}
       {error && (
         <Alert className="mb-4">
@@ -88,7 +93,8 @@ const GAME_FACTS = "mt-0 mb-2 text-sm";
 const GAME_LIST = "m-0 list-none border-t border-border p-0";
 
 /**
- * The principle's stats and lessons on their way (UX-27): the line of stats, then two games, each
+ * The principle's stats and lessons on their way (UX-27): the line of stats, the way to practise
+ * it, the chart, then two games, each
  * its date and link, its facts and a lesson's row or two.
  */
 function PrincipleSkeleton() {
@@ -96,6 +102,7 @@ function PrincipleSkeleton() {
     <Skeleton label={m.loading()}>
       {/* The stats' paragraph: its margins, and a line of small text. */}
       <SkeletonText className="mt-4 mb-4 w-1/2 text-sm" />
+      <SkeletonBlock className="h-11 w-44 rounded-control" />
       {/* The chart, as most principles have: one game's sentence, or no chart at all, is the
           other kind of content that changes the layout as it arrives (UX-27). */}
       <SkeletonText className={`${CHART_HEADING} w-1/2`} />

@@ -148,6 +148,7 @@ describe("Progress while it loads", () => {
 describe("Practice while its positions load", () => {
   const practice = () =>
     createElement(Practice, {
+      lesson: null,
       frame: (layout: "page" | "game", view) => createElement("div", { "data-layout": layout }, view),
       onNewGame: () => {},
       onBackToGame: null,
@@ -165,7 +166,7 @@ describe("Practice while its positions load", () => {
 
   it("shows what there is to practise, and no skeleton, once it arrives", () => {
     const data: PracticeResponse = { items: [], positions: 0, nextDue: null };
-    const { statuses, text } = render(practice(), [[practiceQuery.queryKey, data]]);
+    const { statuses, text } = render(practice(), [[practiceQuery(null).queryKey, data]]);
     expect(statuses).toEqual([]);
     expect(text).toContain("Nothing to practise yet.");
   });
