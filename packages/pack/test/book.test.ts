@@ -61,8 +61,28 @@ describe("a book of rules", () => {
     ]);
     const hangs = { start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1", moves: ["g1f3"] };
     expect(b.judge({ ...hangs, eval: { before: 0, after: -250, best: "g1e2" } })).toMatchObject([
-      { rule: "chess-teacher/material/hanging_piece", engine: "required" },
+      {
+        rule: "chess-teacher/material/hanging_piece",
+        engine: "required",
+        squares: ["f3"],
+        facts: { piece: { type: "piece_type", value: "n" }, square: { type: "square", value: "f3" } },
+      },
     ]);
+  });
+
+  it("gives a loss through an exchange to lost_in_exchanges alone", () => {
+    // The pawn stops guarding d4, where two knights attack one that a single knight defends.
+    const exchange = { start: "7k/8/8/1n3n2/3N4/4PN2/8/7K w - - 0 1", moves: ["e3e4"] };
+    const fired = book().book.judge({ ...exchange, eval: { before: 0, after: -250, best: "h1g1" } });
+    expect(fired).toMatchObject([
+      {
+        rule: "chess-teacher/material/lost_in_exchanges",
+        engine: "required",
+        squares: ["d4"],
+        facts: { lost: { type: "int", value: 3 } },
+      },
+    ]);
+    expect(fired).toHaveLength(1);
   });
 
   it("gives the moves a rule advises, the legal ones, with the margin the engine must rate them within", () => {

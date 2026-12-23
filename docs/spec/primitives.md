@@ -1,6 +1,6 @@
 # Board primitives
 
-Version `chess-teacher/primitives@7`. A principle pack (`packs.md`) sees a position only
+Version `chess-teacher/primitives@8`. A principle pack (`packs.md`) sees a position only
 through these functions, so this page is the whole contract between a pack and whatever
 evaluates it. It was written from what the core's board did; where that behaviour looked
 accidental, the last section says so and says what this spec chose instead.
@@ -12,7 +12,8 @@ needed. Version 3 adds `settled_balance`, a capture search, so that `material` c
 a move, which are part of this contract too. Version 5 adds `phase`, and the engine's expected
 reply to a rule's inputs. Version 6 adds no function: it gives a rule the number of legal
 moves the mover had (`legal_move_count`, `rules.md`). Version 7 adds no function either: it
-lets a rule advise a move (`advice`, `rules.md`). Each version only adds: a pack written against an earlier version means the
+lets a rule advise a move (`advice`, `rules.md`). Version 8 adds `settled_losses`, the pieces a
+single capture wins, so that a rule can name the piece at stake. Each version only adds: a pack written against an earlier version means the
 same under a later one. `primitives.vectors.yaml` holds conformance vectors for the functions
 added since version 1, one CEL assertion each, for any evaluator to run
 (`packages/pack/test/vectors.test.ts` runs ours).
@@ -65,7 +66,8 @@ analysed one with chess.js (one king a side, no pawns on the first or eighth ran
 replays every move from the start position.
 
 The halfmove clock is parsed and validated but no primitive reads it. Castling rights are
-read only by `castling` (version 4), the en passant square only by `settled_balance`.
+read only by `castling` (version 4), the en passant square only by `settled_balance` and
+`settled_losses`.
 
 ## Primitives
 
@@ -205,6 +207,33 @@ takes the first one in board order (finding F4).
 move, which no primitive returns, and recursion, which defs forbid on purpose (C1). The
 search is the host's; a pack only names it. An evaluator implementing version 3 needs capture
 generation and an "is the king attacked" test, not full legal move generation.
+
+### `settled_losses(pos: Position, side: side, below: int) -> list<square>`
+
+The squares, in board order, of `side`'s pieces that the other side, to move, can win with **one
+capture** and so bring `side`'s settled balance under `below`. Empty when `side` is to move, since
+only the side to move captures first. A square is in the list when some capture `c` that the side
+to move may play in `pos` (which ones, above: legal, en passant and promotions included) takes the
+piece on it, and both hold:
+
+1. **`c` alone wins the piece**: after `c`, `side` has no capture landing on `c`'s square (again
+   by those rules, so a pinned defender doesn't count, nor a king that would step into check), or
+   the piece that took is worth less (`value`) than the one it took. A pawn that promotes with
+   `c` counts as a pawn, and a king, worth 0, as less than anything; when a king may capture,
+   nothing can take back anyway.
+2. **It costs `side`**: the balance for `side` once the captures after `c` are settled,
+   `V(pos after c, 5)`, is less than `below`.
+
+For en passant the square is the pawn's, not the one the capture lands on. A rule passes the
+balance on the board before the move as `below`, so that a piece whose capture only evens a trade
+isn't in the list. If the list isn't empty, `settled_balance(pos, side) < below`. The converse
+doesn't hold: a loss through an exchange (more attackers than defenders, or one defender guarding
+two pieces) starts with a capture that can be taken back, and leaves the list empty. That is how
+`hanging_piece` and `lost_in_exchanges` divide the losses between them (`rules.md`).
+
+It uses legal captures where `attackers` uses pseudo-attacks: `attackers` says a pinned pawn
+attacks a queen, and `settled_losses` that it can't take it. Errors as `settled_balance`. Version
+8, for `hanging_piece`. Board: `settledLosses`.
 
 ### `castling(pos: Position, side: side) -> list<string>`
 

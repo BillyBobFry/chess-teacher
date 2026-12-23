@@ -8,7 +8,7 @@ import { z } from "zod";
 import { PACK_LIMITS } from "./limits.ts";
 
 /** The version of docs/spec/primitives.md a pack is written against. */
-export const PRIMITIVES_VERSION = "chess-teacher/primitives@7";
+export const PRIMITIVES_VERSION = "chess-teacher/primitives@8";
 /**
  * The versions a pack may be written against. Each only adds, so an older pack still loads
  * and means what it did (docs/spec/rules.md, Versioning and reversibility).
@@ -18,6 +18,7 @@ export const PRIMITIVES_VERSIONS = [
   "chess-teacher/primitives@4",
   "chess-teacher/primitives@5",
   "chess-teacher/primitives@6",
+  "chess-teacher/primitives@7",
   PRIMITIVES_VERSION,
 ] as const;
 export type PrimitivesVersion = (typeof PRIMITIVES_VERSIONS)[number];

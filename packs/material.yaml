@@ -4,7 +4,7 @@
 
 pack: chess-teacher/material
 version: 2
-primitives: chess-teacher/primitives@4
+primitives: chess-teacher/primitives@8
 
 defs:
   on_board:
@@ -36,7 +36,7 @@ defs:
   attacked:
     doc: >-
       `side`'s pieces other than the king that the other side attacks, defended or not, in
-      board order: where any capture of `side`'s material has to start.
+      board order.
     params: [{ name: pos, type: position }, { name: side, type: side }]
     returns: list<string>
     body: >-
@@ -48,7 +48,7 @@ defs:
     doc: >-
       The square in `squares` whose piece is worth the most (`value`), the first of them in
       the list's order on a tie, so the lowest in board order for a list in board order such
-      as `hanging`'s (a knight and a bishop are both 3). Every square must hold a piece other
+      as `settled_losses`' (a knight and a bishop are both 3). Every square must hold a piece other
       than the king, and the list can't be empty: either is an error.
     params: [{ name: pos, type: position }, { name: squares, type: list<string> }]
     returns: square
@@ -105,28 +105,31 @@ features:
 rules:
   - id: hanging_piece
     doc: >-
-      After the move the opponent can win material by captures, and at least one of the
-      mover's pieces is hanging (`hanging`): the settled balance after it (the opponent to
-      move) is below the balance on the board before it. Measuring from before the move is
-      what keeps an even trade quiet (BxN, pxB ends where it began), and a piece that was
-      already attacked and is left where it is counts too. It names the most valuable piece
-      that is hanging after the move, the lowest in board order on a tie, and points at
-      every one. A loss with no piece hanging is `lost_in_exchanges`'s, so the two never
-      both fire.
+      After the move the opponent can win one of the mover's pieces with a single capture: a
+      legal one that nothing can legally take back, or that something cheaper makes, and after
+      it the mover's settled balance is below the balance on the board before the move
+      (`settled_losses`). Measuring from before the move is what keeps an even trade quiet
+      (BxN, pxB ends where it began), and a piece that was already attacked and is left where
+      it is counts too. A pinned attacker takes nothing and a pinned defender takes nothing
+      back; a pawn that can be taken en passant counts. It points at every such piece and names
+      the most valuable, the lowest in board order on a tie. A loss that no single capture
+      brings is `lost_in_exchanges`'s.
     severity: lesson
     engine: required
     min_drop: 100
-    when: settled_balance(after, me) < on_board(before, me) && size(hanging(after, me)) > 0
-    squares: hanging(after, me)
+    when: size(settled_losses(after, me, on_board(before, me))) > 0
+    squares: settled_losses(after, me, on_board(before, me))
     facts:
-      piece: { type: piece_type, value: "piece_at(after, most_valuable(after, hanging(after, me))).type" }
-      square: { type: square, value: "most_valuable(after, hanging(after, me))" }
+      piece:
+        type: piece_type
+        value: "piece_at(after, most_valuable(after, settled_losses(after, me, on_board(before, me)))).type"
+      square: { type: square, value: "most_valuable(after, settled_losses(after, me, on_board(before, me)))" }
     text:
       en-GB:
         title: Keep your pieces defended
         text: >-
-          After {move}, your {piece} on {square} can be won: it is attacked and not defended
-          enough. Before you move, check every piece you leave under attack.
+          After {move}, your {piece} on {square} can be won: nothing of yours can take back, or
+          something cheaper attacks it. Before you move, check every piece you leave under attack.
     examples:
       - start: "4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1"
         moves: [g1f3]
@@ -204,8 +207,8 @@ rules:
           Nh6 7. O-O Nxd4 8. Qd3 Be7 9. Be3 O-O 10. Bxd4 exd4 11. Qxd4 Bf6 12. Qd5). The
           queen on d4 stood between the f6 bishop and b2; on d5 it is defended and not
           attacked, and the b2 pawn is the piece left hanging. 0 on the board before, -1
-          settled after Bxb2. The eval stands for the game's own analysis, which passed the
-          gate (the rule fired); the next example is Stockfish's
+          settled after Bxb2. The eval is made up, to pass the gate; the next example has
+          Stockfish's
       - start: "r2q1rk1/ppp2ppp/3p1b1n/8/2BQP3/7P/PPP2PP1/RN3RK1 w - - 1 12"
         moves: [d4d5]
         eval: { before: -404, after: -448, best: d4d3 }
@@ -213,41 +216,82 @@ rules:
         note: >-
           Stockfish 19 (lite) at depth 20: every queen move opens the diagonal and Bxb2
           follows, so Qd5 costs only 44 against Qd3
+      - start: "r3k3/8/8/4p3/3Q4/2P5/N7/4R1K1 w - - 0 1"
+        moves: [g1h1]
+        eval: { before: 900, after: 600, best: d4e5 }
+        expect: fires
+        squares: [a2]
+        facts: { piece: n, square: a2 }
+        note: >-
+          the e5 pawn attacks the queen on d4 but is pinned to its king by the rook on e1, so it
+          can't take it: the knight on a2 is what falls, and the only square pointed at. The eval
+          is made up: White is winning either way, so a real one would veto it
+      - start: "4R3/6k1/3p1p2/4r3/4R3/P7/1b6/7K w - - 0 1"
+        moves: [h1h2]
+        eval: { before: 386, after: -8, best: e8e5 }
+        expect: fires
+        squares: [a3]
+        facts: { piece: p, square: a3 }
+        note: >-
+          the rook on e4 is attacked too, but Rxe4 Rxe4 is an even trade: the a3 pawn is the
+          loss. The eval is Stockfish 19's (lite) at depth 20
+      - start: "4k3/8/8/8/3p4/8/4P3/K7 w - - 0 1"
+        moves: [e2e4]
+        eval: { before: 0, after: -1062, best: a1b2 }
+        expect: fires
+        squares: [e4]
+        facts: { piece: p, square: e4 }
+        note: >-
+          dxe3 en passant takes the pawn on e4, though no piece attacks that square. The
+          eval is Stockfish 19's (lite) at depth 20
+      - start: "4r1k1/8/8/1n6/3N4/4B3/8/4K3 w - - 0 1"
+        moves: [e1e2]
+        eval: { before: 0, after: -470, best: d4b5 }
+        expect: fires
+        squares: [d4]
+        facts: { piece: n, square: d4 }
+        note: >-
+          one attacker and one defender, but the bishop on e3 is pinned to its king by the rook
+          on e8 and can't take back, so one capture wins the knight. The eval is
+          Stockfish 19's (lite) at depth 20
 
   - id: lost_in_exchanges
     doc: >-
-      After the move the opponent can win material by captures, as `hanging_piece` measures
-      it, but none of the mover's pieces is hanging: everything the opponent attacks is
-      defended, and by nothing cheaper than its attacker. So the loss comes from a sequence
-      of captures (more attackers than defenders, or one defender guarding two pieces), not
-      from one piece left loose, and it names no piece. It points at every piece of the
-      mover's under attack (`attacked`), where any such sequence starts. Quiet whenever
-      `hanging_piece` could fire, so the two never both fire.
+      After the move the opponent can win material by captures (the settled balance after it is
+      below the balance on the board before it), but no single capture wins a piece: `when` is
+      false whenever `hanging_piece`'s holds, so the two rules never fire on one move. The
+      capture that starts it can then always be taken back, and what makes it is worth at least
+      what it takes, so the loss comes from an exchange: more attackers than defenders, or one defender
+      guarding two pieces. It names no piece. It points at every piece of the mover's under
+      attack (`attacked`), or at the pawn just moved when none is, since the exchange can then
+      only start with an en passant capture of it.
     severity: lesson
     engine: required
     min_drop: 100
-    when: settled_balance(after, me) < on_board(before, me) && size(hanging(after, me)) == 0
-    squares: attacked(after, me)
+    when: >-
+      settled_balance(after, me) < on_board(before, me) &&
+      size(settled_losses(after, me, on_board(before, me))) == 0
+    squares: "size(attacked(after, me)) > 0 ? attacked(after, me) : [move.to]"
     facts:
       lost: { type: int, value: "on_board(before, me) - settled_balance(after, me)" }
     text:
       en-GB:
         title: Count attackers and defenders
         text: >-
-          After {move}, your opponent can win material with a series of captures, though
-          everything of yours under attack has a defender. Before you move, count the
-          attackers and defenders of each piece under attack.
+          After {move}, your opponent can win material in an exchange. Before you move, count
+          the attackers and defenders of each piece under attack.
     examples:
       - start: "7k/8/8/1n3n2/3N4/4PN2/8/7K w - - 0 1"
         moves: [e3e4]
-        eval: { before: 0, after: -250, best: h1g1 }
+        eval: { before: 231, after: -1, best: d4f5 }
         expect: fires
         squares: [d4]
         facts: { lost: 3 }
         note: >-
           the pawn no longer guards d4, so the knight there has two attackers and one
-          defender, though it is defended and attacked by nothing cheaper:
-          Nbxd4 Nxd4 Nxd4. +1 on the board before, -2 settled after
+          defender: Nbxd4 Nxd4 Nxd4. The first capture can be taken back by a knight, so it
+          wins nothing alone. +1 on the board before, -2 settled after. The eval is
+          Stockfish 19's (lite) at depth 20
       - start: "7k/8/8/1n3n2/3N4/4PN2/8/7K w - - 0 1"
         moves: [e3e4]
         eval: { before: 0, after: -50, best: h1g1 }
@@ -265,6 +309,23 @@ rules:
         eval: { before: 0, after: -250, best: g1e2 }
         expect: quiet
         note: the knight on f3 is hanging, which is hanging_piece's lesson, not this one
+      - start: "4r1k1/8/8/1n6/3N4/4B3/8/4K3 w - - 0 1"
+        moves: [e1e2]
+        eval: { before: 0, after: -470, best: d4b5 }
+        expect: quiet
+        note: >-
+          the knight's one defender is pinned, so a single capture wins it: hanging_piece's
+          lesson, though it counts one attacker and one defender
+      - start: "4k3/8/8/8/3p1p2/8/3PP3/3K4 w - - 0 1"
+        moves: [e2e4]
+        eval: { before: 869, after: 0, best: d1c2 }
+        expect: fires
+        squares: [e4]
+        facts: { lost: 1 }
+        note: >-
+          two pawns can take e4 en passant and one can take back: dxe3 dxe3 fxe3. No piece
+          attacks a square of White's, so it points at the pawn just moved. The eval is
+          Stockfish 19's (lite) at depth 20
       - start: "4k3/8/4p3/3n4/8/1B6/8/4K3 w - - 0 1"
         moves: [b3d5]
         eval: { before: 0, after: -150, best: b3d5 }

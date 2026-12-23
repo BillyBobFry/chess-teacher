@@ -77,6 +77,8 @@ const PRIMITIVE_COST: Record<string, { cost: number; size: number }> = {
   attacks: { cost: BOARD / 2, size: BOARD },
   // A capture search, six plies deep: by far the dearest primitive.
   settled_balance: { cost: 2000, size: 0 },
+  // A search after the capture of each of up to 16 pieces.
+  settled_losses: { cost: 32_000, size: 16 },
   castling: { cost: 1, size: 2 },
   sum: { cost: 1, size: 0 },
 };

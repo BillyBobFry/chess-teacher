@@ -2123,7 +2123,7 @@
   "lesson_settings_time": "Time",
   "lesson_settings_pawns": "Pawns",
   "lesson_settings_trades": "Trades and endgames",
-  "lesson_settings_count_attackers_description": "When a piece goes where it has more attackers than defenders, or a series of captures loses material.",
+  "lesson_settings_count_attackers_description": "When a piece goes where it has more attackers than defenders, or an exchange loses material.",
   "lesson_settings_free_material_description": "When the better move takes something your opponent left undefended.",
   "lesson_settings_removed_own_defender_description": "When a piece moves away and what it was guarding falls.",
   "lesson_settings_false_defender_description": "When you count on a defender that is pinned or busy elsewhere.",

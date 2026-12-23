@@ -104,12 +104,15 @@ A move's cost has two parts: building its **facts** (replaying the game with che
 
 | Per move                                                  |           ms |
 | :-------------------------------------------------------- | -----------: |
-| All six rules                                             | 0.31 to 0.34 |
+| All six rules*                                            | 0.31 to 0.34 |
 | Facts, the game replayed once for all its moves           | 0.29 to 0.33 |
 | Facts for ply 20 (move 10) alone, the game replayed to it |   2.9 to 3.1 |
 | Facts for ply 40 (move 20) alone                          |   5.5 to 6.2 |
 | Facts for ply 80 (move 40) alone                          |  9.8 to 11.2 |
 | The feature path today, for comparison (lineValues, core) |          3.5 |
+
+\* The six before `lost_in_exchanges`, with `hanging_piece` as version 1 of its pack had it. The
+whole table is from then.
 
 By rule (ms per move; how often it fired on the random games, which blunder constantly, so
 the counts say nothing about real play):
@@ -120,8 +123,13 @@ the counts say nothing about real play):
 | `castling_delayed`     | 0.0004 | 331 of 4,410   |
 | `same_piece_twice`     | 0.0011 | 45 of 4,410    |
 | `bishop_pair_given_up` | 0.0050 | 0 of 4,410     |
-| `hanging_piece`        |   0.14 | 1,049 of 4,410 |
+| `hanging_piece` (v1)   |   0.14 | 1,049 of 4,410 |
 | `missed_free_piece`    |   0.16 | 78 of 4,410    |
+
+**Version 2 of the material pack** (2026-12-23, on a busy machine; three passes over the
+same moves, versions 1 and 2 in turn, so compare them only with each other): `hanging_piece` costs
+0.17 to 0.20 ms, against 0.16 to 0.25 ms for version 1 there, and `lost_in_exchanges` 0.10 to 0.13
+ms. They fire on 1,030 and 19 of the 4,410 moves, version 1's 1,049 between them.
 
 The counts were taken again for R20 (2026-12-01), the timings not. The forced-move test
 (R20) takes 1 of `same_piece_twice`'s and 4 of `castling_delayed`'s; the made-up verdict's
@@ -138,8 +146,8 @@ above, three runs each: the facts for a whole game cost 0.50 to 0.59 ms a move w
 move and a few squares costs a microsecond or less. The two material rules cost a hundred
 times more. `missed_free_piece` calls the `hanging` def on every move, which visits all 64
 squares and asks `attackers` up to three times for each piece, unmemoised (as in the features
-above). `hanging_piece` runs the capture search (`settled_balance`) on every move, and
-`hanging` only for its squares when it fires. Ten rules like those would be 1.5 ms a
+above). `hanging_piece` (version 1) ran the capture search (`settled_balance`) on every move, and
+`hanging` only for its squares when it fired. Ten rules like those would be 1.5 ms a
 move; a hundred like the opening rules, 0.1 ms.
 
 **The facts cost more than the rules, and grow with the game.** `moveFacts`, which takes a
@@ -161,26 +169,31 @@ taught 32 of them). These are firings: the session's one lesson a move and two l
 
 | Rule                   | Fires | Vetoed by the engine | Fires where diagnose taught |
 | :--------------------- | ----: | -------------------: | --------------------------: |
-| `hanging_piece`        |    17 |                   31 |                           5 |
+| `hanging_piece`        |    14 |                   24 |                           4 |
+| `lost_in_exchanges`    |     3 |                    7 |                           1 |
 | `missed_free_piece`    |     8 |                   20 |                           4 |
 | `early_queen`          |     0 |                    2 |                           0 |
 | `same_piece_twice`     |     3 |                    1 |                           0 |
 | `castling_delayed`     |    35 |                   26 |                           7 |
 | `bishop_pair_given_up` |     0 |                    1 |                           0 |
 
+`hanging_piece` and `lost_in_exchanges` are version 2 of the material pack, run on 2026-12-23. In
+version 1 `hanging_piece` had both: 17 fires, 31 vetoed, 5 where diagnose taught, the sums of the
+two rows.
+
 `castling_delayed` now holds from move 10 on, on every move the king stays home, and says so
 once a game (`max_per_game: 1`): at most 8 lessons in these 8 games, where on move 10 alone it
 fired 5 times. It fired 71 times before `phase` took Lichess's endgame; the 7 it no longer
 fires are one game's queen ending (findings, R19).
 
-The 12 `hanging_piece` fires diagnose didn't teach are all in positions already decided
+The 12 version 1 `hanging_piece` fires diagnose didn't teach are all in positions already decided
 (findings, R7). The opening rules fire on moves diagnose never taught, which is the point of
 them and was their risk: since R20 the engine must agree the move cost at least 30 cp, and a
 forced move isn't judged. Before, they fired 2, 5 and 64 times with nothing vetoed; 3 of
 `castling_delayed`'s were forced moves.
 
 **Loading costs more than it did.** A pack's rules run their examples when it loads (52
-games across the six rules now; the timings below were measured at 44). Loading all five
+games across the six rules there were before `lost_in_exchanges`; the timings below were measured at 44). Loading all five
 packs takes about 120 ms once warm and 220 to 700 ms on the first loads of a process, almost
 all of it chess.js playing the examples' moves: `opening.yaml` loads in 84 ms with its three rules and in 2 ms without them. Once per
 session, but on a phone it would be noticeable at start-up. **Decided:** the app loads its

@@ -1,4 +1,4 @@
-# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@7.
+# Conformance vectors for docs/spec/primitives.md, version chess-teacher/primitives@8.
 #
 # Each vector is a CEL expression of type bool over `pos` (the FEN, or the start position if
 # none is given), `me` and `opp` (`side`, or "w"). An evaluator conforms when every vector
@@ -205,3 +205,42 @@ vectors:
   - fen: "r3k2r/8/8/8/8/8/8/RQQQK2R w - - 0 1"
     expr: phase(pos) == 'middlegame'
     note: a third queen, promoted too, makes 7
+
+  # settled_losses(pos, side, below): version 8
+  - fen: "4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1"
+    expr: settled_losses(pos, 'b', -2) == ['d5'] && settled_losses(pos, 'b', -5) == []
+    note: black is 2 down on the board and 5 down after Rxd5, which is not under -5
+  - fen: "4k3/8/8/3n4/8/8/8/3RK3 b - - 0 1"
+    expr: settled_losses(pos, 'b', -2) == [] && settled_losses(pos, 'w', 2) == []
+    note: black to move; only the side to move captures first, and nothing of white's can be taken
+  - fen: "4k3/8/8/2p5/1n1q4/2P5/8/4K3 w - - 0 1"
+    expr: settled_losses(pos, 'b', 12) == ['b4', 'd4']
+    note: >-
+      a pawn attacks a defended knight and a defended queen: each is worth more than the pawn, so
+      each alone puts black under the 12 it is ahead, in board order
+  - fen: "4k3/8/5n2/3n4/8/2N5/8/4K3 w - - 0 1"
+    expr: settled_losses(pos, 'b', 3) == []
+    note: Nxd5 Nxd5 is an even trade
+  - fen: "4k3/8/5n2/3n4/4N3/2N5/8/4K3 w - - 0 1"
+    expr: settled_balance(pos, 'b') == 0 && settled_losses(pos, 'b', 0) == []
+    note: two attackers and two defenders, and no capture wins a piece alone
+  - fen: "7k/8/8/1n3n2/3NP3/5N2/8/7K b - - 0 1"
+    expr: settled_balance(pos, 'w') == -2 && settled_losses(pos, 'w', 1) == []
+    note: >-
+      white loses a knight to two attackers against one defender, but Nxd4 can be taken back by a
+      piece worth as much: no one capture wins it
+  - fen: "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1"
+    expr: settled_losses(pos, 'w', 0) == ['d4']
+    note: en passant (exd3) takes the pawn on d4, though it lands on d3
+  - fen: "r3k3/8/8/4p3/3Q4/2P5/N7/4R2K b - - 0 1"
+    expr: settled_losses(pos, 'w', 12) == ['a2']
+    note: the pawn attacking the queen is pinned to its king, so only the knight can be taken
+  - fen: "4r1k1/8/8/1n6/3N4/4B3/4K3/8 b - - 0 1"
+    expr: settled_losses(pos, 'w', -2) == ['d4']
+    note: the bishop defending d4 is pinned to its king, so nothing can take back
+  - fen: "4k3/8/8/8/8/8/8/K3K3 b - - 0 1"
+    expr: settled_losses(pos, 'w', 0) == []
+    error: eval_error
+    note: two kings
+  - expr: settled_losses(pos, 'white', 0) == []
+    error: eval_error

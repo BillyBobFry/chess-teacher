@@ -89,7 +89,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and seven rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 76 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 82 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece`,
   `lost_in_exchanges` and `missed_free_piece` (material).
@@ -119,12 +119,12 @@ Done:
 - **`engine` has no default, on purpose.** Every rule says `required` (with `min_drop`) or
   `ignored`, so a default can be chosen later without changing what any pack means (R8).
   `severity` is required for the same reason, with one value, `lesson`.
-- Judging a move costs **0.31 ms for all six rules** (0.0004 to 0.16 ms a rule), against
+- Judging a move costs **0.31 ms for the six rules there were before `lost_in_exchanges`** (0.0004 to 0.16 ms a rule), against
   3.5 ms for the feature path. Rebuilding the facts by replaying the game costs more (3 ms
   at move 10, 10 ms at move 40), and should reuse the session's own replay (`benchmark.md`, Rules).
-- `primitives.md` (version 4) specifies the primitives, FEN parsing and the attack model, with
+- `primitives.md` (version 8) specifies the primitives, FEN parsing and the attack model, with
   conformance vectors for every function added since version 1. Version 4 adds `castling`,
-  version 5 `phase`.
+  version 5 `phase`, version 8 `settled_losses`.
 - `packages/board` implements them, and is the board the core measures with. FENs are
   parsed strictly and two kings are an error (F1 and F2 resolved).
 - `packages/pack` loads and type-checks packs and evaluates their features and rules.
@@ -148,18 +148,18 @@ Done:
 
 **Tier evidence for rules.** Each rule was written examples first; where it landed:
 
-| Rule                   | Tier                       | What it needed                                                                            |
-| :--------------------- | :------------------------- | :---------------------------------------------------------------------------------------- |
-| `early_queen`          | 1, composable              | `undeveloped` (the `development` feature's def, given a position), `fullmove`.            |
-| `same_piece_twice`     | 1, composable              | `history`, a rule input rather than a primitive (R3); `eval.best` (R21).                  |
-| `bishop_pair_given_up` | 1, composable; engine gate | `has_bishop_pair`, `settled_balance`, `history`; "gives up" had to be predicted (R1).     |
-| `hanging_piece`        | 1, composable; engine gate | A `hanging` def from version 2 functions (`range`, `square`, `min`), equal to the core's. |
-| `lost_in_exchanges`    | 1, composable; engine gate | `hanging_piece`'s measure with no piece hanging; an `attacked` def for its squares.       |
-| `castling_delayed`     | 2, new primitive           | `castling` (version 4): castling rights were parsed but never readable.                   |
-| `missed_free_piece`    | 3, host capability         | The engine's best move (`eval.best`, `requires: [engine_eval]`).                          |
+| Rule                   | Tier                       | What it needed                                                                        |
+| :--------------------- | :------------------------- | :------------------------------------------------------------------------------------ |
+| `early_queen`          | 1, composable              | `undeveloped` (the `development` feature's def, given a position), `fullmove`.        |
+| `same_piece_twice`     | 1, composable              | `history`, a rule input rather than a primitive (R3); `eval.best` (R21).              |
+| `bishop_pair_given_up` | 1, composable; engine gate | `has_bishop_pair`, `settled_balance`, `history`; "gives up" had to be predicted (R1). |
+| `hanging_piece`        | 2, new primitive           | `settled_losses` (version 8): a composed `hanging` named pieces that weren't lost.    |
+| `lost_in_exchanges`    | 1, composable; engine gate | `settled_balance`, with `settled_losses` empty; an `attacked` def for its squares.    |
+| `castling_delayed`     | 2, new primitive           | `castling` (version 4): castling rights were parsed but never readable.               |
+| `missed_free_piece`    | 3, host capability         | The engine's best move (`eval.best`, `requires: [engine_eval]`).                      |
 
-So the primitives that rewrote the features were nearly enough for rules too: one new
-primitive, and what rules really added was **inputs** (`move`, `history`, `eval`) and defs
+So the primitives that rewrote the features were nearly enough for rules too: two new
+primitives, and what rules really added was **inputs** (`move`, `history`, `eval`) and defs
 that take a position. The rule that wasn't expressible as first stated, "had the bishop pair
 before and not after", failed for a reason no primitive fixes: a rule sees the move, not the
 reply (R1).
@@ -178,9 +178,10 @@ general chess too):
 | `max`                  | `king_activity` (distance from the centre)                                          |
 | `value`                | `king_can_activate`'s material, in `king_activity` (and C1's plain-material sketch) |
 | `settled_balance` (v3) | `material`                                                                          |
-| `range`, `min`         | The `hanging` def in `material.yaml` (all three of its rules)                       |
+| `range`, `min`         | The `hanging` def in `material.yaml` (rule: `missed_free_piece`)                    |
 | `turn`                 | No pack yet                                                                         |
 | `castling` (v4)        | The `castling_delayed` rule                                                         |
+| `settled_losses` (v8)  | The `hanging_piece` and `lost_in_exchanges` rules                                   |
 
 Of the core's eleven features:
 
@@ -213,7 +214,7 @@ Not done, or not known:
 - **Old path.** `detectMistake` and the feature lessons it makes are kept for games saved
   before diagnosis and for research in `tools/sim`. Nothing live depends on the feature
   packs; once rules are wired in, `detectMistake` could go, separately.
-- **Packs can't search.** `settled_balance` is the one search, written by the spec. A pack
+- **Packs can't search.** `settled_balance` and `settled_losses` are the one search, written by the spec. A pack
   author with a search idea of their own (checks as well as captures, a threat search, "is
   this a fork") can't write it; it would be another spec function, or `eval` from the host.
 - **Primitive gaps still open:** x-ray and legal attacks (S4), imports between packs (R11).
