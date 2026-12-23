@@ -89,7 +89,7 @@ Done:
 
 - **Rules** (`rules.md`, version 4 of the contract): the format, the evaluator and seven rules,
   each with hand-worked examples that fire and that don't, which run when the pack loads, so
-  a rule that gets its own examples wrong is refused. 82 rule examples; every top-level
+  a rule that gets its own examples wrong is refused. 84 rule examples; every top-level
   clause of every rule is pinned by one (R12). The rules: `early_queen`, `same_piece_twice`,
   `castling_delayed` (opening), `bishop_pair_given_up` (pieces), `hanging_piece`,
   `lost_in_exchanges` and `missed_free_piece` (material).
@@ -124,7 +124,7 @@ Done:
   at move 10, 10 ms at move 40), and should reuse the session's own replay (`benchmark.md`, Rules).
 - `primitives.md` (version 8) specifies the primitives, FEN parsing and the attack model, with
   conformance vectors for every function added since version 1. Version 4 adds `castling`,
-  version 5 `phase`, version 8 `settled_losses`.
+  version 5 `phase`, version 8 `settled_losses` and `capturable`.
 - `packages/board` implements them, and is the board the core measures with. FENs are
   parsed strictly and two kings are an error (F1 and F2 resolved).
 - `packages/pack` loads and type-checks packs and evaluates their features and rules.
@@ -154,11 +154,11 @@ Done:
 | `same_piece_twice`     | 1, composable              | `history`, a rule input rather than a primitive (R3); `eval.best` (R21).              |
 | `bishop_pair_given_up` | 1, composable; engine gate | `has_bishop_pair`, `settled_balance`, `history`; "gives up" had to be predicted (R1). |
 | `hanging_piece`        | 2, new primitive           | `settled_losses` (version 8): a composed `hanging` named pieces that weren't lost.    |
-| `lost_in_exchanges`    | 1, composable; engine gate | `settled_balance`, with `settled_losses` empty; an `attacked` def for its squares.    |
+| `lost_in_exchanges`    | 2, new primitive           | `settled_losses` empty; `capturable` (8): a composed `attacked` had pinned attackers. |
 | `castling_delayed`     | 2, new primitive           | `castling` (version 4): castling rights were parsed but never readable.               |
 | `missed_free_piece`    | 3, host capability         | The engine's best move (`eval.best`, `requires: [engine_eval]`).                      |
 
-So the primitives that rewrote the features were nearly enough for rules too: two new
+So the primitives that rewrote the features were nearly enough for rules too: three new
 primitives, and what rules really added was **inputs** (`move`, `history`, `eval`) and defs
 that take a position. The rule that wasn't expressible as first stated, "had the bishop pair
 before and not after", failed for a reason no primitive fixes: a rule sees the move, not the
@@ -182,6 +182,7 @@ general chess too):
 | `turn`                 | No pack yet                                                                         |
 | `castling` (v4)        | The `castling_delayed` rule                                                         |
 | `settled_losses` (v8)  | The `hanging_piece` and `lost_in_exchanges` rules                                   |
+| `capturable` (v8)      | The squares `lost_in_exchanges` points at                                           |
 
 Of the core's eleven features:
 

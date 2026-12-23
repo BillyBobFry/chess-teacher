@@ -33,17 +33,6 @@ defs:
             piece_at(pos, a).type == 'k' ? 100 : value(piece_at(pos, a).type))) <
           value(piece_at(pos, s).type)))
 
-  attacked:
-    doc: >-
-      `side`'s pieces other than the king that the other side attacks, defended or not, in
-      board order.
-    params: [{ name: pos, type: position }, { name: side, type: side }]
-    returns: list<string>
-    body: >-
-      range(0, 64).map(i, square(i % 8, i / 8)).filter(s,
-        piece_at(pos, s) != null && piece_at(pos, s).side == side && piece_at(pos, s).type != 'k' &&
-        size(attackers(pos, s, opponent(side))) > 0)
-
   most_valuable:
     doc: >-
       The square in `squares` whose piece is worth the most (`value`), the first of them in
@@ -260,18 +249,18 @@ rules:
       After the move the opponent can win material by captures (the settled balance after it is
       below the balance on the board before it), but no single capture wins a piece: `when` is
       false whenever `hanging_piece`'s holds, so the two rules never fire on one move. The
-      capture that starts it can then always be taken back, and what makes it is worth at least
-      what it takes, so the loss comes from an exchange: more attackers than defenders, or one defender
-      guarding two pieces. It names no piece. It points at every piece of the mover's under
-      attack (`attacked`), or at the pawn just moved when none is, since the exchange can then
-      only start with an en passant capture of it.
+      capture that starts the loss can then be taken back, and what makes it is worth at least
+      what it takes, so the loss comes from an exchange: more attackers than defenders, or one
+      defender guarding two pieces. It names no piece. It points at every piece of the mover's
+      that the opponent can legally capture (`capturable`): not one that only a pinned piece
+      attacks, but a pawn that can be taken en passant.
     severity: lesson
     engine: required
     min_drop: 100
     when: >-
       settled_balance(after, me) < on_board(before, me) &&
       size(settled_losses(after, me, on_board(before, me))) == 0
-    squares: "size(attacked(after, me)) > 0 ? attacked(after, me) : [move.to]"
+    squares: capturable(after, me)
     facts:
       lost: { type: int, value: "on_board(before, me) - settled_balance(after, me)" }
     text:
@@ -279,7 +268,8 @@ rules:
         title: Count attackers and defenders
         text: >-
           After {move}, your opponent can win material in an exchange. Before you move, count
-          the attackers and defenders of each piece under attack.
+          the attackers and defenders of each piece under attack, and check that no defender is
+          guarding two pieces at once.
     examples:
       - start: "7k/8/8/1n3n2/3N4/4PN2/8/7K w - - 0 1"
         moves: [e3e4]
@@ -324,8 +314,29 @@ rules:
         facts: { lost: 1 }
         note: >-
           two pawns can take e4 en passant and one can take back: dxe3 dxe3 fxe3. No piece
-          attacks a square of White's, so it points at the pawn just moved. The eval is
+          attacks e4 itself, but the pawn on it can be captured, so it points there. The eval is
           Stockfish 19's (lite) at depth 20
+      - start: "4k3/8/3p4/1n2p3/nP3Q2/2N5/3P4/4R2K w - - 0 1"
+        moves: [h1h2]
+        eval: { before: 1500, after: 1192, best: c3b5 }
+        expect: fires
+        squares: [c3]
+        facts: { lost: 1 }
+        note: >-
+          two knights can take the knight on c3 and one pawn can take back. The e5 pawn attacks
+          the queen on f4 but is pinned to its king by the rook on e1, so the queen can't be taken
+          and isn't pointed at. The eval before is made up (White has a forced mate); the one
+          after is Stockfish 19's (lite) at depth 20
+      - start: "4b1k1/8/8/8/N6b/8/8/R3N2K w - - 0 1"
+        moves: [h1h2]
+        eval: { before: 384, after: 6, best: a4c5 }
+        expect: fires
+        squares: [e1, a4]
+        facts: { lost: 3 }
+        note: >-
+          each knight has one attacker and one defender, so counting finds nothing wrong, but the
+          rook on a1 is the defender of both: Bxe1 Rxe1 Bxa4. The eval is Stockfish 19's (lite) at
+          depth 20
       - start: "4k3/8/4p3/3n4/8/1B6/8/4K3 w - - 0 1"
         moves: [b3d5]
         eval: { before: 0, after: -150, best: b3d5 }

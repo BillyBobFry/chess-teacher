@@ -30,9 +30,9 @@ month the decision was made.
   most valuable such piece is named, the lowest in board order on a tie, and the rule still points
   at every one. A loss that no single capture brings, only an exchange, is a new rule,
   `lost_in_exchanges`, titled "Count attackers and defenders". It names no piece and points at
-  every piece of the player's under attack. The two rules never both fire. It shares a switch in
-  the Lessons settings with the diagnosed lesson of that title, as `hanging_piece` does with its
-  own (UX-56). Version 2 of the pack; lessons saved before keep their text. Why: a lesson that
+  every piece of the player's that the opponent can legally capture (`capturable`). The two rules
+  never both fire. It shares a switch in the Lessons settings with the diagnosed lesson of that
+  title, as `hanging_piece` does with its own (UX-56). Version 2 of the pack; lessons saved before keep their text. Why: a lesson that
   names no piece leaves the player guessing, and where there is no single piece to name, saying so
   is more honest than pointing at none. What a single capture wins is asked of the capture search
   (`settled_losses`, primitives version 8), which knows pins and en passant, not of what is

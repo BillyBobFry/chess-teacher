@@ -13,7 +13,8 @@ a move, which are part of this contract too. Version 5 adds `phase`, and the eng
 reply to a rule's inputs. Version 6 adds no function: it gives a rule the number of legal
 moves the mover had (`legal_move_count`, `rules.md`). Version 7 adds no function either: it
 lets a rule advise a move (`advice`, `rules.md`). Version 8 adds `settled_losses`, the pieces a
-single capture wins, so that a rule can name the piece at stake. Each version only adds: a pack written against an earlier version means the
+single capture wins, so that a rule can name the piece at stake, and `capturable`, the pieces a
+legal capture can take. Each version only adds: a pack written against an earlier version means the
 same under a later one. `primitives.vectors.yaml` holds conformance vectors for the functions
 added since version 1, one CEL assertion each, for any evaluator to run
 (`packages/pack/test/vectors.test.ts` runs ours).
@@ -66,8 +67,8 @@ analysed one with chess.js (one king a side, no pawns on the first or eighth ran
 replays every move from the start position.
 
 The halfmove clock is parsed and validated but no primitive reads it. Castling rights are
-read only by `castling` (version 4), the en passant square only by `settled_balance` and
-`settled_losses`.
+read only by `castling` (version 4), the en passant square only by `settled_balance`,
+`settled_losses` and `capturable`.
 
 ## Primitives
 
@@ -234,6 +235,18 @@ two pieces) starts with a capture that can be taken back, and leaves the list em
 It uses legal captures where `attackers` uses pseudo-attacks: `attackers` says a pinned pawn
 attacks a queen, and `settled_losses` that it can't take it. Errors as `settled_balance`. Version
 8, for `hanging_piece`. Board: `settledLosses`.
+
+### `capturable(pos: Position, side: side) -> list<square>`
+
+The squares, in board order and without repeats, of `side`'s pieces that the other side, to move,
+has a capture of: every capture it may play in `pos` by the rules of `settled_balance` (legal, en
+passant and promotions included), whether or not it wins anything. Empty when `side` is to move.
+A king is never in it, and for en passant the square is the pawn's, as in `settled_losses`, which
+is always part of this list.
+
+Where `attackers` says a pinned pawn attacks a queen, `capturable` leaves the queen out. Errors
+as `settled_balance`. Version 8, for the squares `lost_in_exchanges` points at. Board:
+`capturable`.
 
 ### `castling(pos: Position, side: side) -> list<string>`
 

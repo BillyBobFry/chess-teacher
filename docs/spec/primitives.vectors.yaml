@@ -244,3 +244,31 @@ vectors:
     note: two kings
   - expr: settled_losses(pos, 'white', 0) == []
     error: eval_error
+
+  # capturable(pos, side): version 8
+  - fen: "4k3/8/3p4/1n2p3/nP3Q2/2N5/3P3K/4R3 b - - 1 1"
+    expr: capturable(pos, 'w') == ['c3'] && 'e5' in attackers(pos, 'f4', 'b')
+    note: >-
+      two knights can take the defended knight on c3; the pawn attacking the queen is pinned to its
+      king and can't take it
+  - fen: "4k3/8/3p4/1n2p3/nP3Q2/2N5/3P3K/4R3 b - - 1 1"
+    expr: capturable(pos, 'b') == []
+    note: black to move, so nothing of black's can be taken yet
+  - fen: "4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1"
+    expr: capturable(pos, 'w') == ['d4']
+    note: en passant (exd3) takes the pawn on d4, though it lands on d3
+  - fen: "8/8/8/3k4/4N3/5P2/8/K7 b - - 0 1"
+    expr: capturable(pos, 'w') == []
+    note: the king can't take a defended knight
+  - fen: "4k3/8/8/8/8/8/1p6/N1R1K3 b - - 0 1"
+    expr: capturable(pos, 'w') == ['a1', 'c1']
+    note: each once, though the pawn may promote to four pieces, and in board order
+  - fen: "4k2R/8/8/8/1b6/2N5/8/K7 b - - 0 1"
+    expr: capturable(pos, 'w') == []
+    note: black is in check, and taking the knight doesn't get out of it
+  - fen: "4k3/8/8/8/8/8/8/K3K3 b - - 0 1"
+    expr: capturable(pos, 'w') == []
+    error: eval_error
+    note: two kings
+  - expr: capturable(pos, 'white') == []
+    error: eval_error

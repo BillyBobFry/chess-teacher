@@ -355,8 +355,8 @@ Version 5 adds `phase`, the engine's expected reply (`eval.reply`, `eval.after_r
 rule's `max_per_game`; a version 4 pack sees none of the first two, and may name a def
 `phase`. Version 6 adds the input `legal_move_count`, which a version 5 pack doesn't see.
 Version 7 adds a rule's `advice`, which a version 6 pack may not give. Version 8 adds
-`settled_losses`, which a version 7 pack doesn't see. Each
-new version keeps loading the ones before it the same way.
+`settled_losses` and `capturable`, which a version 7 pack doesn't see, and may name its own defs
+after. Each new version keeps loading the ones before it the same way.
 
 The format is built to grow by **adding**:
 
@@ -393,15 +393,16 @@ The format is built to grow by **adding**:
 | `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (4), `phase` (5), `forced` (6), `advice` (7). Once a game. |
 | `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).     |
 | `hanging_piece`        | material.yaml | required, 100 cp | `settled_losses` (version 8), named and pointed at; engine gate.      |
-| `lost_in_exchanges`    | material.yaml | required, 100 cp | `settled_balance`, when `settled_losses` is empty; engine gate.       |
+| `lost_in_exchanges`    | material.yaml | required, 100 cp | `settled_balance`, no `settled_losses`; points at `capturable` (8).   |
 | `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).       |
 
 **How the two loss rules divide.** Both ask whether the settled balance after the move is below the
 balance on the board before it, and exactly one of them holds when it is. `hanging_piece` has the
 losses a single capture brings (`settled_losses` isn't empty), so there is a piece to name and "can
-be won" is true of it; `lost_in_exchanges` has the rest, where every first capture can be taken
-back and the count of attackers and defenders decides. A pinned defender is `hanging_piece`'s,
-though the count looks even. The `hanging` def isn't used for either: it reads pseudo-attacks, so
+be won" is true of it; `lost_in_exchanges` has the rest, where every first capture that loses
+material can be taken back, and the count of attackers and defenders decides, or a defender that
+guards two pieces. It points at what the opponent can legally capture (`capturable`).
+A pinned defender is `hanging_piece`'s, though the count looks even. The `hanging` def isn't used for either: it reads pseudo-attacks, so
 it called a queen attacked by a pinned pawn hanging. `missed_free_piece` still uses it.
 
 Each `doc` says exactly what the rule means and what it leaves out. None of the opening rules
@@ -440,14 +441,16 @@ out from each expression's syntax tree the most it can cost on one move: a compr
 (`map`, `filter`, `all`, `exists`, `exists_one`) costs its list's longest possible length
 times its body, a def call what the def's body can cost with the arguments it is given
 (estimated again at each call, so a def that doubles its argument costs more at each level), `settled_balance` a fixed amount for
-its search, `settled_losses` one for each of 16 pieces. Lists are bounded: a literal by its length, a list from the board by 64, `history`
+its search, `settled_losses` 16 times that. It searches after each capture that wins a piece, not
+once a piece, so that is an estimate, not a bound. Lists are bounded: a literal by its length, a list from the board by 64, `history`
 (and a def's list parameter) by 1,200, the longest game the server stores; a map by its
 entries; a string by its length, and joining two costs both. `matches` is refused: a regular
 expression can take exponential time on a short string, which no estimate bounds. A rule estimated
 above 500,000 units (about one simple step each; 30 to 130 ns a unit on a desktop) is skipped:
 the rest of its pack loads, and the loader names the rule and its estimate, which the app
 logs. Our costliest rule, `hanging_piece`, is about 133,000: it calls `settled_losses`
-in its `when`, its squares and both facts. The estimate is an upper bound
+in its `when`, its squares and both facts. The estimate is an upper bound on
+everything but a primitive's own work, for which it takes a typical figure. It is
 worked out before anything runs, as CEL's own implementations offer: our CEL library can't
 meter work while it runs. Three comprehensions over 64 numbers nested in each other are
 skipped; two are not.

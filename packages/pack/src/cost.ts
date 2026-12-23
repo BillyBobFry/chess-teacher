@@ -4,7 +4,8 @@
  * grows is a comprehension (`map`, `filter`, `all`, `exists`, `exists_one`) over a long list,
  * nested in another. Each list has a bound: a literal's length, 64 for a list the board gives
  * (`pieces`, `attacks`, a `range`), `MAX_LIST` for `history`. So a comprehension costs at most
- * its list's bound times its body, and the estimate is an upper bound on the work done.
+ * its list's bound times its body. The estimate is an upper bound on the steps taken, but not on
+ * the time inside a primitive: `PRIMITIVE_COST` gives each a fixed, typical cost.
  *
  * Our CEL library has no cost tracking of its own, and its loops are internal, so work can't
  * be metered as it happens: hence an estimate, as CEL's own implementations offer for the
@@ -77,8 +78,11 @@ const PRIMITIVE_COST: Record<string, { cost: number; size: number }> = {
   attacks: { cost: BOARD / 2, size: BOARD },
   // A capture search, six plies deep: by far the dearest primitive.
   settled_balance: { cost: 2000, size: 0 },
-  // A search after the capture of each of up to 16 pieces.
+  // An estimate, not a bound: a search after each capture that wins its piece, taken as 16 of
+  // them. A position can have more captures, but few win a piece and each search is a ply shorter.
   settled_losses: { cost: 32_000, size: 16 },
+  // The legal captures of one position, without a search: it plays each to see if it is legal.
+  capturable: { cost: 1000, size: 16 },
   castling: { cost: 1, size: 2 },
   sum: { cost: 1, size: 0 },
 };
@@ -117,7 +121,8 @@ export class Defs {
 }
 
 /**
- * An upper bound on what `ast` costs, given the variables in scope and the defs it may call.
+ * What `ast` can cost at most, given the variables in scope and the defs it may call, with each
+ * primitive at its `PRIMITIVE_COST`.
  */
 export function estimateCost(ast: ASTNode, scope: Scope, defs: Defs): Estimate {
   const at = (node: ASTNode, inner: Scope = scope) => estimateCost(node, inner, defs);

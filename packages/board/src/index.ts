@@ -24,6 +24,7 @@ export {
   type PieceType,
 } from "./board.ts";
 export {
+  capturable,
   legalCaptures,
   makeCapture,
   material,

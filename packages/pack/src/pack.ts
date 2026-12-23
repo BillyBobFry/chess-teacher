@@ -13,6 +13,7 @@ import { z } from "zod";
 import {
   Position,
   VALUES,
+  capturable,
   fileOf,
   opposite,
   phaseOf,
@@ -105,6 +106,7 @@ export const PRIMITIVES = [
   "castling",
   "phase",
   "settled_losses",
+  "capturable",
 ] as const;
 
 /** CEL's own functions and macros, which a def would shadow. */
@@ -143,7 +145,7 @@ const V8 = "chess-teacher/primitives@8";
 const ADDED_IN: Partial<Record<PrimitivesVersion, readonly string[]>> = {
   [V4]: ["castling"],
   [V5]: ["phase"],
-  [V8]: ["settled_losses"],
+  [V8]: ["settled_losses", "capturable"],
 };
 
 /** The primitives a pack written against `version` sees, and so may not name a def after. */
@@ -272,11 +274,15 @@ function primitivesEnvironment(version: PrimitivesVersion): Environment {
   if (!hasVersion(version, V5)) return env;
   env.registerFunction("phase(Position): string", (pos: unknown) => phaseOf(asPosition(pos)));
   if (!hasVersion(version, V8)) return env;
-  return env.registerFunction(
-    "settled_losses(Position, string, int): list<string>",
-    (pos: unknown, side: unknown, below: bigint) =>
-      names(settledLosses(searchable(pos).fen, asSide(side), Number(below))),
-  );
+  return env
+    .registerFunction(
+      "settled_losses(Position, string, int): list<string>",
+      (pos: unknown, side: unknown, below: bigint) =>
+        names(settledLosses(searchable(pos).fen, asSide(side), Number(below))),
+    )
+    .registerFunction("capturable(Position, string): list<string>", (pos: unknown, side: unknown) =>
+      names(capturable(searchable(pos).fen, asSide(side))),
+    );
 }
 
 /** Parses, validates and type-checks a pack written in YAML, and runs its rules' examples. */

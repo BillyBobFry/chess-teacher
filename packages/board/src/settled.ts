@@ -148,6 +148,17 @@ export function settledBalance(fen: string, color: Colour, depth = SETTLED_DEPTH
 }
 
 /**
+ * Squares of `color`'s pieces, ascending, that the side to move has a legal capture of, whatever
+ * it leads to (`capturable` in docs/spec/primitives.md). Empty when `color` is to move.
+ */
+export function capturable(fen: string, color: Colour): number[] {
+  const pos = new Position(fen);
+  if (pos.turn === color) return [];
+  const victims = legalCaptures([...pos.squares], pos.turn, pos.epSquare).map((c) => c.victimSquare);
+  return [...new Set(victims)].sort((a, b) => a - b);
+}
+
+/**
  * Squares of `color`'s pieces, ascending, that the side to move can win with one capture and so
  * bring `color`'s settled balance under `below` (`settled_losses` in docs/spec/primitives.md):
  * the capture is legal, nothing can legally take back or what took is worth less than what it
