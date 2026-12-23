@@ -9,7 +9,7 @@ evaluate its features, and with `rules.md` and a chess library that knows legal 
 rules. Packs live in `packs/`; the evaluator is `packages/pack`.
 
 Status: a spike. Every feature of the core is written as a pack, plus
-`bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`), and six rules; the core
+`bishop_pair` (new) and `isolated_pawns` (a part of `own_pawns`), and seven rules; the core
 still measures everything itself and doesn't load packs. [`README.md`](README.md) says why packs exist, where they are meant to go and
 what is left to do.
 
@@ -21,7 +21,7 @@ The schema is `pack.schema.json` (JSON Schema, generated from the Zod schema in
 ```yaml
 pack: chess-teacher/pawns # id: lower-case words separated by "/"
 version: 1 # the pack's own version
-primitives: chess-teacher/primitives@7 # the primitives.md version it is written against
+primitives: chess-teacher/primitives@8 # the primitives.md version it is written against
 defs: # optional, in order (see Defs)
   isolated_pawns:
     doc: … # optional

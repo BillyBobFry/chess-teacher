@@ -38,6 +38,33 @@ month the decision was made.
   mark stays its own button, after the move's, as it opens what the book has there. A move's name
   for screen readers is unchanged. Why: the mark is where the eye goes in the list, so it is where
   the player taps. Status: **decided**. Where: UX-120, `MoveList.tsx`.
+- **A material loss with no loose piece is a lesson of its own.** William decided on 23 Dec 2026,
+  after a player was told "your opponent can win material by capturing" for 12. Qd5 and took it
+  to mean the queen, when the b2 pawn was what hung: the material pack's `hanging_piece` rule
+  names the piece at stake ("your pawn on b2"), and fires only when a single capture wins one. The
+  most valuable such piece is named, the lowest in board order on a tie, and the rule still points
+  at every one. A loss that no single capture brings, only an exchange, is a new rule,
+  `lost_in_exchanges`, titled "Count attackers and defenders". It names no piece and points at
+  every piece of the player's that the opponent can legally capture (`capturable`). The two rules
+  never both fire. It shares a switch in the Lessons settings with the diagnosed lesson of that
+  title, as `hanging_piece` does with its own (UX-56). Version 2 of the pack; lessons saved before keep their text. Why: a lesson that
+  names no piece leaves the player guessing, and where there is no single piece to name, saying so
+  is more honest than pointing at none. What a single capture wins is asked of the capture search
+  (`settled_losses`, primitives version 8), which knows pins and en passant, not of what is
+  attacked, which named a queen that only a pinned pawn attacked. Status: **decided**. Where:
+  `packs/material.yaml`, `docs/spec/rules.md`, `apps/web/src/lib/lesson-list.ts`.
+- **`lost_in_exchanges` starts off for players who had Count attackers and defenders off.** One
+  title is one switch, and turning it off meant every lesson of that title, so migration 0026 adds
+  the rule to `user.disabled_lessons` wherever `count_attackers` is there, as 0025 did for
+  `hanging_piece`. Without it the switch showed off while the rule still taught. Games already
+  started keep the lessons they began with, as with 0025, so there is no new session state version.
+  Status: **decided** (it follows from one switch a title, below). Where:
+  `apps/api/drizzle/0026_lost_in_exchanges_shares_switch.sql`.
+- **Whether `lost_in_exchanges` starts off for players who had `hanging_piece` off.** For now it
+  doesn't: a new lesson is on (Diagnosed lessons are turned off one by one, below), so a player
+  who had turned off Keep your pieces defended, but not Count attackers and defenders, gets
+  lessons of the second for losses that used to be `hanging_piece`'s. Turning it off as well would
+  need another migration of `user.disabled_lessons`. Status: **open** (waiting on William).
 - **Think time doesn't hold the only legal move.** William decided on 18 Dec 2026: with a think
   time set, when the position at the start of the player's turn leaves them one legal move (out of
   check, a forced recapture or anything else), that move plays at once, with no held move, no count

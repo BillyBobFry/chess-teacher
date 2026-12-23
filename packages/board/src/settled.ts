@@ -95,14 +95,27 @@ export function makeCapture(squares: (Piece | null)[], c: Capture): () => void {
 }
 
 /**
- * Material balance for `color` after pending captures are resolved: the minimax value of the
- * capture-only tree to `depth` plies, where the side to move may always stand pat.
+ * The capture-only minimax over one position's board: `value` is the balance for the side to
+ * move of what is on `squares` now, `depth` plies deep, where that side may always stand pat.
+ * It is exact inside the window (`alpha`, `beta`), and a bound on the right side of it outside.
  */
-export function settledBalance(fen: string, color: Colour, depth = 6): number {
-  const pos = new Position(fen);
+function captureSearch(pos: Position) {
   const squares = [...pos.squares];
   const mat: Record<Colour, number> = { w: material(pos, "w"), b: material(pos, "b") };
-  const q = (turn: Colour, ep: number | null, alpha: number, beta: number, d: number): number => {
+  /** Play a capture for `turn`, material included; returns a function that undoes it. */
+  const play = (turn: Colour, c: Capture): (() => void) => {
+    const gained = VALUES[c.victim];
+    const promoted = c.promotion ? VALUES[c.promotion] - VALUES.p : 0;
+    const undo = makeCapture(squares, c);
+    mat[opposite(turn)] -= gained;
+    mat[turn] += promoted;
+    return () => {
+      mat[opposite(turn)] += gained;
+      mat[turn] -= promoted;
+      undo();
+    };
+  };
+  const value = (turn: Colour, ep: number | null, alpha: number, beta: number, d: number): number => {
     const stand = mat[turn] - mat[opposite(turn)];
     if (d === 0 || stand >= beta) return stand;
     alpha = Math.max(alpha, stand);
@@ -110,20 +123,62 @@ export function settledBalance(fen: string, color: Colour, depth = 6): number {
       .map((c) => ({ c, key: VALUES[c.victim] * 10 - VALUES[c.attacker] }))
       .sort((a, b) => b.key - a.key);
     for (const { c } of captures) {
-      const gained = VALUES[c.victim];
-      const promoted = c.promotion ? VALUES[c.promotion] - VALUES.p : 0;
-      const undo = makeCapture(squares, c);
-      mat[opposite(turn)] -= gained;
-      mat[turn] += promoted;
-      const score = neg(q(opposite(turn), null, neg(beta), neg(alpha), d - 1));
-      mat[opposite(turn)] += gained;
-      mat[turn] -= promoted;
+      const undo = play(turn, c);
+      const score = neg(value(opposite(turn), null, neg(beta), neg(alpha), d - 1));
       undo();
       if (score >= beta) return score;
       alpha = Math.max(alpha, score);
     }
     return alpha;
   };
-  const result = q(pos.turn, pos.epSquare, -1000, 1000, depth);
+  return { squares, play, value };
+}
+
+/** How many plies of captures the settled balance looks at. */
+const SETTLED_DEPTH = 6;
+
+/**
+ * Material balance for `color` after pending captures are resolved: the minimax value of the
+ * capture-only tree to `depth` plies, where the side to move may always stand pat.
+ */
+export function settledBalance(fen: string, color: Colour, depth = SETTLED_DEPTH): number {
+  const pos = new Position(fen);
+  const result = captureSearch(pos).value(pos.turn, pos.epSquare, -1000, 1000, depth);
   return pos.turn === color ? result : neg(result);
+}
+
+/**
+ * Squares of `color`'s pieces, ascending, that the side to move has a legal capture of, whatever
+ * it leads to (`capturable` in docs/spec/primitives.md). Empty when `color` is to move.
+ */
+export function capturable(fen: string, color: Colour): number[] {
+  const pos = new Position(fen);
+  if (pos.turn === color) return [];
+  const victims = legalCaptures([...pos.squares], pos.turn, pos.epSquare).map((c) => c.victimSquare);
+  return [...new Set(victims)].sort((a, b) => a - b);
+}
+
+/**
+ * Squares of `color`'s pieces, ascending, that the side to move can win with one capture and so
+ * bring `color`'s settled balance under `below` (`settled_losses` in docs/spec/primitives.md):
+ * the capture is legal, nothing can legally take back or what took is worth less than what it
+ * took, and `color`'s best captures after it still leave it under `below`. Empty when `color` is
+ * to move: only the side to move captures first.
+ */
+export function settledLosses(fen: string, color: Colour, below: number): number[] {
+  const pos = new Position(fen);
+  if (pos.turn === color) return [];
+  const { squares, play, value } = captureSearch(pos);
+  const lost = new Set<number>();
+  for (const c of legalCaptures(squares, pos.turn, pos.epSquare)) {
+    if (lost.has(c.victimSquare)) continue;
+    const undo = play(pos.turn, c);
+    const wins =
+      VALUES[c.attacker] < VALUES[c.victim] ||
+      !legalCaptures(squares, color, null).some((back) => back.to === c.to);
+    // Balances are whole, so the window only has to tell `below - 1` from `below`.
+    if (wins && value(color, null, below - 1, below, SETTLED_DEPTH - 1) < below) lost.add(c.victimSquare);
+    undo();
+  }
+  return [...lost].sort((a, b) => a - b);
 }

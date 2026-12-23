@@ -9,7 +9,7 @@ A pack's **features** (`packs.md`) are what rules are made from: a def a feature
 as `has_bishop_pair` or `undeveloped`, can be called by a rule on `before` and on `after`.
 A feature on its own triggers nothing.
 
-Status: the format, the evaluator (`packages/pack`) and six rules (`packs/`) exist and are
+Status: the format, the evaluator (`packages/pack`) and seven rules (`packs/`) exist and are
 tested, and the app judges every move the player makes with the built-in packs' rules
 (How the app runs rules, below).
 
@@ -47,7 +47,7 @@ A pack may have `features`, `rules` or both (at least one). The schema is
 ```yaml
 pack: chess-teacher/opening
 version: 1
-primitives: chess-teacher/primitives@7 # version 4 is the first with rules
+primitives: chess-teacher/primitives@8 # version 4 is the first with rules
 
 defs:
   undeveloped: # a def taking a position can be called by a rule
@@ -287,7 +287,8 @@ through a message of the catalogue's that could carry its own. The built-in rule
 their packs too, not the catalogue (ADR 0002). A fact is worded by its type: a `piece_type` by
 the piece's name in the player's locale ("knight"), a `side` by its colour, a number as the
 locale writes it. Plurals are open: a number in plain substitution gives "1 points", so
-`hanging_piece` keeps its `lost` fact out of its text.
+`lost_in_exchanges` keeps its `lost` fact out of its text. `hanging_piece` names the piece at
+stake instead, by its `piece` and `square` facts ("your pawn on b2").
 
 **Limits.** A title has at most 80 characters and a text 600 (Limits, below). A title names
 the principle on the progress pages, across lessons, so the loader refuses a placeholder in it.
@@ -353,8 +354,9 @@ had (no `castling`, so a def may still be named that; no rules; no position para
 Version 5 adds `phase`, the engine's expected reply (`eval.reply`, `eval.after_reply`) and a
 rule's `max_per_game`; a version 4 pack sees none of the first two, and may name a def
 `phase`. Version 6 adds the input `legal_move_count`, which a version 5 pack doesn't see.
-Version 7 adds a rule's `advice`, which a version 6 pack may not give. Each
-new version keeps loading the ones before it the same way.
+Version 7 adds a rule's `advice`, which a version 6 pack may not give. Version 8 adds
+`settled_losses` and `capturable`, which a version 7 pack doesn't see, and may name its own defs
+after. Each new version keeps loading the ones before it the same way.
 
 The format is built to grow by **adding**:
 
@@ -374,7 +376,8 @@ The format is built to grow by **adding**:
 - **Remember.** A rule keeps nothing between moves, so "still hasn't castled" is true on
   every move until castling. The host counts for it (How often a rule fires, below):
   `castling_delayed` fires from move 10 on, once a game (R6).
-- **Search.** Like a feature, a rule can only use the spec's one search, `settled_balance`.
+- **Search.** Like a feature, a rule can only use the spec's one search, in `settled_balance` and
+  `settled_losses`.
   A threat search, a deeper capture search or "is this a fork" can't be written in a pack;
   each would be a spec function. An engine-backed host can stand in via `eval`.
 - **Know when a game is decided.** Diagnosis doesn't teach in positions already won or lost;
@@ -389,8 +392,18 @@ The format is built to grow by **adding**:
 | `same_piece_twice`     | opening.yaml  | required, 30 cp  | `history` (an input), `forced` (6); reads `eval.best` (R21).          |
 | `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (4), `phase` (5), `forced` (6), `advice` (7). Once a game. |
 | `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).     |
-| `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate.   |
+| `hanging_piece`        | material.yaml | required, 100 cp | `settled_losses` (version 8), named and pointed at; engine gate.      |
+| `lost_in_exchanges`    | material.yaml | required, 100 cp | `settled_balance`, no `settled_losses`; points at `capturable` (8).   |
 | `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).       |
+
+**How the two loss rules divide.** Both ask whether the settled balance after the move is below the
+balance on the board before it, and exactly one of them holds when it is. `hanging_piece` has the
+losses a single capture brings (`settled_losses` isn't empty), so there is a piece to name and "can
+be won" is true of it; `lost_in_exchanges` has the rest, where every first capture that loses
+material can be taken back, and the count of attackers and defenders decides, or a defender that
+guards two pieces. It points at what the opponent can legally capture (`capturable`).
+A pinned defender is `hanging_piece`'s, though the count looks even. The `hanging` def isn't used for either: it reads pseudo-attacks, so
+it called a queen attacked by a pinned pawn hanging. `missed_free_piece` still uses it.
 
 Each `doc` says exactly what the rule means and what it leaves out. None of the opening rules
 judges a forced move (`forced`: in check, or at most two legal moves), and each needs the
@@ -428,13 +441,16 @@ out from each expression's syntax tree the most it can cost on one move: a compr
 (`map`, `filter`, `all`, `exists`, `exists_one`) costs its list's longest possible length
 times its body, a def call what the def's body can cost with the arguments it is given
 (estimated again at each call, so a def that doubles its argument costs more at each level), `settled_balance` a fixed amount for
-its search. Lists are bounded: a literal by its length, a list from the board by 64, `history`
+its search, `settled_losses` 16 times that. It searches after each capture that wins a piece, not
+once a piece, so that is an estimate, not a bound. Lists are bounded: a literal by its length, a list from the board by 64, `history`
 (and a def's list parameter) by 1,200, the longest game the server stores; a map by its
 entries; a string by its length, and joining two costs both. `matches` is refused: a regular
 expression can take exponential time on a short string, which no estimate bounds. A rule estimated
 above 500,000 units (about one simple step each; 30 to 130 ns a unit on a desktop) is skipped:
 the rest of its pack loads, and the loader names the rule and its estimate, which the app
-logs. Our costliest rule, `hanging_piece`, is about 87,000. The estimate is an upper bound
+logs. Our costliest rule, `hanging_piece`, is about 133,000: it calls `settled_losses`
+in its `when`, its squares and both facts. The estimate is an upper bound on
+everything but a primitive's own work, for which it takes a typical figure. It is
 worked out before anything runs, as CEL's own implementations offer: our CEL library can't
 meter work while it runs. Three comprehensions over 64 numbers nested in each other are
 skipped; two are not.

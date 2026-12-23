@@ -318,6 +318,27 @@ describe("the legal moves the mover had", () => {
   });
 });
 
+describe("a pack written against version 7", () => {
+  const v7 = (measure: string, defs = "{}") => pack(measure, defs).replace("primitives@4", "primitives@7");
+  const calls = {
+    settled_losses: "size(settled_losses(pos, me, 0))",
+    capturable: "size(capturable(pos, me))",
+  };
+
+  it.each(Object.entries(calls))("doesn't see %s, which version 8 added", (_, call) => {
+    expect(errorOf(() => loadPack(v7(call)))?.code).toBe("invalid_pack");
+    expect(measure(v7(call).replace("primitives@7", "primitives@8"))).toBe(0);
+  });
+
+  it.each(Object.keys(calls))("may name a def after %s", (name) => {
+    const own = v7(`${name}()`, `\n  ${name}: { params: [], returns: int, body: "1" }`);
+    expect(measure(own)).toBe(1);
+    expect(errorOf(() => loadPack(own.replace("primitives@7", "primitives@8")))?.message).toMatch(
+      /shadows a primitive/,
+    );
+  });
+});
+
 describe("limits on what a pack may cost", () => {
   it("skips a rule that could cost too much on a move, and loads the rest of the pack", () => {
     // Three nested comprehensions over 64 numbers: about a quarter of a million steps a move.

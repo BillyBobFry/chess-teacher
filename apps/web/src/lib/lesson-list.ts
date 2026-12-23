@@ -47,14 +47,18 @@ export const LESSON_GROUPS: LessonGroup[] = [
   {
     label: m.lesson_settings_material,
     rows: [
-      // The rule's lessons have the same title: two switches of one name would be one lesson to
-      // the player.
+      // Each rule's lessons have the same title as the concept's: two switches of one name would
+      // be one lesson to the player.
       concept(
         "hanging_piece",
         m.lesson_settings_hanging_piece_description,
         "chess-teacher/material/hanging_piece",
       ),
-      concept("count_attackers", m.lesson_settings_count_attackers_description),
+      concept(
+        "count_attackers",
+        m.lesson_settings_count_attackers_description,
+        "chess-teacher/material/lost_in_exchanges",
+      ),
       concept("free_material", m.lesson_settings_free_material_description),
       rule(
         "chess-teacher/material/missed_free_piece",

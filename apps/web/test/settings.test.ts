@@ -324,13 +324,19 @@ describe("the lessons a player can turn off", () => {
 
   it("share a switch only with a lesson of the same title", () => {
     const shared = rows.filter((row) => row.lessons.length > 1).map((row) => row.lessons);
-    expect(shared).toEqual([["hanging_piece", HANGING]]);
-    const rule = packs
-      .find((p) => p.source.pack === "chess-teacher/material")
-      ?.rules.find((r) => r.id === "hanging_piece");
-    expect(rule?.source.text["en-GB"]?.title).toBe(
-      principleCopy({ source: "diagnosis", id: "hanging_piece" }, "en-GB")?.title,
-    );
+    expect(shared).toEqual([
+      ["hanging_piece", HANGING],
+      ["count_attackers", "chess-teacher/material/lost_in_exchanges"],
+    ]);
+    const material = packs.find((p) => p.source.pack === "chess-teacher/material");
+    for (const [concept, rule] of [
+      ["hanging_piece", "hanging_piece"],
+      ["count_attackers", "lost_in_exchanges"],
+    ] as const) {
+      expect(material?.rules.find((r) => r.id === rule)?.source.text["en-GB"]?.title).toBe(
+        principleCopy({ source: "diagnosis", id: concept }, "en-GB")?.title,
+      );
+    }
   });
 });
 

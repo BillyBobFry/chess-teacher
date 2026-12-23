@@ -183,6 +183,13 @@
       "when": 1797460457454,
       "tag": "0025_player_disabled_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798042410423,
+      "tag": "0026_lost_in_exchanges_shares_switch",
+      "breakpoints": true
     }
   ]
 }

@@ -13,12 +13,14 @@ import { z } from "zod";
 import {
   Position,
   VALUES,
+  capturable,
   fileOf,
   opposite,
   phaseOf,
   rankOf,
   relRank,
   settledBalance,
+  settledLosses,
   square,
   squareName,
   type Colour,
@@ -103,6 +105,8 @@ export const PRIMITIVES = [
   "settled_balance",
   "castling",
   "phase",
+  "settled_losses",
+  "capturable",
 ] as const;
 
 /** CEL's own functions and macros, which a def would shadow. */
@@ -135,11 +139,13 @@ const V4 = "chess-teacher/primitives@4";
 const V5 = "chess-teacher/primitives@5";
 const V6 = "chess-teacher/primitives@6";
 const V7 = "chess-teacher/primitives@7";
+const V8 = "chess-teacher/primitives@8";
 
 /** What each version added to the primitives: a pack written against an earlier one sees none of it. */
 const ADDED_IN: Partial<Record<PrimitivesVersion, readonly string[]>> = {
   [V4]: ["castling"],
   [V5]: ["phase"],
+  [V8]: ["settled_losses", "capturable"],
 };
 
 /** The primitives a pack written against `version` sees, and so may not name a def after. */
@@ -177,6 +183,14 @@ const MOVE_FIELDS = {
   promotion: "dyn",
   castle: "bool",
 };
+
+/** A position the capture search can read: it takes the first king it finds, and the spec makes two an error (F4). */
+function searchable(pos: unknown): Position {
+  const p = asPosition(pos);
+  p.king("w");
+  p.king("b");
+  return p;
+}
 
 /** The primitives of `version`, with no variables: defs and rules add the ones they see. */
 function primitivesEnvironment(version: PrimitivesVersion): Environment {
@@ -251,18 +265,24 @@ function primitivesEnvironment(version: PrimitivesVersion): Environment {
     .registerFunction("min(list<int>): int", (l: bigint[]) => extreme(l, false, "min"))
     // primitives@3
     .registerFunction("settled_balance(Position, string): int", (pos: unknown, side: unknown) => {
-      const p = asPosition(pos);
-      // The search takes the first king it finds; the spec makes two kings an error (F4).
-      p.king("w");
-      p.king("b");
-      return BigInt(settledBalance(p.fen, asSide(side)));
+      return BigInt(settledBalance(searchable(pos).fen, asSide(side)));
     });
   if (!hasVersion(version, V4)) return env;
   env.registerFunction("castling(Position, string): list<string>", (pos: unknown, side: unknown) =>
     asPosition(pos).castling(asSide(side)),
   );
   if (!hasVersion(version, V5)) return env;
-  return env.registerFunction("phase(Position): string", (pos: unknown) => phaseOf(asPosition(pos)));
+  env.registerFunction("phase(Position): string", (pos: unknown) => phaseOf(asPosition(pos)));
+  if (!hasVersion(version, V8)) return env;
+  return env
+    .registerFunction(
+      "settled_losses(Position, string, int): list<string>",
+      (pos: unknown, side: unknown, below: bigint) =>
+        names(settledLosses(searchable(pos).fen, asSide(side), Number(below))),
+    )
+    .registerFunction("capturable(Position, string): list<string>", (pos: unknown, side: unknown) =>
+      names(capturable(searchable(pos).fen, asSide(side))),
+    );
 }
 
 /** Parses, validates and type-checks a pack written in YAML, and runs its rules' examples. */

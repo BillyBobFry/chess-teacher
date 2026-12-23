@@ -375,9 +375,10 @@ wrong: a lesson whose move was taken back doesn't count.
 
 ### R7. Rules fire in positions already decided
 
-On the eight recorded games (`tools/sim/src/rule-rates.ts`), `hanging_piece` fired on 17 of
-320 player moves; 12 of those were not taught by `diagnose`, and all 12 were in positions
-already decided (the player 3 to 12 pawns up or down), which `diagnose` skips on purpose
+On the eight recorded games (`tools/sim/src/rule-rates.ts`), `hanging_piece` (version 1 of
+its pack) fired on 17 of 320 player moves; 12 of those were not taught by
+`diagnose`, and all 12 were in positions already decided (the player 3 to 12 pawns up or down),
+which `diagnose` skips on purpose
 (`decidedBelow`, `decidedAbove`). They are real losses of material, not false alarms about the
 board, but not lessons the app would give.
 
@@ -391,8 +392,8 @@ by the game's phase (`phase`, version 5; the opening rules say "not in the endga
 Decided with William: every rule says `engine: required` (with `min_drop`) or `engine:
 ignored`, and the schema has no default. How many rules want the engine's agreement isn't
 known, and it decides a rule's false positives. On the recorded games the engine vetoed
-`hanging_piece` 31 times out of the 48 its `when` held, and `missed_free_piece` 20 out of 28:
-the gate does real work there, while the opening rules fired on book moves without it
+`hanging_piece` (version 1 of its pack) 31 times out of the 48 its `when` held, and
+`missed_free_piece` 20 out of 28: the gate does real work there, while the opening rules fired on book moves without it
 (`early_queen` fired on the Scandinavian's 3...Qa5). R20 put them behind the gate. With the field
 required, a default can be chosen later without changing what any pack means.
 

@@ -19,7 +19,8 @@
         "chess-teacher/primitives@4",
         "chess-teacher/primitives@5",
         "chess-teacher/primitives@6",
-        "chess-teacher/primitives@7"
+        "chess-teacher/primitives@7",
+        "chess-teacher/primitives@8"
       ]
     },
     "doc": {
