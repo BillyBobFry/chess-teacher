@@ -291,12 +291,16 @@ export function MoveList({
     const verdict = lesson ? undefined : replay.verdicts.get(i);
     // Read after the visible text, so the name still starts with what's on screen (WCAG 2.5.3).
     const spoken = spokenNumberedMove(move);
+    const current = i === replay.step - 1;
+    const marked =
+      lesson !== undefined || verdict !== undefined || punished !== undefined || levelled || noted;
     return (
-      <span className="flex items-center gap-1">
+      // 8px between the move's target and the book's (UX-23).
+      <span className="flex items-center gap-2">
         <Button
           variant="item"
-          className={TARGET}
-          aria-current={i === replay.step - 1 ? "true" : undefined}
+          className={`${TARGET} gap-1`}
+          aria-current={current ? "true" : undefined}
           onPress={() => replay.onStep(i + 1)}
         >
           <span className="move">
@@ -318,12 +322,20 @@ export function MoveList({
           {levelled && <span className="sr-only"> {m.moves_full_strength()}</span>}
           {noted && <span className="sr-only"> {m.moves_note()}</span>}
           {verdict && <span className="sr-only"> {VERDICT_SPOKEN[verdict]()}</span>}
+          {/* Inside the move's target, so a tap on a mark steps to its move (UX-120). On the
+              move being shown, on the surface: no mark's colour keeps 3:1 on the primary. */}
+          {marked && (
+            <span
+              className={`flex items-center gap-0.5 rounded-inline px-0.5${current ? " bg-surface" : ""}`}
+            >
+              {lesson && <LessonMark kind={lesson} mark="mistake" />}
+              {verdict && <VerdictMarkIcon mark={verdict} />}
+              {punished && <LessonMark kind={punished} mark="punished" />}
+              {levelled && <FullStrengthMark />}
+              {noted && <NoteMark />}
+            </span>
+          )}
         </Button>
-        {lesson && <LessonMark kind={lesson} mark="mistake" />}
-        {verdict && <VerdictMarkIcon mark={verdict} />}
-        {punished && <LessonMark kind={punished} mark="punished" />}
-        {levelled && <FullStrengthMark />}
-        {noted && <NoteMark />}
         {leftBook && <BookExitButton exit={leftBook} />}
       </span>
     );

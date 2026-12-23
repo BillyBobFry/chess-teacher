@@ -59,18 +59,13 @@ const review: MoveListReplay = {
 const MARK =
   /<(?:span|svg)\b(?=[^>]*aria-hidden="true")(?=[^>]*data-mark="([^"]*)")(?=[^>]*class="([^"]*)")/g;
 
-/** Each mark a move's cell shows, by its shape and colour, by move. */
+/** Each mark a move's button shows, by its shape and colour, by move. */
 const marksOf = (html: string) =>
-  [
-    ...html
-      .slice(html.indexOf("<ol>"))
-      .matchAll(
-        /<button[^>]*>.*?<\/button>((?:<span aria-hidden="true"[^>]*><\/span>|<svg[^>]*>.*?<\/svg>)*)/g,
+  [...html.slice(html.indexOf("<ol>")).matchAll(/<button[^>]*><span class="move">(.*?)<\/button>/g)].map(
+    ([, marks = ""]) =>
+      [...marks.matchAll(MARK)].map(
+        ([, mark, cls = ""]) => `${mark} ${cls.includes("chance") ? "chance" : "warning"}`,
       ),
-  ].map(([, marks = ""]) =>
-    [...marks.matchAll(MARK)].map(
-      ([, mark, cls = ""]) => `${mark} ${cls.includes("chance") ? "chance" : "warning"}`,
-    ),
   );
 
 describe("MoveList", () => {
@@ -165,6 +160,33 @@ describe("MoveList in the review", () => {
       ["mistake chance"],
       [],
     ]);
+  });
+
+  it("puts each move's marks inside its button, so pressing a mark steps to the move", () => {
+    // 3. Bb5 also left the book: its mark is a button of its own, so it stays outside.
+    const html = list(START, GAME.slice(0, 5), {
+      ...review,
+      lessons: new Map([[0, CONSEQUENCE]] as const),
+      punished: new Map([[1, CONSEQUENCE]] as const),
+      levelled: new Set([1]),
+      notes: new Set([0, 2]),
+      verdicts: new Map([[2, "best"]] as const),
+      bookExit: { ply: 4, continuations: ["Bc4"], opening: null },
+    });
+    const moves = html.slice(html.indexOf("<ol>"));
+    const marksIn = (part: string) => [...part.matchAll(/data-mark="([^"]*)"/g)].map(([, mark]) => mark);
+    // Buttons never nest, so each one ends at the first `</button>` after it.
+    const buttons = [...moves.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, inside = ""]) => inside);
+    const isMove = (inside: string) => inside.includes('class="move"');
+    expect(buttons.filter(isMove).map(marksIn)).toEqual([
+      ["mistake", "note"],
+      ["punished", "full-strength"],
+      ["best", "note"],
+      [],
+      [],
+    ]);
+    expect(buttons.filter((inside) => !isMove(inside)).map(marksIn)).toEqual([["book-exit"]]);
+    expect(marksIn(moves.replace(/<button[^>]*>.*?<\/button>/g, ""))).toEqual([]);
   });
 
   it("says which move has a coach's note, and marks it with a shape of its own", () => {

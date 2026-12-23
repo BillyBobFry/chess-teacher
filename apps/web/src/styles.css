@@ -113,7 +113,11 @@ main.page {
 }
 .moves li {
   display: grid;
-  grid-template-columns: 2.5rem 1fr 1fr;
+  /* The gaps keep a move's target 8px from its neighbour's in the next column (UX-23). The
+     number's column gives up 0.5rem of the 1rem the two gaps add, so each move's column is 4px
+     narrower than before. */
+  grid-template-columns: 2rem 1fr 1fr;
+  column-gap: 0.5rem;
   padding: 0.15rem 0.25rem;
 }
 .moves li:nth-child(odd) {
