@@ -1,4 +1,4 @@
-import type { PrincipleProgress, TrendGame } from "@chess-teacher/contract";
+import { isImportedGame, type PrincipleProgress, type TrendGame } from "@chess-teacher/contract";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { meQuery, progressQuery } from "../api/queries.ts";
@@ -141,9 +141,19 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
       <SkeletonText className={`${TREND_HEADLINE} w-1/2`} />
       <SkeletonText className={`${TREND_CAPTION} w-28`} />
       <TrendChartSkeleton />
+      <SkeletonText className={`${TREND_NOTE} w-3/4`} />
       <div className={CHART_VALUE_BOX}>
         <SkeletonText className="w-1/3 text-sm" />
         <SkeletonText className="w-1/2" />
+        <div className={`${FACTS} w-full`}>
+          {["w-1/4", "w-1/3", "w-2/5"].map((w) => (
+            <SkeletonText key={w} className={w} />
+          ))}
+          <div>
+            <SkeletonText className="w-3/4" />
+            <SkeletonText className="w-1/6" />
+          </div>
+        </div>
         <SkeletonText className={`w-32 ${TARGET}`} />
       </div>
       <SkeletonText className={`${TREND_NOTE} w-4/5 ${TARGET}`} />
@@ -214,6 +224,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
   );
   const dates = useMemo(() => games.map((g) => g.date), [games]);
   const ids = useMemo(() => games.map((g) => g.id), [games]);
+  const ringed = useMemo(() => games.map(wentBack), [games]);
   // Null until the player picks one, so a game played since shows as the latest.
   const [picked, setPicked] = useState<string | null>(null);
   const headline = lossHeadline(losses);
@@ -241,6 +252,10 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
 
   const date = chartDateFormat(dates, locale).format(new Date(game.date));
   const rating = game.opponentRating;
+  const value =
+    rating === null
+      ? m.progress_trend_game_unrated({ date, loss: game.loss })
+      : m.progress_trend_game({ date, rating, loss: game.loss });
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className={TREND_HEADING}>
@@ -256,14 +271,16 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
           average={average}
           integers={false}
           dates={dates}
+          ringed={ringed}
           selected={selected}
           onSelect={(i) => setPicked(ids[i] ?? null)}
-          valueText={
-            rating === null
-              ? m.progress_trend_game_unrated({ date, loss: game.loss })
-              : m.progress_trend_game({ date, rating, loss: game.loss })
-          }
+          valueText={wentBack(game) ? m.progress_trend_went_back({ game: value }) : value}
         />
+        {/* The ring's meaning in words, as the ring is a shape alone (UX-128). Its line is kept
+            when no game has one, so what is under it is where the skeleton had it (UX-27). */}
+        <div className={`${TREND_NOTE} min-h-lh text-fg-muted`}>
+          {ringed.includes(true) && <p className="m-0">{m.progress_trend_rings()}</p>}
+        </div>
       </figure>
       {/* Its own lines, so a longer date or no rating never moves what is under it (UX-27). */}
       <div className={CHART_VALUE_BOX}>
@@ -271,6 +288,12 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
           {rating === null ? date : m.progress_trend_when({ date, rating })}
         </span>
         <span className="font-semibold tabular-nums">{m.progress_trend_loss({ loss: game.loss })}</span>
+        {!isImportedGame(game) ? (
+          <GameFacts game={game} />
+        ) : (
+          // Their height is kept while another game has them, so picking never moves the page (UX-27).
+          !games.every(isImportedGame) && <div className={FACTS} />
+        )}
         <Link variant="link" className={TARGET} href={hrefOf({ page: "pastGame", id: game.id })}>
           {m.progress_trend_review()}
         </Link>
@@ -288,6 +311,53 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
         </PopoverTrigger>
       </p>
     </section>
+  );
+}
+
+/** Whether the player went back in a game: rewound, or took a move back. */
+const wentBack = (g: TrendGame): boolean => g.rewinds > 0 || (g.takebacks ?? 0) > 0;
+
+/** The picked game's facts, shared with the skeleton: five lines of text and the gaps between four rows. */
+const FACTS = "my-1 grid min-h-[calc(5lh+0.375rem)] gap-0.5 text-sm";
+
+/**
+ * How the picked game went beyond its loss: how the player went back in it, the lessons it
+ * showed, and the loss counting the moves they undid, so a low loss reached by undoing reads as
+ * that. A game saved before take-backs were counted says so rather than showing 0. Not for an
+ * imported game: nothing was undone or taught while it was played.
+ */
+function GameFacts({ game }: { game: TrendGame }) {
+  const notRecorded = m.progress_trend_not_recorded();
+  const facts: [string, string][] = [
+    [m.progress_trend_rewinds(), m.progress_trend_count({ count: game.rewinds })],
+    [
+      m.progress_trend_takebacks(),
+      game.takebacks === null ? notRecorded : m.progress_trend_count({ count: game.takebacks }),
+    ],
+    [
+      m.progress_trend_lessons(),
+      m.progress_trend_lessons_count({ shown: game.lessons, fixed: game.lessonsFixed }),
+    ],
+  ];
+  return (
+    <dl className={FACTS}>
+      {facts.map(([term, value]) => (
+        <div key={term} className="flex flex-wrap gap-x-2">
+          <dt className="text-fg-muted">{term}</dt>
+          <dd className="m-0 tabular-nums">{value}</dd>
+        </div>
+      ))}
+      {/* Its value on its own line: beside so long a label, "Not recorded" would wrap on a phone
+          and a number wouldn't, moving what is under it from game to game (UX-27). */}
+      <div>
+        <dt className="text-fg-muted">{m.progress_trend_with_undone()}</dt>
+        <dd className="m-0 tabular-nums">
+          {game.lossWithUndone === null
+            ? notRecorded
+            : m.progress_trend_points({ loss: game.lossWithUndone })}
+        </dd>
+      </div>
+    </dl>
   );
 }
 

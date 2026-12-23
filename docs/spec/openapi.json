@@ -4996,6 +4996,41 @@
             "minimum": 0,
             "maximum": 400
           },
+          "takebacks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undone": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "loss": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "judged": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["loss", "judged"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "openingChoice": {
             "type": "object",
             "properties": {
@@ -5321,6 +5356,40 @@
             "minimum": 0,
             "maximum": 400
           },
+          "takebacks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undone": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "loss": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "judged": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["loss", "judged"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "openingChoice": {
             "type": "object",
             "properties": {
@@ -5377,6 +5446,10 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "source": {
+            "type": "string",
+            "enum": ["played", "pgn", "lichess", "chesscom"]
+          },
           "date": {
             "type": "string",
             "format": "date-time",
@@ -5397,9 +5470,58 @@
           "loss": {
             "type": "number",
             "minimum": 0
+          },
+          "rewinds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "takebacks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lessons": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lessonsFixed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lossWithUndone": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": ["id", "date", "opponentRating", "loss"],
+        "required": [
+          "id",
+          "source",
+          "date",
+          "opponentRating",
+          "loss",
+          "rewinds",
+          "takebacks",
+          "lessons",
+          "lessonsFixed",
+          "lossWithUndone"
+        ],
         "additionalProperties": false
       }
     },

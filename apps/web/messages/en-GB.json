@@ -760,6 +760,56 @@
       }
     }
   ],
+  "progress_trend_went_back": [
+    {
+      "declarations": ["input game"],
+      "selectors": [],
+      "match": {
+        "": "{game}, with rewinds or undos"
+      }
+    }
+  ],
+  "progress_trend_rings": "A ring means rewinds or undos were recorded.",
+  "progress_trend_rewinds": "Rewinds",
+  "progress_trend_takebacks": "Undos",
+  "progress_trend_lessons": "Lessons",
+  "progress_trend_lessons_count": [
+    {
+      "declarations": [
+        "input shown",
+        "input fixed",
+        "local shownValue = shown: number",
+        "local fixedValue = fixed: number"
+      ],
+      "selectors": [],
+      "match": {
+        "": "{shownValue} shown, {fixedValue} fixed"
+      }
+    }
+  ],
+  "progress_trend_count": [
+    {
+      "declarations": ["input count", "local countValue = count: number"],
+      "selectors": [],
+      "match": {
+        "": "{countValue}"
+      }
+    }
+  ],
+  "progress_trend_with_undone": "Points lost per move including undone moves",
+  "progress_trend_points": [
+    {
+      "declarations": [
+        "input loss",
+        "local lossValue = loss: number minimumFractionDigits=1 maximumFractionDigits=1"
+      ],
+      "selectors": [],
+      "match": {
+        "": "{lossValue}"
+      }
+    }
+  ],
+  "progress_trend_not_recorded": "Not recorded",
   "progress_trend_review": "Review this game",
   "progress_trend_excluded": "Games before the move marks aren't included.",
   "progress_trend_excluded_about": "Which games count",

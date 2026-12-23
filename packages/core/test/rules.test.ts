@@ -582,6 +582,8 @@ describe("saving a game with rule lessons", () => {
       ...opening(),
       version: SESSION_STATE_VERSION,
       bestLines: OPENING.map(() => null),
+      takebacks: null,
+      undone: null,
     });
     expect(upgradeSession(saved).config.disabledLessons).toEqual([]);
   });
@@ -602,6 +604,8 @@ describe("saving a game with rule lessons", () => {
       }),
       version: SESSION_STATE_VERSION,
       bestLines: OPENING.map(() => null),
+      takebacks: null,
+      undone: null,
     });
   });
 
@@ -619,6 +623,8 @@ describe("saving a game with rule lessons", () => {
       ...opening(),
       version: SESSION_STATE_VERSION,
       bestLines: OPENING.map(() => null),
+      takebacks: null,
+      undone: null,
     });
   });
 });

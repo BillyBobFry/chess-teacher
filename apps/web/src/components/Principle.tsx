@@ -172,6 +172,7 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             average={null}
             integers
             dates={dates}
+            ringed={null}
             selected={selected}
             onSelect={(i) => setPicked(ids[i] ?? null)}
             valueText={value}

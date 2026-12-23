@@ -13,7 +13,7 @@ import type { AnalyseOptions, Engine, StopSignal } from "./engine.ts";
 import { Game, cleanLine } from "./game.ts";
 import { playersMoves } from "./going-back.ts";
 import type { DiagnosedLesson, FeatureLesson, RuleLesson } from "./lessons.ts";
-import type { SavedSessionState } from "./saved.ts";
+import { undoneOf, type SavedSessionState } from "./saved.ts";
 import { bestLineOf, type BestLine, type Branch, type SessionState } from "./session.ts";
 
 /** Points of winning chances a move must lose to be costly. Not a setting yet (UX-115). */
@@ -92,6 +92,19 @@ export function gameLoss(s: SavedSessionState): { loss: number; judged: number }
     if (v.kind !== "best") total += v.cost;
   }
   return judged === 0 ? null : { loss: total / judged, judged };
+}
+
+/**
+ * `gameLoss` with the player's moves that going back undid (`SessionState.undone`): every move
+ * the player played and the save could judge, whether or not it stayed. Null when `gameLoss` is,
+ * and for a game saved before version 17, which didn't keep what undone moves lost.
+ */
+export function gameLossWithUndone(s: SavedSessionState): { loss: number; judged: number } | null {
+  const kept = gameLoss(s);
+  const { undone } = undoneOf(s);
+  if (!kept || !undone) return null;
+  const judged = kept.judged + undone.judged;
+  return { loss: (kept.loss * kept.judged + undone.loss) / judged, judged };
 }
 
 /** The verdict on the move `played` at `index`, against the engine's `best` before it. */

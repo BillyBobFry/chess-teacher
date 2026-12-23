@@ -12,7 +12,13 @@ import {
   type TeachingConfig,
 } from "./lessons.ts";
 import type { OpponentMode } from "./opponent.ts";
-import { SESSION_STATE_VERSION, type BestLine, type Branch, type SessionState } from "./session.ts";
+import {
+  SESSION_STATE_VERSION,
+  type BestLine,
+  type Branch,
+  type SessionState,
+  type UndoneLoss,
+} from "./session.ts";
 import type { Detail } from "./text.ts";
 
 /**
@@ -50,6 +56,8 @@ export type SavedSessionState = Omit<
   | "line"
   | "branches"
   | "rewinds"
+  | "takebacks"
+  | "undone"
 > & {
   // Version 7 and earlier had no rules to count, version 12 and earlier nothing turned off,
   // versions 13 and 14 turned off whole packs, and version 15 rules alone. Saves from before the classical check was retired
@@ -79,6 +87,9 @@ export type SavedSessionState = Omit<
     bestLines?: (BestLine | null)[];
   })[];
   rewinds?: number;
+  /** Version 16 and earlier: absent. */
+  takebacks?: number | null;
+  undone?: UndoneLoss | null;
   /** Version 10 and earlier: the opening the player chose, now `openingChoice`. */
   opening?: SessionState["openingChoice"];
   /** Strategic lessons the classical check turned down, which older games counted. */
@@ -102,7 +113,8 @@ export type SavedSessionState = Omit<
  * earlier said whether the player found a lesson's cause (`revealedOf`), and kept how many moves
  * to offer them. Versions 13 and 14 turned off whole packs, which become every rule they had
  * (`RULES_BY_PACK_V14`). Version 15 turned off rules alone (`disabledRules`), which stay turned
- * off as lessons, with every diagnosed concept on.
+ * off as lessons, with every diagnosed concept on. Version 16 and earlier didn't count take-backs
+ * or keep what undone moves lost (`undoneOf`), so neither is known.
  * The classical check's setting and count are dropped from a save of any version: nothing reads
  * them since the check was retired, so the version stays the same.
  */
@@ -150,6 +162,7 @@ export function upgradeSession(saved: SavedSessionState): SessionState {
       bestLines: bestLinesOf(saved.version, b),
     })),
     rewinds: rewindsOf(saved),
+    ...undoneOf(saved),
     ...openingChoiceOf(saved),
   };
 }
@@ -184,6 +197,18 @@ const openingChoiceOf = ({
  */
 export const rewindsOf = (saved: Pick<SavedSessionState, "version" | "branches" | "rewinds">): number =>
   saved.version >= 10 && saved.rewinds !== undefined ? saved.rewinds : (saved.branches ?? []).length;
+
+/**
+ * How many times the player took a move back, and what their undone moves lost, as any version
+ * saved them: unknown (null) before version 17. An older version that loaded a newer save saves
+ * it as its own version, so a count it didn't keep up is never read as known.
+ */
+export const undoneOf = (
+  saved: Pick<SavedSessionState, "version" | "takebacks" | "undone">,
+): Pick<SessionState, "takebacks" | "undone"> =>
+  saved.version >= 17
+    ? { takebacks: saved.takebacks ?? null, undone: saved.undone ?? null }
+    : { takebacks: null, undone: null };
 
 /**
  * Version 8's modes were one per opponent's move, not per move: kept, they'd be misread. The

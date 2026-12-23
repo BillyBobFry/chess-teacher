@@ -8,15 +8,24 @@ import { plyOf, turnOf } from "./game.ts";
 import type { Lesson } from "./lessons.ts";
 import { isTestGame, type Branch, type SessionState } from "./session.ts";
 import { clone, currentLine } from "./session-copy.ts";
+import { moveVerdicts } from "./verdicts.ts";
 
 /**
  * Moves taken back or rewound take their records (evaluations, mating lines, how the opponent
  * chose them, the engine's best lines) with them. Call it after updating the lessons' statuses.
  * If a revealed lesson's real moves are among those going, the line is kept as a branch first, so
  * the review can still show what happened, and play goes on as a new line: only the player's
- * going back past a lesson they were shown makes one.
+ * going back past a lesson they were shown makes one. What the player's moves going lost is kept
+ * either way (`SessionState.undone`), as the line left behind isn't the game's line.
  */
 function backTo(s: SessionState, moves: number): void {
+  if (s.undone) {
+    for (const v of moveVerdicts(s, s)) {
+      if (v.index < moves || v.kind === "notJudged") continue;
+      s.undone.judged += 1;
+      if (v.kind !== "best") s.undone.loss += v.cost;
+    }
+  }
   const start = plyOf(s.startFen);
   // The lesson's story (its mistake to its outcome) goes past where play goes back to.
   const pastCut = (l: Lesson) => l.resolvedPly !== null && l.resolvedPly - start > moves;
@@ -122,5 +131,6 @@ export function takeBack(state: SessionState): SessionState | null {
     }
   }
   backTo(s, index);
+  if (s.takebacks !== null) s.takebacks += 1;
   return s;
 }

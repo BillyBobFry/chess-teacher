@@ -25,7 +25,18 @@ const id = (i: number) => `6f1c2a3e-1b2c-4d5e-8f90-${String(i).padStart(12, "0")
 const day = (i: number) => new Date(Date.UTC(2026, 11, 1 + i, 12)).toISOString();
 
 const trendGames = (losses: number[], dates = losses.map((_, i) => day(i))): TrendGame[] =>
-  losses.map((loss, i) => ({ id: id(i), date: dates[i] ?? day(i), opponentRating: 1400, loss }));
+  losses.map((loss, i) => ({
+    id: id(i),
+    source: "played",
+    date: dates[i] ?? day(i),
+    opponentRating: 1400,
+    loss,
+    rewinds: 0,
+    takebacks: 0,
+    lessons: 0,
+    lessonsFixed: 0,
+    lossWithUndone: loss,
+  }));
 
 const progress = (games: TrendGame[], lessons = 2): ProgressResponse => ({
   games: Math.max(games.length, 1),
@@ -134,6 +145,57 @@ describe("How your moves are changing, on the progress page", () => {
     const some = render(page(), progressQuery.queryKey, progress(trendGames([1, 1, 1]), 0));
     expect(some.text).toContain("1.0 points lost per move over 3 games.");
     expect(newGameButtons(some.html)).toHaveLength(1);
+  });
+});
+
+describe("How the player went back in each game, on the progress page", () => {
+  /** Three games: the middle one rewound and took back, the latest picked to start with. */
+  const games = (latest: Partial<TrendGame>): TrendGame[] => {
+    const [a, b, c] = trendGames([2, 3, 1.5]);
+    if (!a || !b || !c) throw new Error("expected three games");
+    return [a, { ...b, rewinds: 1, takebacks: 4 }, { ...c, ...latest }];
+  };
+  const rings = (html: string) => html.match(/data-mark="went-back"/g) ?? [];
+
+  it("says how the picked game went: rewinds, take-backs, lessons and the loss with undone moves", () => {
+    const latest = { rewinds: 2, takebacks: 3, lessons: 2, lessonsFixed: 1, lossWithUndone: 4.5 };
+    const { text } = render(page(), progressQuery.queryKey, progress(games(latest)));
+    expect(text).toContain("Lost 1.5 points per move");
+    expect(text).toContain("Rewinds 2");
+    expect(text).toContain("Undos 3");
+    expect(text).toContain("Lessons 2 shown, 1 fixed");
+    expect(text).toContain("Points lost per move including undone moves 4.5");
+  });
+
+  it("says what a game saved before take-backs were counted didn't record", () => {
+    const { text } = render(
+      page(),
+      progressQuery.queryKey,
+      progress(games({ rewinds: 1, takebacks: null, lossWithUndone: null })),
+    );
+    expect(text).toContain("Rewinds 1");
+    expect(text).toContain("Undos Not recorded");
+    expect(text).toContain("Points lost per move including undone moves Not recorded");
+  });
+
+  it("leaves out what an imported game can't have: rewinds, undos, lessons shown and undone moves", () => {
+    const { text } = render(page(), progressQuery.queryKey, progress(games({ source: "lichess" })));
+    expect(text).toContain("Lost 1.5 points per move");
+    expect(text).toContain("Review this game");
+    for (const row of ["Rewinds", "Undos", "Lessons 0 shown", "including undone moves"])
+      expect(text).not.toContain(row);
+  });
+
+  it("rings the games that went back, and says so in words", () => {
+    const { html, text } = render(page(), progressQuery.queryKey, progress(games({ takebacks: 1 })));
+    expect(rings(html)).toHaveLength(2);
+    expect(text).toContain("A ring means rewinds or undos were recorded.");
+  });
+
+  it("has no rings, and no key for them, when no game went back", () => {
+    const { html, text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
+    expect(rings(html)).toHaveLength(0);
+    expect(text).not.toContain("A ring means");
   });
 });
 

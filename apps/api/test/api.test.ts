@@ -44,6 +44,7 @@ import {
   detectMistake,
   diagnosisFacts,
   gameLoss,
+  rewindsOf,
   isPractisable,
   loadOpeningBook,
   newSession,
@@ -3314,6 +3315,13 @@ describe("progress over time", () => {
   /** The recorded game as version 11 saved it, before best lines. */
   const v11: Partial<SessionState> = { ...recorded, version: 11 };
   delete v11.bestLines;
+  /** The recorded game as version 16 saved it, before take-backs were counted. */
+  const v16: Partial<SessionState> = { ...recorded, version: 16 };
+  delete v16.takebacks;
+  delete v16.undone;
+  /** The lessons a game showed during play, and those the player fixed, as its review lists them. */
+  const shown = (s: SessionState) => s.lessons.filter((l) => l.status !== "rewound" && l.revealed).length;
+  const fixed = (s: SessionState) => s.lessons.filter((l) => l.status === "fixed").length;
 
   it("has no games on a principle's page for a player with no games", async () => {
     const { call, signUp } = await setup({ llm: null });
@@ -3321,6 +3329,24 @@ describe("progress over time", () => {
     expect((await (await call(`/api/me/progress/diagnosis/${concept}`, { cookie })).json()).perGame).toEqual(
       [],
     );
+  });
+
+  it("says where each game on the trend came from: played here, or the source it was imported from", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("trs@example.com");
+    const post = async (json: unknown) =>
+      (await (await call("/api/games", { method: "POST", cookie, json })).json()).id as string;
+    const lichess = await post({
+      ...importBody({ playedAt: "2026-01-01T12:00:00.000Z" }),
+      source: "lichess",
+    });
+    const played = await post({ ...newGameBody({ ...recorded, resigned: true }), finished: true });
+
+    const { trend } = await (await call("/api/me/progress", { cookie })).json();
+    expect(trend.games.map((g: { id: string; source: string }) => [g.id, g.source])).toEqual([
+      [lichess, "lichess"],
+      [played, "played"],
+    ]);
   });
 
   it("gives each finished standard game's average loss and each game's lessons on a principle, oldest first", async () => {
@@ -3336,9 +3362,19 @@ describe("progress over time", () => {
           })
         ).json()
       ).id as string;
-    const later = await importing(recorded, "2026-03-01T12:00:00.000Z", 3);
+    // The recorded game played with two take-backs, whose undone move lost 30 points, and its
+    // first lesson shown during the game.
+    const firstShown = recorded.lessons.findIndex((l) => l.status === "triggered");
+    const undid: SessionState = {
+      ...recorded,
+      takebacks: 2,
+      undone: { loss: 30, judged: 1 },
+      lessons: recorded.lessons.map((l, i) => (i === firstShown ? { ...l, revealed: true } : l)),
+    };
+    const later = await importing(undid, "2026-03-01T12:00:00.000Z", 3);
     const old = await importing(v11, "2026-02-01T12:00:00.000Z", 2);
     const first = await importing(imported, "2026-01-01T12:00:00.000Z", 1);
+    const unknown = await importing(v16, "2026-01-15T12:00:00.000Z", 4);
     // Saved after the imports, so newest: neither a test game nor an unfinished one has a loss.
     await call("/api/games", {
       method: "POST",
@@ -3350,21 +3386,59 @@ describe("progress over time", () => {
     ).id as string;
 
     const { trend } = await (await call("/api/me/progress", { cookie })).json();
+    const judged = gameLoss(recorded)?.judged ?? 0;
     expect(trend.games).toEqual([
-      { id: first, date: "2026-01-01T12:00:00.000Z", opponentRating: 1201, loss: gameLoss(imported)?.loss },
-      { id: later, date: "2026-03-01T12:00:00.000Z", opponentRating: 1203, loss },
+      {
+        id: first,
+        source: "pgn",
+        date: "2026-01-01T12:00:00.000Z",
+        opponentRating: 1201,
+        loss: gameLoss(imported)?.loss,
+        rewinds: 0,
+        takebacks: 0,
+        lessons: shown(imported),
+        lessonsFixed: fixed(imported),
+        lossWithUndone: gameLoss(imported)?.loss,
+      },
+      // Saved before take-backs were counted: neither they nor the undone moves are known.
+      {
+        id: unknown,
+        source: "pgn",
+        date: "2026-01-15T12:00:00.000Z",
+        opponentRating: 1204,
+        loss,
+        rewinds: rewindsOf(recorded),
+        takebacks: null,
+        lessons: shown(recorded),
+        lessonsFixed: fixed(recorded),
+        lossWithUndone: null,
+      },
+      {
+        id: later,
+        source: "pgn",
+        date: "2026-03-01T12:00:00.000Z",
+        opponentRating: 1203,
+        loss,
+        rewinds: rewindsOf(recorded),
+        takebacks: 2,
+        lessons: shown(recorded) + 1,
+        lessonsFixed: fixed(recorded),
+        lossWithUndone: (loss * judged + 30) / (judged + 1),
+      },
     ]);
+    expect(firstShown).toBeGreaterThanOrEqual(0);
 
     // Every game counted, of any version, finished or not, with or without a lesson on it.
     expect(onConcept(recorded)).toBeGreaterThan(onConcept(imported));
     const { perGame } = await (await call(`/api/me/progress/diagnosis/${concept}`, { cookie })).json();
     expect(perGame.map((g: { id: string; count: number }) => [g.id, g.count])).toEqual([
       [first, onConcept(imported)],
+      [unknown, onConcept(recorded)],
       [old, onConcept(recorded)],
       [later, onConcept(recorded)],
       [unfinished, onConcept(recorded)],
     ]);
-    expect(perGame[1].date).toBe("2026-02-01T12:00:00.000Z");
+    expect(perGame[2].date).toBe("2026-02-01T12:00:00.000Z");
   });
 });
 

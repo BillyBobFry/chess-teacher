@@ -16,6 +16,21 @@ month the decision was made.
 
 ## 2026-12
 
+- **Progress shows how the player went back in each game.** William decided on 23 Dec 2026: a
+  game's average loss counts only the line it ended on, so a game won by undoing ten moves looked
+  like one played cleanly. A game now counts its take-backs (`takebacks`, "Undos" on screen,
+  UX-59) beside its rewinds, and keeps what the player's moves undone by either lost, added up
+  with how many were judged (`undone`), so the picked game on the progress page can show "Points
+  lost per move including undone moves" next to its loss. It also shows its rewinds, take-backs
+  and lessons (shown during the game, and fixed). An imported game shows none of these: nothing
+  was undone or taught while it was played. Games that went back have a ring round their dot on
+  the chart, a shape with a key line under it ("A ring means rewinds or undos were recorded.",
+  UX-128), not a second line or a colour. The 10-game headline is unchanged. Games saved before
+  session state version 17 kept neither: their take-backs and the loss with undone moves are "Not
+  recorded", never 0, and their rewinds are counted as before (`rewindsOf`). Status: **decided**.
+  Where: `takeBack`, `rewind` in `packages/core/src/going-back.ts`, `gameLossWithUndone` in
+  `packages/core/src/verdicts.ts`, `trendOf` in `apps/api/src/progress.ts`,
+  `apps/web/src/components/Progress.tsx`.
 - **A tap on a move's mark steps to the move.** William decided on 23 Dec 2026: in the review's
   move list a tap on a mark beside a move (a lesson's, a verdict's, a full-strength move's, a
   note's) steps to that move, as a tap on the move does; it had done nothing. The marks now sit
