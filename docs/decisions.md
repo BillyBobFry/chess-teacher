@@ -16,6 +16,13 @@ month the decision was made.
 
 ## 2026-12
 
+- **A tap on a move's mark steps to the move.** William decided on 23 Dec 2026: in the review's
+  move list a tap on a mark beside a move (a lesson's, a verdict's, a full-strength move's, a
+  note's) steps to that move, as a tap on the move does; it had done nothing. The marks now sit
+  inside the move's button, after the move, and are still not targets of their own. The book's
+  mark stays its own button, after the move's, as it opens what the book has there. A move's name
+  for screen readers is unchanged. Why: the mark is where the eye goes in the list, so it is where
+  the player taps. Status: **decided**. Where: UX-120, `MoveList.tsx`.
 - **Think time doesn't hold the only legal move.** William decided on 18 Dec 2026: with a think
   time set, when the position at the start of the player's turn leaves them one legal move (out of
   check, a forced recapture or anything else), that move plays at once, with no held move, no count

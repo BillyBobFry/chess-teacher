@@ -704,8 +704,12 @@ the coach's colour, as a chess book marks a good move; a costly move's is an arr
 as its winning chances went, in the colour of a mistake's consequences; a candidate's is a
 magnifying glass, in the muted text colour, as only the engine's search can tell (UX-123). Each is
 a shape no other mark in the table has, never colour alone (UX-36), drawn at the size of the
-table's other marks, after the move, and not pressable: the move's button is the target, 44px on
-touch (UX-23). Each move's name says its verdict in words after the move ("(best move)", "(a
+table's other marks, after the move, inside the move's button, so a tap on a mark steps to its
+move like a tap on the move; a mark is not a target of its own, and the move's button is 44px on
+touch (UX-23). The same goes for a lesson's, a full-strength move's and a note's marks; the book's
+mark (UX-107) is its own button, so it sits after the move's, 8px away. On the move being shown a
+mark sits on the surface colour, as none keeps 3:1 against the primary. Each move's name says its
+verdict in words after the move ("(best move)", "(a
 costly move)", "(may be costly)"). A move with a lesson shows the lesson's mark only. A silent
 move and a move not judged have no mark anywhere. The table's legend (UX-107) lists each verdict
 mark only when one is on screen, with the mark beside its words (the copy table, UX-117).
