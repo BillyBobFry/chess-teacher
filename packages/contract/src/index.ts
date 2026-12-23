@@ -942,6 +942,12 @@ export const TrendGameSchema = z.object({
 });
 export type TrendGame = z.infer<typeof TrendGameSchema>;
 
+/**
+ * Games counted on the progress page and on a principle's page: the most recent ones, so progress
+ * reflects how the player plays now. The most games either page's chart can show.
+ */
+export const PROGRESS_GAMES = 50;
+
 export const ProgressResponseSchema = z.object({
   /** Games counted (the most recent ones). */
   games: count,

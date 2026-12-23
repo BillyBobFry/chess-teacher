@@ -711,40 +711,73 @@
   ],
   "progress_trend_lower": "Lower is better",
   "progress_trend_scrubber": "Points lost per move in each game",
+  "chart_oldest_game": "Oldest game",
+  "chart_latest_game": "Latest game",
   "progress_trend_game": [
     {
       "declarations": [
+        "input position",
+        "input total",
         "input date",
         "input rating",
         "input loss",
+        "local positionValue = position: number",
+        "local totalValue = total: number",
         "local ratingValue = rating: number useGrouping=false",
         "local lossValue = loss: number minimumFractionDigits=1 maximumFractionDigits=1"
       ],
       "selectors": [],
       "match": {
-        "": "{date}, rated {ratingValue}: lost {lossValue} points per move"
+        "": "Game {positionValue} of {totalValue}, {date}, rated {ratingValue}: lost {lossValue} points per move"
       }
     }
   ],
   "progress_trend_game_unrated": [
     {
       "declarations": [
+        "input position",
+        "input total",
         "input date",
         "input loss",
+        "local positionValue = position: number",
+        "local totalValue = total: number",
         "local lossValue = loss: number minimumFractionDigits=1 maximumFractionDigits=1"
       ],
       "selectors": [],
       "match": {
-        "": "{date}: lost {lossValue} points per move"
+        "": "Game {positionValue} of {totalValue}, {date}: lost {lossValue} points per move"
       }
     }
   ],
   "progress_trend_when": [
     {
-      "declarations": ["input date", "input rating", "local ratingValue = rating: number useGrouping=false"],
+      "declarations": [
+        "input position",
+        "input total",
+        "input date",
+        "input rating",
+        "local positionValue = position: number",
+        "local totalValue = total: number",
+        "local ratingValue = rating: number useGrouping=false"
+      ],
       "selectors": [],
       "match": {
-        "": "{date}, rated {ratingValue}"
+        "": "Game {positionValue} of {totalValue}, {date}, rated {ratingValue}"
+      }
+    }
+  ],
+  "progress_trend_when_unrated": [
+    {
+      "declarations": [
+        "input position",
+        "input total",
+        "input date",
+        "local positionValue = position: number",
+        "local totalValue = total: number"
+      ],
+      "selectors": [],
+      "match": {
+        "": "Game {positionValue} of {totalValue}, {date}"
       }
     }
   ],
@@ -905,6 +938,10 @@
   "principle_chart_game": [
     {
       "declarations": [
+        "input position",
+        "input total",
+        "local positionValue = position: number",
+        "local totalValue = total: number",
         "input count",
         "input date",
         "local countPlural = count: plural",
@@ -912,8 +949,8 @@
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{date}: {countValue} lesson",
-        "countPlural=other": "{date}: {countValue} lessons"
+        "countPlural=one": "Game {positionValue} of {totalValue}, {date}: {countValue} lesson",
+        "countPlural=other": "Game {positionValue} of {totalValue}, {date}: {countValue} lessons"
       }
     }
   ],

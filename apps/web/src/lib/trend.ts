@@ -3,12 +3,14 @@
  * lessons per game: what their sentences say, and where their marks go.
  */
 
+import { PROGRESS_GAMES } from "@chess-teacher/contract";
+
 /** Games with a score before the progress page draws a trend. */
 export const TREND_MIN_GAMES = 3;
 /** Games in each half of the comparison, and in the rolling average. */
 export const TREND_WINDOW = 10;
-/** A principle's chart shows this many games at most, the most recent. */
-export const LESSONS_CHART_GAMES = 20;
+/** A principle's chart shows this many games at most, the most recent: all the server counts. */
+export const LESSONS_CHART_GAMES = PROGRESS_GAMES;
 /** Games before a principle's sentence compares the older half with the newer. */
 const LESSONS_CHANGE_MIN_GAMES = 8;
 /** Intervals on a value axis at most, so its labels stay a few round numbers. */

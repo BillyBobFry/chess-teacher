@@ -16,6 +16,7 @@ import {
   PlayerNameBody,
   PlayerSettingsBody,
   PracticeResultBody,
+  PROGRESS_GAMES,
   SaveGameBody,
 } from "@chess-teacher/contract";
 import type {
@@ -69,14 +70,7 @@ import {
   user,
 } from "./db/schema.ts";
 import { practisableOf } from "./practice.ts";
-import {
-  isPrinciple,
-  outcomeOf,
-  principleDetailOf,
-  progressOf,
-  PROGRESS_GAMES,
-  summaryOf,
-} from "./progress.ts";
+import { isPrinciple, outcomeOf, principleDetailOf, progressOf, summaryOf } from "./progress.ts";
 import { canDebug, type Env } from "./env.ts";
 import { debugRoutes } from "./debug-routes.ts";
 import { lessonExplanationRoutes } from "./explanations.ts";

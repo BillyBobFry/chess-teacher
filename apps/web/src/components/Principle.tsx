@@ -147,6 +147,8 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
 
   const change = lessonsChange(counts);
   const value = m.principle_chart_game({
+    position: selected + 1,
+    total: shown.length,
     date: chartDateFormat(dates, locale).format(new Date(game.date)),
     count: game.count,
   });
@@ -171,7 +173,6 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             values={counts}
             average={null}
             integers
-            dates={dates}
             ringed={null}
             selected={selected}
             onSelect={(i) => setPicked(ids[i] ?? null)}

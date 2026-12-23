@@ -1,10 +1,14 @@
 import { useMemo } from "react";
 import { axisScale } from "../lib/trend.ts";
+import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { CHART_HEIGHT, Scrubber } from "../ui/Scrubber.tsx";
 import { SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 
-/** The dates under a chart, and on its value: the year only when the games span more than one. */
+/**
+ * How a chart's picked game is dated, given all its games' `dates`: with the year only when they
+ * span more than one.
+ */
 export function chartDateFormat(dates: readonly string[], locale: string): Intl.DateTimeFormat {
   const years = new Set(dates.map((d) => new Date(d).getFullYear()));
   return new Intl.DateTimeFormat(
@@ -17,7 +21,7 @@ export function chartDateFormat(dates: readonly string[], locale: string): Intl.
 export const CHART_VALUE_BOX =
   "mt-3 grid justify-items-start gap-0.5 rounded-control border border-border px-3 py-2";
 
-/** The value axis's labels' column, and the dates' row under the plot. */
+/** The value axis's labels' column, and the row under the plot that names its ends. */
 const CHART_GRID = "grid grid-cols-[auto_minmax(0,1fr)] gap-x-2";
 const AXIS_TEXT = "text-xs text-fg-muted tabular-nums";
 
@@ -27,9 +31,10 @@ const AXIS_TEXT = "text-xs text-fg-muted tabular-nums";
  * so it reads as none rather than missing. Touch has no hover (UX-23): a press anywhere on the
  * plot picks the game nearest it, the full height of the plot, and the keys step game by game,
  * each read out as `valueText` says. What the picked game was is the caller's to show, under it.
- * Every game takes the same width, whatever its date: the dates of the first and last are under
- * the ends. A game `ringed` has a ring round its dot, a shape and not a colour (UX-36), which
- * the caller says the meaning of in words beside the chart (UX-128).
+ * The axis is games, not days: every game takes the same width, whatever its date, and the ends
+ * say oldest and latest game, as dates there read as a day-by-day axis (UX-124). A game `ringed`
+ * has a ring round its dot, a shape and not a colour (UX-36), which the caller says the meaning
+ * of in words beside the chart (UX-128).
  */
 export function TrendChart({
   label,
@@ -37,7 +42,6 @@ export function TrendChart({
   values,
   average,
   integers,
-  dates,
   ringed,
   selected,
   onSelect,
@@ -51,8 +55,6 @@ export function TrendChart({
   average: readonly (number | null)[] | null;
   /** Whole numbers only on the axis (a count). */
   integers: boolean;
-  /** The games' dates, as the API sends them, in the order of `values`. */
-  dates: readonly string[];
   /** Whether each game, in the order of `values`, has a ring round its dot; null for none. */
   ringed: readonly boolean[] | null;
   selected: number;
@@ -64,9 +66,6 @@ export function TrendChart({
   const last = Math.max(n - 1, 1);
   const axis = useMemo(() => axisScale(Math.max(0, ...values), integers), [values, integers]);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const dateFormat = chartDateFormat(dates, locale);
-  const [first] = dates;
-  const latest = dates.at(-1);
 
   // Positions in percent of the plot: across from the first game to the last, up from 0.
   const across = (i: number) => `${(i / last) * 100}%`;
@@ -147,6 +146,7 @@ export function TrendChart({
                 return (
                   <span
                     key={i}
+                    data-mark="bar"
                     className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border border-transparent ${colour} ${picked ? "forced-colors:border-2" : ""}`}
                     style={{ left: across(i), height: up(v), width: `${70 / last}%` }}
                   />
@@ -175,14 +175,14 @@ export function TrendChart({
       </div>
       <span />
       <div aria-hidden className={`mt-1 flex justify-between gap-4 ${AXIS_TEXT}`}>
-        <span>{first && dateFormat.format(new Date(first))}</span>
-        <span>{latest && dateFormat.format(new Date(latest))}</span>
+        <span>{m.chart_oldest_game()}</span>
+        <span className="text-end">{m.chart_latest_game()}</span>
       </div>
     </div>
   );
 }
 
-/** A chart on its way (UX-27): its plot and the dates' row under it. */
+/** A chart on its way (UX-27): its plot and the row under it. */
 export function TrendChartSkeleton() {
   return (
     <div className={CHART_GRID}>

@@ -251,11 +251,12 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
     );
 
   const date = chartDateFormat(dates, locale).format(new Date(game.date));
+  const place = { position: selected + 1, total: games.length, date };
   const rating = game.opponentRating;
   const value =
     rating === null
-      ? m.progress_trend_game_unrated({ date, loss: game.loss })
-      : m.progress_trend_game({ date, rating, loss: game.loss });
+      ? m.progress_trend_game_unrated({ ...place, loss: game.loss })
+      : m.progress_trend_game({ ...place, rating, loss: game.loss });
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className={TREND_HEADING}>
@@ -270,7 +271,6 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
           values={losses}
           average={average}
           integers={false}
-          dates={dates}
           ringed={ringed}
           selected={selected}
           onSelect={(i) => setPicked(ids[i] ?? null)}
@@ -284,8 +284,10 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
       </figure>
       {/* Its own lines, so a longer date or no rating never moves what is under it (UX-27). */}
       <div className={CHART_VALUE_BOX}>
-        <span className="text-sm text-fg-muted">
-          {rating === null ? date : m.progress_trend_when({ date, rating })}
+        <span className="text-sm text-fg-muted tabular-nums">
+          {rating === null
+            ? m.progress_trend_when_unrated(place)
+            : m.progress_trend_when({ ...place, rating })}
         </span>
         <span className="font-semibold tabular-nums">{m.progress_trend_loss({ loss: game.loss })}</span>
         {!isImportedGame(game) ? (

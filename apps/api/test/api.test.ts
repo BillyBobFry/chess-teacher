@@ -26,6 +26,7 @@ import {
   PracticeResponseSchema,
   PracticeResultResponseSchema,
   PrincipleDetailResponseSchema,
+  PROGRESS_GAMES,
   ProgressResponseSchema,
   RememberPlayerNameResponseSchema,
   SaveGameResponseSchema,
@@ -66,7 +67,6 @@ import {
 import { enginesFor, loadGame, startOf, step } from "../../../tools/sim/test/games.ts";
 import { games, instanceSettings, llmCalls, user } from "../src/db/schema.ts";
 import { readEnv } from "../src/env.ts";
-import { PROGRESS_GAMES } from "../src/progress.ts";
 import type { LlmClient, LlmRequest } from "../src/llm-provider.ts";
 import { createServer } from "../src/server.ts";
 import { openSignUps } from "./open-sign-ups.ts";

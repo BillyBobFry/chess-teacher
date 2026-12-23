@@ -36,9 +36,6 @@ import {
 } from "@chess-teacher/core";
 import type { GameRow } from "./db/schema.ts";
 
-/** Games counted: the most recent ones, so progress reflects how the player plays now. */
-export const PROGRESS_GAMES = 50;
-
 /** The lessons a saved game has, as any version saved them. */
 export const savedLessons = (row: GameRow): Lesson[] => (row.state as { lessons?: Lesson[] }).lessons ?? [];
 
