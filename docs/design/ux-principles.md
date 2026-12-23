@@ -340,7 +340,11 @@ chart says what changed ("Better by 1.4"), so the direction is never the picture
 The value axis starts at 0, with a few round labels, and says which way is better where that isn't
 obvious. Touch has no hover (UX-23): a press anywhere on the chart picks the game nearest it, the
 arrow keys step one game at a time (a slider, each game read out in words), and a box under the
-chart shows the picked game, the latest to start with. Its marks are muted: the colours of a best
+chart shows the picked game, the latest to start with. The axis is games, not days: every game
+takes the same width, the ends say "Oldest game" and "Latest game", never dates (a player may play
+ten games in a day), and the picked game says its place and date ("Game 7 of 20, 3 Dec: 2
+lessons"). A chart shows the 50 most recent games at most, all that progress counts.
+Its marks are muted: the colours of a best
 move, a costly move and a lesson keep those meanings. One component draws them (`TrendChart`).
 
 **UX-128 A chart marks a game by shape, and says what the mark means.** A mark on one game's point

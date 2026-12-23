@@ -1,4 +1,9 @@
-import type { PrincipleDetailResponse, ProgressResponse, TrendGame } from "@chess-teacher/contract";
+import {
+  PROGRESS_GAMES,
+  type PrincipleDetailResponse,
+  type ProgressResponse,
+  type TrendGame,
+} from "@chess-teacher/contract";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -70,7 +75,7 @@ describe("How your moves are changing, on the progress page", () => {
     );
     expect(text).toContain("Lower is better");
     // The latest game is picked to start with, and its review is a link away.
-    expect(text).toContain("22 Dec, rated 1400");
+    expect(text).toContain("Game 22 of 22, 22 Dec, rated 1400");
     expect(text).toContain("Lost 3.0 points per move");
     expect(html).toContain(`href="/games/${id(21)}"`);
     expect(text).toContain("Review this game");
@@ -98,20 +103,24 @@ describe("How your moves are changing, on the progress page", () => {
     );
   });
 
-  it("shows a game against an opponent with no rating by its date alone", () => {
+  it("shows a game against an opponent with no rating by its place and date", () => {
     const games = trendGames([2, 3, 4]).map((g) => ({ ...g, opponentRating: null }));
     const { text } = render(page(), progressQuery.queryKey, progress(games));
-    expect(text).toContain("3 Dec Lost 4.0 points per move");
+    expect(text).toContain("Game 3 of 3, 3 Dec Lost 4.0 points per move");
     expect(text).not.toContain("rated");
   });
 
-  it("dates the ends of the chart without the year, unless the games span more than one", () => {
-    const oneYear = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
-    expect(oneYear.text).toContain("1 Dec 3 Dec");
+  it("names the ends of the chart by game, not by date", () => {
+    const { text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
+    expect(text).toContain("Oldest game Latest game");
+    // The first game's date is nowhere: only the picked game, the latest, is dated.
+    expect(text).not.toContain("1 Dec");
+  });
+
+  it("dates the picked game without the year, unless the games span more than one", () => {
     const twoYears = trendGames([2, 3, 4], [day(0), day(20), day(40)]);
     const { text } = render(page(), progressQuery.queryKey, progress(twoYears));
-    expect(text).toContain("1 Dec 2026 10 Jan 2027");
-    expect(text).toContain("10 Jan 2027, rated 1400");
+    expect(text).toContain("Game 3 of 3, 10 Jan 2027, rated 1400");
   });
 
   it("draws the rolling average from 11 games, when it has a second point", () => {
@@ -215,22 +224,46 @@ describe("Lessons per game, on a principle's page", () => {
   });
   const principle = () => createElement(Principle, { source: "rule", id: "pack/develop" });
   const key = principleQuery("rule", "pack/develop").queryKey;
+  const bars = (html: string) => html.match(/data-mark="bar"/g) ?? [];
 
   it("compares the older half of the games with the newer, and shows the latest game", () => {
     const { html, text } = render(principle(), key, detail([2, 1, 2, 1, 0, 1, 0, 0]));
     expect(text).toContain("Lessons per game, last 8");
     expect(text).toContain("Was 1.5 a game, now 0.3.");
-    expect(text).toContain("8 Dec: 0 lessons");
+    expect(text).toContain("Game 8 of 8, 8 Dec: 0 lessons");
     expect(html).toContain('aria-label="Lessons on this in each game"');
   });
 
-  it("shows the 20 most recent games at most", () => {
-    const { text } = render(
+  it("names the ends of the chart by game, so games on one day don't read as one", () => {
+    const sameDay = detail([1, 0, 2]);
+    const { text } = render(principle(), key, {
+      ...sameDay,
+      perGame: sameDay.perGame.map((g) => ({ ...g, date: day(2) })),
+    });
+    expect(text).toContain("Oldest game Latest game");
+    expect(text).toContain("Game 3 of 3, 3 Dec: 2 lessons");
+  });
+
+  it("says one lesson in the singular", () => {
+    const { text } = render(principle(), key, detail([0, 0, 1]));
+    expect(text).toMatch(/Game 3 of 3, 3 Dec: 1 lesson(?!s)/);
+  });
+
+  it("draws a bar for each of 30 games", () => {
+    const { html, text } = render(principle(), key, detail(Array<number>(30).fill(1)));
+    expect(text).toContain("Lessons per game, last 30");
+    expect(bars(html)).toHaveLength(30);
+  });
+
+  it("shows every game the server counts, and no more", () => {
+    const { html, text } = render(
       principle(),
       key,
-      detail([...Array<number>(5).fill(3), ...Array<number>(20).fill(1)]),
+      detail([...Array<number>(5).fill(3), ...Array<number>(PROGRESS_GAMES).fill(1)]),
     );
-    expect(text).toContain("Lessons per game, last 20");
+    expect(PROGRESS_GAMES).toBe(50);
+    expect(text).toContain("Lessons per game, last 50");
+    expect(bars(html)).toHaveLength(50);
     expect(text).toContain("About 1.0 a game, no change.");
     expect(text).not.toContain("Was ");
   });

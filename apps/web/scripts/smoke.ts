@@ -2018,7 +2018,13 @@ try {
     const trend = page.getByRole("region", { name: "How your moves are changing" });
     await trend.getByRole("heading", { name: "How your moves are changing" }).waitFor();
     await trend.getByText(/points lost per move over 3 games/).waitFor();
-    await trend.getByRole("slider").waitFor();
+    // The axis is games, not days: its ends say so, and the picked game says which it is, in the
+    // box and to a screen reader (the box's words, then its loss).
+    await trend.getByText("Oldest game", { exact: true }).waitFor();
+    await trend.getByText("Latest game", { exact: true }).waitFor();
+    await trend.getByText(/^Game 3 of 3, /).waitFor();
+    const read = await trend.getByRole("slider").getAttribute("aria-valuetext");
+    if (!read?.startsWith("Game 3 of 3, ")) throw new Error(`the trend's slider reads "${read}"`);
     await trend.getByRole("link", { name: "Review this game" }).waitFor();
     // The full page, like the progress page's own shot, so the section is in it whatever the viewport.
     await shot("6b1-progress-trend", true);
@@ -2273,6 +2279,13 @@ try {
     await principle.click();
     await page.waitForURL(/\/app\/progress\/(principle|concept)\/[^/]+$/);
     await page.getByRole("heading", { level: 1, name: title }).waitFor();
+    // Its chart is by game, not by day: the latest is picked, and the slider reads what the box says.
+    const chart = page.getByRole("region", { name: /^Lessons per game, last \d+$/ });
+    await chart.getByText("Oldest game", { exact: true }).waitFor();
+    await chart.getByText("Latest game", { exact: true }).waitFor();
+    const shown = await chart.getByText(/^Game (\d+) of \1, .+: \d+ lessons?$/).textContent();
+    const read = await chart.getByRole("slider").getAttribute("aria-valuetext");
+    if (read !== shown) throw new Error(`the chart's slider reads "${read}", its box "${shown}"`);
     await page.getByRole("main").getByRole("button", { expanded: false }).first().click();
     await page.locator("figcaption").filter({ hasText: "What happened" }).first().waitFor();
     await shot("6b2-principle", true);

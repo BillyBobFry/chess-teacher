@@ -16,6 +16,16 @@ month the decision was made.
 
 ## 2026-12
 
+- **Charts are by game, not by day.** William decided on 23 Dec 2026: a principle's "Lessons per
+  game" chart and the progress page's trend give every game the same width, but had the first and
+  last games' dates under their ends, so they read as a day-by-day axis, when a player may play ten
+  games in a day. The ends now say "Oldest game" and "Latest game", and the picked game says its
+  place among the games shown, then its date ("Game 7 of 20, 3 Dec: 2 lessons"). The lessons chart
+  shows up to 50 games, not 20: every game the server counts (`PROGRESS_GAMES`, now in the
+  contract, so the two can't differ). The sentence above the lessons chart compares the older half
+  of the games shown with the newer, so at 50 games it compares 25 with 25, a slower "now"; that is
+  intended. Status: **decided**. Where: UX-124,
+  `apps/web/src/components/TrendChart.tsx`, `apps/web/src/lib/trend.ts`.
 - **Progress shows how the player went back in each game.** William decided on 23 Dec 2026: a
   game's average loss counts only the line it ended on, so a game won by undoing ten moves looked
   like one played cleanly. A game now counts its take-backs (`takebacks`, "Undos" on screen,
