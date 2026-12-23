@@ -287,7 +287,8 @@ through a message of the catalogue's that could carry its own. The built-in rule
 their packs too, not the catalogue (ADR 0002). A fact is worded by its type: a `piece_type` by
 the piece's name in the player's locale ("knight"), a `side` by its colour, a number as the
 locale writes it. Plurals are open: a number in plain substitution gives "1 points", so
-`hanging_piece` keeps its `lost` fact out of its text.
+`lost_in_exchanges` keeps its `lost` fact out of its text. `hanging_piece` names the piece at
+stake instead, by its `piece` and `square` facts ("your pawn on b2").
 
 **Limits.** A title has at most 80 characters and a text 600 (Limits, below). A title names
 the principle on the progress pages, across lessons, so the loader refuses a placeholder in it.
@@ -390,6 +391,7 @@ The format is built to grow by **adding**:
 | `castling_delayed`     | opening.yaml  | required, 30 cp  | `castling` (4), `phase` (5), `forced` (6), `advice` (7). Once a game. |
 | `bishop_pair_given_up` | pieces.yaml   | required, 30 cp  | Host capability: `eval.reply` and `eval.after_reply` (version 5).     |
 | `hanging_piece`        | material.yaml | required, 100 cp | Composable (a `hanging` def from version 2 functions); engine gate.   |
+| `lost_in_exchanges`    | material.yaml | required, 100 cp | Composable: `hanging_piece`'s measure when no piece is hanging.       |
 | `missed_free_piece`    | material.yaml | required, 100 cp | Host capability: reads `eval.best` (`requires: [engine_eval]`).       |
 
 Each `doc` says exactly what the rule means and what it leaves out. None of the opening rules
@@ -434,7 +436,8 @@ entries; a string by its length, and joining two costs both. `matches` is refuse
 expression can take exponential time on a short string, which no estimate bounds. A rule estimated
 above 500,000 units (about one simple step each; 30 to 130 ns a unit on a desktop) is skipped:
 the rest of its pack loads, and the loader names the rule and its estimate, which the app
-logs. Our costliest rule, `hanging_piece`, is about 87,000. The estimate is an upper bound
+logs. Our costliest rule, `hanging_piece`, is about 337,000: it calls the `hanging` def in its
+`when`, its squares and both facts. The estimate is an upper bound
 worked out before anything runs, as CEL's own implementations offer: our CEL library can't
 meter work while it runs. Three comprehensions over 64 numbers nested in each other are
 skipped; two are not.

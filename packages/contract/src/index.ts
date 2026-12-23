@@ -712,6 +712,7 @@ export type MeResponse = z.infer<typeof MeResponseSchema>;
  */
 export const LESSON_RULES = [
   "chess-teacher/material/hanging_piece",
+  "chess-teacher/material/lost_in_exchanges",
   "chess-teacher/material/missed_free_piece",
   "chess-teacher/pieces/bishop_pair_given_up",
   "chess-teacher/opening/early_queen",

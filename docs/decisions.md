@@ -23,6 +23,27 @@ month the decision was made.
   mark stays its own button, after the move's, as it opens what the book has there. A move's name
   for screen readers is unchanged. Why: the mark is where the eye goes in the list, so it is where
   the player taps. Status: **decided**. Where: UX-120, `MoveList.tsx`.
+
+- **A material loss with no loose piece is a lesson of its own.** William decided on 23 Dec 2026,
+  after a player was told "your opponent can win material by capturing" for 12. Qd5 and took it
+  to mean the queen, when the b2 pawn was what hung: the material pack's `hanging_piece` rule
+  names the piece at stake ("your pawn on b2"), and fires only when a piece is hanging after the
+  move. The most valuable one is named, the lowest in board order on a tie, and the board still
+  points at every one. A loss with no piece hanging, through a series of captures, is a new rule,
+  `lost_in_exchanges`, titled "Count attackers and defenders". It names no piece and points at
+  every piece of the player's under attack. The two never both fire. It shares a switch in the
+  Lessons settings with the diagnosed lesson of that title, as `hanging_piece` does with its own
+  (UX-56). Version 2 of the pack; lessons saved before keep their text. Why: a lesson that names
+  no piece leaves the player guessing, and where there is no single piece to name, saying so is
+  more honest than pointing at none. Status: **decided**. Where: `packs/material.yaml`,
+  `docs/spec/rules.md`, `apps/web/src/lib/lesson-list.ts`.
+- **Whether `lost_in_exchanges` starts off for players who had `hanging_piece` off.** For now it
+  doesn't: a new lesson is on (Diagnosed lessons are turned off one by one, below), so a player
+  who had turned off Keep your pieces defended gets Count attackers and defenders lessons for
+  losses that used to be `hanging_piece`'s. Turning it off as well would need a migration of
+  `user.disabled_lessons` and a session state version for games already started, as #225 and
+  migration 0025 did. Status: **open** (waiting on William).
+
 - **Think time doesn't hold the only legal move.** William decided on 18 Dec 2026: with a think
   time set, when the position at the start of the player's turn leaves them one legal move (out of
   check, a forced recapture or anything else), that move plays at once, with no held move, no count

@@ -89,6 +89,6 @@ export const CEL_LIMITS = {
  * (about one step of a comprehension or one simple primitive call each; 30 to 130 ns a unit
  * on a desktop, so the limit is tens of milliseconds at worst). A rule estimated above it is
  * skipped: the pack loads without it, and the loader says why. Our costliest rule,
- * `hanging_piece`, is estimated at about 87,000.
+ * `hanging_piece`, is estimated at about 337,000 (the `hanging` def four times).
  */
 export const RULE_COST_LIMIT = 500_000;
