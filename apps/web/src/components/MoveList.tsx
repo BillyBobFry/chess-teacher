@@ -326,7 +326,7 @@ export function MoveList({
               move being shown, on the surface: no mark's colour keeps 3:1 on the primary. */}
           {marked && (
             <span
-              className={`flex items-center gap-0.5 rounded-inline${current ? " bg-surface px-0.5" : ""}`}
+              className={`flex items-center gap-0.5 rounded-inline px-0.5${current ? " bg-surface" : ""}`}
             >
               {lesson && <LessonMark kind={lesson} mark="mistake" />}
               {verdict && <VerdictMarkIcon mark={verdict} />}

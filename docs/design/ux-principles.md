@@ -709,8 +709,8 @@ move like a tap on the move; a mark is not a target of its own, and the move's b
 touch (UX-23). The same goes for a lesson's, a full-strength move's and a note's marks; the book's
 mark (UX-107) is its own button, so it sits after the move's, 8px away. On the move being shown a
 mark sits on the surface colour, as none keeps 3:1 against the primary. Each move's name says its
-verdict in words after the move ("(best move)", "(a
-costly move)", "(may be costly)"). A move with a lesson shows the lesson's mark only. A silent
+verdict in words after the move ("(best move)",
+"(a costly move)", "(may be costly)"). A move with a lesson shows the lesson's mark only. A silent
 move and a move not judged have no mark anywhere. The table's legend (UX-107) lists each verdict
 mark only when one is on screen, with the mark beside its words (the copy table, UX-117).
 
