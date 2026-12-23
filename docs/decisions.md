@@ -209,6 +209,19 @@ month the decision was made.
   version. No win rate or rating estimate, no chart library, and practice history over time is
   deferred. Status: **decided**. Where: `gameLoss` in `packages/core/src/verdicts.ts`,
   `GET /api/me/progress` and `/api/me/progress/:source/:id` (architecture §7).
+- **Progress shows how the player went back in each game.** A game's average loss counts only the
+  line it ended on, so a game won by undoing ten moves looked like one played cleanly. A game now
+  counts its take-backs (`takebacks`, "Undos" on screen, UX-59) beside its rewinds, and keeps what the player's moves undone
+  by either lost, added up with how many were judged (`undone`), so the picked game on the
+  progress page can show "Points lost per move including undone moves" next to its loss. It also
+  shows its rewinds, take-backs and lessons (shown during the game, and fixed). Games that went
+  back have a ring round their dot on the chart, a shape with a key line under it ("Ringed games
+  used rewinds or undos.", UX-128), not a second line or a colour. The 10-game headline is
+  unchanged. Games saved before session state version 17 kept neither: their take-backs and the
+  loss with undone moves are "Not recorded", never 0, and their rewinds are counted as before
+  (`rewindsOf`). Status: **decided** (Will). Where: `takeBack`, `rewind` in
+  `packages/core/src/going-back.ts`, `gameLossWithUndone` in `packages/core/src/verdicts.ts`,
+  `trendOf` in `apps/api/src/progress.ts`, `apps/web/src/components/Progress.tsx`.
 - **The new game form shows Play as and Opponent rating; the rest is under "More options".**
   Opening, think time, "Punish me for my mistakes" and "Warn me when my opponent spots a weakness"
   sit in a section closed by default, on every visit (whether it is open is never saved). Closed,

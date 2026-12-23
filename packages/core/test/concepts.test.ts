@@ -154,6 +154,8 @@ describe("a game saved with rules turned off (version 15)", () => {
     expect(upgradeSession(saved)).toEqual({
       ...s,
       config: { ...s.config, disabledLessons: ["chess-teacher/opening/early_queen"] },
+      takebacks: null,
+      undone: null,
     });
   });
 });

@@ -72,11 +72,21 @@ import type { Trigger } from "./text.ts";
  *    was whole packs (`disabledPacks`).
  * 16: the lessons that teach nothing in the game, diagnosed concepts as well as rules
  *    (`TeachingConfig.disabledLessons`). It was the rules alone (`disabledRules`).
+ * 17: how many times the player took a move back (`takebacks`), and what the player's moves
+ *    that going back undid lost (`undone`).
  */
-export const SESSION_STATE_VERSION = 16;
+export const SESSION_STATE_VERSION = 17;
 
 /** How many plies of the engine's line a best line keeps. */
 const BEST_LINE_PLIES = 6;
+
+/** What a game's undone moves lost (`SessionState.undone`), as `gameLoss` adds it up. */
+export interface UndoneLoss {
+  /** Points of winning chances, added up. */
+  loss: number;
+  /** How many of the moves were judged. */
+  judged: number;
+}
 
 /** The engine's best move in a position the player moved from, and how it goes on. */
 export interface BestLine {
@@ -166,6 +176,15 @@ export interface SessionState {
   branches: Branch[];
   /** How many times the player rewound to before a lesson's mistake. Undoing a move doesn't count. */
   rewinds: number;
+  /** How many times the player took a move back (`takeBack`). Null for a game saved before version 17. */
+  takebacks: number | null;
+  /**
+   * What the player's moves that a take-back or a rewind undid lost: their points of winning
+   * chances by their verdicts (`moveVerdicts`), added up, and how many were judged. A move undone
+   * again after being played again counts each time. Null for a game saved before version 17,
+   * which didn't keep them.
+   */
+  undone: UndoneLoss | null;
   /**
    * The opening the player chose to start from (`OPENING_CHOICES`): its moves are the first
    * `plies` of every line, played for both sides before the player's first decision, so going
@@ -222,6 +241,8 @@ export function newSession(
     line: 0,
     branches: [],
     rewinds: 0,
+    takebacks: 0,
+    undone: { loss: 0, judged: 0 },
     ...(openingChoice ? { openingChoice: { id: openingChoice.id, plies: openingChoice.moves.length } } : {}),
     ...(opts.mode === "test" ? { mode: "test" } : {}),
   };

@@ -12,6 +12,7 @@ import {
   differenceShows,
   extendLine,
   gameLoss,
+  gameLossWithUndone,
   lessonLoss,
   moveCandidates,
   moveVerdicts,
@@ -588,5 +589,29 @@ describe("a game's average loss per move", () => {
 
   it("has none for a game saved before best lines", () => {
     expect(gameLoss(saved(lineWith(allBest), 11))).toBeNull();
+  });
+});
+
+describe("a game's average loss per move, with the moves the player undid", () => {
+  const saved = (undone: { loss: number; judged: number } | null, version = SESSION_STATE_VERSION) => ({
+    ...newSession({ userColour: "w" }),
+    ...lineWith(allBest),
+    line: 0,
+    version,
+    undone,
+  });
+
+  it("averages the moves undone with those on the line the game ended on", () => {
+    // Five best moves on the line, and one undone that lost 30.
+    expect(gameLossWithUndone(saved({ loss: 30, judged: 1 }))).toEqual({ loss: 5, judged: 6 });
+  });
+
+  it("is the game's own loss when nothing was undone", () => {
+    expect(gameLossWithUndone(saved({ loss: 0, judged: 0 }))).toEqual(gameLoss(saved(null)));
+  });
+
+  it("has none for a game saved before undone moves were kept", () => {
+    expect(gameLossWithUndone(saved(null))).toBeNull();
+    expect(gameLossWithUndone(saved({ loss: 30, judged: 1 }, 16))).toBeNull();
   });
 });

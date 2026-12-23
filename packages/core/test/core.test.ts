@@ -40,6 +40,7 @@ import {
   userMovesAgo,
   variationSan,
   whereLinesPart,
+  winChance,
   type Candidate,
   type Claim,
   type Dossier,
@@ -285,7 +286,7 @@ describe("upgradeSession", () => {
   });
 
   it("counts each line a version 9 save left behind as a rewind", () => {
-    expect(SESSION_STATE_VERSION).toBe(16);
+    expect(SESSION_STATE_VERSION).toBe(17);
     const saved: SavedSessionState = {
       ...newSession({ userColour: "w" }),
       version: 9,
@@ -1167,6 +1168,88 @@ describe("rewind", () => {
       lessons: [{ ...lesson(1, 0, italian.moves.length), resolvedPly: italian.moves.length + 4 }],
     };
     expect(rewind(state, 1).moves).toEqual(italian.moves);
+  });
+});
+
+describe("what going back undoes", () => {
+  /**
+   * 1. e4 e5 2. Nf3 Nc6, played as White: 1. e4 the engine's own choice, 2. Nf3 costly against
+   * 2. d4, so it is the move a take-back undoes first.
+   */
+  const COSTLY = -200;
+  const played = (): SessionState => ({
+    ...newSession({ userColour: "w" }),
+    moves: ["e2e4", "e7e5", "g1f3", "b8c6"],
+    scores: [30, 30, COSTLY, COSTLY],
+    bestLines: [
+      { move: "e2e4", line: ["e2e4"], score: 30 },
+      null,
+      { move: "d2d4", line: ["d2d4"], score: 30 },
+      null,
+    ],
+  });
+  const nf3Lost = winChance(30) - winChance(COSTLY);
+
+  it("starts a game with nothing taken back or undone", () => {
+    const s = newSession({ userColour: "w" });
+    expect(s.takebacks).toBe(0);
+    expect(s.undone).toEqual({ loss: 0, judged: 0 });
+  });
+
+  it("counts each take-back, but not a rewind", () => {
+    const once = takeBack(played());
+    expect(once?.takebacks).toBe(1);
+    expect(once?.rewinds).toBe(0);
+    expect(once && takeBack(once)?.takebacks).toBe(2);
+    const state = { ...played(), lessons: [{ ...lesson(1, 0, 2), resolvedPly: 3 }] };
+    expect(rewind(state, 1).takebacks).toBe(0);
+  });
+
+  it("keeps what the player's moves taken back lost, each move once", () => {
+    const once = takeBack(played());
+    if (!once) throw new Error("expected a move to take back");
+    expect(once.undone?.judged).toBe(1);
+    expect(once.undone?.loss).toBeCloseTo(nf3Lost);
+    // 1. e4 was the engine's choice: undone, it loses nothing but still counts.
+    const twice = takeBack(once);
+    expect(twice?.undone?.judged).toBe(2);
+    expect(twice?.undone?.loss).toBeCloseTo(nf3Lost);
+  });
+
+  it("keeps what a rewind's moves lost, as well as the line it leaves behind", () => {
+    const state = { ...played(), lessons: [{ ...lesson(1, 0, 2), resolvedPly: 3 }] };
+    const r = rewind(state, 1);
+    expect(r.moves).toEqual(["e2e4", "e7e5"]);
+    expect(r.undone?.judged).toBe(1);
+    expect(r.undone?.loss).toBeCloseTo(nf3Lost);
+    expect(lineOf(r, 0).moves).toEqual(state.moves);
+  });
+
+  it("leaves out a move undone before its score came, which can't be judged", () => {
+    const back = takeBack({ ...played(), scores: [30, 30] });
+    expect(back?.undone).toEqual({ loss: 0, judged: 0 });
+  });
+
+  it("knows neither for a game saved before they were kept, and goes on not knowing", () => {
+    const v16: SavedSessionState = { ...played(), version: 16, rewinds: 2 };
+    delete (v16 as { takebacks?: unknown }).takebacks;
+    delete (v16 as { undone?: unknown }).undone;
+    const upgraded = upgradeSession(v16);
+    expect(upgraded.takebacks).toBeNull();
+    expect(upgraded.undone).toBeNull();
+    expect(upgraded.rewinds).toBe(2);
+    const back = takeBack(upgraded);
+    expect(back?.takebacks).toBeNull();
+    expect(back?.undone).toBeNull();
+    // Brought up to date and saved again, it still says it doesn't know.
+    expect(upgradeSession(JSON.parse(JSON.stringify(back)) as SavedSessionState).takebacks).toBeNull();
+  });
+
+  it("keeps both through a save of this version", () => {
+    const back = takeBack(played());
+    const again = upgradeSession(JSON.parse(JSON.stringify(back)) as SavedSessionState);
+    expect(again.takebacks).toBe(1);
+    expect(again.undone).toEqual(back?.undone);
   });
 });
 

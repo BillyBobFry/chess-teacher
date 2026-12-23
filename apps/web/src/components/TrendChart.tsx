@@ -28,7 +28,8 @@ const AXIS_TEXT = "text-xs text-fg-muted tabular-nums";
  * plot picks the game nearest it, the full height of the plot, and the keys step game by game,
  * each read out as `valueText` says. What the picked game was is the caller's to show, under it.
  * Every game takes the same width, whatever its date: the dates of the first and last are under
- * the ends.
+ * the ends. A game `ringed` has a ring round its dot, a shape and not a colour (UX-36), which
+ * the caller says the meaning of in words beside the chart (UX-128).
  */
 export function TrendChart({
   label,
@@ -37,6 +38,7 @@ export function TrendChart({
   average,
   integers,
   dates,
+  ringed,
   selected,
   onSelect,
   valueText,
@@ -51,6 +53,8 @@ export function TrendChart({
   integers: boolean;
   /** The games' dates, as the API sends them, in the order of `values`. */
   dates: readonly string[];
+  /** Whether each game, in the order of `values`, has a ring round its dot; null for none. */
+  ringed: readonly boolean[] | null;
   selected: number;
   onSelect: (index: number) => void;
   valueText: string;
@@ -147,13 +151,24 @@ export function TrendChart({
                     style={{ left: across(i), height: up(v), width: `${70 / last}%` }}
                   />
                 );
-              return (
+              const dot = (
                 <span
                   key={i}
                   className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border border-transparent ${colour} ${picked ? "size-3 forced-colors:border-6" : "size-2"}`}
                   style={{ left: across(i), bottom: up(v) }}
                 />
               );
+              if (!ringed?.[i]) return dot;
+              // A border, not a box-shadow ring, so forced colours draw it too.
+              return [
+                dot,
+                <span
+                  key={`ring-${i}`}
+                  data-mark="went-back"
+                  className="absolute size-5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-fg-muted"
+                  style={{ left: across(i), bottom: up(v) }}
+                />,
+              ];
             })}
           </div>
         </Scrubber>

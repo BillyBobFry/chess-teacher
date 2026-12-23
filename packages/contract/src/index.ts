@@ -128,6 +128,12 @@ export const SessionStateSchema = z.looseObject({
     .optional(),
   // Optional: saves from version 9 and earlier didn't count rewinds.
   rewinds: z.number().int().min(0).max(400).optional(),
+  // Optional: saves from version 16 and earlier kept neither. Null when the game came from one.
+  takebacks: z.number().int().min(0).nullable().optional(),
+  undone: z
+    .object({ loss: z.number().min(0), judged: z.number().int().min(0) })
+    .nullable()
+    .optional(),
   // The opening the player chose to start from, whose moves are the game's first `plies`. Only a
   // game started from one has it. Saves from version 10 and earlier call it `opening`.
   openingChoice: openingChoice.optional(),
@@ -917,6 +923,19 @@ export const TrendGameSchema = z.object({
   opponentRating: z.number().int().nullable(),
   /** Points of winning chances lost per move judged, 0 when every move was the engine's choice. */
   loss: z.number().min(0),
+  /** Times the player rewound to before a lesson's mistake (core's `rewindsOf`). */
+  rewinds: count,
+  /** Times the player took a move back; null for a game saved before they were counted (version 17). */
+  takebacks: count.nullable(),
+  /** Lessons shown during the game, as its review lists them. */
+  lessons: count,
+  /** Lessons the player fixed before they cost them. */
+  lessonsFixed: count,
+  /**
+   * `loss` with the player's moves that going back undid (core's `gameLossWithUndone`); null for
+   * a game saved before those moves' losses were kept (version 17).
+   */
+  lossWithUndone: z.number().min(0).nullable(),
 });
 export type TrendGame = z.infer<typeof TrendGameSchema>;
 

@@ -1,7 +1,8 @@
 /**
  * The player's progress: lessons counted by the principle or concept they teach, across their
  * recent games, and the lessons behind each count. Games are read as saved; only the games a
- * principle's page lists are brought up to date, as that page sends their lessons whole.
+ * principle's page lists are brought up to date, as that page sends their lessons whole, and the
+ * trend's, whose lessons say whether they were shown only once brought up to date.
  */
 
 import {
@@ -19,6 +20,7 @@ import {
 } from "@chess-teacher/contract";
 import {
   gameLoss,
+  gameLossWithUndone,
   gameOutcome,
   isConceptId,
   isPrincipleId,
@@ -26,6 +28,7 @@ import {
   reviewLessons,
   reviewTree,
   rewindsOf,
+  undoneOf,
   upgradeSession,
   type Lesson,
   type ReviewLine,
@@ -110,13 +113,31 @@ export function progressOf(rows: GameRow[]): ProgressResponse {
   return { games: rows.length, ...lessonsOf(rows), trend: { games: trendOf(rows) } };
 }
 
-/** The finished games with an average loss (core's `gameLoss`), oldest first. */
+/**
+ * The finished games with an average loss (core's `gameLoss`), oldest first, each with how the
+ * player went back in it and the lessons it showed, so a low loss reached by undoing moves reads
+ * as that.
+ */
 function trendOf(rows: GameRow[]): TrendGame[] {
-  return [...rows].reverse().flatMap((row) => {
-    const loss = row.finished ? gameLoss(row.state as SavedSessionState) : null;
-    return loss
-      ? [{ id: row.id, date: dateOf(row), opponentRating: row.opponentRating, loss: loss.loss }]
-      : [];
+  return [...rows].reverse().flatMap((row): TrendGame[] => {
+    const s = row.state as SavedSessionState;
+    const loss = row.finished ? gameLoss(s) : null;
+    if (!loss) return [];
+    // Brought up to date for its lessons alone: before version 14 they said whether they were shown otherwise.
+    const lessons = reviewLessons(upgradeSession(s));
+    return [
+      {
+        id: row.id,
+        date: dateOf(row),
+        opponentRating: row.opponentRating,
+        loss: loss.loss,
+        rewinds: rewindsOf(s),
+        takebacks: undoneOf(s).takebacks,
+        lessons: lessons.filter((l) => l.revealed).length,
+        lessonsFixed: lessons.filter((l) => l.status === "fixed").length,
+        lossWithUndone: gameLossWithUndone(s)?.loss ?? null,
+      },
+    ];
   });
 }
 
