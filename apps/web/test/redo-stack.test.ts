@@ -200,6 +200,22 @@ describe("the redo stack", () => {
     expect(render().game?.state.moves).toEqual(GAME);
   });
 
+  it("gives back the count of undos from before the undo, so an undo then a redo counts as none", async () => {
+    const { takeBack: realTakeBack } = await vi.importActual<typeof core>("@chess-teacher/core");
+    vi.mocked(takeBack).mockImplementation(realTakeBack);
+    server.active = savedGame("g1", ready(GAME));
+    render();
+    await settle();
+    const before = render().game?.state;
+    render().undo();
+    await settle();
+    expect(render().game?.state.takebacks).toBe(1);
+    render().redo();
+    await settle();
+    expect(render().game?.state.takebacks).toBe(0);
+    expect(render().game?.state.undone).toEqual(before?.undone);
+  });
+
   it("is emptied by a new move", async () => {
     await afterAnUndo();
     expect(render().move("d2d4")).toBe(true);

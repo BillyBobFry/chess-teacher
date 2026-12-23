@@ -769,7 +769,7 @@
       }
     }
   ],
-  "progress_trend_rings": "Ringed games used rewinds or undos.",
+  "progress_trend_rings": "A ring means rewinds or undos were recorded.",
   "progress_trend_rewinds": "Rewinds",
   "progress_trend_takebacks": "Undos",
   "progress_trend_lessons": "Lessons",

@@ -176,7 +176,11 @@ export interface SessionState {
   branches: Branch[];
   /** How many times the player rewound to before a lesson's mistake. Undoing a move doesn't count. */
   rewinds: number;
-  /** How many times the player took a move back (`takeBack`). Null for a game saved before version 17. */
+  /**
+   * How many times the player took a move back (`takeBack`) on the way to this state. Redo
+   * restores the state from before the undo, this count and `undone` with it, so an undo then a
+   * redo counts as 0. Null for a game saved before version 17.
+   */
   takebacks: number | null;
   /**
    * What the player's moves that a take-back or a rewind undid lost: their points of winning

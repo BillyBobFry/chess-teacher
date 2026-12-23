@@ -345,9 +345,11 @@ move, a costly move and a lesson keep those meanings. One component draws them (
 
 **UX-128 A chart marks a game by shape, and says what the mark means.** A mark on one game's point
 (a ring round a dot) is a shape, never a colour alone (UX-36), drawn with a border so forced
-colours keep it, and a key line under the chart says what it means in words ("Ringed games used
-rewinds or undos."), shown only when a game has the mark. The mark never needs hover: the
-box under the chart gives the picked game's figures behind it (UX-124). One line on the chart
+colours keep it, and a key line under the chart says what it means in words ("A ring
+means rewinds or undos were recorded."), shown only when a game has the mark, on a line kept for
+it either way (UX-27). It never says that a game without the mark had none, as an older save may
+not have recorded it. The mark never needs hover: the box under the chart gives the picked game's
+figures behind it (UX-124). One line on the chart
 at most; a second measure goes in the box, not as another line.
 
 **UX-37 Controls come from `ui/`.** Every control is a primitive in `apps/web/src/ui/`, wrapping

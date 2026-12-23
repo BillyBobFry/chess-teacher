@@ -3331,6 +3331,24 @@ describe("progress over time", () => {
     );
   });
 
+  it("says where each game on the trend came from: played here, or the source it was imported from", async () => {
+    const { call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("trs@example.com");
+    const post = async (json: unknown) =>
+      (await (await call("/api/games", { method: "POST", cookie, json })).json()).id as string;
+    const lichess = await post({
+      ...importBody({ playedAt: "2026-01-01T12:00:00.000Z" }),
+      source: "lichess",
+    });
+    const played = await post({ ...newGameBody({ ...recorded, resigned: true }), finished: true });
+
+    const { trend } = await (await call("/api/me/progress", { cookie })).json();
+    expect(trend.games.map((g: { id: string; source: string }) => [g.id, g.source])).toEqual([
+      [lichess, "lichess"],
+      [played, "played"],
+    ]);
+  });
+
   it("gives each finished standard game's average loss and each game's lessons on a principle, oldest first", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("trg@example.com");
@@ -3372,6 +3390,7 @@ describe("progress over time", () => {
     expect(trend.games).toEqual([
       {
         id: first,
+        source: "pgn",
         date: "2026-01-01T12:00:00.000Z",
         opponentRating: 1201,
         loss: gameLoss(imported)?.loss,
@@ -3384,6 +3403,7 @@ describe("progress over time", () => {
       // Saved before take-backs were counted: neither they nor the undone moves are known.
       {
         id: unknown,
+        source: "pgn",
         date: "2026-01-15T12:00:00.000Z",
         opponentRating: 1204,
         loss,
@@ -3395,6 +3415,7 @@ describe("progress over time", () => {
       },
       {
         id: later,
+        source: "pgn",
         date: "2026-03-01T12:00:00.000Z",
         opponentRating: 1203,
         loss,

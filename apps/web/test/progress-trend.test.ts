@@ -27,6 +27,7 @@ const day = (i: number) => new Date(Date.UTC(2026, 11, 1 + i, 12)).toISOString()
 const trendGames = (losses: number[], dates = losses.map((_, i) => day(i))): TrendGame[] =>
   losses.map((loss, i) => ({
     id: id(i),
+    source: "played",
     date: dates[i] ?? day(i),
     opponentRating: 1400,
     loss,
@@ -177,16 +178,24 @@ describe("How the player went back in each game, on the progress page", () => {
     expect(text).toContain("Points lost per move including undone moves Not recorded");
   });
 
+  it("leaves out what an imported game can't have: rewinds, undos, lessons shown and undone moves", () => {
+    const { text } = render(page(), progressQuery.queryKey, progress(games({ source: "lichess" })));
+    expect(text).toContain("Lost 1.5 points per move");
+    expect(text).toContain("Review this game");
+    for (const row of ["Rewinds", "Undos", "Lessons 0 shown", "including undone moves"])
+      expect(text).not.toContain(row);
+  });
+
   it("rings the games that went back, and says so in words", () => {
     const { html, text } = render(page(), progressQuery.queryKey, progress(games({ takebacks: 1 })));
     expect(rings(html)).toHaveLength(2);
-    expect(text).toContain("Ringed games used rewinds or undos.");
+    expect(text).toContain("A ring means rewinds or undos were recorded.");
   });
 
   it("has no rings, and no key for them, when no game went back", () => {
     const { html, text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
     expect(rings(html)).toHaveLength(0);
-    expect(text).not.toContain("Ringed games");
+    expect(text).not.toContain("A ring means");
   });
 });
 

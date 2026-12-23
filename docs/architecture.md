@@ -161,6 +161,9 @@ interface SessionState {
   branches: Branch[]; // lines left behind by going back past a revealed lesson, each with
   // its id, moves, scores, mateLines, modes and bestLines
   rewinds: number; // how many times the player rewound; undoing a move doesn't count
+  takebacks: number | null; // how many times the player undid a move; null (unknown) before version 17
+  undone: { loss: number; judged: number } | null; // what the player's moves undone by either lost,
+  // added up, and how many were judged; null (unknown) before version 17
 }
 
 // Each step takes a state and returns a new one with the events it produced.
@@ -534,7 +537,11 @@ GET  /api/me/progress                             lessons by principle, concept 
                                                   games, nor for /me and practice), and `trend`:
                                                   each finished one's average loss per judged move
                                                   (core's `gameLoss`, saves from version 12
-                                                  only), oldest first
+                                                  only), oldest first, with its `source`,
+                                                  `rewinds`, `takebacks`, `lessons` shown,
+                                                  `lessonsFixed`, and `lossWithUndone` (the loss
+                                                  with undone moves); `takebacks` and
+                                                  `lossWithUndone` are null before version 17
 GET  /api/me/progress/:source/:id                 one principle, concept or rule (`source`:
                                                   features, diagnosis or rule): its counts, the
                                                   lessons behind them, and `perGame`: how many

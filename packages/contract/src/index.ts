@@ -918,6 +918,8 @@ export type PrincipleProgress = z.infer<typeof PrincipleProgressSchema>;
  */
 export const TrendGameSchema = z.object({
   id: z.uuid(),
+  /** An imported game was never rewound, undone or taught in, so those figures mean nothing for it. */
+  source: z.enum(GAME_SOURCES),
   /** The game's date, as its list orders it: `playedAt` when there is one, otherwise `updatedAt`. */
   date: instant,
   opponentRating: z.number().int().nullable(),

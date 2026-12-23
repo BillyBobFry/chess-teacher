@@ -128,6 +128,7 @@ function trendOf(rows: GameRow[]): TrendGame[] {
     return [
       {
         id: row.id,
+        source: row.source,
         date: dateOf(row),
         opponentRating: row.opponentRating,
         loss: loss.loss,
