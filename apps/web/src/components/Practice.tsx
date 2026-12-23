@@ -19,10 +19,14 @@ import { getAnalysis } from "../engine/engines.ts";
 import { lineMoves, moveTitle } from "../lib/moves.ts";
 import {
   afterAttempt,
+  answered,
   attemptOf,
   betterMoveOf,
   missRating,
   missWording,
+  moreDue,
+  movedOn,
+  NEW_PRACTICE,
   practiceHeadline,
   practiceVerdict,
   revealedBetter,
@@ -92,18 +96,20 @@ export function Practice({
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const analysis = useAnalysis();
-  const [index, setIndex] = useState(0);
-  const [results, setResults] = useState<PracticeResult[]>([]);
+  const [session, setSession] = useState(NEW_PRACTICE);
   const [expanded, setExpanded] = useState(PRACTICE_EXPANDED);
-  // When the player last moved on from a position, to tell whether more are due by the end.
-  const [movedOnAt, setMovedOnAt] = useState(0);
 
   const page = (content: ReactNode) =>
     frame(
       "page",
       <main className="page">
         <h1>{m.practice_title()}</h1>
-        {lesson && <LessonHeading lesson={lesson} />}
+        {lesson && (
+          <div>
+            <LessonName lesson={lesson} served={data?.items[0]} />
+            <LessonLinks lesson={lesson} />
+          </div>
+        )}
         {content}
       </main>,
     );
@@ -146,11 +152,12 @@ export function Practice({
     );
   }
 
-  const item = data.items[index];
+  const item = data.items[session.index];
   if (!item) {
+    const { results } = session;
     const found = results.filter((r) => r !== "missed").length;
     // Asked of one lesson, the player may want the rest of it now, not only one session's worth.
-    const more = lesson !== null && data.nextDue !== null && Date.parse(data.nextDue) <= movedOnAt;
+    const more = lesson !== null && moreDue(data, session);
     return page(
       <>
         <p className="max-w-[65ch]">
@@ -163,8 +170,7 @@ export function Practice({
             <Button
               variant="primary"
               onPress={() => {
-                setIndex(0);
-                setResults([]);
+                setSession(NEW_PRACTICE);
                 void nextPractice(lesson);
               }}
             >
@@ -186,13 +192,13 @@ export function Practice({
       key={item.id}
       scope={lesson}
       item={item}
-      index={index}
+      index={session.index}
       total={data.items.length}
       analysis={analysis}
-      onAnswered={(result) => setResults((r) => [...r, result])}
+      onAnswered={(result) => setSession((s) => answered(s, result))}
       onNext={() => {
-        setIndex((i) => i + 1);
-        setMovedOnAt(Date.now());
+        const at = Date.now();
+        setSession((s) => movedOn(s, at));
       }}
     />,
   );
@@ -211,53 +217,73 @@ function emptyText({ positions, nextDue }: PracticeResponse, oneLesson: boolean)
 }
 
 /**
- * The lesson a session is on, with the ways back to its page and to practice of every lesson. A
- * rule's title comes with its page's data, which the player has usually just seen; until then a
- * bar holds its line (UX-27).
+ * The name of the lesson a session is on. A rule's title comes with its page's data, which the
+ * player has usually just seen, or with a position `served`; until either does, a bar holds its
+ * line (UX-27). With neither to come (the request failed, or no recent game has the lesson) it is
+ * "This lesson", so the session never looks like general practice.
  */
-function LessonHeading({ lesson }: { lesson: LessonScope }) {
+function LessonName({ lesson, served }: { lesson: LessonScope; served: PracticeItem | undefined }) {
   const { data, isLoading } = useQuery({
     ...principleQuery(lesson.source, lesson.id),
     enabled: lesson.source === "rule",
   });
-  const copy = principleCopy({ ...lesson, title: data?.progress?.title }, getLocale());
-  return (
-    <div>
-      {copy ? (
-        <p className="m-0 font-serif text-read font-semibold">{copy.title}</p>
-      ) : (
-        isLoading && (
-          <div aria-hidden>
-            <SkeletonText className="w-3/4 font-serif text-read" />
-          </div>
-        )
-      )}
-      <div className="flex flex-wrap gap-x-4">
-        <Button
-          variant="link"
-          className="min-h-11"
-          onPress={() => goBackTo({ page: "principle", ...lesson })}
-        >
-          {m.practice_lesson_back()}
-        </Button>
-        <Link variant="link" className="min-h-11" href={hrefOf({ page: "practice" })}>
-          {m.practice_lesson_all()}
-        </Link>
+  const locale = getLocale();
+  const title =
+    principleCopy({ ...lesson, title: data?.progress?.title }, locale)?.title ??
+    // The server sends the lesson whole, as for the position's answer.
+    (served && lessonTitle(served.lesson as Lesson, locale));
+  if (!title && isLoading)
+    return (
+      <div aria-hidden>
+        <SkeletonText className="w-3/4 font-serif text-read" />
       </div>
+    );
+  return <p className="m-0 font-serif text-read font-semibold">{title || m.practice_lesson_unnamed()}</p>;
+}
+
+/** From a session on one lesson, the ways to that lesson's page and to practice of every lesson. */
+function LessonLinks({ lesson }: { lesson: LessonScope }) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <Button variant="link" className="min-h-11" onPress={() => goBackTo({ page: "principle", ...lesson })}>
+        {m.practice_lesson_back()}
+      </Button>
+      <Link variant="link" className="min-h-11" href={hrefOf({ page: "practice" })}>
+        {m.practice_lesson_all()}
+      </Link>
     </div>
   );
 }
 
 /**
- * The panel's heading, over `position`, which position this is, and the lesson the session is on
- * when it is on one.
+ * The panel's heading, with `position`, which position this is, and the lesson the session is on
+ * when it is on one. Its name then takes the position's line, which moves up beside the heading:
+ * a phone's drawer has no line to spare before what the player needs to read.
  */
-function PracticeHeading({ lesson, position }: { lesson: LessonScope | null; position: ReactNode }) {
+function PracticeHeading({
+  lesson,
+  served,
+  position,
+}: {
+  lesson: LessonScope | null;
+  served: PracticeItem | undefined;
+  position: ReactNode;
+}) {
+  const title = <h1 className="m-0 text-xl">{m.practice_title()}</h1>;
+  if (!lesson)
+    return (
+      <div>
+        {title}
+        {position}
+      </div>
+    );
   return (
     <div>
-      <h1 className="m-0 text-xl">{m.practice_title()}</h1>
-      {position}
-      {lesson && <LessonHeading lesson={lesson} />}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        {title}
+        {position}
+      </div>
+      <LessonName lesson={lesson} served={served} />
     </div>
   );
 }
@@ -265,6 +291,7 @@ function PracticeHeading({ lesson, position }: { lesson: LessonScope | null; pos
 /**
  * A practice session on its way (UX-27), as its first position will be: the board under its
  * prompt, and the panel with its heading, which position it is and a line on the side to play.
+ * Not one lesson's links, which come last in the panel, so they never move as it arrives.
  * Also while the app loads the game in progress.
  */
 export function PracticeSkeleton({
@@ -288,6 +315,7 @@ export function PracticeSkeleton({
         <div className={PANEL} data-drawer-scroller>
           <PracticeHeading
             lesson={lesson}
+            served={undefined}
             position={
               <div aria-hidden>
                 <SkeletonText className="small w-24" />
@@ -478,6 +506,7 @@ function Exercise({
         <div className={PANEL} data-drawer-scroller>
           <PracticeHeading
             lesson={scope}
+            served={item}
             position={
               <p className="muted small m-0 tabular-nums">
                 {m.practice_position({ index: index + 1, total })}
@@ -504,6 +533,8 @@ function Exercise({
               saving={report.isPending}
             />
           )}
+          {/* Last, so on a short phone the drawer shows how an answer went without opening it. */}
+          {scope && <LessonLinks lesson={scope} />}
         </div>
       }
     />

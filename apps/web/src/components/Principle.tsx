@@ -1,11 +1,11 @@
 import type { PrincipleGame, PrincipleGameCount, PrincipleSource } from "@chess-teacher/contract";
-import type { Lesson } from "@chess-teacher/core";
+import { isPractisable, type Lesson } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
-import { principleQuery } from "../api/queries.ts";
+import { playerSettingsQuery, principleQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
-import { goBackTo, hrefOf, navigate } from "../lib/router.ts";
+import { goBackTo, hrefOf, navigate, type LessonScope } from "../lib/router.ts";
 import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -58,11 +58,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           <PrincipleStats progress={data.progress} games={data.games} />
         </p>
       )}
-      {data && data.occurrences.length > 0 && (
-        <Button variant="primary" onPress={() => navigate({ page: "practice", lesson: { source, id } })}>
-          {m.principle_practice()}
-        </Button>
-      )}
+      {data?.occurrences.some(hasPositions) && <PractiseLesson source={source} id={id} />}
       {data && <LessonsPerGame perGame={data.perGame} />}
       {error && (
         <Alert className="mb-4">
@@ -85,6 +81,42 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
   );
 }
 
+/**
+ * Whether a game gives positions to practise the lesson with, as the server draws them
+ * (apps/api/src/practice.ts): a finished one, with a mistake there is something better than.
+ */
+const hasPositions = ({ game, lessons }: PrincipleGame): boolean =>
+  // The server sends the core's Lesson, brought up to date (see the contract).
+  game.finished && lessons.some(({ lesson }) => isPractisable(lesson as Lesson));
+
+/**
+ * The way to practise the lesson, or, while the player has it turned off and practice leaves it
+ * out, to the setting that turns it on (UX-17). If the settings can't be read it is offered:
+ * practice itself says when there is nothing to practise.
+ */
+function PractiseLesson({ source, id }: LessonScope) {
+  const { data, isPending } = useQuery(playerSettingsQuery);
+  if (isPending) return <SkeletonBlock className={PRACTISE_BUTTON} />;
+  // A lesson from before diagnosis (`features`) has no setting, so it is never off.
+  if (source !== "features" && data?.disabledLessons.some((off) => off === id))
+    return (
+      <div className="flex min-h-11 flex-wrap items-center gap-x-4">
+        <p className="m-0">{m.principle_turned_off()}</p>
+        <Link variant="link" className="min-h-11" href={hrefOf({ page: "settings", area: "lessons" })}>
+          {m.principle_turn_on()}
+        </Link>
+      </div>
+    );
+  return (
+    <Button variant="primary" onPress={() => navigate({ page: "practice", lesson: { source, id } })}>
+      {m.principle_practice()}
+    </Button>
+  );
+}
+
+/** The practise button's size, while it isn't known yet. */
+const PRACTISE_BUTTON = "h-11 w-44 rounded-control";
+
 /** The section's top margin and heading row, shared with the skeleton. */
 const GAME_SECTION = "mt-6";
 const GAME_HEADING = "flex flex-wrap items-baseline justify-between gap-x-4";
@@ -94,15 +126,14 @@ const GAME_LIST = "m-0 list-none border-t border-border p-0";
 
 /**
  * The principle's stats and lessons on their way (UX-27): the line of stats, the way to practise
- * it, the chart, then two games, each
- * its date and link, its facts and a lesson's row or two.
+ * it, the chart, then two games, each its date and link, its facts and a lesson's row or two.
  */
 function PrincipleSkeleton() {
   return (
     <Skeleton label={m.loading()}>
       {/* The stats' paragraph: its margins, and a line of small text. */}
       <SkeletonText className="mt-4 mb-4 w-1/2 text-sm" />
-      <SkeletonBlock className="h-11 w-44 rounded-control" />
+      <SkeletonBlock className={PRACTISE_BUTTON} />
       {/* The chart, as most principles have: one game's sentence, or no chart at all, is the
           other kind of content that changes the layout as it arrives (UX-27). */}
       <SkeletonText className={`${CHART_HEADING} w-1/2`} />

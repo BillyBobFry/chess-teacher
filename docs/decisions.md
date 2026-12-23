@@ -26,17 +26,18 @@ month the decision was made.
   of the games shown with the newer, so at 50 games it compares 25 with 25, a slower "now"; that is
   intended. Status: **decided**. Where: UX-124,
   `apps/web/src/components/TrendChart.tsx`, `apps/web/src/lib/trend.ts`.
-- **Practice can be scoped to one lesson from the My Progress drill-down.** William decided on 23
-  Dec 2026: a lesson's page has a "Practise this lesson" button, which opens practice with only the
-  positions of that exact lesson (its source and id, as the page counts them). If the player has
-  identified that they want to improve on one lesson, we let them. This supersedes the "practice on
-  one principle would cue the answer" stance in `lesson-core-design.md` for the lesson-scoped entry
-  only: general practice stays mixed and unlabelled. Scoped practice names the lesson in its
-  heading, with ways back to its page and to all lessons; the move played and the answer stay hidden
-  as before. It keeps the same schedule (a position done isn't offered again until it is due) and
-  leaves out a lesson turned off. After a session it offers more of the lesson's positions while
-  some are due. Status: **decided**. Where: UX-129, `PracticeQuery` in
+- **Practice can be limited to one lesson from the My Progress drill-down.** William decided on 23
+  Dec 2026: from a lesson's page the player can practise only the positions of that exact lesson,
+  because if they have identified that they want to improve on one lesson, we should let them. This
+  supersedes the "practice on one principle would cue the answer" stance in `lesson-core-design.md`
+  for that entry only. Status: **decided**. Where: UX-129, `PracticeQuery` in
   `packages/contract/src/index.ts`, `GET /me/practice/next`, `Practice.tsx`, `Principle.tsx`.
+  - Implementation choices, not William's decisions, so open to change: practice of one lesson
+    names it, with ways back to its page and to all lessons, and keeps the move played and the
+    answer hidden, as general practice does. It keeps the same schedule (a position done isn't
+    offered again until it is due) and leaves out a lesson turned off, whose page links to Settings
+    instead of offering practice. "Practise more positions", after a session, goes on to the
+    lesson's other positions while some are due. General practice is unchanged.
 - **Progress shows how the player went back in each game.** William decided on 23 Dec 2026: a
   game's average loss counts only the line it ended on, so a game won by undoing ten moves looked
   like one played cleanly. A game now counts its take-backs (`takebacks`, "Undos" on screen,

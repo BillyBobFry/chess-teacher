@@ -406,7 +406,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     method: "get",
     path: "/me/practice/next",
     operationId: "nextPractice",
-    summary: "A practice session: positions from past lessons that are due, mixed across principles",
+    summary:
+      "A practice session: positions from past lessons that are due, mixed across principles or of one lesson",
     description:
       "Lessons the player has turned off (`/me/settings`), a rule's or a concept's, are left out while it is off. " +
       "With `source` and `id`, only the positions of that lesson, identified as in `/me/progress/{source}/{id}`; " +
