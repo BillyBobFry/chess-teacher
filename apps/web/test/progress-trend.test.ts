@@ -1,5 +1,6 @@
 import {
   PROGRESS_GAMES,
+  type GameOutcome,
   type PrincipleDetailResponse,
   type ProgressResponse,
   type TrendGame,
@@ -35,6 +36,7 @@ const trendGames = (losses: number[], dates = losses.map((_, i) => day(i))): Tre
     source: "played",
     date: dates[i] ?? day(i),
     opponentRating: 1400,
+    outcome: "won",
     loss,
     rewinds: 0,
     takebacks: 0,
@@ -61,6 +63,20 @@ const progress = (games: TrendGame[], lessons = 2): ProgressResponse => ({
       : [],
   trend: { games },
 });
+
+/** The marks a chart draws, oldest game first: how each game ended, and which one is picked. */
+const marks = (html: string) =>
+  [...html.matchAll(/<span[^>]*data-result="(\w+)"[^>]*>/g)].map(([tag, result]) =>
+    tag.includes("data-picked") ? `${result} (picked)` : result,
+  );
+/** What a chart's key says, in words. */
+const chartKey = (html: string) =>
+  [
+    ...(/<ul[^>]*aria-label="How each game ended"[^>]*>(.*?)<\/ul>/.exec(html)?.[1] ?? "").matchAll(
+      /<li.*?<\/li>/g,
+    ),
+  ].map(([item]) => item.replace(/<[^>]+>/g, ""));
+const OUTCOMES: (GameOutcome | null)[] = ["won", "lost", "drawn", "ended", null];
 
 const page = () => createElement(Progress, { onBack: () => {}, onNewGame: () => {} });
 const newGameButtons = (html: string) => html.match(/<button[^>]*>New game<\/button>/g) ?? [];
@@ -106,7 +122,7 @@ describe("How your moves are changing, on the progress page", () => {
   it("shows a game against an opponent with no rating by its place and date", () => {
     const games = trendGames([2, 3, 4]).map((g) => ({ ...g, opponentRating: null }));
     const { text } = render(page(), progressQuery.queryKey, progress(games));
-    expect(text).toContain("Game 3 of 3, 3 Dec Lost 4.0 points per move");
+    expect(text).toContain("Game 3 of 3, 3 Dec Won Lost 4.0 points per move");
     expect(text).not.toContain("rated");
   });
 
@@ -154,6 +170,40 @@ describe("How your moves are changing, on the progress page", () => {
     const some = render(page(), progressQuery.queryKey, progress(trendGames([1, 1, 1]), 0));
     expect(some.text).toContain("1.0 points lost per move over 3 games.");
     expect(newGameButtons(some.html)).toHaveLength(1);
+  });
+});
+
+describe("How each game ended, on the progress page's chart", () => {
+  const ended = (outcomes: (GameOutcome | null)[]) =>
+    trendGames(outcomes.map(() => 2)).map((g, i) => ({ ...g, outcome: outcomes[i] ?? null }));
+
+  it("marks each game by its result, the picked one too, with a key in words", () => {
+    const { html } = render(page(), progressQuery.queryKey, progress(ended([...OUTCOMES, "lost"])));
+    // A game stopped early, or with no outcome, has no result.
+    expect(marks(html)).toEqual(["won", "lost", "drawn", "none", "none", "lost (picked)"]);
+    expect(chartKey(html)).toEqual(["Won", "Lost", "Drawn", "No result"]);
+  });
+
+  it("leaves No result out of the key when every game has one", () => {
+    const { html } = render(page(), progressQuery.queryKey, progress(ended(["won", "won", "won"])));
+    expect(chartKey(html)).toEqual(["Won", "Lost", "Drawn"]);
+  });
+
+  it.each([
+    ["won", "Won"],
+    ["lost", "Lost"],
+    ["drawn", "Drawn"],
+    ["ended", "No result"],
+  ] as const)("says in words that the picked game was %s", (outcome, words) => {
+    const { text } = render(page(), progressQuery.queryKey, progress(ended(["won", "won", outcome])));
+    expect(text).toContain(`Game 3 of 3, 3 Dec, rated 1400 ${words} Lost 2.0 points per move`);
+  });
+
+  it("keeps the ring on a game that went back, whatever its result", () => {
+    const games = ended(["lost", "ended", "won"]).map((g, i) => ({ ...g, takebacks: i < 2 ? 1 : 0 }));
+    const { html } = render(page(), progressQuery.queryKey, progress(games));
+    expect(marks(html)).toEqual(["lost", "none", "won (picked)"]);
+    expect(html.match(/data-mark="went-back"/g)).toHaveLength(2);
   });
 });
 
@@ -209,7 +259,7 @@ describe("How the player went back in each game, on the progress page", () => {
 });
 
 describe("Lessons per game, on a principle's page", () => {
-  const detail = (counts: number[]): PrincipleDetailResponse => ({
+  const detail = (counts: number[], outcomes: (GameOutcome | null)[] = []): PrincipleDetailResponse => ({
     games: counts.length,
     progress: {
       source: "rule",
@@ -220,7 +270,7 @@ describe("Lessons per game, on a principle's page", () => {
       recentGames: 1,
     },
     occurrences: [],
-    perGame: counts.map((count, i) => ({ id: id(i), date: day(i), count })),
+    perGame: counts.map((count, i) => ({ id: id(i), date: day(i), outcome: outcomes[i] ?? null, count })),
   });
   const principle = () => createElement(Principle, { source: "rule", id: "pack/develop" });
   const key = principleQuery("rule", "pack/develop").queryKey;
@@ -242,6 +292,18 @@ describe("Lessons per game, on a principle's page", () => {
     });
     expect(text).toContain("Oldest game Latest game");
     expect(text).toContain("Game 3 of 3, 3 Dec: 2 lessons");
+  });
+
+  it("marks each game by its result, one with no lesson too, with a key in words", () => {
+    const { html, text } = render(principle(), key, detail([1, 0, 2, 1, 3], OUTCOMES));
+    expect(marks(html)).toEqual(["won", "lost", "drawn", "none", "none (picked)"]);
+    expect(chartKey(html)).toEqual(["Won", "Lost", "Drawn", "No result"]);
+    expect(text).toContain("Game 5 of 5, 5 Dec: 3 lessons No result");
+  });
+
+  it("says in words how the picked game ended", () => {
+    const { text } = render(principle(), key, detail([1, 0, 2], ["won", "won", "lost"]));
+    expect(text).toContain("Game 3 of 3, 3 Dec: 2 lessons Lost");
   });
 
   it("says one lesson in the singular", () => {

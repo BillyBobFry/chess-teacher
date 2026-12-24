@@ -716,6 +716,9 @@
   "progress_trend_scrubber": "Points lost per move in each game",
   "chart_oldest_game": "Oldest game",
   "chart_latest_game": "Latest game",
+  "chart_results": "How each game ended",
+  "chart_no_result": "No result",
+  "chart_game_result": "{game}. {result}",
   "progress_trend_game": [
     {
       "declarations": [

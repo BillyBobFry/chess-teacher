@@ -75,6 +75,11 @@
   --color-success-subtle: #e2f0e6;
   --color-chance: #6b4fb5;
   --color-chance-subtle: #eee9f9;
+  /* How a game ended, on a chart's marks only. A win is lighter than a loss, with a draw between,
+     so they differ by lightness as well as hue; each has 3:1 on the canvas and on a surface. */
+  --color-result-won: #45a06a;
+  --color-result-lost: #98170f;
+  --color-result-drawn: #6f6a62;
 
   /* UX-46: hover and pressed step towards the viewer, darker in light (and lighter in dark). */
   --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, black);
@@ -144,10 +149,21 @@
       --color-success-subtle: #1b3124;
       --color-chance: #b9a5f5;
       --color-chance-subtle: #2a2440;
+      --color-result-won: #97e8b4;
+      --color-result-lost: #cf3f2f;
+      --color-result-drawn: #a8a194;
       --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, white);
       --color-primary-pressed: color-mix(in srgb, var(--color-primary) 70%, white);
       --color-critical-hover: color-mix(in srgb, var(--color-critical) 88%, white);
       --color-critical-pressed: color-mix(in srgb, var(--color-critical) 78%, white);
+    }
+
+    /* Forced colours drop a background unless it is a system colour. Not Highlight: the picked
+       mark has it. After the dark values, so it wins over them. */
+    @media (forced-colors: active) {
+      --color-result-won: CanvasText;
+      --color-result-lost: LinkText;
+      --color-result-drawn: GrayText;
     }
   }
 

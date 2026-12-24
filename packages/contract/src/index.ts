@@ -923,6 +923,8 @@ export const TrendGameSchema = z.object({
   source: z.enum(GAME_SOURCES),
   /** The game's date, as its list orders it: `playedAt` when there is one, otherwise `updatedAt`. */
   date: instant,
+  /** How it ended for the player, as its list shows it. */
+  outcome: GameOutcomeSchema.nullable(),
   opponentRating: z.number().int().nullable(),
   /** Points of winning chances lost per move judged, 0 when every move was the engine's choice. */
   loss: z.number().min(0),
@@ -996,6 +998,8 @@ export const PrincipleGameCountSchema = z.object({
   id: z.uuid(),
   /** The game's date, as in `TrendGameSchema`. */
   date: instant,
+  /** How it ended for the player, as its list shows it; null while it is being played. */
+  outcome: GameOutcomeSchema.nullable(),
   count,
 });
 export type PrincipleGameCount = z.infer<typeof PrincipleGameCountSchema>;

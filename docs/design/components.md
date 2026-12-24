@@ -131,26 +131,27 @@ with no variant, so it repeats its dark values for the two cases.
 The look is an annotated chess book: ink on paper for the chrome, a serif for what the player
 reads and a sans for what they press (UX-110), the board as a printed diagram, and rules and
 space, not shadows, to set things apart. Colour is kept for what moves mean (the player's
-mistake, a missed chance, the better move, the coach), so a colour on screen always says
-something.
+mistake, a missed chance, the better move, the coach) and, on a chart, how a game ended, so a
+colour on screen always says something.
 
 Tailwind's default colour palette is removed (`--color-*: initial`): `bg-red-500` does not
 exist, and lint rejects arbitrary colours (`bg-[#b42318]`). Use these:
 
-| Token                             | Use                                                                         |
-| :-------------------------------- | :-------------------------------------------------------------------------- |
-| `canvas`                          | Page background                                                             |
-| `surface`                         | Panels, cards, controls at rest                                             |
-| `surface-muted`                   | One neutral step from `surface`: hover on rows (UX-8), hints, zebra rows    |
-| `fg`                              | Body text                                                                   |
-| `fg-muted`                        | Secondary text, on neutral surfaces only (UX-47)                            |
-| `border`                          | Dividers and control outlines                                               |
-| `primary`, `on-primary`           | Ink: the view's one main action (UX-12), selected states, the player's turn |
-| `critical`, `on-critical`         | Destructive actions (UX-15)                                                 |
-| `warning`, `warning-subtle`       | Errors and consequences of a mistake                                        |
-| `success`, `success-subtle`       | The better move, good outcomes, the AI coach and its notes                  |
-| `chance`, `chance-subtle`         | Missed chances: a teaching concept, not a status, so it keeps its name      |
-| `*-hover`, `*-pressed` (on fills) | Hover and pressed fills: darker in light, lighter in dark (UX-46)           |
+| Token                                       | Use                                                                         |
+| :------------------------------------------ | :-------------------------------------------------------------------------- |
+| `canvas`                                    | Page background                                                             |
+| `surface`                                   | Panels, cards, controls at rest                                             |
+| `surface-muted`                             | One neutral step from `surface`: hover on rows (UX-8), hints, zebra rows    |
+| `fg`                                        | Body text                                                                   |
+| `fg-muted`                                  | Secondary text, on neutral surfaces only (UX-47)                            |
+| `border`                                    | Dividers and control outlines                                               |
+| `primary`, `on-primary`                     | Ink: the view's one main action (UX-12), selected states, the player's turn |
+| `critical`, `on-critical`                   | Destructive actions (UX-15)                                                 |
+| `warning`, `warning-subtle`                 | Errors and consequences of a mistake                                        |
+| `success`, `success-subtle`                 | The better move, good outcomes, the AI coach and its notes                  |
+| `chance`, `chance-subtle`                   | Missed chances: a teaching concept, not a status, so it keeps its name      |
+| `result-won`, `result-lost`, `result-drawn` | How a game ended, on a chart's marks and their key only (UX-131)            |
+| `*-hover`, `*-pressed` (on fills)           | Hover and pressed fills: darker in light, lighter in dark (UX-46)           |
 
 "Secondary" is a button variant (a `surface` fill with a `border`), not a colour.
 
@@ -158,6 +159,11 @@ exist, and lint rejects arbitrary colours (`bg-[#b42318]`). Use these:
   `primary` and `critical` fills use `on-primary` and `on-critical`.
 - **Primary is not a meaning.** It is ink, the colour of the chrome. Never use it for good or
   bad: a better move or the coach is `success`, a mistake `warning`, a missed chance `chance`.
+- **A game's result has its own colours**, `result-*`, apart from what a move means: never use them
+  for a move, a status or text, nor `success` or `critical` for a result. They differ in lightness
+  as well as hue (a win lightest, a draw between, a loss darkest, in both themes), so they can be
+  told apart without seeing red and green, and each has at least 3:1 on `canvas` and `surface`. In
+  forced colours they become system colours.
 - **The board's theme** is plain CSS variables in `theme.css` (`--sq-*` for squares and marks,
   `--arrow-*` for arrows), light and dark (`@variant dark`). Only the board uses them, so they are not Tailwind
   colours. Callers give an arrow a kind (`ArrowKind`: `yours`, `better`, `move`), never a

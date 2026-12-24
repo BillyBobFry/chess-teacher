@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { playerSettingsQuery, principleQuery } from "../api/queries.ts";
 import { lessonAbout, principleCopy } from "../lib/principles.ts";
-import { gameDate, gameFacts } from "../lib/result.ts";
+import { chartResult, chartResultText, gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf, navigate, type LessonScope } from "../lib/router.ts";
 import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
@@ -16,7 +16,13 @@ import { Link } from "../ui/Link.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
 import { LessonRow, LessonRowSkeleton } from "./LessonRow.tsx";
 import { PrincipleStats } from "./Progress.tsx";
-import { CHART_VALUE_BOX, chartDateFormat, TrendChart, TrendChartSkeleton } from "./TrendChart.tsx";
+import {
+  CHART_VALUE_BOX,
+  chartDateFormat,
+  ResultMark,
+  TrendChart,
+  TrendChartSkeleton,
+} from "./TrendChart.tsx";
 
 /** A lesson's key in the page's one disclosure group: lesson ids are only unique within a game. */
 const keyOf = (gameId: string, lessonId: number) => `${gameId}:${lessonId}`;
@@ -146,6 +152,7 @@ function PrincipleSkeleton() {
       <TrendChartSkeleton />
       <div className={CHART_VALUE}>
         <SkeletonText className="w-1/3" />
+        <SkeletonText className="w-16 text-sm" />
       </div>
       {[2, 1].map((lessons) => (
         <div key={lessons} className={GAME_SECTION}>
@@ -173,7 +180,7 @@ const CHART_VALUE = `${CHART_VALUE_BOX} mb-0 tabular-nums`;
 /**
  * How many lessons on the principle each recent game had, oldest first, as bars: whether it comes
  * up less often than it did, in words (UX-36), and the picked game (the latest to start with)
- * under it. Nothing when none of them had one: the page says so already.
+ * under it, with how it ended. Nothing when none of them had one: the page says so already.
  */
 function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
   const locale = getLocale();
@@ -182,12 +189,14 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
   const counts = useMemo(() => shown.map((g) => g.count), [shown]);
   const dates = useMemo(() => shown.map((g) => g.date), [shown]);
   const ids = useMemo(() => shown.map((g) => g.id), [shown]);
+  const results = useMemo(() => shown.map((g) => chartResult(g.outcome)), [shown]);
   // Null until the player picks one, so a game played since shows as the latest.
   const [picked, setPicked] = useState<string | null>(null);
   const selected = pickedIndex(ids, picked);
   const game = shown[selected];
   if (!game || counts.every((c) => c === 0)) return null;
 
+  const result = chartResult(game.outcome);
   const change = lessonsChange(counts);
   const value = m.principle_chart_game({
     position: selected + 1,
@@ -216,12 +225,16 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             values={counts}
             average={null}
             integers
+            results={results}
             ringed={null}
             selected={selected}
             onSelect={(i) => setPicked(ids[i] ?? null)}
-            valueText={value}
+            valueText={m.chart_game_result({ game: value, result: chartResultText(result) })}
           />
-          <p className={`${CHART_VALUE} font-semibold`}>{value}</p>
+          <div className={CHART_VALUE}>
+            <span className="font-semibold">{value}</span>
+            <ResultMark result={result} />
+          </div>
         </>
       )}
     </section>

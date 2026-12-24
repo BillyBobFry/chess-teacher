@@ -1,6 +1,6 @@
 import { Game, newSession, resign, type SessionState } from "@chess-teacher/core";
 import { describe, expect, it } from "vitest";
-import { resultText } from "../src/lib/result.ts";
+import { chartResult, chartResultText, resultText } from "../src/lib/result.ts";
 
 const FOOLS_MATE = ["f2f3", "e7e5", "g2g4", "d8h4"];
 
@@ -20,5 +20,14 @@ describe("how a finished game ended, in a sentence", () => {
     expect(said({ ...early, result: "lost" })).toBe("You lost this game.");
     expect(said({ ...early, result: "drawn" })).toBe("Draw.");
     expect(said(early)).toBe("Game ended.");
+  });
+});
+
+describe("a game's result on a chart, in words", () => {
+  it("is won, lost or drawn, or no result for a game stopped early or still being played", () => {
+    const words = (["won", "lost", "drawn", "ended", null] as const).map((o) =>
+      chartResultText(chartResult(o)),
+    );
+    expect(words).toEqual(["Won", "Lost", "Drawn", "No result", "No result"]);
   });
 });

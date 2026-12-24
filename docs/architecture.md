@@ -538,6 +538,7 @@ GET  /api/me/progress                             lessons by principle, concept 
                                                   each finished one's average loss per judged move
                                                   (core's `gameLoss`, saves from version 12
                                                   only), oldest first, with its `source`,
+                                                  `outcome` (won, lost, drawn or ended),
                                                   `rewinds`, `takebacks`, `lessons` shown,
                                                   `lessonsFixed`, and `lossWithUndone` (the loss
                                                   with undone moves); `takebacks` and
@@ -546,7 +547,8 @@ GET  /api/me/progress/:source/:id                 one principle, concept or rule
                                                   features, diagnosis or rule): its counts, the
                                                   lessons behind them, and `perGame`: how many
                                                   each of those games has, 0 included, oldest
-                                                  first
+                                                  first, with its `outcome` (null while it is
+                                                  being played)
 GET  /api/me/player-names                         the names the player played under on other
                                                   sites, { service, name }[], oldest first
 POST /api/me/player-names                         remember one { service, name }: trimmed, 1 to 100
