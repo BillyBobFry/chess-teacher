@@ -14,6 +14,16 @@ const OUTCOME: Record<GameOutcome, () => string> = {
   ended: m.games_ended,
 };
 
+/** How a chart marks a game by its result; "none" for one stopped early or still being played. */
+export type ChartResult = Exclude<GameOutcome, "ended"> | "none";
+
+export const chartResult = (outcome: GameOutcome | null): ChartResult =>
+  outcome === null || outcome === "ended" ? "none" : outcome;
+
+/** A chart's result in words, for its key and the picked game (UX-36). */
+export const chartResultText = (result: ChartResult): string =>
+  result === "none" ? m.chart_no_result() : OUTCOME[result]();
+
 /**
  * A game's date, as a list of games heads it ("15 Nov 2026, 12:00") and orders it: when an
  * imported game was played, otherwise when the game was last played here. A day alone when

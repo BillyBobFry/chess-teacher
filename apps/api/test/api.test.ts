@@ -3349,6 +3349,35 @@ describe("progress over time", () => {
     ]);
   });
 
+  it("says how each game ended on both charts, and null for the one still being played", async () => {
+    const { call, signUp, server } = await setup({ llm: null });
+    const cookie = await signUp("tro@example.com");
+    const post = async (json: unknown) =>
+      (await (await call("/api/games", { method: "POST", cookie, json })).json()).id as string;
+    const ended: [string, string | null][] = [];
+    // A source that doesn't say how a game ended leaves it "ended".
+    for (const [i, result] of (["won", "lost", "drawn", undefined] as const).entries()) {
+      const id = await post({
+        ...importBody({ playedAt: `2026-01-0${i + 1}T12:00:00.000Z`, externalId: `pgn:o${i}` }),
+        state: { ...recorded, ...(result ? { result } : {}) },
+      });
+      ended.push([id, result ?? "ended"]);
+    }
+    const playing = await post(newGameBody(recorded));
+
+    const outcomes = (games: { id: string; outcome: string | null }[]) => games.map((g) => [g.id, g.outcome]);
+    const check = async () => {
+      const { trend } = await (await call("/api/me/progress", { cookie })).json();
+      expect(outcomes(trend.games)).toEqual(ended);
+      const { perGame } = await (await call(`/api/me/progress/diagnosis/${concept}`, { cookie })).json();
+      expect(outcomes(perGame)).toEqual([...ended, [playing, null]]);
+    };
+    await check();
+    // A game finished before outcomes were kept has its worked out from its save.
+    await server.db.update(games).set({ outcome: null });
+    await check();
+  });
+
   it("gives each finished standard game's average loss and each game's lessons on a principle, oldest first", async () => {
     const { call, signUp } = await setup({ llm: null });
     const cookie = await signUp("trg@example.com");
@@ -3393,6 +3422,7 @@ describe("progress over time", () => {
         source: "pgn",
         date: "2026-01-01T12:00:00.000Z",
         opponentRating: 1201,
+        outcome: "lost",
         loss: gameLoss(imported)?.loss,
         rewinds: 0,
         takebacks: 0,
@@ -3406,6 +3436,7 @@ describe("progress over time", () => {
         source: "pgn",
         date: "2026-01-15T12:00:00.000Z",
         opponentRating: 1204,
+        outcome: "ended",
         loss,
         rewinds: rewindsOf(recorded),
         takebacks: null,
@@ -3418,6 +3449,7 @@ describe("progress over time", () => {
         source: "pgn",
         date: "2026-03-01T12:00:00.000Z",
         opponentRating: 1203,
+        outcome: "ended",
         loss,
         rewinds: rewindsOf(recorded),
         takebacks: 2,

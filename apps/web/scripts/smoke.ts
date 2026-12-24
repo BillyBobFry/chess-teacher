@@ -2026,6 +2026,12 @@ try {
     await trend.getByText(/^Game 3 of 3, /).waitFor();
     const read = await trend.getByRole("slider").getAttribute("aria-valuetext");
     if (!read?.startsWith("Game 3 of 3, ")) throw new Error(`the trend's slider reads "${read}"`);
+    // Each mark is coloured by its game's result: the key says which is which, and the picked
+    // game's result is in words, to a screen reader too.
+    const key = trend.getByRole("list", { name: "How each game ended" });
+    for (const word of ["Won", "Lost", "Drawn"]) await key.getByText(word, { exact: true }).waitFor();
+    if (!/\. (Won|Lost|Drawn|No result)$/.test(read))
+      throw new Error(`the trend's slider doesn't say how the game ended: "${read}"`);
     await trend.getByRole("link", { name: "Review this game" }).waitFor();
     // The full page, like the progress page's own shot, so the section is in it whatever the viewport.
     await shot("6b1-progress-trend", true);
@@ -2380,7 +2386,11 @@ try {
     await chart.getByText("Latest game", { exact: true }).waitFor();
     const shown = await chart.getByText(/^Game (\d+) of \1, .+: \d+ lessons?$/).textContent();
     const read = await chart.getByRole("slider").getAttribute("aria-valuetext");
-    if (read !== shown) throw new Error(`the chart's slider reads "${read}", its box "${shown}"`);
+    // Then how the game ended, which the box has on its own line.
+    const result = read?.startsWith(`${shown}. `) ? read.slice(`${shown}. `.length) : "";
+    if (!/^(Won|Lost|Drawn|No result)$/.test(result))
+      throw new Error(`the chart's slider reads "${read}", its box "${shown}"`);
+    await chart.getByRole("list", { name: "How each game ended" }).waitFor();
     await page.getByRole("main").getByRole("button", { expanded: false }).first().click();
     await page.locator("figcaption").filter({ hasText: "What happened" }).first().waitFor();
     await shot("6b2-principle", true);

@@ -76,6 +76,14 @@ export const outcomeOf = (
   finished: boolean,
 ): GameOutcome | null => (finished ? gameOutcome({ ...s, resigned: s.resigned ?? false }) : null);
 
+/**
+ * How a saved game ended, or null while it is being played: as stored, so a list narrowed by
+ * outcome shows the outcome it was narrowed by, or worked out for a game finished before
+ * outcomes were kept.
+ */
+const savedOutcome = (row: GameRow): GameOutcome | null =>
+  row.outcome ?? outcomeOf(row.state as SavedSessionState, row.finished);
+
 /** A game for a list: read as saved, as only its count of rewinds differs between versions. */
 export function summaryOf(row: GameRow): GameSummary {
   const s = row.state as SavedSessionState;
@@ -86,8 +94,7 @@ export function summaryOf(row: GameRow): GameSummary {
     userColour: s.userColour,
     moves: s.moves.length,
     finished: row.finished,
-    // As stored, so a list narrowed by outcome shows the outcome it was narrowed by.
-    outcome: row.outcome ?? outcomeOf(s, row.finished),
+    outcome: savedOutcome(row),
     opponentRating: row.opponentRating,
     lessons: reviewLessons(s).length,
     rewinds: rewindsOf(s),
@@ -111,8 +118,8 @@ export function progressOf(rows: GameRow[]): ProgressResponse {
 }
 
 /**
- * The finished games with an average loss (core's `gameLoss`), oldest first, each with how the
- * player went back in it and the lessons it showed, so a low loss reached by undoing moves reads
+ * The finished games with an average loss (core's `gameLoss`), oldest first, each with how it
+ * ended, how the player went back in it and the lessons it showed, so a low loss reached by undoing moves reads
  * as that.
  */
 function trendOf(rows: GameRow[]): TrendGame[] {
@@ -127,6 +134,7 @@ function trendOf(rows: GameRow[]): TrendGame[] {
         id: row.id,
         source: row.source,
         date: dateOf(row),
+        outcome: savedOutcome(row),
         opponentRating: row.opponentRating,
         loss: loss.loss,
         rewinds: rewindsOf(s),
@@ -187,7 +195,7 @@ function* treeLessons(
 /**
  * One principle or concept: its counts, as on the progress page, every lesson behind them,
  * grouped by game (newest first) in the order the game's review lists them, and how many each
- * game has (oldest first).
+ * game has and how it ended (oldest first).
  */
 export function principleDetailOf(
   rows: GameRow[],
@@ -202,7 +210,7 @@ export function principleDetailOf(
   const perGame: PrincipleGameCount[] = [];
   for (const row of rows) {
     const count = reviewLessons({ lessons: savedLessons(row) }).filter(matches).length;
-    perGame.unshift({ id: row.id, date: dateOf(row), count });
+    perGame.unshift({ id: row.id, date: dateOf(row), outcome: savedOutcome(row), count });
     if (count === 0) continue;
     const state = upgradeSession(row.state as SavedSessionState);
     const lessons: PrincipleLesson[] = [];

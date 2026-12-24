@@ -16,6 +16,17 @@ month the decision was made.
 
 ## 2026-12
 
+- **Chart marks are coloured by the game's result.** On the progress page's trend and a
+  principle's "Lessons per game" chart, a win's mark is green, a loss's red and a draw's grey. It
+  amends the all-muted marks of UX-124; the colours of moves and lessons keep their meanings.
+  Why: the player can see whether the games they lost are the ones with more lessons or more points
+  lost. Status: **decided** (William, Dec 2026). Where: UX-130, UX-124,
+  `apps/web/src/components/TrendChart.tsx`, `apps/web/src/theme.css`.
+  - Implementation choices, not William's decisions, so open to change: the result has its own
+    tokens rather than `success` and `critical`; a win is lighter than a loss, so they differ
+    without red and green; a game stopped early or still being played is a hollow mark, "No
+    result"; the key always shows Won, Lost and Drawn; and the picked mark keeps its colour, with
+    an ink outline.
 - **Practice can be limited to one lesson from the My Progress drill-down.** William decided on 23
   Dec 2026: from a lesson's page the player can practise only the positions of that exact lesson,
   because if they have identified that they want to improve on one lesson, we should let them. This

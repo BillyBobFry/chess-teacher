@@ -344,8 +344,9 @@ chart shows the picked game, the latest to start with. The axis is games, not da
 takes the same width, the ends say "Oldest game" and "Latest game", never dates (a player may play
 ten games in a day), and the picked game says its place and date ("Game 7 of 20, 3 Dec: 2
 lessons"). A chart shows the 50 most recent games at most, all that progress counts.
-Its marks are muted: the colours of a best
-move, a costly move and a lesson keep those meanings. One component draws them (`TrendChart`).
+Its marks take their colour from the game's result and nothing else (UX-130): the colours of a best
+move, a costly move and a lesson keep those meanings, and the average's line stays muted. One
+component draws them (`TrendChart`).
 
 **UX-128 A chart marks a game by shape, and says what the mark means.** A mark on one game's point
 (a ring round a dot) is a shape, never a colour alone (UX-36), drawn with a border so forced
@@ -355,6 +356,23 @@ it either way (UX-27). It never says that a game without the mark had none, as a
 not have recorded it. The mark never needs hover: the box under the chart gives the picked game's
 figures behind it (UX-124). One line on the chart
 at most; a second measure goes in the box, not as another line.
+
+**UX-130 A chart's marks are coloured by the game's result.** Green for a win, red for a loss, grey
+for a draw (the `result-*` tokens in [`components.md`](components.md)), on every chart of games. A
+game with no result, stopped early or still being played, is a hollow mark, so it never looks like
+a draw. Never colour alone (UX-36): a win is lighter than a loss, a key under the chart puts each
+colour into words, and the box under it says the picked game's result, as does the slider to a
+screen reader. The key always has "Won", "Lost" and "Drawn", so it stays the same as games are
+added, and "No result" only when a game has none. The colour says how the game ended, never whether
+the chart's value was good or bad. The picked mark keeps its result's colour, and is told apart by
+its size and an ink outline, over the slider's line. The ring for rewinds and undos (UX-128) goes
+round a mark of any result.
+
+| Where                       | Copy (en-GB)                          |
+| :-------------------------- | :------------------------------------ |
+| The key                     | "Won", "Lost", "Drawn", "No result"   |
+| The key, to a screen reader | "How each game ended"                 |
+| The slider's picked game    | "Game 7 of 20, 3 Dec: 2 lessons. Won" |
 
 **UX-37 Controls come from `ui/`.** Every control is a primitive in `apps/web/src/ui/`, wrapping
 React Aria Components (D15); feature code never builds its own. If one is missing, add it to `ui/`

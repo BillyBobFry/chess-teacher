@@ -101,6 +101,19 @@ describe("response schemas", () => {
     expect(PracticeResponseSchema.safeParse({ items: [], positions: 0 }).success).toBe(false);
   });
 
+  it("take a game on a principle's chart with how it ended, or null while it is played", () => {
+    const perGame = (game: object) =>
+      PrincipleDetailResponseSchema.safeParse({
+        games: 1,
+        progress: null,
+        occurrences: [],
+        perGame: [{ id: ID, date: "2026-12-08T09:30:00.000Z", count: 0, ...game }],
+      }).success;
+    for (const outcome of ["won", "lost", "drawn", "ended", null]) expect(perGame({ outcome })).toBe(true);
+    expect(perGame({ outcome: "resigned" })).toBe(false);
+    expect(perGame({})).toBe(false);
+  });
+
   it("take only `ok: true` as done", () => {
     expect(OkResponseSchema.safeParse({ ok: true }).success).toBe(true);
     expect(OkResponseSchema.safeParse({ ok: false }).success).toBe(false);

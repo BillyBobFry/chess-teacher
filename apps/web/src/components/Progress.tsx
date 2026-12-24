@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { meQuery, progressQuery } from "../api/queries.ts";
 import { principleCopy } from "../lib/principles.ts";
+import { chartResult, chartResultText } from "../lib/result.ts";
 import { hrefOf } from "../lib/router.ts";
 import {
   lossHeadline,
@@ -20,7 +21,13 @@ import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
-import { CHART_VALUE_BOX, chartDateFormat, TrendChart, TrendChartSkeleton } from "./TrendChart.tsx";
+import {
+  CHART_VALUE_BOX,
+  chartDateFormat,
+  ResultMark,
+  TrendChart,
+  TrendChartSkeleton,
+} from "./TrendChart.tsx";
 
 /** The focus card's box, shared with its skeleton; the real one adds its rule's colour. */
 const FOCUS_BOX = "mt-4 mb-6 border-s-2 ps-4";
@@ -145,6 +152,7 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
       <SkeletonText className={`${TREND_NOTE} w-3/4`} />
       <div className={CHART_VALUE_BOX}>
         <SkeletonText className="w-1/3 text-sm" />
+        <SkeletonText className="w-16 text-sm" />
         <SkeletonText className="w-1/2" />
         <div className={`${FACTS} w-full`}>
           {["w-1/4", "w-1/3", "w-2/5"].map((w) => (
@@ -225,6 +233,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
   );
   const dates = useMemo(() => games.map((g) => g.date), [games]);
   const ids = useMemo(() => games.map((g) => g.id), [games]);
+  const results = useMemo(() => games.map((g) => chartResult(g.outcome)), [games]);
   const ringed = useMemo(() => games.map(wentBack), [games]);
   // Null until the player picks one, so a game played since shows as the latest.
   const [picked, setPicked] = useState<string | null>(null);
@@ -254,6 +263,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
   const date = chartDateFormat(dates, locale).format(new Date(game.date));
   const place = { position: selected + 1, total: games.length, date };
   const rating = game.opponentRating;
+  const result = chartResult(game.outcome);
   const value =
     rating === null
       ? m.progress_trend_game_unrated({ ...place, loss: game.loss })
@@ -272,10 +282,14 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
           values={losses}
           average={average}
           integers={false}
+          results={results}
           ringed={ringed}
           selected={selected}
           onSelect={(i) => setPicked(ids[i] ?? null)}
-          valueText={wentBack(game) ? m.progress_trend_went_back({ game: value }) : value}
+          valueText={m.chart_game_result({
+            game: wentBack(game) ? m.progress_trend_went_back({ game: value }) : value,
+            result: chartResultText(result),
+          })}
         />
         {/* The ring's meaning in words, as the ring is a shape alone (UX-128). Its line is kept
             when no game has one, so what is under it is where the skeleton had it (UX-27). */}
@@ -290,6 +304,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
             ? m.progress_trend_when_unrated(place)
             : m.progress_trend_when({ ...place, rating })}
         </span>
+        <ResultMark result={result} />
         <span className="font-semibold tabular-nums">{m.progress_trend_loss({ loss: game.loss })}</span>
         {!isImportedGame(game) ? (
           <GameFacts game={game} />

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { chartResultText, type ChartResult } from "../lib/result.ts";
 import { axisScale } from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -26,6 +27,48 @@ const CHART_GRID = "grid grid-cols-[auto_minmax(0,1fr)] gap-x-2";
 const AXIS_TEXT = "text-xs text-fg-muted tabular-nums";
 
 /**
+ * A mark's fill for how its game ended (UX-130). The border is the fill's colour, except on a
+ * game with no result, which is hollow: a draw is the grey one.
+ */
+const RESULT_FILL: Record<ChartResult, string> = {
+  won: "border-result-won bg-result-won",
+  lost: "border-result-lost bg-result-lost",
+  drawn: "border-result-drawn bg-result-drawn",
+  none: "border-fg-muted bg-canvas",
+};
+
+/** A result as the chart marks it, beside the word for it (UX-36): in the key, and for the picked game. */
+export function ResultMark({ result }: { result: ChartResult }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm">
+      <span aria-hidden className={`size-2.5 shrink-0 rounded-full border ${RESULT_FILL[result]}`} />
+      {chartResultText(result)}
+    </span>
+  );
+}
+
+/** The key's row, under the axis, shared with the skeleton. */
+const CHART_KEY = "mt-2 mb-0";
+
+/** What the marks' colours mean, in words. No result is in it only when a game has none. */
+function ResultKey({ results }: { results: readonly ChartResult[] }) {
+  const shown: ChartResult[] = ["won", "lost", "drawn"];
+  if (results.includes("none")) shown.push("none");
+  return (
+    <ul
+      aria-label={m.chart_results()}
+      className={`${CHART_KEY} flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-fg-muted`}
+    >
+      {shown.map((result) => (
+        <li key={result}>
+          <ResultMark result={result} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * One value per game, oldest on the left, on an axis from 0: a dot for each (`dots`), with a line
  * for a rolling `average` when there is one, or a bar (`bars`), a game at 0 a dot on the baseline
  * so it reads as none rather than missing. Touch has no hover (UX-23): a press anywhere on the
@@ -34,7 +77,8 @@ const AXIS_TEXT = "text-xs text-fg-muted tabular-nums";
  * The axis is games, not days: every game takes the same width, whatever its date, and the ends
  * say oldest and latest game, as dates there read as a day-by-day axis (UX-124). A game `ringed`
  * has a ring round its dot, a shape and not a colour (UX-36), which the caller says the meaning
- * of in words beside the chart (UX-128).
+ * of in words beside the chart (UX-128). Each mark's fill is its game's result, which the key
+ * under the chart puts into words (UX-130); the picked one is larger, with an ink outline.
  */
 export function TrendChart({
   label,
@@ -42,6 +86,7 @@ export function TrendChart({
   values,
   average,
   integers,
+  results,
   ringed,
   selected,
   onSelect,
@@ -55,6 +100,8 @@ export function TrendChart({
   average: readonly (number | null)[] | null;
   /** Whole numbers only on the axis (a count). */
   integers: boolean;
+  /** How each game ended, in the order of `values`. */
+  results: readonly ChartResult[];
   /** Whether each game, in the order of `values`, has a ring round its dot; null for none. */
   ringed: readonly boolean[] | null;
   selected: number;
@@ -77,7 +124,8 @@ export function TrendChart({
   }, [average, axis.max]);
 
   return (
-    <div className={CHART_GRID}>
+    // Isolated, so the picked mark is raised over the slider's line and nothing outside the chart.
+    <div className={`${CHART_GRID} isolate`}>
       <div aria-hidden className={`relative ${CHART_HEIGHT} ${AXIS_TEXT}`}>
         {/* Holds the column's width: the widest label is the top one. */}
         <span className="invisible">{number.format(axis.max)}</span>
@@ -120,8 +168,7 @@ export function TrendChart({
           {/* Half a share past each end of the track, so the whole width takes a press: one
               there reaches the track's handler past its end, which picks the first or last game. */}
           <span aria-hidden className="absolute inset-y-0" style={{ insetInline: `calc(-50% / ${last})` }} />
-          {/* In HTML, so a dot stays round however the plot is stretched. A transparent border
-              draws each in forced colours, where backgrounds are dropped. */}
+          {/* In HTML, so a dot stays round however the plot is stretched. */}
           <div aria-hidden className="absolute inset-0">
             {line && (
               <svg
@@ -140,21 +187,26 @@ export function TrendChart({
             )}
             {values.map((v, i) => {
               const picked = i === selected;
-              // The picked one's border is in a system colour, so it still stands out there.
-              const colour = picked ? "bg-primary forced-colors:border-[Highlight]" : "bg-fg/30";
+              const result = results[i] ?? "none";
+              // Over the slider's line, which would cover a narrow bar's colour. The outline is
+              // outside the fill, with a gap, so the colour keeps its width and a dark one stays apart.
+              const look = `${RESULT_FILL[result]} ${picked ? "z-10 outline-2 outline-offset-1 outline-fg outline-solid forced-colors:outline-[Highlight]" : ""}`;
+              const mark = { "data-result": result, "data-picked": picked || undefined };
               if (kind === "bars" && v > 0)
                 return (
                   <span
                     key={i}
                     data-mark="bar"
-                    className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border border-transparent ${colour} ${picked ? "forced-colors:border-2" : ""}`}
+                    {...mark}
+                    className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border ${look} ${picked ? "min-w-1.5" : ""}`}
                     style={{ left: across(i), height: up(v), width: `${70 / last}%` }}
                   />
                 );
               const dot = (
                 <span
                   key={i}
-                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border border-transparent ${colour} ${picked ? "size-3 forced-colors:border-6" : "size-2"}`}
+                  {...mark}
+                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border ${look} ${picked ? "size-3" : "size-2"}`}
                   style={{ left: across(i), bottom: up(v) }}
                 />
               );
@@ -165,7 +217,7 @@ export function TrendChart({
                 <span
                   key={`ring-${i}`}
                   data-mark="went-back"
-                  className="absolute size-5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-fg-muted"
+                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-fg-muted ${picked ? "size-6.5" : "size-5"}`}
                   style={{ left: across(i), bottom: up(v) }}
                 />,
               ];
@@ -178,11 +230,13 @@ export function TrendChart({
         <span>{m.chart_oldest_game()}</span>
         <span className="text-end">{m.chart_latest_game()}</span>
       </div>
+      <span />
+      <ResultKey results={results} />
     </div>
   );
 }
 
-/** A chart on its way (UX-27): its plot and the row under it. */
+/** A chart on its way (UX-27): its plot, the row under it and its key. */
 export function TrendChartSkeleton() {
   return (
     <div className={CHART_GRID}>
@@ -190,6 +244,8 @@ export function TrendChartSkeleton() {
       <SkeletonBlock className={`${CHART_HEIGHT} rounded-inline`} />
       <span />
       <SkeletonText className={`mt-1 w-full ${AXIS_TEXT}`} />
+      <span />
+      <SkeletonText className={`${CHART_KEY} w-3/5 text-sm`} />
     </div>
   );
 }
