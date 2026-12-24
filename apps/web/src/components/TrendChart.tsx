@@ -57,7 +57,7 @@ function ResultKey({ results }: { results: readonly ChartResult[] }) {
   return (
     <ul
       aria-label={m.chart_results()}
-      className={`${CHART_KEY} flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-fg-muted`}
+      className={`${CHART_KEY} flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-fg-muted`}
     >
       {shown.map((result) => (
         <li key={result}>
