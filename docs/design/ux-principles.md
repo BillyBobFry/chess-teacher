@@ -344,7 +344,7 @@ chart shows the picked game, the latest to start with. The axis is games, not da
 takes the same width, the ends say "Oldest game" and "Latest game", never dates (a player may play
 ten games in a day), and the picked game says its place and date ("Game 7 of 20, 3 Dec: 2
 lessons"). A chart shows the 50 most recent games at most, all that progress counts.
-Its marks take their colour from the game's result and nothing else (UX-130): the colours of a best
+Its marks take their colour from the game's result and nothing else (UX-131): the colours of a best
 move, a costly move and a lesson keep those meanings, and the average's line stays muted. One
 component draws them (`TrendChart`).
 
@@ -357,7 +357,7 @@ not have recorded it. The mark never needs hover: the box under the chart gives 
 figures behind it (UX-124). One line on the chart
 at most; a second measure goes in the box, not as another line.
 
-**UX-130 A chart's marks are coloured by the game's result.** Green for a win, red for a loss, grey
+**UX-131 A chart's marks are coloured by the game's result.** Green for a win, red for a loss, grey
 for a draw (the `result-*` tokens in [`components.md`](components.md)), on every chart of games. A
 game with no result, stopped early or still being played, is a hollow mark, so it never looks like
 a draw. Never colour alone (UX-36): a win is lighter than a loss, a key under the chart puts each

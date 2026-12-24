@@ -150,7 +150,7 @@ exist, and lint rejects arbitrary colours (`bg-[#b42318]`). Use these:
 | `warning`, `warning-subtle`                 | Errors and consequences of a mistake                                        |
 | `success`, `success-subtle`                 | The better move, good outcomes, the AI coach and its notes                  |
 | `chance`, `chance-subtle`                   | Missed chances: a teaching concept, not a status, so it keeps its name      |
-| `result-won`, `result-lost`, `result-drawn` | How a game ended, on a chart's marks and their key only (UX-130)            |
+| `result-won`, `result-lost`, `result-drawn` | How a game ended, on a chart's marks and their key only (UX-131)            |
 | `*-hover`, `*-pressed` (on fills)           | Hover and pressed fills: darker in light, lighter in dark (UX-46)           |
 
 "Secondary" is a button variant (a `surface` fill with a `border`), not a colour.

@@ -27,7 +27,7 @@ const CHART_GRID = "grid grid-cols-[auto_minmax(0,1fr)] gap-x-2";
 const AXIS_TEXT = "text-xs text-fg-muted tabular-nums";
 
 /**
- * A mark's fill for how its game ended (UX-130). The border is the fill's colour, except on a
+ * A mark's fill for how its game ended (UX-131). The border is the fill's colour, except on a
  * game with no result, which is hollow: a draw is the grey one.
  */
 const RESULT_FILL: Record<ChartResult, string> = {
@@ -78,7 +78,7 @@ function ResultKey({ results }: { results: readonly ChartResult[] }) {
  * say oldest and latest game, as dates there read as a day-by-day axis (UX-124). A game `ringed`
  * has a ring round its dot, a shape and not a colour (UX-36), which the caller says the meaning
  * of in words beside the chart (UX-128). Each mark's fill is its game's result, which the key
- * under the chart puts into words (UX-130); the picked one is larger, with an ink outline.
+ * under the chart puts into words (UX-131); the picked one is larger, with an ink outline.
  */
 export function TrendChart({
   label,

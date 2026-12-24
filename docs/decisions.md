@@ -20,7 +20,7 @@ month the decision was made.
   principle's "Lessons per game" chart, a win's mark is green, a loss's red and a draw's grey. It
   amends the all-muted marks of UX-124; the colours of moves and lessons keep their meanings.
   Why: the player can see whether the games they lost are the ones with more lessons or more points
-  lost. Status: **decided** (William, Dec 2026). Where: UX-130, UX-124,
+  lost. Status: **decided** (William, Dec 2026). Where: UX-131, UX-124,
   `apps/web/src/components/TrendChart.tsx`, `apps/web/src/theme.css`.
   - Implementation choices, not William's decisions, so open to change: the result has its own
     tokens rather than `success` and `critical`; a win is lighter than a loss, so they differ
