@@ -4,6 +4,12 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { m } from "../paraglide/messages.js";
 import { isOpeningPageId } from "./opening-pages.ts";
 
+/** One lesson, as its page on the progress page identifies it. */
+export interface LessonScope {
+  source: PrincipleSource;
+  id: string;
+}
+
 /**
  * Each page of the app has its own URL under Vite's base (`/app/`), so a refresh stays on the
  * page and the browser's back and forward buttons move between pages. A thin layer over the
@@ -15,12 +21,12 @@ export type Route =
   /** A finished game's review; with `lesson`, that lesson starts open. */
   | { page: "pastGame"; id: string; lesson?: number }
   | { page: "progress" }
-  /** A practice session: positions from the player's past mistakes. */
-  | { page: "practice" }
+  /** A practice session: positions from the player's past mistakes; with `lesson`, only that one's. */
+  | { page: "practice"; lesson?: LessonScope }
   /** Importing games played elsewhere, pasted as PGN, to practise from. */
   | { page: "import" }
   /** One principle from the progress page, and the lessons behind it. */
-  | { page: "principle"; source: PrincipleSource; id: string }
+  | ({ page: "principle" } & LessonScope)
   | { page: "licences" }
   /** One area of the player's settings; the instance's are one, for its admin (D21). */
   | { page: "settings"; area: SettingsAreaId }
@@ -34,14 +40,28 @@ const isSettingsArea = (id: string): id is SettingsAreaId =>
   (SETTINGS_AREA_IDS as readonly string[]).includes(id);
 
 /**
- * A principle page's path names the kind of id the player knows it by: a feature lesson's
- * principle, a diagnosed lesson's concept or a pack's rule.
+ * A principle page's path, and its practice's, name the kind of id the player knows it by: a
+ * feature lesson's principle, a diagnosed lesson's concept or a pack's rule.
  */
 const PRINCIPLE_SEGMENT: Record<PrincipleSource, string> = {
   features: "principle",
   diagnosis: "concept",
   rule: "rule",
 };
+
+const lessonPath = ({ source, id }: LessonScope) => `${PRINCIPLE_SEGMENT[source]}/${encodeURIComponent(id)}`;
+
+/**
+ * The lesson a path's last two parts name, or null: only ids this version of the core knows, or a
+ * rule's. Throws on a malformed escape.
+ */
+function lessonOf(segment: string | undefined, part: string): LessonScope | null {
+  const id = decodeURIComponent(part);
+  if (segment === PRINCIPLE_SEGMENT.features && isPrincipleId(id)) return { source: "features", id };
+  if (segment === PRINCIPLE_SEGMENT.diagnosis && isConceptId(id)) return { source: "diagnosis", id };
+  if (segment === PRINCIPLE_SEGMENT.rule && isRuleId(id)) return { source: "rule", id };
+  return null;
+}
 
 /** The base without its trailing slash: "/app", or "" when served from the root. */
 const base = () => import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -60,11 +80,11 @@ export function hrefOf(route: Route): string {
     case "progress":
       return `${base()}/progress`;
     case "practice":
-      return `${base()}/practice`;
+      return route.lesson ? `${base()}/practice/${lessonPath(route.lesson)}` : `${base()}/practice`;
     case "import":
       return `${base()}/import`;
     case "principle":
-      return `${base()}/progress/${PRINCIPLE_SEGMENT[route.source]}/${encodeURIComponent(route.id)}`;
+      return `${base()}/progress/${lessonPath(route)}`;
     case "licences":
       return `${base()}/licences`;
     case "settings":
@@ -110,15 +130,10 @@ export function routeOf(pathname: string): Route | null {
       const id = decodeURIComponent(parts[1]);
       if (isOpeningPageId(id)) return { page: "opening", id };
     }
-    if (parts.length === 3 && parts[0] === "progress" && parts[2]) {
-      // Only ids this version of the core knows, or a rule's: anything else isn't a page.
-      const id = decodeURIComponent(parts[2]);
-      if (parts[1] === PRINCIPLE_SEGMENT.features && isPrincipleId(id))
-        return { page: "principle", source: "features", id };
-      if (parts[1] === PRINCIPLE_SEGMENT.diagnosis && isConceptId(id))
-        return { page: "principle", source: "diagnosis", id };
-      if (parts[1] === PRINCIPLE_SEGMENT.rule && isRuleId(id))
-        return { page: "principle", source: "rule", id };
+    if (parts.length === 3 && parts[2]) {
+      const lesson = lessonOf(parts[1], parts[2]);
+      if (lesson && parts[0] === "progress") return { page: "principle", ...lesson };
+      if (lesson && parts[0] === "practice") return { page: "practice", lesson };
     }
   } catch {
     // A malformed escape, from a hand-edited URL.

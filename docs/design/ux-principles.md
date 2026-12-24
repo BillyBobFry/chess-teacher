@@ -795,6 +795,27 @@ and three short rows on a phone.
 | Its rows                     | "Your move · Nc3 · 44%", "Better move · Nf3 · 62%", "18 points lost"                                                 |
 | Its words for screen readers | "Your move, knight to c3: 44% winning chances. Better move Nf3 (White's move 12: knight to f3): 62%. 18 points lost" |
 
+**UX-129 Practice names a lesson only when the player chose it.** General practice is mixed and
+unlabelled: nothing says what a position teaches until it is answered. A lesson's page offers
+"Practise this lesson" as its primary button (UX-12) once a finished game has a position to
+practise it with. While the player has the lesson turned off, the page says so and links to the
+Lessons settings instead (UX-17). The session it opens has only that lesson's positions and always
+names the lesson under its heading: by its title, or as "This lesson" when the title can't be
+loaded. A way back to the lesson's page and a way to practise every lesson come last in the panel,
+so on a short phone the drawer shows how an answer went without being opened. The move played and
+the better move stay hidden until the answer, as in general practice. When there is nothing to
+practise it says so of the lesson, not of practice as a whole (UX-17).
+
+| Where                           | Copy (en-GB)                                                                                                                                   |
+| :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| The button                      | "Practise this lesson"                                                                                                                         |
+| The lesson turned off           | "This lesson is turned off, so you can't practise it.", "Turn it on in Settings"                                                               |
+| The lesson with no title        | "This lesson"                                                                                                                                  |
+| Last in practice's panel        | "Back to this lesson", "Practise all lessons"                                                                                                  |
+| No positions                    | "Nothing to practise for this lesson yet. Positions come from the mistakes in your finished games, while the lesson is turned on in Settings." |
+| Every position done             | "Nothing to practise for this lesson right now: you've done every position that's due. The next one comes back {when}."                        |
+| The session done, with more due | "Practise more positions"                                                                                                                      |
+
 ## Known gaps
 
 Parts of the current UI don't meet these rules yet. Fix them when you touch that code, not as

@@ -20,7 +20,10 @@ export interface Practisable {
   gameId: string;
   lesson: Lesson;
   history: PracticeItem["history"];
-  /** What it teaches, so a session can mix principles (core's `practiceBatch`). */
+  /**
+   * What it teaches, as "source:id" (`principleOf`, as progress counts it), so a session can mix
+   * principles (core's `practiceBatch`) or be on one alone.
+   */
   principle: string;
 }
 

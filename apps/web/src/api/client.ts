@@ -45,6 +45,7 @@ import type {
 } from "@chess-teacher/contract";
 import { openReveal, upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { searchOf, type GameFilters } from "../lib/filters.ts";
+import type { LessonScope } from "../lib/router.ts";
 import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient({ basePath: "/api/auth" });
@@ -106,7 +107,10 @@ export const api = {
     request<OkResponse>(`/me/player-names?${new URLSearchParams(body)}`, { method: "DELETE" }),
   principle: (source: PrincipleSource, id: string) =>
     request<PrincipleDetailResponse>(`/me/progress/${source}/${encodeURIComponent(id)}`),
-  practice: () => request<PracticeResponse>("/me/practice/next"),
+  practice: (lesson: LessonScope | null) =>
+    request<PracticeResponse>(
+      `/me/practice/next${lesson ? `?${new URLSearchParams({ source: lesson.source, id: lesson.id })}` : ""}`,
+    ),
   practiceResult: (id: string, body: PracticeResultBody) =>
     request<PracticeResultResponse>(`/me/practice/${encodeURIComponent(id)}/result`, {
       method: "POST",

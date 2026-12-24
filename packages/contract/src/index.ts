@@ -1034,10 +1034,29 @@ export const PracticeItemSchema = z.object({
 });
 export type PracticeItem = z.infer<typeof PracticeItemSchema>;
 
+/**
+ * What a practice session is on: with a `source` and `id`, one lesson, identified as on its
+ * progress page (`PrincipleSource`); with neither, all of them, mixed. One without the other is
+ * refused. An id no lesson of the player's has matches no positions.
+ */
+export const PracticeQuery = z
+  .object({
+    source: PrincipleSourceSchema.optional(),
+    // As long as a rule's id may be (`isRuleId`).
+    id: z.string().min(1).max(200).optional(),
+  })
+  .refine((q) => (q.source === undefined) === (q.id === undefined), {
+    message: "a lesson needs both its source and its id",
+  });
+export type PracticeQuery = z.infer<typeof PracticeQuery>;
+
 export const PracticeResponseSchema = z.object({
-  /** A session's positions, due now, mixed across principles. Empty when none is due. */
+  /** A session's positions, due now: mixed across principles, or one lesson's. Empty when none is due. */
   items: z.array(PracticeItemSchema),
-  /** Positions the user can practise at all: lessons from their recent finished games. */
+  /**
+   * Positions the user can practise at all: lessons from their recent finished games, or those of
+   * the lesson asked for (`PracticeQuery`), as `nextDue` is.
+   */
   positions: count,
   /** When the next position not in `items` is due, or null when none is waiting. */
   nextDue: instant.nullable(),

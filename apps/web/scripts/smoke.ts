@@ -85,9 +85,10 @@ import {
   userMove,
   type Candidate,
   type Engines,
+  type Lesson,
   type SessionState,
 } from "@chess-teacher/core";
-import { moveText } from "@chess-teacher/lesson-text";
+import { lessonTitle, moveText } from "@chess-teacher/lesson-text";
 import { figurines, splitMoves } from "../src/lib/notation.ts";
 import { enginesFor, loadGame, startOf, step as replayStep } from "../../../tools/sim/test/games.ts";
 // Browsers: `pnpm --filter @chess-teacher/web exec playwright install chromium` once.
@@ -2056,6 +2057,92 @@ try {
       answer();
       await page.unroute(progressUrl);
     }
+  });
+
+  // Before the general session answers anything, so the lesson's positions are all due.
+  await step("practice of one lesson, from its page: the lesson named, and only its positions", async () => {
+    // The most common lesson with a position to practise, as the server has them. Asking for a
+    // session answers nothing, so the positions stay due.
+    const json = async (path: string): Promise<unknown> => {
+      const res = await page.request.get(`${BASE}${path}`);
+      if (!res.ok()) throw new Error(`GET ${path}: ${res.status()}`);
+      return res.json();
+    };
+    const { principles } = (await json("/api/me/progress")) as {
+      principles: { source: string; id: string }[];
+    };
+    let title = "";
+    for (const { source, id } of principles) {
+      const scope = new URLSearchParams({ source, id });
+      const session = (await json(`/api/me/practice/next?${scope}`)) as { items: { lesson: Lesson }[] };
+      const first = session.items[0];
+      if (!first) continue;
+      title = lessonTitle(first.lesson, "en-GB").trim();
+      if (!title) throw new Error(`the lesson ${source}/${id} has no title`);
+      break;
+    }
+    if (!title) throw new Error("no lesson on the progress page has a position to practise");
+    const detail = page.waitForResponse((r) => /\/api\/me\/progress\/[^/]+\/[^/]+$/.test(r.url()));
+    await page
+      .getByRole("grid", { name: "Your lessons by principle" })
+      .getByRole("row", { name: new RegExp(`^${escape(title)}`) })
+      .first()
+      .click();
+    await page.getByRole("heading", { level: 1, name: title, exact: true }).waitFor();
+    const lessonUrl = page.url();
+    const { occurrences } = (await (await detail).json()) as {
+      occurrences: { lessons: { lesson: PracticeLesson }[] }[];
+    };
+    const its = occurrences.flatMap((o) => o.lessons.map((l) => l.lesson));
+
+    const served = page.waitForResponse((r) => r.url().includes("/api/me/practice/next?"));
+    await page.getByRole("button", { name: "Practise this lesson" }).click();
+    await page.waitForURL(/\/app\/practice\/(principle|concept|rule)\/[^/]+$/);
+    await page.getByRole("heading", { name: "Practice", level: 1 }).waitFor();
+    const panel = page.getByRole("complementary", { name: "Practice" });
+    await panel.getByText(title, { exact: true }).waitFor();
+    await page
+      .getByRole("status")
+      .filter({ hasText: /^Find a better move$/ })
+      .waitFor({ timeout: 60_000 });
+    const { items } = (await (await served).json()) as { items: { lesson: PracticeLesson }[] };
+    // The position on the board is one of the lesson's, and so is each still to come.
+    const { userMove: played } = await shownLesson(page, its);
+    const same = (a: PracticeLesson, b: PracticeLesson) =>
+      a.fenBefore === b.fenBefore && a.userMove === b.userMove;
+    if (!items.every(({ lesson }) => its.some((l) => same(l, lesson))))
+      throw new Error(`practice of "${title}" has another lesson's position`);
+    await panel.getByText(new RegExp(`\\b1\\b.*\\b${items.length}\\b`)).waitFor();
+    // Named, but otherwise as unlabelled as general practice.
+    if (await page.getByText("What this position teaches").count())
+      throw new Error("the answer shows before the player's move");
+    await shot("7b-practice-lesson");
+
+    // On a short phone, the drawer shows how a miss went without being opened. One miss isn't an
+    // answer yet, so the position stays due.
+    const desktop = page.viewportSize();
+    try {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await playOn(page, played);
+      const miss = panel.getByText("That is the move you played in the game. Look for a different one.");
+      await miss.waitFor({ timeout: 60_000 });
+      await eventually(async () => {
+        const box = await miss.boundingBox();
+        return !!box && box.y >= 0 && box.y + box.height <= 667;
+      }, "on a 375x667 phone, the drawer cuts off why the answer was a miss");
+      await shot("7b2-practice-lesson-phone-miss");
+    } finally {
+      if (desktop) await page.setViewportSize(desktop);
+    }
+
+    await panel.getByRole("button", { name: "Back to this lesson" }).click();
+    await page.waitForURL(lessonUrl);
+    await page.getByRole("button", { name: "Practise this lesson" }).click();
+    await panel.getByRole("link", { name: "Practise all lessons" }).click();
+    await page.waitForURL(/\/app\/practice$/);
+    await panel.getByRole("link", { name: "Practise all lessons" }).waitFor({ state: "detached" });
+    await page.goto(`${BASE}/app/progress`);
+    await page.getByText("Your focus").waitFor();
   });
 
   // A phone, 375px wide, opens practice before the desktop answers, so its positions are still due.

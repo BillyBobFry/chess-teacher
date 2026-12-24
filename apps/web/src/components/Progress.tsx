@@ -85,7 +85,8 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
               {focus.text && <p className="mt-1 mb-0 font-serif text-read">{focus.text}</p>}
               {canPractise && (
                 <>
-                  {/* The general session, mixed across principles: one on this alone would give the answer away. */}
+                  {/* The general session, mixed across principles and unlabelled, so nothing gives the answer
+                      away. Practice of one lesson starts on that lesson's page, by the player's choice. */}
                   <p className="mt-3">{m.progress_practice()}</p>
                   <Link variant="secondary" className="mt-2" href={hrefOf({ page: "practice" })}>
                     {m.progress_practice_start()}

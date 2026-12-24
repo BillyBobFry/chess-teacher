@@ -1,3 +1,4 @@
+import type { PracticeResponse } from "@chess-teacher/contract";
 import {
   balanceOf,
   showsBetterLine,
@@ -45,6 +46,34 @@ export type PracticeStep =
   | { kind: "checking"; move: string; misses: Attempt[] }
   | { kind: "retry"; misses: Attempt[] }
   | { kind: "reveal"; attempts: Attempt[]; result: PracticeResult };
+
+/** How far a practice session has got: the position it is on, and how those before it went. */
+export interface PracticeSession {
+  index: number;
+  results: PracticeResult[];
+  /** When the player last moved on from a position, on this device's clock; 0 before that. */
+  movedOnAt: number;
+}
+
+/** A session at its first position. */
+export const NEW_PRACTICE: PracticeSession = { index: 0, results: [], movedOnAt: 0 };
+
+/** The session once its position is answered, still showing the answer. */
+export const answered = (s: PracticeSession, result: PracticeResult): PracticeSession => ({
+  ...s,
+  results: [...s.results, result],
+});
+
+/** The session on its next position, or past its last, at `at`. */
+export const movedOn = (s: PracticeSession, at: number): PracticeSession => ({
+  ...s,
+  index: s.index + 1,
+  movedOnAt: at,
+});
+
+/** Whether positions that weren't in the session were due by its end: enough for another now. */
+export const moreDue = ({ nextDue }: PracticeResponse, s: PracticeSession): boolean =>
+  nextDue !== null && Date.parse(nextDue) <= s.movedOnAt;
 
 /** Answers a position allows: the first, and one more after a miss. */
 const TRIES = 2;

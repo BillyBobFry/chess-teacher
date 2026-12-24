@@ -181,7 +181,10 @@ games. Cheap, because the positions and verified answers already exist.
   offered (architecture §7), made the first time it is offered: no backfill.
 - **Entry points.** A Practice item in the account menu's Play section, shown once a finished game has a
   lesson (`MeResponse.hasLessons`), and a card on the progress page's focus. Both start the
-  same mixed session: practice on one principle would cue the answer.
+  same mixed session, as practice on one principle would cue the answer. The exception is the
+  player's own choice (`decisions.md`, 23 Dec 2026): "Practise this lesson" on a lesson's page
+  (`/progress/concept/:id` and its like) starts a session of that lesson alone, at
+  `/practice/concept/:id`, with the lesson named and the same schedule (UX-129).
 - **Not built:** the threat question, decoy positions with no mistake, test mode, and
   exercises written by packs.
 

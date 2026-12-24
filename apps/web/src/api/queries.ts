@@ -28,6 +28,7 @@ import {
 } from "@tanstack/react-query";
 import type { LoadedGame, NewGame, SavedGame } from "../game/storage.ts";
 import type { GameFilters } from "../lib/filters.ts";
+import type { LessonScope } from "../lib/router.ts";
 import { getLocale } from "../paraglide/runtime.js";
 import { api, contractState, HttpError, sessionState } from "./client.ts";
 
@@ -179,7 +180,7 @@ export const savePlayerSettingsMutation = {
     queryClient.setQueryData(playerSettingsQuery.queryKey, context?.previous);
   },
   onSettled: () => {
-    for (const queryKey of [playerSettingsQuery.queryKey, practiceQuery.queryKey, meQuery.queryKey])
+    for (const queryKey of [playerSettingsQuery.queryKey, practiceQuery(null).queryKey, meQuery.queryKey])
       void queryClient.invalidateQueries({ queryKey });
   },
 };
@@ -214,17 +215,23 @@ export const forgetNameMutation = {
 };
 
 /**
- * A practice session's positions. Fetched afresh for each session, and never again while it
- * runs: a session that changed under the player would lose their place.
+ * A practice session's positions, on one lesson or (null) mixed. Fetched afresh for each session,
+ * and never again while it runs: a session that changed under the player would lose their place.
+ * The mixed session's key is every session's prefix, so invalidating it invalidates them all.
  */
-export const practiceQuery = queryOptions({
-  queryKey: ["practice"],
-  queryFn: api.practice,
-  staleTime: Infinity,
-  gcTime: 0,
-  refetchOnWindowFocus: false,
-  refetchOnReconnect: false,
-});
+export const practiceQuery = (lesson: LessonScope | null) =>
+  queryOptions({
+    queryKey: ["practice", ...(lesson ? [lesson.source, lesson.id] : [])],
+    queryFn: () => api.practice(lesson),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+/** Starts the lesson's next session: its positions are forgotten, and asked for again. */
+export const nextPractice = (lesson: LessonScope) =>
+  queryClient.resetQueries({ queryKey: practiceQuery(lesson).queryKey, exact: true });
 
 /** One principle and its lessons across the recent games. */
 export const principleQuery = (source: PrincipleSource, id: string) =>
@@ -331,7 +338,7 @@ export const deleteGameMutation = {
       activeGamesQuery.queryKey,
       openingFamiliesQuery.queryKey,
       progressQuery.queryKey,
-      practiceQuery.queryKey,
+      practiceQuery(null).queryKey,
       meQuery.queryKey,
     ])
       void queryClient.invalidateQueries({ queryKey });

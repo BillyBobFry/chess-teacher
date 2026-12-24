@@ -16,6 +16,18 @@ month the decision was made.
 
 ## 2026-12
 
+- **Practice can be limited to one lesson from the My Progress drill-down.** William decided on 23
+  Dec 2026: from a lesson's page the player can practise only the positions of that exact lesson,
+  because if they have identified that they want to improve on one lesson, we should let them. This
+  supersedes the "practice on one principle would cue the answer" stance in `lesson-core-design.md`
+  for that entry only. Status: **decided**. Where: UX-129, `PracticeQuery` in
+  `packages/contract/src/index.ts`, `GET /me/practice/next`, `Practice.tsx`, `Principle.tsx`.
+  - Implementation choices, not William's decisions, so open to change: practice of one lesson
+    names it, with ways back to its page and to all lessons, and keeps the move played and the
+    answer hidden, as general practice does. It keeps the same schedule (a position done isn't
+    offered again until it is due) and leaves out a lesson turned off, whose page links to Settings
+    instead of offering practice. "Practise more positions", after a session, goes on to the
+    lesson's other positions while some are due. General practice is unchanged.
 - **Charts are by game, not by day.** William decided on 23 Dec 2026: a principle's "Lessons per
   game" chart and the progress page's trend give every game the same width, but had the first and
   last games' dates under their ends, so they read as a day-by-day axis, when a player may play ten
