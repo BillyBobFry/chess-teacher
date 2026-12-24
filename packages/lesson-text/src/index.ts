@@ -104,6 +104,41 @@ export function principleText(id: PrincipleId, locale: Locale): string {
   }
 }
 
+/** Why a principle matters, in a sentence: what following it gains, or ignoring it costs. */
+export function principleWhy(id: PrincipleId, locale: Locale): string {
+  const o = { locale };
+  switch (id) {
+    case "hanging":
+      return m.principle_hanging_why({}, o);
+    case "safety":
+      return m.principle_safety_why({}, o);
+    case "free_material":
+      return m.principle_free_material_why({}, o);
+    case "forcing_moves":
+      return m.principle_forcing_moves_why({}, o);
+    case "develop":
+      return m.principle_develop_why({}, o);
+    case "king_safety":
+      return m.principle_king_safety_why({}, o);
+    case "centre":
+      return m.principle_centre_why({}, o);
+    case "activity":
+      return m.principle_activity_why({}, o);
+    case "pawn_weaknesses":
+      return m.principle_pawn_weaknesses_why({}, o);
+    case "target_weaknesses":
+      return m.principle_target_weaknesses_why({}, o);
+    case "passed_pawns":
+      return m.principle_passed_pawns_why({}, o);
+    case "outposts":
+      return m.principle_outposts_why({}, o);
+    case "open_files":
+      return m.principle_open_files_why({}, o);
+    case "king_activity":
+      return m.principle_king_activity_why({}, o);
+  }
+}
+
 /** UX-106: every move shown with its number goes through here ("12. Nf3", "12… Nf6"). */
 export function moveText(move: MoveRef, locale: Locale): string {
   const inputs = { moveNumber: move.moveNumber, san: move.san };
@@ -496,6 +531,85 @@ export function conceptText(id: ConceptId, locale: Locale): string {
       return m.concept_trade_decisions_text({}, o);
     case "endgame_knowledge":
       return m.concept_endgame_knowledge_text({}, o);
+  }
+}
+
+/** Why a concept matters, in a sentence: what knowing it gains, or missing it costs. */
+export function conceptWhy(id: ConceptId, locale: Locale): string {
+  const o = { locale };
+  switch (id) {
+    case "hanging_piece":
+      return m.concept_hanging_piece_why({}, o);
+    case "count_attackers":
+      return m.concept_count_attackers_why({}, o);
+    case "free_material":
+      return m.concept_free_material_why({}, o);
+    case "removed_own_defender":
+      return m.concept_removed_own_defender_why({}, o);
+    case "false_defender":
+      return m.concept_false_defender_why({}, o);
+    case "greedy_grab":
+      return m.concept_greedy_grab_why({}, o);
+    case "fork":
+      return m.concept_fork_why({}, o);
+    case "pin":
+      return m.concept_pin_why({}, o);
+    case "skewer":
+      return m.concept_skewer_why({}, o);
+    case "discovered_attack":
+      return m.concept_discovered_attack_why({}, o);
+    case "opened_line":
+      return m.concept_opened_line_why({}, o);
+    case "trapped_piece":
+      return m.concept_trapped_piece_why({}, o);
+    case "in_between_move":
+      return m.concept_in_between_move_why({}, o);
+    case "remove_the_guard":
+      return m.concept_remove_the_guard_why({}, o);
+    case "missed_threat":
+      return m.concept_missed_threat_why({}, o);
+    case "mate_threat":
+      return m.concept_mate_threat_why({}, o);
+    case "missed_mate":
+      return m.concept_missed_mate_why({}, o);
+    case "back_rank":
+      return m.concept_back_rank_why({}, o);
+    case "king_in_centre":
+      return m.concept_king_in_centre_why({}, o);
+    case "king_shelter":
+      return m.concept_king_shelter_why({}, o);
+    case "escape_square":
+      return m.concept_escape_square_why({}, o);
+    case "perpetual_check":
+      return m.concept_perpetual_check_why({}, o);
+    case "stalemate":
+      return m.concept_stalemate_why({}, o);
+    case "attack_the_king":
+      return m.concept_attack_the_king_why({}, o);
+    case "tempo_attack":
+      return m.concept_tempo_attack_why({}, o);
+    case "lost_time":
+      return m.concept_lost_time_why({}, o);
+    case "development":
+      return m.concept_development_why({}, o);
+    case "pawn_break":
+      return m.concept_pawn_break_why({}, o);
+    case "passed_pawn":
+      return m.concept_passed_pawn_why({}, o);
+    case "pawn_weakness":
+      return m.concept_pawn_weakness_why({}, o);
+    case "centre_control":
+      return m.concept_centre_control_why({}, o);
+    case "rook_activity":
+      return m.concept_rook_activity_why({}, o);
+    case "bad_placement":
+      return m.concept_bad_placement_why({}, o);
+    case "key_square":
+      return m.concept_key_square_why({}, o);
+    case "trade_decisions":
+      return m.concept_trade_decisions_why({}, o);
+    case "endgame_knowledge":
+      return m.concept_endgame_knowledge_why({}, o);
   }
 }
 
