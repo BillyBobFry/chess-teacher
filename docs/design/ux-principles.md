@@ -816,6 +816,18 @@ practise it says so of the lesson, not of practice as a whole (UX-17).
 | Every position done             | "Nothing to practise for this lesson right now: you've done every position that's due. The next one comes back {when}."                        |
 | The session done, with more due | "Practise more positions"                                                                                                                      |
 
+**UX-130 A lesson's page says what the lesson is and why it matters.** Under the title, one short
+paragraph: what the lesson is, in a sentence or two, then a sentence on what following it gains or
+ignoring it costs. It is about the lesson in general, never one move or game, gives no statistics about the player and
+is always shown, never behind a press or a hover. It doesn't wait for the page's data, so nothing
+moves (UX-27). Every built-in lesson has both; one from a pack that isn't built in has neither, and
+its page leaves the paragraph out (UX-54).
+
+| Part           | Copy (en-GB), for "Develop before you bring the queen out"                                                                    |
+| :------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| What it is     | "In the opening, bring out your knights and bishops first. Move your queen early only when it wins something or you have to." |
+| Why it matters | "Cheaper pieces can attack an early queen, so you spend moves saving it while your opponent develops."                        |
+
 ## Known gaps
 
 Parts of the current UI don't meet these rules yet. Fix them when you touch that code, not as

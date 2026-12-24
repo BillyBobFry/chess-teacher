@@ -3,7 +3,7 @@ import { isPractisable, type Lesson } from "@chess-teacher/core";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { playerSettingsQuery, principleQuery } from "../api/queries.ts";
-import { principleCopy } from "../lib/principles.ts";
+import { lessonAbout, principleCopy } from "../lib/principles.ts";
 import { gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf, navigate, type LessonScope } from "../lib/router.ts";
 import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
@@ -22,15 +22,16 @@ import { CHART_VALUE_BOX, chartDateFormat, TrendChart, TrendChartSkeleton } from
 const keyOf = (gameId: string, lessonId: number) => `${gameId}:${lessonId}`;
 
 /**
- * One principle from the progress page: how the player is doing with it, and every
- * lesson on it across their recent games, newest game first, each opening in place as in a
- * review, so they can be read side by side.
+ * One principle from the progress page: what it is and why it matters (UX-130), how the player
+ * is doing with it, and every lesson on it across their recent games, newest game first, each
+ * opening in place as in a review, so they can be read side by side.
  */
 export function Principle({ source, id }: { source: PrincipleSource; id: string }) {
   const locale = getLocale();
   const { data, isError, isFetching, refetch } = useQuery(principleQuery(source, id));
   // A rule's title comes with its counts.
   const copy = principleCopy({ source, id, title: data?.progress?.title }, locale);
+  const about = lessonAbout({ source, id }, locale);
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   const [open, setOpen] = useState<Key | null>(null);
@@ -52,7 +53,11 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           </div>
         )
       )}
-      {copy?.text && <p className="max-w-[65ch] font-serif text-read">{copy.text}</p>}
+      {about && (
+        <p className="max-w-[65ch] font-serif text-read">
+          {about.what} {about.why}
+        </p>
+      )}
       {data?.progress && (
         <p className="mb-4">
           <PrincipleStats progress={data.progress} games={data.games} />

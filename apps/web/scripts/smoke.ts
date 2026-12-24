@@ -58,7 +58,7 @@
  */
 
 import { spawn, execSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect, createServer as createNetServer } from "node:net";
 import { createRequire } from "node:module";
@@ -2366,6 +2366,14 @@ try {
     await principle.click();
     await page.waitForURL(/\/app\/progress\/(principle|concept)\/[^/]+$/);
     await page.getByRole("heading", { level: 1, name: title }).waitFor();
+    // Under the title, what the lesson is and why it matters (UX-130), in the catalogue's words.
+    const lessonKey = new URL(page.url()).pathname.split("/").slice(-2).join("_");
+    const catalogue = JSON.parse(
+      readFileSync(new URL("../messages/en-GB.json", import.meta.url), "utf8"),
+    ) as Record<string, unknown>;
+    const expected = `${String(catalogue[`${lessonKey}_text`])} ${String(catalogue[`${lessonKey}_why`])}`;
+    const about = await page.getByRole("main").locator("h1 + p").textContent();
+    if (about !== expected) throw new Error(`the lesson's page says "${about}", not "${expected}"`);
     // Its chart is by game, not by day: the latest is picked, and the slider reads what the box says.
     const chart = page.getByRole("region", { name: /^Lessons per game, last \d+$/ });
     await chart.getByText("Oldest game", { exact: true }).waitFor();
