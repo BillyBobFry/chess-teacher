@@ -49,9 +49,10 @@ import {
   PLAYED_AHEAD_MS,
   practiceBatch,
   PRACTICE_SESSION_SIZE,
-  RULES_BY_PACK_V14,
   schedulePractice,
+  upgradeSession,
   type OpeningBook,
+  type SavedSessionState,
 } from "@chess-teacher/core";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -657,22 +658,16 @@ export function createApp(deps: AppDeps) {
     if (problem) return c.json(failure(problem), 400);
     if (!isUuid(id)) return c.json(failure("not_found"), 404);
     const opening = await openingOf(body.state);
-    // Only saves based on the latest version succeed, so two devices can't overwrite each other.
+    const stored = await ownGame(userId, id);
+    if (!stored) return c.json(failure("not_found"), 404);
     // The lessons turned off stay those the game started with (`POST /games`), whatever is sent,
-    // as `upgradeSession` reads them: a game kept before diagnosed lessons could be turned off has
-    // the rules it had off, one kept before rules were turned off one by one every rule of the
-    // packs it had off, and one kept before there were any has none.
+    // as `upgradeSession` reads them from any version of the save.
+    const { disabledLessons } = upgradeSession(stored.state as SavedSessionState).config;
+    // Only saves based on the latest version succeed, so two devices can't overwrite each other.
     const [row] = await db
       .update(games)
       .set({
-        state: sql`jsonb_set(${JSON.stringify(body.state)}::jsonb, '{config,disabledLessons}',
-          coalesce(
-            ${games.state}->'config'->'disabledLessons',
-            ${games.state}->'config'->'disabledRules',
-            (select jsonb_agg(rule order by p.n, r.i)
-              from jsonb_array_elements_text(${games.state}->'config'->'disabledPacks') with ordinality p(pack, n),
-              jsonb_array_elements(${JSON.stringify(RULES_BY_PACK_V14)}::jsonb->p.pack) with ordinality r(rule, i)),
-            '[]'::jsonb))`,
+        state: { ...body.state, config: { ...body.state.config, disabledLessons } },
         reveal: body.reveal,
         finished: body.finished,
         outcome: outcomeOf(body.state, body.finished),

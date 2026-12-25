@@ -241,7 +241,7 @@ export function modelsNote(
 }
 
 /** Why the provider's models couldn't be listed, in plain words, with what to do instead (UX-14). */
-export function modelsFailureText({ error, status }: LlmFailure): string {
+function modelsFailureText({ error, status }: LlmFailure): string {
   switch (error) {
     case "authentication":
       return m.settings_models_authentication();
