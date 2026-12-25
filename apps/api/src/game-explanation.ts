@@ -12,11 +12,13 @@
 import { CoachNotePartsSchema, type CoachNote, type CoachNoteParts } from "@chess-teacher/contract";
 import {
   balanceOf,
+  cappedLoss,
   cleanLine,
   diagnosisFacts,
   facts,
   fullmoveOf,
   Game,
+  lostByScores,
   playedLine,
   plyOf,
   reviewLessons,
@@ -59,14 +61,6 @@ export const NOTE_PROMPT_VERSION = 2;
  */
 const GAME_EXPLANATION_LIMITS = { lessons: 8, notes: 5 } as const;
 
-/**
- * A move gets a note when it cost at least this much: centipawns (a mate counted as
- * `LOSS_CAP_CP`) and winning chances, in percentage points. Both, so a move that leaves a won
- * game still won isn't noted for the pawns it gave back.
- */
-const NOTE_MIN_LOSS_CP = 150;
-const NOTE_MIN_WIN_DROP = 10;
-const LOSS_CAP_CP = 1000;
 /** The real moves the coach sees from the noted move on (included). */
 const NOTE_PLIES = 6;
 /** The longest saved mating line the coach sees. */
@@ -94,8 +88,7 @@ export interface NoteCandidate {
   basis: NoteBasis;
 }
 
-const capped = (score: number) => Math.max(-LOSS_CAP_CP, Math.min(LOSS_CAP_CP, score));
-const lossOf = (c: NoteCandidate) => capped(c.before) - capped(c.after);
+const lossOf = (c: NoteCandidate) => cappedLoss(c.before, c.after);
 
 /**
  * What a note on `move` compares, so one move has one number (UX-117): its best line's score, as
@@ -113,10 +106,10 @@ function basisOf(best: BestLine | null, after: number): NoteBasis {
 /**
  * The player's moves on the line being played that lost the most, with no lesson on them: at
  * most `max`, the biggest losses, in the order they were played. Only where the game saved an
- * evaluation on both sides of the move. Picked by those evaluations alone, as a game saved before
- * best lines has nothing else, except that a move the save's best line says was the engine's own
- * choice is never noted (William's decision): its verdict calls it best, and a note saying it cost
- * winning chances would contradict the list.
+ * evaluation on both sides of the move. Picked by those evaluations alone (`lostByScores`), as a
+ * game saved before best lines has nothing else, except that a move the save's best line says was
+ * the engine's own choice is never noted (William's decision): its verdict calls it best, and a
+ * note saying it cost winning chances would contradict the list.
  */
 export function noteCandidates(
   game: NotedGame,
@@ -135,8 +128,7 @@ export function noteCandidates(
     const best = game.bestLines[i] ?? null;
     if (best?.move === move) return;
     const candidate = { moveIndex: i, move, before, after, basis: basisOf(best, after) };
-    if (lossOf(candidate) >= NOTE_MIN_LOSS_CP && winChance(before) - winChance(after) >= NOTE_MIN_WIN_DROP)
-      found.push(candidate);
+    if (lostByScores(before, after)) found.push(candidate);
   });
   return found
     .sort((a, b) => lossOf(b) - lossOf(a) || a.moveIndex - b.moveIndex)

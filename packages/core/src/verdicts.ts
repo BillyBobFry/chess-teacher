@@ -118,20 +118,32 @@ function verdictOf(index: number, played: string | undefined, best: BestLine, sc
     : { kind: "silent", index, cost, best };
 }
 
-/**
- * A candidate is a move of a game saved before best lines (version 12) that the scores alone
- * say may be costly: the score before it (after the opponent's move, which is the best move's
- * score) against the score after it, by the rule that picks the moves a coach's note goes on
- * (D18, `noteCandidates` in apps/api/src/game-explanation.ts), whose constants these repeat: a
- * test there checks the two agree. Both bounds, so a move that leaves a won game still won is
- * not one for the pawns it gave back.
- */
+/** The least a move must lose, in centipawns and in points of winning chances (`lostByScores`). */
 export const CANDIDATE_MIN_LOSS_CP = 150;
 export const CANDIDATE_MIN_WIN_DROP = 10;
-/** A mate counts as this many centipawns in a candidate's loss, as in D18's rule. */
+/** A mate counts as this many centipawns in a move's loss. */
 const CANDIDATE_LOSS_CAP_CP = 1000;
 
-/** A move that may be costly, which only a search can tell (`checkMove`). */
+const capped = (score: number) => Math.max(-CANDIDATE_LOSS_CAP_CP, Math.min(CANDIDATE_LOSS_CAP_CP, score));
+
+/** How many centipawns a move lost, by the player's score before it and after it, a mate capped. */
+export const cappedLoss = (before: number, after: number): number => capped(before) - capped(after);
+
+/**
+ * Whether the scores alone say a move may be costly: the score before it (after the opponent's
+ * move, which is the best move's score) against the score after it. The one rule that picks both
+ * an old save's candidates (`moveCandidates`) and the moves a coach's note goes on (D18,
+ * `noteCandidates` in apps/api/src/game-explanation.ts). Both bounds, so a move that leaves a won
+ * game still won is not one for the pawns it gave back.
+ */
+export const lostByScores = (before: number, after: number): boolean =>
+  cappedLoss(before, after) >= CANDIDATE_MIN_LOSS_CP &&
+  winChance(before) - winChance(after) >= CANDIDATE_MIN_WIN_DROP;
+
+/**
+ * A move of a game saved before best lines (version 12) that may be costly by its scores
+ * (`lostByScores`), which only a search can tell (`checkMove`).
+ */
 export interface MoveCandidate {
   kind: "candidate";
   index: number;
@@ -147,15 +159,11 @@ export function moveCandidates(
   line: Pick<Branch, "moves" | "scores" | "bestLines">,
 ): MoveCandidate[] {
   if (line.bestLines.some((b) => b !== null)) return [];
-  const capped = (score: number) => Math.max(-CANDIDATE_LOSS_CAP_CP, Math.min(CANDIDATE_LOSS_CAP_CP, score));
   return playersMoves(s, line.moves).flatMap((index): MoveCandidate[] => {
     const before = line.scores[index - 1] ?? null;
     const after = line.scores[index] ?? null;
     if (before === null || after === null) return [];
-    const lost = capped(before) - capped(after) >= CANDIDATE_MIN_LOSS_CP;
-    return lost && winChance(before) - winChance(after) >= CANDIDATE_MIN_WIN_DROP
-      ? [{ kind: "candidate", index }]
-      : [];
+    return lostByScores(before, after) ? [{ kind: "candidate", index }] : [];
   });
 }
 
