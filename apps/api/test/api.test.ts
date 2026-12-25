@@ -2037,6 +2037,22 @@ describe("the player's settings", () => {
     expect(reloaded.state.config.disabledLessons).toEqual([QUEEN, HANGING]);
   });
 
+  it("stay with a game started before lessons could be turned off, with every lesson on", async () => {
+    const { server, call, signUp } = await setup({ llm: null });
+    const cookie = await signUp("sel@example.com");
+    await save(call, cookie, { disabledLessons: [QUEEN] });
+    const game = await (await call("/api/games", { method: "POST", cookie, json: newGameBody() })).json();
+    // As a game started before whole kinds of lesson could be turned off was kept (session state 12).
+    // Stored as JSON, which leaves the undefined key out.
+    const config = { ...game.state.config, disabledLessons: undefined };
+    const old = { ...game.state, version: 12, config };
+    await server.db.update(games).set({ state: old }).where(eq(games.id, game.id));
+    const put = { ...newGameBody(game.state), expectedVersion: game.stateVersion };
+    expect((await call(`/api/games/${game.id}`, { method: "PUT", cookie, json: put })).status).toBe(200);
+    const reloaded = await (await call(`/api/games/${game.id}`, { cookie })).json();
+    expect(reloaded.state.config.disabledLessons).toEqual([]);
+  });
+
   it("leave out a lesson the app no longer has, so the settings and new games still work", async () => {
     const { server, call, signUp } = await setup({ llm: null });
     const cookie = await signUp("seh@example.com");
