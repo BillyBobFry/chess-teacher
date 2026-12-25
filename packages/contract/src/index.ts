@@ -1240,21 +1240,33 @@ export function allowlistEntryOf(text: string): { entry: string; kind: Allowlist
 }
 
 /**
+ * Why a coach's provider didn't do what it was asked: it rejected the key, it is limiting requests,
+ * it answered with another HTTP status, or it gave no answer.
+ */
+const LlmFailureSchema = z.object({
+  ok: z.literal(false),
+  error: z.enum(["authentication", "rate_limited", "status", "unreachable"]),
+  /** For "status": the HTTP status the provider answered with. */
+  status: count.optional(),
+});
+export type LlmFailure = z.infer<typeof LlmFailureSchema>;
+
+/**
  * Trying a coach's model with one small request, without saving it: the model that answered, or
- * why it failed ("authentication", "rate limited", "API error <status>", "unreachable").
+ * why it failed.
  */
 export const LlmTestResponseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), model: z.string() }),
-  z.object({ ok: z.literal(false), error: z.string() }),
+  LlmFailureSchema,
 ]);
 export type LlmTestResponse = z.infer<typeof LlmTestResponseSchema>;
 
 /**
  * The ids of the models a provider offers, for the admin to choose from, or why they couldn't be
- * listed, in the words trying a model uses (`LlmTestResponseSchema`).
+ * listed, in the codes trying a model uses (`LlmFailureSchema`).
  */
 export const LlmModelsResponseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), models: z.array(z.string()) }),
-  z.object({ ok: z.literal(false), error: z.string() }),
+  LlmFailureSchema,
 ]);
 export type LlmModelsResponse = z.infer<typeof LlmModelsResponseSchema>;

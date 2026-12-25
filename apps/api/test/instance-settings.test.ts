@@ -733,16 +733,16 @@ describe("trying a coach's model", () => {
     expect(network.seen[0]?.authorization).toBe(`Bearer ${KEY}`);
   });
 
-  it("says why it failed, in the coach's words for it", async () => {
-    for (const [answer, error] of [
-      [{ status: 401 }, "authentication"],
-      [{ status: 429 }, "rate limited"],
-      [{ status: 500 }, "API error 500"],
-      [{ down: true }, "unreachable"],
+  it("says why it failed, as a code", async () => {
+    for (const [answer, failure] of [
+      [{ status: 401 }, { error: "authentication" }],
+      [{ status: 429 }, { error: "rate_limited" }],
+      [{ status: 500 }, { error: "status", status: 500 }],
+      [{ down: true }, { error: "unreachable" }],
     ] as const) {
       const { call, admin } = await setup({ fetch: fakeServer(answer).fetch });
       const cookie = await admin();
-      expect(await test(call, cookie, OLLAMA)).toEqual({ status: 200, body: { ok: false, error } });
+      expect(await test(call, cookie, OLLAMA)).toEqual({ status: 200, body: { ok: false, ...failure } });
     }
   });
 
@@ -830,18 +830,18 @@ describe("listing a provider's models", () => {
     });
   });
 
-  it("says why it couldn't list them, in the words trying a model uses", async () => {
-    for (const [answer, error] of [
-      [{ status: 401 }, "authentication"],
-      [{ status: 429 }, "rate limited"],
-      [{ status: 500 }, "API error 500"],
-      [{ down: true }, "unreachable"],
+  it("says why it couldn't list them, in the codes trying a model uses", async () => {
+    for (const [answer, failure] of [
+      [{ status: 401 }, { error: "authentication" }],
+      [{ status: 429 }, { error: "rate_limited" }],
+      [{ status: 500 }, { error: "status", status: 500 }],
+      [{ down: true }, { error: "unreachable" }],
     ] as const) {
       const { call, admin } = await setup({ fetch: fakeServer(answer).fetch });
       const cookie = await admin();
       expect(await list(call, cookie, { provider: "openrouter", apiKey: KEY })).toEqual({
         status: 200,
-        body: { ok: false, error },
+        body: { ok: false, ...failure },
       });
     }
   });
