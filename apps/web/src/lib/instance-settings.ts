@@ -281,7 +281,7 @@ export const allowanceFormOf = (coachedGames: InstanceSettingsResponse["coachedG
 /** The limit typed, as a number, or null when it isn't a whole number from 0 to `COACHED_GAMES_MAX`. */
 function limitOf(text: string): number | null {
   const trimmed = text.trim();
-  if (!/^\d{1,6}$/.test(trimmed)) return null;
+  if (!/^\d+$/.test(trimmed)) return null;
   const n = Number(trimmed);
   return n <= COACHED_GAMES_MAX ? n : null;
 }
