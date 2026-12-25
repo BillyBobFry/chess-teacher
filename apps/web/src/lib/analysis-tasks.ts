@@ -57,7 +57,7 @@ export function runningElsewhere<T>(tasks: AnalysisTasks<T>, key: string | null)
 }
 
 /** What a task's work hears and is stopped by: how far it has got, and its search's signal. */
-export interface TaskRun {
+interface TaskRun {
   progress: (progress: number) => void;
   /** Aborted once the task is stopped, started again or left: its search in the engine stops. */
   signal: AbortSignal;

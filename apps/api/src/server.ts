@@ -62,7 +62,7 @@ export async function createServer(
  * What to say once at startup when variables D23 removed are still set, naming them (never their
  * values); undefined when none are.
  */
-export function removedVariablesNotice(names: readonly string[]): string | undefined {
+function removedVariablesNotice(names: readonly string[]): string | undefined {
   if (names.length === 0) return undefined;
   const allowance = names.includes("FREE_COACHED_GAMES_PER_MONTH")
     ? " The allowance is now the one saved in the app."

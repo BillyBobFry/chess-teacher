@@ -87,7 +87,7 @@ export const CandidateMark = () => (
 );
 
 /** The mark for a verdict (`VerdictMark`). */
-export const VerdictMarkIcon = ({ mark }: { mark: VerdictMark }) =>
+const VerdictMarkIcon = ({ mark }: { mark: VerdictMark }) =>
   mark === "best" ? <BestMark /> : mark === "costly" ? <CostlyMark /> : <CandidateMark />;
 
 /**

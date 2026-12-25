@@ -240,7 +240,7 @@ export function modelsNote(
 }
 
 /** Why the provider's models couldn't be listed, in plain words, with what to do instead (UX-14). */
-export function modelsFailureText(error: string): string {
+function modelsFailureText(error: string): string {
   if (error === "authentication") return m.settings_models_authentication();
   if (error === "rate limited") return m.settings_models_rate_limited();
   const status = /^API error (\d+)$/.exec(error)?.[1];

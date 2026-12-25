@@ -79,7 +79,7 @@ export const isAdmin = (settings: InstanceSettings | null, userId: string): bool
 // ------------------------------------------------------------------ coached games
 
 /** The coached games allowance until the instance's admin sets one. */
-export const DEFAULT_COACHED_GAMES = 30;
+const DEFAULT_COACHED_GAMES = 30;
 
 /**
  * The monthly allowance of coached games per player, null for no limit: what every check of it
