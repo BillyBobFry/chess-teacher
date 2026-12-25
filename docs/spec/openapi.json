@@ -4073,7 +4073,13 @@
                 "const": false
               },
               "error": {
-                "type": "string"
+                "type": "string",
+                "enum": ["authentication", "rate_limited", "status", "unreachable"]
+              },
+              "status": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": ["ok", "error"],
@@ -4131,7 +4137,13 @@
                 "const": false
               },
               "error": {
-                "type": "string"
+                "type": "string",
+                "enum": ["authentication", "rate_limited", "status", "unreachable"]
+              },
+              "status": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": ["ok", "error"],

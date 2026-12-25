@@ -275,8 +275,8 @@ describe("the coach's form", () => {
     expect(testResultText({ ok: false, error: "authentication" })).toBe(
       "The key was rejected. Check it and enter it again.",
     );
-    expect(testResultText({ ok: false, error: "rate limited" })).toMatch(/limiting requests/);
-    expect(testResultText({ ok: false, error: "API error 404" })).toMatch(
+    expect(testResultText({ ok: false, error: "rate_limited" })).toMatch(/limiting requests/);
+    expect(testResultText({ ok: false, error: "status", status: 404 })).toMatch(
       /^The provider answered with API error 404\./,
     );
     expect(testResultText({ ok: false, error: "unreachable" })).toMatch(/^Couldn't reach that address\./);
@@ -644,13 +644,13 @@ describe("the coach's model", () => {
       text: "The provider listed no models. Type a name instead.",
       button: "retry",
     });
-    for (const [error, text] of [
-      ["authentication", /^The key was rejected, so the models couldn't be listed\./],
-      ["rate limited", /limiting requests/],
-      ["API error 404", /^The provider answered with API error 404,/],
-      ["unreachable", /^Couldn't reach the provider to list its models\./],
+    for (const [failure, text] of [
+      [{ error: "authentication" }, /^The key was rejected, so the models couldn't be listed\./],
+      [{ error: "rate_limited" }, /limiting requests/],
+      [{ error: "status", status: 404 }, /^The provider answered with API error 404,/],
+      [{ error: "unreachable" }, /^Couldn't reach the provider to list its models\./],
     ] as const) {
-      const note = modelsNote(NONE, anthropic, { ...idle, data: { ok: false, error } });
+      const note = modelsNote(NONE, anthropic, { ...idle, data: { ok: false, ...failure } });
       expect(note?.text).toMatch(text);
       expect(note?.button).toBe("retry");
     }

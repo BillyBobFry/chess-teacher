@@ -15,6 +15,7 @@ import type {
   AllowlistAddResponse,
   AllowlistResponse,
   InstanceSettingsResponse,
+  LlmFailure,
   LlmModelsResponse,
   LlmTestResponse,
   OkResponse,
@@ -86,7 +87,7 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
 
   /**
    * One small request to the model the body describes, nothing saved. What went wrong is said
-   * as the coach's errors are, never with the provider's words, which may echo the key.
+   * as a code, never with the provider's words, which may echo the key.
    */
   app.post("/admin/instance/llm/test", zValidator("json", LlmSettingsBody), async (c) => {
     const body = c.req.valid("json");
@@ -97,13 +98,13 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
       const reply = await llmClientOf(connection).complete({ model: body.model, ...TEST_REQUEST });
       return c.json<LlmTestResponse>({ ok: true, model: reply.model });
     } catch (error) {
-      return c.json<LlmTestResponse>({ ok: false, error: testError(error) });
+      return c.json<LlmTestResponse>(llmFailureOf(error));
     }
   });
 
   /**
    * The models the provider the body describes offers, for the admin to choose from; the key
-   * goes where it may as for trying a model, and what went wrong is said in the same words.
+   * goes where it may as for trying a model, and what went wrong is said in the same codes.
    */
   app.post("/admin/instance/llm/models", zValidator("json", LlmModelsBody), async (c) => {
     const connection = await candidateLlmConnection(db, box, c.req.valid("json"));
@@ -113,7 +114,7 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
       const models = (await llmClientOf(connection).models?.()) ?? [];
       return c.json<LlmModelsResponse>({ ok: true, models });
     } catch (error) {
-      return c.json<LlmModelsResponse>({ ok: false, error: testError(error) });
+      return c.json<LlmModelsResponse>(llmFailureOf(error));
     }
   });
 
@@ -147,10 +148,18 @@ export function adminRoutes(app: ApiApp, deps: AdminDeps) {
   });
 }
 
-/** A provider's refusal as the coach reports it; no status, or no answer at all, is "unreachable". */
-function testError(error: unknown): string {
-  if (!(error instanceof LlmProviderError)) return "unreachable";
+/** What went wrong, as the contract's codes; no status, or no answer at all, is "unreachable". */
+function llmFailureOf(error: unknown): LlmFailure {
+  if (!(error instanceof LlmProviderError)) return { ok: false, error: "unreachable" };
   const { reason } = error;
-  if (reason.kind !== "status") return reason.kind;
-  return reason.status === undefined ? "unreachable" : `API error ${reason.status}`;
+  switch (reason.kind) {
+    case "authentication":
+      return { ok: false, error: "authentication" };
+    case "rate limited":
+      return { ok: false, error: "rate_limited" };
+    case "status":
+      return reason.status === undefined
+        ? { ok: false, error: "unreachable" }
+        : { ok: false, error: "status", status: reason.status };
+  }
 }

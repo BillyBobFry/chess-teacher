@@ -13,6 +13,7 @@ import {
   llmKeyRequired,
   type AllowlistAddResponse,
   type InstanceSettingsResponse,
+  type LlmFailure,
   type LlmModelsBody,
   type LlmModelsResponse,
   type LlmProvider,
@@ -231,7 +232,7 @@ export function modelsNote(
   if (request.pending) return { text: m.settings_models_loading(), button: request.askedBy };
   const { data } = request;
   if (data?.ok) return data.models.length ? null : { text: m.settings_models_empty(), button: "retry" };
-  if (data) return { text: modelsFailureText(data.error), button: "retry" };
+  if (data) return { text: modelsFailureText(data), button: "retry" };
   if (request.failure) return { text: request.failure, button: "retry" };
   const blocker = modelsBlocker(llm, form);
   if (blocker === "key") return { text: m.settings_models_need_key(), button: null };
@@ -240,22 +241,37 @@ export function modelsNote(
 }
 
 /** Why the provider's models couldn't be listed, in plain words, with what to do instead (UX-14). */
-function modelsFailureText(error: string): string {
-  if (error === "authentication") return m.settings_models_authentication();
-  if (error === "rate limited") return m.settings_models_rate_limited();
-  const status = /^API error (\d+)$/.exec(error)?.[1];
-  if (status) return m.settings_models_status({ status });
-  return m.settings_models_unreachable();
+function modelsFailureText({ error, status }: LlmFailure): string {
+  switch (error) {
+    case "authentication":
+      return m.settings_models_authentication();
+    case "rate_limited":
+      return m.settings_models_rate_limited();
+    case "status":
+      return status === undefined
+        ? m.settings_models_unreachable()
+        : m.settings_models_status({ status: String(status) });
+    case "unreachable":
+      return m.settings_models_unreachable();
+  }
 }
 
 /** Test connection's answer, in plain words (UX-14). */
 export function testResultText(result: LlmTestResponse): string {
   if (result.ok) return m.settings_test_ok();
-  if (result.error === "authentication") return m.settings_test_authentication();
-  if (result.error === "rate limited") return m.settings_test_rate_limited();
-  const status = /^API error (\d+)$/.exec(result.error)?.[1];
-  if (status) return m.settings_test_status({ status });
-  return m.settings_test_unreachable();
+  const { error, status } = result;
+  switch (error) {
+    case "authentication":
+      return m.settings_test_authentication();
+    case "rate_limited":
+      return m.settings_test_rate_limited();
+    case "status":
+      return status === undefined
+        ? m.settings_test_unreachable()
+        : m.settings_test_status({ status: String(status) });
+    case "unreachable":
+      return m.settings_test_unreachable();
+  }
 }
 
 // ------------------------------------------------------------------ the allowance
