@@ -132,7 +132,7 @@ function numbered(startFen: string, san: readonly string[]): string {
 }
 
 /** The game as the sheet's header has it. */
-export function debugHeader(sheet: GameDebugResponse, copiedAt: Date): string {
+function debugHeader(sheet: GameDebugResponse, copiedAt: Date): string {
   const { game } = sheet;
   return [
     "# Chess Teacher debug sheet",

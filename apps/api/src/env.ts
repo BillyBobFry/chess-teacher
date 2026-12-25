@@ -59,7 +59,7 @@ export interface Env {
 }
 
 /** The variables D23 removed: set, they are not read. */
-export const REMOVED_VARIABLES = [
+const REMOVED_VARIABLES = [
   "ANTHROPIC_API_KEY",
   "LLM_PROVIDER",
   "LLM_MODEL",

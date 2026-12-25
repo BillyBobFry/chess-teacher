@@ -31,7 +31,7 @@ export const isThinkTime = (value: unknown): value is ThinkTime => THINK_TIMES.s
  * the way there (`leftBook`), so a transposition back into it doesn't count. Book moves are known,
  * so there is nothing to stop and look for yet.
  */
-export const inOpening = (book: OpeningBook | null, s: Pick<SessionState, "startFen" | "moves">): boolean =>
+const inOpening = (book: OpeningBook | null, s: Pick<SessionState, "startFen" | "moves">): boolean =>
   !!book && inBook(book, s.startFen, gameOf(s).fen) && !leftBook(book, s.startFen, s.moves);
 
 /**
@@ -47,7 +47,7 @@ export const hasOnlyMove = (s: Pick<SessionState, "startFen" | "moves">): boolea
  * counts, as going back to it more than once leaves one lesson for each time, but not a deferred
  * one, which waits for the review and was never shown during play.
  */
-export function isLessonFix(s: Pick<SessionState, "lessons">, fen: string, uci: string): boolean {
+function isLessonFix(s: Pick<SessionState, "lessons">, fen: string, uci: string): boolean {
   return s.lessons.some(
     (l) => l.status === "triggered" && !l.deferred && l.fenBefore === fen && betterMoveOf(l) === uci,
   );
