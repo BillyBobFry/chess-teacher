@@ -1344,12 +1344,28 @@ try {
    * The gap from `top` to the review's actions under the panel below the move table, both read in
    * the same frame, once nothing is animating: what moves if the panel grows or shrinks under it.
    * Read in one frame, as pressing a button can scroll it into view, which `top`'s own y would count.
+   * With `whilePending` it is read while a button waits on its action: that button's spinner turns
+   * until the action ends (UX-12), so it alone isn't waited for.
    */
-  const gapUnder = async (top: Locator) => {
+  const gapUnder = async (top: Locator, { whilePending = false } = {}) => {
     const on = top.page();
     const below = on.locator(".review .actions");
     if ((await below.count()) !== 1) throw new Error("the review has no actions under its move table");
-    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await on.waitForFunction(
+      (pending) =>
+        document
+          .getAnimations()
+          .every(
+            (a) =>
+              a.playState !== "running" ||
+              (pending &&
+                a instanceof CSSAnimation &&
+                a.animationName === "spin" &&
+                a.effect instanceof KeyframeEffect &&
+                !!a.effect.target?.closest('button[aria-busy="true"]')),
+          ),
+      whilePending,
+    );
     const handle = await top.elementHandle();
     if (!handle) throw new Error("what the gap is measured from is gone");
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
@@ -1797,7 +1813,7 @@ try {
       // It waits with Stop beside it, on the same line, so nothing under it moves (UX-27).
       const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
       await stop.waitFor({ timeout: 10_000 });
-      const during = await gapUnder(sentence);
+      const during = await gapUnder(sentence, { whilePending: true });
       desktopHold.measured(await stop.isVisible(), "on the desktop");
       if (Math.abs(before - during) > 0.5)
         throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
@@ -1884,7 +1900,7 @@ try {
             .then(() => true)
             .catch(() => false);
           if (held && !waiting) throw new Error("on a phone, the held check never showed Stop");
-          const during = waiting ? await gapUnder(said) : null;
+          const during = waiting ? await gapUnder(said, { whilePending: true }) : null;
           const stillChecking = during !== null && (await stopping.isVisible());
           if (held) {
             phoneHold.measured(stillChecking, "on a phone");
