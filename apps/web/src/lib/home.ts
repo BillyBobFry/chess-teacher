@@ -2,6 +2,7 @@
 
 import type { PrincipleGameCount, ProgressResponse } from "@chess-teacher/contract";
 import type { Locale } from "@chess-teacher/lesson-text";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { knownPrinciples, type KnownPrinciple } from "./principles.ts";
 import { LESSONS_CHART_GAMES, lessonsChange } from "./trend.ts";
 
@@ -49,3 +50,16 @@ export function focusTrend(
   if (change.now === change.before) return "same";
   return change.now < change.before ? "less" : "more";
 }
+
+/** What Home reads of a query. */
+type Request = Pick<UseQueryResult, "data" | "isError" | "isFetchedAfterMount">;
+
+/**
+ * Failed on this visit, and not answered since. Asked for again it still counts, so the page keeps
+ * what it shows, and the Try again pressed, until the answer comes: the query itself is then back to
+ * loading. A failure the cache kept from an earlier visit doesn't: the page is asking afresh, and
+ * waits for the answer as on a first visit.
+ */
+export const hasFailed = (q: Request) => q.isFetchedAfterMount && (q.isError || q.data === undefined);
+/** Answered, or not going to be. */
+export const settled = (q: Request) => q.data !== undefined || hasFailed(q);

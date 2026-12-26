@@ -4,10 +4,10 @@ import type {
   PrincipleDetailResponse,
   ProgressResponse,
 } from "@chess-teacher/contract";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createElement, type ComponentProps, type ReactElement } from "react";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { createElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   finishedGamesQuery,
   practiceSummaryQuery,
@@ -16,8 +16,9 @@ import {
 } from "../src/api/queries.ts";
 import { ErrorAlert } from "../src/components/ErrorAlert.tsx";
 import { GameLoadFailed, Home, type HomeGame } from "../src/components/Home.tsx";
-import { focusOf, focusTrend, homeState } from "../src/lib/home.ts";
+import { focusOf, focusTrend, hasFailed, homeState, settled } from "../src/lib/home.ts";
 import { m } from "../src/paraglide/messages.js";
+import { Button } from "../src/ui/Button.tsx";
 
 const GAME: HomeGame = { opponentRating: 1400, colour: "b", moveNumber: 12 };
 
@@ -128,8 +129,8 @@ interface Answers {
   games?: GameSummary[];
   progress?: ProgressResponse;
   perGame?: number[];
-  /** Failed before, so asked for again as Home opens, or when Try again is pressed. */
-  retrying?: "due" | "games";
+  /** Failed on an earlier visit, so asked for again as Home opens. */
+  failedBefore?: "due" | "games";
 }
 
 /** What Home is told beside the server's answers. */
@@ -154,8 +155,8 @@ function render(answers: Answers, game: HomeGame | null = null, props: Props = {
         count,
       })),
     });
-  if (answers.retrying) {
-    const { queryKey } = answers.retrying === "due" ? practiceSummaryQuery : finishedGamesQuery({});
+  if (answers.failedBefore) {
+    const { queryKey } = answers.failedBefore === "due" ? practiceSummaryQuery : finishedGamesQuery({});
     client
       .getQueryCache()
       .build(client, { queryKey })
@@ -307,17 +308,84 @@ describe("Home", () => {
     expect(page.loading).toBe(false);
   });
 
-  it.each(["due", "games"] as const)(
-    "keeps what did load while it asks again for the rest (%s)",
-    (retrying) => {
-      const answers = { due: 0, games: [finished("a")], progress: progress(4), perGame: [2, 2] };
-      const page = render({ ...answers, [retrying]: undefined, retrying });
-      expect(page.buttons).toContainEqual({ name: "Try again", waiting: true });
-      expect(page.h1).toHaveLength(1);
-      expect(page.h2).toContain("Your focus");
-      expect(page.loading).toBe(false);
-    },
-  );
+  it("waits for what chooses its first action when that failed on an earlier visit", () => {
+    const page = render({ games: [finished("a")], progress: progress(0), failedBefore: "due" });
+    expect(page.loading).toBe(true);
+    expect(page.h1).toEqual([]);
+    expect(page.alerts).toEqual([]);
+    expect(page.buttons).toEqual([]);
+  });
+
+  it("waits for the games that failed on an earlier visit, with no Try again nobody pressed", () => {
+    const page = render({ due: 6, progress: progress(4), failedBefore: "games" });
+    expect(page.h1).toEqual(["Practise your mistakes"]);
+    expect(page.loading).toBe(true);
+    expect(page.alerts).toEqual([]);
+    expect(page.buttons.map((b) => b.name)).toEqual(["New game"]);
+  });
+});
+
+describe("a request that failed", () => {
+  /** A request that fails or answers when told to, and a visit to a page that makes it. */
+  function request() {
+    const client = new QueryClient();
+    let settle: { answer: () => void; fail: () => void } | undefined;
+    const options = {
+      queryKey: ["request"],
+      queryFn: () =>
+        new Promise<string>((resolve, reject) => {
+          settle = { answer: () => resolve("answer"), fail: () => reject(new TypeError("offline")) };
+        }),
+      retry: false,
+    };
+    const visit = () => {
+      const observer = new QueryObserver(client, options);
+      const leave = observer.subscribe(() => {});
+      const shows = () => {
+        const q = observer.getCurrentResult();
+        return { failed: hasFailed(q), settled: settled(q), fetching: q.isFetching };
+      };
+      const ends = async (how: "answer" | "fail") => {
+        settle?.[how]();
+        await vi.waitFor(() => expect(shows().fetching).toBe(false));
+      };
+      return { leave, shows, ends, retry: () => void observer.refetch() };
+    };
+    return visit;
+  }
+
+  it("still counts while Try again asks again, until the answer comes", async () => {
+    const page = request()();
+    expect(page.shows()).toEqual({ failed: false, settled: false, fetching: true });
+    await page.ends("fail");
+    expect(page.shows()).toEqual({ failed: true, settled: true, fetching: false });
+    page.retry();
+    expect(page.shows()).toEqual({ failed: true, settled: true, fetching: true });
+    await page.ends("answer");
+    expect(page.shows()).toEqual({ failed: false, settled: true, fetching: false });
+  });
+
+  it("doesn't count on the next visit, unless it fails there too", async () => {
+    const visit = request();
+    const first = visit();
+    await first.ends("fail");
+    first.leave();
+    const next = visit();
+    expect(next.shows()).toEqual({ failed: false, settled: false, fetching: true });
+    await next.ends("fail");
+    expect(next.shows()).toEqual({ failed: true, settled: true, fetching: false });
+  });
+
+  it("doesn't count on the next visit when an earlier answer is there to show", async () => {
+    const visit = request();
+    const first = visit();
+    await first.ends("answer");
+    first.retry();
+    await first.ends("fail");
+    expect(first.shows().failed).toBe(true);
+    first.leave();
+    expect(visit().shows()).toEqual({ failed: false, settled: true, fetching: true });
+  });
 });
 
 describe("the board's page and the new game form, when the game in progress didn't load", () => {
@@ -331,10 +399,37 @@ describe("the board's page and the new game form, when the game in progress didn
   });
 });
 
+/** Presses the one button in what a component returned: there is no DOM here to press it in. */
+function pressButton(node: ReactNode) {
+  if (Array.isArray(node)) return node.forEach(pressButton);
+  if (!isValidElement<{ onPress?: () => void; children?: ReactNode }>(node)) return;
+  if (node.type === Button) node.props.onPress?.();
+  else pressButton(node.props.children);
+}
+
 describe("what went wrong with a game", () => {
   it("can be dismissed", () => {
     const page = read(createElement(ErrorAlert, { error: "It broke.", onDismiss: () => {} }));
     expect(page.alerts).toEqual(["It broke. Dismiss"]);
     expect(page.buttons).toEqual([{ name: "Dismiss", waiting: false }]);
+  });
+
+  describe("once dismissed", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+      ["the page's heading", ["main h1", "main"], "main h1"],
+      ["the page, when it has no heading", ["main"], "main"],
+    ])("leaves the focus on %s, as its button goes", (_, onPage, expected) => {
+      let focused: string | null = null;
+      vi.stubGlobal("document", {
+        querySelector: (selector: string) =>
+          onPage.includes(selector) ? { hasAttribute: () => true, focus: () => (focused = selector) } : null,
+      });
+      const onDismiss = vi.fn();
+      pressButton(ErrorAlert({ error: "It broke.", onDismiss }));
+      expect(onDismiss).toHaveBeenCalledOnce();
+      expect(focused).toBe(expected);
+    });
   });
 });

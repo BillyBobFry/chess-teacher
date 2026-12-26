@@ -277,7 +277,8 @@ export function useFocusOnNavigate(pathname: string) {
   }, [pathname]);
 }
 
-function focusPage() {
+/** Moves focus to the page's heading, or the page itself: for when the control that had it goes. */
+export function focusPage() {
   const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
   if (!target) return;
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");

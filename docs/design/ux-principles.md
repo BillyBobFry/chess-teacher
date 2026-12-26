@@ -872,7 +872,8 @@ A game that fails to start is said on the page it was started from (UX-14), and 
 player leaves having seen it. If they had left before it failed, a toast says so wherever they are.
 
 Home shows no charts, openings, streaks or settings. What chooses the primary action is waited for,
-as a skeleton; the sections under it come together, so nothing moves (UX-27).
+as a skeleton; the sections under it come together, so nothing moves (UX-27). That holds on coming
+back too: a request that failed on an earlier visit is asked for again, and waited for the same way.
 
 The new game form can be opened at its address, or with Back, while a game is in progress. Starting
 a game there then asks first, as New game does (UX-15).

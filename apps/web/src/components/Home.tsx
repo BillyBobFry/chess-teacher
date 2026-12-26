@@ -1,9 +1,17 @@
 import type { GameSummary } from "@chess-teacher/contract";
 import type { Colour } from "@chess-teacher/core";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { finishedGamesQuery, practiceSummaryQuery, principleQuery, progressQuery } from "../api/queries.ts";
-import { focusOf, focusTrend, homeState, RECENT_GAMES, type HomeState } from "../lib/home.ts";
+import {
+  focusOf,
+  focusTrend,
+  hasFailed,
+  homeState,
+  RECENT_GAMES,
+  settled,
+  type HomeState,
+} from "../lib/home.ts";
 import type { GameLoad } from "../lib/play.ts";
 import type { KnownPrinciple } from "../lib/principles.ts";
 import { outcomeText } from "../lib/result.ts";
@@ -170,17 +178,6 @@ export function GameLoadFailed({
     </section>
   );
 }
-
-/** What Home reads of a query. */
-type Request = Pick<UseQueryResult, "data" | "isError" | "errorUpdateCount">;
-
-/**
- * Failed, and not answered since. Asked for again it still counts, so the page keeps what it shows,
- * and the Try again pressed, until the answer comes: the query itself is then back to loading.
- */
-const hasFailed = (q: Request) => q.isError || (q.data === undefined && q.errorUpdateCount > 0);
-/** Answered, or not going to be. */
-const settled = (q: Request) => q.data !== undefined || hasFailed(q);
 
 /** The heading, a line about it, and what to do next: one primary action (UX-12). */
 function Next({
