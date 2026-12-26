@@ -2547,5 +2547,6 @@
   "home_all_games": "See all games",
   "home_error": "Some of this page didn't load. Check your connection and try again.",
   "home_back": "Back to home",
+  "new_game_failed": "Your new game didn't start. {reason}",
   "game_active_load_error": "Couldn't check for a game in progress. Check your connection and try again."
 }

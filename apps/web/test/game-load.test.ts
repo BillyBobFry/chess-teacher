@@ -111,7 +111,8 @@ describe("loading the game in progress", () => {
 
     vi.mocked(loadActiveGame).mockResolvedValueOnce(savedGame());
     render().retryLoad();
-    expect(render().load).toBe("loading");
+    // Still the failure's screen, so its Try again stays, and keeps the focus.
+    expect(render().load).toBe("retrying");
     await settle();
     expect(render()).toMatchObject({ load: "loaded", game: { id: "g1" } });
   });
@@ -139,5 +140,6 @@ describe("the board's address", () => {
 
   it("stays put when the game didn't load", () => {
     expect(playView({ load: "failed", hasGame: false, starting: false })).toBe("failed");
+    expect(playView({ load: "retrying", hasGame: false, starting: false })).toBe("failed");
   });
 });

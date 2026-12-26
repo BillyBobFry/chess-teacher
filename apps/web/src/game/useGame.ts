@@ -374,7 +374,7 @@ export function useGame(opts: {
   }, [loadGame]);
 
   const retryLoad = useCallback(() => {
-    setLoad("loading");
+    setLoad("retrying");
     setBusy("loading");
     loadGame();
   }, [loadGame]);

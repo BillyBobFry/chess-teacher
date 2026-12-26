@@ -13,7 +13,8 @@ import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./
 import { GameReview } from "./components/GameReview.tsx";
 import { HeldMove, StatusLineButton } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
-import { GameLoadError, Home } from "./components/Home.tsx";
+import { ErrorAlert } from "./components/ErrorAlert.tsx";
+import { GameLoadFailed, Home } from "./components/Home.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
@@ -26,7 +27,6 @@ import { Progress } from "./components/Progress.tsx";
 import { Reveal } from "./components/Reveal.tsx";
 import { SettingsPage } from "./components/Settings.tsx";
 import { Shell } from "./components/Shell.tsx";
-import { Alert } from "./ui/Alert.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ConfirmDialog } from "./ui/Dialog.tsx";
 import { Skeleton, SkeletonText } from "./ui/Skeleton.tsx";
@@ -36,6 +36,7 @@ import { browserStorage } from "./lib/browser-storage.ts";
 import { useDrawer, type Panel } from "./game/useDrawer.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { useUndoShortcuts } from "./game/useUndoShortcuts.ts";
+import { failedStart } from "./lib/failed-start.ts";
 import { playView } from "./lib/play.ts";
 import { resultText } from "./lib/result.ts";
 import {
@@ -43,6 +44,7 @@ import {
   hrefOf,
   navigate,
   routeOf,
+  useFocusAfterRetry,
   useFocusOnNavigate,
   usePageTitle,
   usePathname,
@@ -98,7 +100,8 @@ export function App() {
 
   useFocusOnNavigate(pathname);
 
-  if (route.page === "licences") {
+  // Signed in, `GameApp` shows it: what the game is doing (one being started) isn't lost by reading it.
+  if (route.page === "licences" && (!session.data || !config)) {
     return (
       <Shell layout="page" toasts={null}>
         <main className="page">
@@ -157,15 +160,7 @@ function PageSkeleton() {
   );
 }
 
-function GameApp({
-  route,
-  userName,
-  llmEnabled,
-}: {
-  route: Exclude<Route, { page: "licences" }>;
-  userName: string;
-  llmEnabled: boolean;
-}) {
+function GameApp({ route, userName, llmEnabled }: { route: Route; userName: string; llmEnabled: boolean }) {
   // Read once: a game in progress keeps the think time it started with, whatever is chosen next.
   const [resumedThinkTime] = useState(() => loadNewGameSettings(browserStorage()).thinkTime);
   const g = useGame({ llmEnabled, resumedThinkTime });
@@ -215,11 +210,23 @@ function GameApp({
   // Said on the page it was started from, not on another opened since, nor on coming back to it.
   const startedHere = starting.variables?.from === route.page;
   const startError = starting.error && startedHere ? errorText(starting.error) : null;
-  const leftFailedStart = starting.isError && !startedHere;
-  const { reset: forgetStart } = starting;
+  /** On the pages a game is started from: a start that failed, else what else went wrong. */
+  const gameError = startError ?? g.error;
+  const dismissError = () => (startError === null ? g.dismissError() : forgetStart());
+  const { error: startFailure, reset: forgetStart } = starting;
+  const startFailureShown = useRef(false);
+  const { toast } = g;
   useEffect(() => {
-    if (leftFailedStart) forgetStart();
-  }, [leftFailedStart, forgetStart]);
+    const next = failedStart({
+      failed: startFailure !== null,
+      onItsPage: startedHere,
+      shown: startFailureShown.current,
+    });
+    startFailureShown.current = next === "show";
+    if (next === "tell") toast(m.new_game_failed({ reason: errorText(startFailure) }), "critical");
+    if (next === "tell" || next === "forget") forgetStart();
+  }, [startFailure, startedHere, forgetStart, toast]);
+  useFocusAfterRetry(g.load === "retrying");
   // The form can be reached with a game in progress without being asked (its address, or Back).
   const start = (next: Start) => {
     // Not known to have no game in progress, none is started: it would be resigned unasked.
@@ -326,6 +333,16 @@ function GameApp({
     </>
   );
 
+  // Its header stays bare, as it is signed out.
+  if (route.page === "licences")
+    return (
+      <Shell layout="page" toasts={g.toasts}>
+        <main className="page">
+          <Licences onBack={() => goBack(HOME)} />
+        </main>
+      </Shell>
+    );
+
   if (atHome)
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
@@ -342,8 +359,8 @@ function GameApp({
                   }
                 : null
             }
-            error={startError ?? g.error}
-            onDismissError={startError === null ? g.dismissError : forgetStart}
+            error={gameError}
+            onDismissError={dismissError}
             starting={starting.isPending}
             onResume={backToGame}
             onNewGame={requestNewGame}
@@ -507,21 +524,24 @@ function GameApp({
   }
 
   // The board, or a new game: each needs to know whether there is a game in progress.
-  if (g.load === "failed" && (route.page === "play" || route.page === "new"))
+  if (g.load !== "loaded")
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          <GameLoadError onRetry={g.retryLoad} />
+          <GameLoadFailed
+            title={route.page === "new" ? m.new_game_title() : m.app_name()}
+            retrying={g.load === "retrying"}
+            onRetry={g.retryLoad}
+          />
         </main>
       </Shell>
     );
 
   if (route.page === "new") {
-    const error = startError ?? g.error;
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          {error && <Alert className="mb-4">{error}</Alert>}
+          {gameError && <ErrorAlert className="mb-4" error={gameError} onDismiss={dismissError} />}
           <NewGame
             busy={starting.isPending}
             initial={loadNewGameSettings(browserStorage())}
@@ -595,14 +615,7 @@ function GameApp({
       )}
     </div>
   );
-  const error = g.error && (
-    <Alert>
-      {g.error}{" "}
-      <Button variant="link" onPress={g.dismissError}>
-        {m.dismiss()}
-      </Button>
-    </Alert>
-  );
+  const error = g.error && <ErrorAlert error={g.error} onDismiss={g.dismissError} />;
 
   if (saved.finished) {
     return (

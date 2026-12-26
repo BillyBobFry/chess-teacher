@@ -5,7 +5,7 @@ import type {
   ProgressResponse,
 } from "@chess-teacher/contract";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createElement, type ComponentProps } from "react";
+import { createElement, type ComponentProps, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,7 +14,8 @@ import {
   principleQuery,
   progressQuery,
 } from "../src/api/queries.ts";
-import { Home, type HomeGame } from "../src/components/Home.tsx";
+import { ErrorAlert } from "../src/components/ErrorAlert.tsx";
+import { GameLoadFailed, Home, type HomeGame } from "../src/components/Home.tsx";
 import { focusOf, focusTrend, homeState } from "../src/lib/home.ts";
 import { m } from "../src/paraglide/messages.js";
 
@@ -127,6 +128,8 @@ interface Answers {
   games?: GameSummary[];
   progress?: ProgressResponse;
   perGame?: number[];
+  /** Failed before, so asked for again as Home opens, or when Try again is pressed. */
+  retrying?: "due" | "games";
 }
 
 /** What Home is told beside the server's answers. */
@@ -151,7 +154,14 @@ function render(answers: Answers, game: HomeGame | null = null, props: Props = {
         count,
       })),
     });
-  const html = renderToStaticMarkup(
+  if (answers.retrying) {
+    const { queryKey } = answers.retrying === "due" ? practiceSummaryQuery : finishedGamesQuery({});
+    client
+      .getQueryCache()
+      .build(client, { queryKey })
+      .setState({ status: "error", error: new TypeError("offline"), errorUpdateCount: 1 });
+  }
+  return read(
     createElement(
       QueryClientProvider,
       { client },
@@ -169,6 +179,11 @@ function render(answers: Answers, game: HomeGame | null = null, props: Props = {
       }),
     ),
   );
+}
+
+/** What a player finds in the markup. */
+function read(element: ReactElement) {
+  const html = renderToStaticMarkup(element);
   const strip = (s: string) =>
     s
       .replace(/<[^>]+>/g, " ")
@@ -280,5 +295,46 @@ describe("Home", () => {
   it("says what went wrong, until it is dismissed", () => {
     const page = render({ due: 0, games: [], progress: progress(0) }, GAME, { error: "It broke." });
     expect(page.alerts).toEqual(["It broke. Dismiss"]);
+  });
+
+  it("keeps what it shows, and the button pressed, while it looks for the game again", () => {
+    const page = render({ due: 0, games: [finished("a")], progress: progress(0) }, null, {
+      load: "retrying",
+    });
+    expect(page.buttons).toEqual([{ name: "Try again", waiting: true }]);
+    expect(page.h1).toEqual(["Chess Teacher"]);
+    expect(page.h2).toEqual(["Recent games"]);
+    expect(page.loading).toBe(false);
+  });
+
+  it.each(["due", "games"] as const)(
+    "keeps what did load while it asks again for the rest (%s)",
+    (retrying) => {
+      const answers = { due: 0, games: [finished("a")], progress: progress(4), perGame: [2, 2] };
+      const page = render({ ...answers, [retrying]: undefined, retrying });
+      expect(page.buttons).toContainEqual({ name: "Try again", waiting: true });
+      expect(page.h1).toHaveLength(1);
+      expect(page.h2).toContain("Your focus");
+      expect(page.loading).toBe(false);
+    },
+  );
+});
+
+describe("the board's page and the new game form, when the game in progress didn't load", () => {
+  it("have a heading, and a Try again that stays while it tries", () => {
+    const page = (retrying: boolean) =>
+      read(createElement(GameLoadFailed, { title: "New game", retrying, onRetry: () => {} }));
+    expect(page(false).h1).toEqual(["New game"]);
+    expect(page(false).buttons).toEqual([{ name: "Try again", waiting: false }]);
+    expect(page(true).h1).toEqual(["New game"]);
+    expect(page(true).buttons).toEqual([{ name: "Try again", waiting: true }]);
+  });
+});
+
+describe("what went wrong with a game", () => {
+  it("can be dismissed", () => {
+    const page = read(createElement(ErrorAlert, { error: "It broke.", onDismiss: () => {} }));
+    expect(page.alerts).toEqual(["It broke. Dismiss"]);
+    expect(page.buttons).toEqual([{ name: "Dismiss", waiting: false }]);
   });
 });

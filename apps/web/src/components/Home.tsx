@@ -7,7 +7,7 @@ import { focusOf, focusTrend, homeState, RECENT_GAMES, type HomeState } from "..
 import type { GameLoad } from "../lib/play.ts";
 import type { KnownPrinciple } from "../lib/principles.ts";
 import { outcomeText } from "../lib/result.ts";
-import { hrefOf } from "../lib/router.ts";
+import { hrefOf, useFocusAfterRetry } from "../lib/router.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ActionList, ActionListItem, ActionListSkeleton } from "../ui/ActionList.tsx";
@@ -15,6 +15,7 @@ import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
+import { ErrorAlert } from "./ErrorAlert.tsx";
 
 /** The game in progress, as Home names it. */
 export interface HomeGame {
@@ -72,6 +73,9 @@ export function Home({
   const games = useQuery(finishedGamesQuery({}));
   const progress = useQuery(progressQuery);
   const failed = [summary, games, progress].filter(hasFailed);
+  const retrying = failed.some((q) => q.isFetching);
+  const retry = () => failed.forEach((q) => void q.refetch());
+  useFocusAfterRetry(retrying);
 
   if (load === "loading" || (load === "loaded" && !game && !settled(summary)))
     return (
@@ -92,7 +96,7 @@ export function Home({
     <section>
       <Next
         state={homeState({
-          game: load === "failed" ? "unknown" : game ? "inProgress" : "none",
+          game: load !== "loaded" ? "unknown" : game ? "inProgress" : "none",
           due: summary.data?.due ?? 0,
         })}
         game={game}
@@ -101,27 +105,21 @@ export function Home({
         onNewGame={onNewGame}
         onStart={onStart}
       />
-      {load === "failed" && (
+      {load !== "loaded" && (
         <GameLoadError
+          retrying={load === "retrying"}
           onRetry={() => {
             onRetryLoad();
             // One Try again for whatever failed.
-            failed.forEach((q) => void q.refetch());
+            retry();
           }}
         />
       )}
-      {error && (
-        <Alert className="mt-4">
-          {error}{" "}
-          <Button variant="link" onPress={onDismissError}>
-            {m.dismiss()}
-          </Button>
-        </Alert>
-      )}
+      {error && <ErrorAlert className="mt-4" error={error} onDismiss={onDismissError} />}
       {load === "loaded" && failed.length > 0 && (
         <Alert className="mt-4">
           {m.home_error()}{" "}
-          <Button variant="link" onPress={() => failed.forEach((q) => void q.refetch())}>
+          <Button variant="link" isPending={retrying} onPress={retry}>
             {m.games_retry()}
           </Button>
         </Alert>
@@ -144,22 +142,43 @@ export function Home({
  * Said wherever a game would be started or shown, in its place: offering a new game would be as if
  * there were none in progress, and resign it unasked (UX-15).
  */
-export function GameLoadError({ onRetry }: { onRetry: () => void }) {
+function GameLoadError({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
   return (
     <Alert>
       {m.game_active_load_error()}{" "}
-      <Button variant="link" onPress={onRetry}>
+      <Button variant="link" isPending={retrying} onPress={onRetry}>
         {m.games_retry()}
       </Button>
     </Alert>
   );
 }
 
-/** What Home reads of a query. */
-type Request = Pick<UseQueryResult, "data" | "isError" | "isFetching">;
+/** The board's page and the new game form when the game in progress didn't load. */
+export function GameLoadFailed({
+  title,
+  retrying,
+  onRetry,
+}: {
+  title: string;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <section>
+      <h1>{title}</h1>
+      <GameLoadError retrying={retrying} onRetry={onRetry} />
+    </section>
+  );
+}
 
-/** A retry in flight shows as loading, not as the error it is retrying. */
-const hasFailed = (q: Request) => q.isError && !q.isFetching;
+/** What Home reads of a query. */
+type Request = Pick<UseQueryResult, "data" | "isError" | "errorUpdateCount">;
+
+/**
+ * Failed, and not answered since. Asked for again it still counts, so the page keeps what it shows,
+ * and the Try again pressed, until the answer comes: the query itself is then back to loading.
+ */
+const hasFailed = (q: Request) => q.isError || (q.data === undefined && q.errorUpdateCount > 0);
 /** Answered, or not going to be. */
 const settled = (q: Request) => q.data !== undefined || hasFailed(q);
 

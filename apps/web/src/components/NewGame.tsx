@@ -204,8 +204,8 @@ export function NewGame({
         </Checkbox>
       </DisclosureSection>
 
-      <Button variant="primary" size="large" isDisabled={busy} onPress={() => onStart(newGameStart(choices))}>
-        {busy ? m.busy_engine() : m.new_game_start()}
+      <Button variant="primary" size="large" isPending={busy} onPress={() => onStart(newGameStart(choices))}>
+        {m.new_game_start()}
       </Button>
     </section>
   );

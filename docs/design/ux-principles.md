@@ -865,7 +865,11 @@ as one session may hold fewer.
 
 A game in progress that fails to load is not the same as having none. Home, the board (`/app/play`)
 and the new game form then stay where they are and offer no new game, which would resign the game
-unasked (UX-15): an alert says so, with "Try again".
+unasked (UX-15): an alert says so, with "Try again". While it tries, the page keeps what it shows
+and the button waits (UX-12), rather than going back to skeletons.
+
+A game that fails to start is said on the page it was started from (UX-14), and forgotten once the
+player leaves having seen it. If they had left before it failed, a toast says so wherever they are.
 
 Home shows no charts, openings, streaks or settings. What chooses the primary action is waited for,
 as a skeleton; the sections under it come together, so nothing moves (UX-27).
@@ -885,6 +889,7 @@ a game there then asks first, as New game does (UX-15).
 | A recent game               | "vs 1400 · Won", "3 lessons"; an imported game with no rating leaves out "vs 1400"                                                      |
 | Under them                  | "See all games"                                                                                                                         |
 | The game didn't load        | "Couldn't check for a game in progress. Check your connection and try again.", "Try again"                                              |
+| The game didn't start, away | "Your new game didn't start.", then why and what to do                                                                                  |
 | Back, on a game opened here | "Back to home"                                                                                                                          |
 
 ## Known gaps

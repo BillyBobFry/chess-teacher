@@ -273,11 +273,27 @@ export function useFocusOnNavigate(pathname: string) {
   useEffect(() => {
     if (shown.current === pathname) return;
     shown.current = pathname;
-    const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
-    if (!target) return;
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus({ preventScroll: true });
+    focusPage();
   }, [pathname]);
+}
+
+function focusPage() {
+  const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+}
+
+/**
+ * Once a retry has worked, its Try again goes with the error, and the focus with it: that moves to
+ * the page's heading, as after a navigation. Focus still on something is left there.
+ */
+export function useFocusAfterRetry(retrying: boolean) {
+  const was = useRef(retrying);
+  useEffect(() => {
+    if (was.current && !retrying && document.activeElement === document.body) focusPage();
+    was.current = retrying;
+  }, [retrying]);
 }
 
 /** The pages that are the same signed out; every other page is the sign-in screen then. */
