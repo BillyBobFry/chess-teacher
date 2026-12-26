@@ -8,10 +8,14 @@ import { Chess } from "chess.js";
 import {
   Position,
   VALUES,
+  fileOf,
+  legalCaptures,
   material,
   opposite,
   parseSquare,
+  rankOf,
   settledBalance,
+  square,
   squareName,
   type Colour,
   type PieceType,
@@ -86,7 +90,7 @@ export type Claim =
   | { kind: "pinned_defender"; defender: string; square: string }
   /** The piece that falls was pinned (to the king, or to the queen), so it couldn't get away. */
   | { kind: "pinned_target"; square: string; by: string; behind: string }
-  /** Attackers against defenders on the square where material is lost or won. */
+  /** Attackers against defenders of a piece that stood, when the line began, where material is lost or won. */
   | { kind: "count"; square: string; attackers: number; defenders: number; moved: boolean; capture: boolean }
   /** A move attacks a piece, which must move (a gain of time): the better move, or the opponent's reply. */
   | { kind: "tempo"; move: string; target: string; by: "user" | "opponent" }
@@ -104,7 +108,7 @@ export type Claim =
   | { kind: "rook_seventh"; side: "user" | "opponent"; square: string }
   /** The better move is a pawn lever against an enemy pawn. */
   | { kind: "pawn_break"; move: string; target: string }
-  /** The better move just takes a piece or pawn, and keeps it. */
+  /** The better move just takes a piece or pawn, and nothing can legally take back. */
   | { kind: "free_capture"; square: string; took: PieceType }
   /** The move attacked a piece that simply stepped away, gaining time against the piece that moved. */
   | { kind: "one_move_threat"; move: string; target: string; reply: string }
@@ -409,6 +413,49 @@ function positionBefore(fen: string, line: readonly string[], index: number): Po
   return new Position(walk(fen, line.slice(0, index)).fens.at(-1) ?? fen);
 }
 
+/** Where the piece that the capture `move` takes stands in `pos`: beside the capturer, en passant. */
+export function victimSquare(pos: Position, move: string): number {
+  const { from, to } = uciParts(move);
+  const target = parseSquare(to);
+  return pos.pieceAt(target) ? target : square(fileOf(target), rankOf(parseSquare(from)));
+}
+
+/**
+ * Attackers against defenders on the square where `key` takes a piece of `victim`'s, as it
+ * falls. Null when no piece of theirs stood there at the `start` of the line: one that only
+ * arrives along it was never left there. When what came before took every defender, the count is
+ * the one at the start, since a piece that had a defender wasn't undefended; null when it wasn't
+ * outnumbered then either, since no count explains the loss.
+ */
+function countOn(
+  key: LineCapture,
+  victim: Colour,
+  start: Position,
+  atCapture: Position,
+): { attackers: number; defenders: number } | null {
+  if (start.pieceAt(victimSquare(atCapture, key.move))?.color !== victim) return null;
+  const target = parseSquare(key.square);
+  const count = (pos: Position) => ({
+    attackers: pos.attackers(opposite(victim), target).length,
+    defenders: pos.attackers(victim, target).length,
+  });
+  const falling = count(atCapture);
+  const standing = count(start);
+  if (falling.defenders > 0 || standing.defenders === 0) return falling;
+  return standing.attackers > standing.defenders ? standing : null;
+}
+
+/** Whether `move` takes something and nothing can legally take back. */
+export function takesUndefended(fen: string, move: string): boolean {
+  const { fens, moves } = walk(fen, [move]);
+  const [taking] = moves;
+  const after = fens[1];
+  if (!taking?.captured || after === undefined) return false;
+  const pos = new Position(after);
+  const to = parseSquare(taking.to);
+  return !legalCaptures([...pos.squares], pos.turn, pos.epSquare).some((back) => back.to === to);
+}
+
 /**
  * What the move itself did to the square where material is then lost: took away its
  * defender, opened the line the capture goes through, or left it to a pinned defender.
@@ -451,7 +498,6 @@ export function moveFacts(
   }
 
   // Its defenders, and whether the only one is pinned.
-  const attackers = atCapture.attackers(opposite(user), target).length;
   const pins = pinned(atCapture, opposite(user)).map((p) => p.pinned);
   const real = defendersAt.filter((d) => !pins.includes(d));
   if (defendersAt.length > 0 && real.length === 0) {
@@ -469,15 +515,11 @@ export function moveFacts(
       by: squareName(pin.by),
       behind: squareName(pin.behind),
     });
-  const capture = start.pieceAt(moverTo) !== null;
-  claims.push({
-    kind: "count",
-    square: key.square,
-    attackers,
-    defenders: defendersAt.length,
-    moved: target === moverTo,
-    capture,
-  });
+  const count = countOn(key, user, afterMove, atCapture);
+  if (count) {
+    const capture = start.pieceAt(moverTo) !== null;
+    claims.push({ kind: "count", square: key.square, ...count, moved: target === moverTo, capture });
+  }
   return claims;
 }
 
@@ -505,16 +547,13 @@ export function winFacts(fenBefore: string, o: LineOutcome): Claim[] {
   const first = o.line[0];
   if (!first) return claims;
   if (o.key) {
-    const at = positionBefore(fenBefore, o.line, o.key.index);
-    const target = parseSquare(o.key.square);
-    claims.push({
-      kind: "count",
-      square: o.key.square,
-      attackers: at.attackers(o.side, target).length,
-      defenders: at.attackers(opposite(o.side), target).length,
-      moved: false,
-      capture: false,
-    });
+    const count = countOn(
+      o.key,
+      opposite(o.side),
+      new Position(fenBefore),
+      positionBefore(fenBefore, o.line, o.key.index),
+    );
+    if (count) claims.push({ kind: "count", square: o.key.square, ...count, moved: false, capture: false });
   }
   const after = positionBefore(fenBefore, o.line, 1);
   const to = parseSquare(uciParts(first).to);
