@@ -33,6 +33,7 @@ import {
 import type { Locale } from "@chess-teacher/lesson-text";
 import {
   callModel,
+  enPassant,
   explainDiagnosis,
   explainLesson,
   inLanguage,
@@ -220,8 +221,6 @@ const readings = (san: string) => {
   const piece = san.charAt(0);
   return /[kqrbn]/.test(piece) ? [san, piece.toUpperCase() + san.slice(1)] : [san];
 };
-/** The en passant square a FEN gives, if any. */
-const enPassant = (fen: string) => fen.split(" ")[3] ?? "-";
 
 /**
  * Whether a note says only what the position allows: every square it names is in the facts or
@@ -233,8 +232,9 @@ export function checkNote(note: CoachNoteParts, f: NoteFacts): string | null {
   // The position's FEN can spell a square ("/b7/") or look like a move ("/Bb5"): only the
   // facts' other fields, and the board itself, count.
   const told = JSON.stringify({ ...f.prompt, position_before_the_move: null });
+  // The moves it names are checked as moves below: a legal one may go to a square no fact names.
   const squares = inventedSquares(
-    said,
+    said.replace(SAN, " "),
     [
       told,
       ...occupied(f.fenBefore),
