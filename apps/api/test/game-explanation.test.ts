@@ -133,6 +133,18 @@ describe("checking a coach's note", () => {
     expect(checkNote(note, facts)).toMatch(/a6/);
   });
 
+  it("passes a note that names an empty square the facts give only inside a move", () => {
+    // 5. O-O d6 6. d3 Qh4: h4 is empty before and after the noted move.
+    const g: NotedGame = { ...game(), moves: [...MOVES.slice(0, 8), "e1g1", "d7d6", "d2d3", "g5h4"] };
+    const f = noteFacts(g, { moveIndex: 8, move: "e1g1", before: 0, after: -400, basis: { kind: "scores" } });
+    expect(f.prompt.moves_played_in_the_game).toContain("Qh4");
+    expect(checkNote({ headline: "O-O was slow", note: "The queen came to h4." }, f)).toBeNull();
+  });
+
+  it("passes a note that names a legal move to an empty square the facts don't mention", () => {
+    expect(checkNote({ headline: "Nxf7 was hasty", note: "Ng4 was possible." }, facts)).toBeNull();
+  });
+
   it("checks castling written with zeros as castling", () => {
     expect(checkNote({ headline: "Nxf7 was hasty", note: "0-0 kept the king safe." }, facts)).toBeNull();
     expect(checkNote({ headline: "Nxf7 was hasty", note: "0-0-0 kept the king safe." }, facts)).toMatch(

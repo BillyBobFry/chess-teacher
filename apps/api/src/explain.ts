@@ -101,7 +101,16 @@ const PRICES: Record<string, [number, number]> = {
   "claude-opus-5-5": [4, 20],
 };
 
-const SQUARE = /\b[a-h][1-8]\b/g;
+/**
+ * A square as text names it: alone ("h5"), or in a move, with the piece, file or rank it comes
+ * from and what it promotes to ("Qh5+", "gxf6", "Nbd7", "R1e1", "Qh4xe1", "e8Q"). Matched whole,
+ * so that no part of a word or a longer number reads as one.
+ */
+const NAMED_SQUARE = /(?<!\w)[A-Za-z]?[a-h]?[1-8]?x?[a-h][1-8](?=[QRBNqrbn]?(?!\w))/g;
+
+/** The squares a text names, alone or in moves. */
+const squaresIn = (text: string): Set<string> =>
+  new Set((text.match(NAMED_SQUARE) ?? []).flatMap((named) => named.match(/[a-h][1-8]/g) ?? []));
 
 /** What the model answered, checked: `value` only when it's "ready". */
 export interface ModelResult<T> {
@@ -293,6 +302,9 @@ export function occupied(fen: string): string[] {
   return out;
 }
 
+/** The en passant square a FEN gives, if any. */
+export const enPassant = (fen: string): string => fen.split(" ")[3] ?? "-";
+
 export async function explainDiagnosis(
   client: LlmClient,
   model: string,
@@ -306,8 +318,13 @@ export async function explainDiagnosis(
   const prompt = diagnosisPromptFacts(facts, game, concepts);
   const factJson = JSON.stringify(prompt, null, 2);
   // The coach reads the position, so a square with a piece on it may be named too. The
-  // concept list names a few squares as examples; only the facts about this move count.
-  const allowed = `${JSON.stringify({ ...prompt, concepts: undefined })} ${occupied(facts.position).join(" ")}`;
+  // concept list names a few squares as examples, and the position's FEN can spell an empty one
+  // ("/b7/"); only the facts about this move, and the board itself, count.
+  const allowed = [
+    JSON.stringify({ ...prompt, concepts: undefined, position_before_the_move: null }),
+    ...occupied(facts.position),
+    enPassant(facts.position),
+  ].join(" ");
   return asExplanation(
     await callModel(
       client,
@@ -326,12 +343,13 @@ export async function explainDiagnosis(
 }
 
 /**
- * Guardrail: every square `said` mentions must appear in `allowedFrom`. Says which don't, or
- * null when none.
+ * Guardrail: every square `said` mentions, alone or in a move, must appear in `allowedFrom`,
+ * alone or in a move. Says which don't, or null when none. `allowedFrom` must hold no FEN: one
+ * can spell squares that mean nothing.
  */
 export function inventedSquares(said: string, allowedFrom: string): string | null {
-  const allowed = new Set(allowedFrom.match(SQUARE) ?? []);
-  const invented = [...new Set(said.match(SQUARE) ?? [])].filter((s) => !allowed.has(s));
+  const allowed = squaresIn(allowedFrom);
+  const invented = [...squaresIn(said)].filter((s) => !allowed.has(s));
   return invented.length ? `invented squares: ${invented.join(", ")}` : null;
 }
 
