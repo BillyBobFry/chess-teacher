@@ -13,7 +13,7 @@ import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./
 import { GameReview } from "./components/GameReview.tsx";
 import { HeldMove, StatusLineButton } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
-import { Home } from "./components/Home.tsx";
+import { GameLoadError, Home } from "./components/Home.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
@@ -36,6 +36,7 @@ import { browserStorage } from "./lib/browser-storage.ts";
 import { useDrawer, type Panel } from "./game/useDrawer.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { useUndoShortcuts } from "./game/useUndoShortcuts.ts";
+import { playView } from "./lib/play.ts";
 import { resultText } from "./lib/result.ts";
 import {
   goBack,
@@ -211,19 +212,25 @@ function GameApp({
       if (page === "home" || page === "new") navigate(PLAY, { replace: page === "new" });
     },
   });
-  // Said on the page it was started from, not on another opened since.
-  const startError =
-    starting.error && starting.variables?.from === route.page ? errorText(starting.error) : null;
+  // Said on the page it was started from, not on another opened since, nor on coming back to it.
+  const startedHere = starting.variables?.from === route.page;
+  const startError = starting.error && startedHere ? errorText(starting.error) : null;
+  const leftFailedStart = starting.isError && !startedHere;
+  const { reset: forgetStart } = starting;
+  useEffect(() => {
+    if (leftFailedStart) forgetStart();
+  }, [leftFailedStart, forgetStart]);
   // The form can be reached with a game in progress without being asked (its address, or Back).
   const start = (next: Start) => {
-    if (starting.isPending) return;
+    // Not known to have no game in progress, none is started: it would be resigned unasked.
+    if (starting.isPending || g.load !== "loaded") return;
     if (inProgress && resigning !== saved.id) setConfirmingNewGame({ start: next });
     else starting.mutate({ start: next, from: route.page });
   };
 
-  // The board's address with no game to show: a link or a reload once the game is over. Not while
-  // a game starts, as it is on its way here.
-  const noGame = route.page === "play" && g.loaded && !saved && !starting.isPending;
+  const noGame =
+    route.page === "play" &&
+    playView({ load: g.load, hasGame: !!saved, starting: starting.isPending }) === "home";
   useEffect(() => {
     if (noGame) navigate(HOME, { replace: true });
   }, [noGame]);
@@ -324,7 +331,8 @@ function GameApp({
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
           <Home
-            loaded={g.loaded}
+            load={g.load}
+            onRetryLoad={g.retryLoad}
             game={
               inProgress && board
                 ? {
@@ -335,6 +343,7 @@ function GameApp({
                 : null
             }
             error={startError ?? g.error}
+            onDismissError={startError === null ? g.dismissError : forgetStart}
             starting={starting.isPending}
             onResume={backToGame}
             onNewGame={requestNewGame}
@@ -347,7 +356,7 @@ function GameApp({
 
   // Every other page waits for the game in progress, since what it offers depends on it. Meanwhile a
   // game screen shows its own skeleton (UX-27), and any other page its heading's.
-  if (!g.loaded) {
+  if (g.load === "loading") {
     if (route.page === "play") {
       return (
         <Shell nav={nav} layout="game" toasts={g.toasts}>
@@ -496,6 +505,16 @@ function GameApp({
       </Shell>
     );
   }
+
+  // The board, or a new game: each needs to know whether there is a game in progress.
+  if (g.load === "failed" && (route.page === "play" || route.page === "new"))
+    return (
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
+        <main className="page">
+          <GameLoadError onRetry={g.retryLoad} />
+        </main>
+      </Shell>
+    );
 
   if (route.page === "new") {
     const error = startError ?? g.error;

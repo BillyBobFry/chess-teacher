@@ -37,6 +37,7 @@ import { errorText } from "../api/errors.ts";
 import { meQuery, queryClient, revealExplanationQuery } from "../api/queries.ts";
 import { getEngines, startEngines } from "../engine/engines.ts";
 import { useOpeningBook } from "../lib/openings.ts";
+import type { GameLoad } from "../lib/play.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ConflictError, Saver, createGame, loadActiveGame, type SavedGame } from "./storage.ts";
@@ -111,7 +112,9 @@ export function useGame(opts: {
 }) {
   const [game, setGame] = useState<SavedGame | null>(null);
   const gameRef = useRef<SavedGame | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [load, setLoad] = useState<GameLoad>("loading");
+  /** The latest load of the game in progress: one overtaken, or left with the page, is dropped. */
+  const loadRun = useRef(0);
   const [busy, setBusy] = useState<Busy>("loading");
   const [pendingMove, setPendingMove] = useState<string | null>(null);
   const { toasts, toast } = useToasts();
@@ -341,29 +344,40 @@ export function useGame(opts: {
     }
   }, [commit, engines, handle]);
 
-  // Load the user's game in progress, if any, while the engines start.
-  useEffect(() => {
-    let cancelled = false;
-    startEngines();
+  /** Load the user's game in progress, if any. */
+  const loadGame = useCallback(() => {
+    const run = ++loadRun.current;
     loadActiveGame()
       .then((g) => {
-        if (cancelled) return;
+        if (run !== loadRun.current) return;
         show(g);
         if (g) attachSaver(g);
-        setLoaded(true);
+        setLoad("loaded");
         setBusy(null);
         void advance();
       })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(errorText(err));
-        setLoaded(true);
+      .catch((err: unknown) => {
+        if (run !== loadRun.current) return;
+        console.warn("The game in progress didn't load", err);
+        setLoad("failed");
         setBusy(null);
       });
-    return () => {
-      cancelled = true;
-    };
   }, [advance, attachSaver, show]);
+
+  // While the engines start.
+  useEffect(() => {
+    startEngines();
+    loadGame();
+    return () => {
+      loadRun.current += 1;
+    };
+  }, [loadGame]);
+
+  const retryLoad = useCallback(() => {
+    setLoad("loading");
+    setBusy("loading");
+    loadGame();
+  }, [loadGame]);
 
   // A held move is gone with the page, as nothing of it was saved.
   useEffect(
@@ -541,7 +555,9 @@ export function useGame(opts: {
   return {
     game,
     finishedAt,
-    loaded,
+    /** Whether the game in progress has been looked for; until it is `loaded`, no `game` says nothing. */
+    load,
+    retryLoad,
     busy,
     pendingMove,
     thinkTime,

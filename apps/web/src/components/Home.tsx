@@ -4,6 +4,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { finishedGamesQuery, practiceSummaryQuery, principleQuery, progressQuery } from "../api/queries.ts";
 import { focusOf, focusTrend, homeState, RECENT_GAMES, type HomeState } from "../lib/home.ts";
+import type { GameLoad } from "../lib/play.ts";
 import type { KnownPrinciple } from "../lib/principles.ts";
 import { outcomeText } from "../lib/result.ts";
 import { hrefOf } from "../lib/router.ts";
@@ -40,20 +41,25 @@ const TARGET = "min-h-11";
  * together, under it, so nothing moves as it arrives (UX-27).
  */
 export function Home({
-  loaded,
+  load,
+  onRetryLoad,
   game,
   error,
+  onDismissError,
   starting,
   onResume,
   onNewGame,
   onStart,
 }: {
-  /** Whether the game in progress has been looked for: until then, `game` says nothing. */
-  loaded: boolean;
+  /** Whether the game in progress has been looked for: until it is `loaded`, `game` says nothing. */
+  load: GameLoad;
+  /** Looks for the game in progress again, after it failed to load. */
+  onRetryLoad: () => void;
   /** The game in progress; null when there is none. */
   game: HomeGame | null;
-  /** Why the game in progress didn't load, or a new one didn't start. */
+  /** Why the game in progress went wrong, or a new one didn't start. */
   error: string | null;
+  onDismissError: () => void;
   /** A new game is being started. */
   starting: boolean;
   onResume: () => void;
@@ -67,7 +73,7 @@ export function Home({
   const progress = useQuery(progressQuery);
   const failed = [summary, games, progress].filter(hasFailed);
 
-  if (!loaded || (!game && !settled(summary)))
+  if (load === "loading" || (load === "loaded" && !game && !settled(summary)))
     return (
       <Skeleton label={m.loading()}>
         <SkeletonText className="my-[0.67em] w-2/3 text-[2em]" />
@@ -85,15 +91,34 @@ export function Home({
   return (
     <section>
       <Next
-        state={homeState({ inProgress: game !== null, due: summary.data?.due ?? 0 })}
+        state={homeState({
+          game: load === "failed" ? "unknown" : game ? "inProgress" : "none",
+          due: summary.data?.due ?? 0,
+        })}
         game={game}
         starting={starting}
         onResume={onResume}
         onNewGame={onNewGame}
         onStart={onStart}
       />
-      {error && <Alert className="mt-4">{error}</Alert>}
-      {failed.length > 0 && (
+      {load === "failed" && (
+        <GameLoadError
+          onRetry={() => {
+            onRetryLoad();
+            // One Try again for whatever failed.
+            failed.forEach((q) => void q.refetch());
+          }}
+        />
+      )}
+      {error && (
+        <Alert className="mt-4">
+          {error}{" "}
+          <Button variant="link" onPress={onDismissError}>
+            {m.dismiss()}
+          </Button>
+        </Alert>
+      )}
+      {load === "loaded" && failed.length > 0 && (
         <Alert className="mt-4">
           {m.home_error()}{" "}
           <Button variant="link" onPress={() => failed.forEach((q) => void q.refetch())}>
@@ -112,6 +137,21 @@ export function Home({
         </Skeleton>
       )}
     </section>
+  );
+}
+
+/**
+ * Said wherever a game would be started or shown, in its place: offering a new game would be as if
+ * there were none in progress, and resign it unasked (UX-15).
+ */
+export function GameLoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Alert>
+      {m.game_active_load_error()}{" "}
+      <Button variant="link" onPress={onRetry}>
+        {m.games_retry()}
+      </Button>
+    </Alert>
   );
 }
 
@@ -141,6 +181,9 @@ function Next({
 }) {
   const newGame = <Button onPress={onNewGame}>{m.nav_new_game()}</Button>;
   switch (state.kind) {
+    case "unknown":
+      // The alert under it says why, and its Try again is the one thing to do.
+      return <h1>{m.app_name()}</h1>;
     case "resume":
       return (
         <Lead
@@ -164,7 +207,7 @@ function Next({
         // Never which lessons they teach: that would give the answers away (UX-129).
         <Lead title={m.home_practice_title()} line={m.home_practice_ready({ count: state.due })}>
           <Link variant="primary" href={hrefOf({ page: "practice" })}>
-            {m.home_practice_start({ count: state.due })}
+            {m.home_practice_start()}
           </Link>
           {newGame}
         </Lead>
@@ -172,8 +215,8 @@ function Next({
     case "new":
       return (
         <Lead title={m.home_new_title()} line={m.home_new_intro()}>
-          <Button variant="primary" isDisabled={starting} onPress={onStart}>
-            {starting ? m.busy_engine() : m.home_new_start()}
+          <Button variant="primary" isPending={starting} onPress={onStart}>
+            {m.home_new_start()}
           </Button>
           <Link variant="link" className={TARGET} href={hrefOf({ page: "new" })}>
             {m.home_new_options()}

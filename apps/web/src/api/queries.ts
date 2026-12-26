@@ -16,6 +16,7 @@ import type {
   PlayerName,
   PlayerSettings,
   PlayerSettingsBody,
+  PracticeResultBody,
   PrincipleSource,
   SaveGameBody,
   SignupMode,
@@ -237,6 +238,17 @@ export const practiceSummaryQuery = queryOptions({
   queryKey: ["practice", "summary"],
   queryFn: api.practiceSummary,
   gcTime: 0,
+});
+
+/**
+ * Saves how a position was answered, which schedules it again: one fewer is due. Only that count is
+ * read again: the sessions, whose key it is under, are fetched afresh as each one starts.
+ */
+export const practiceResultMutation = (id: string) => ({
+  mutationFn: (result: PracticeResultBody["result"]) => api.practiceResult(id, { result }),
+  onSuccess: () => {
+    void queryClient.invalidateQueries({ queryKey: practiceSummaryQuery.queryKey });
+  },
 });
 
 /** Starts the lesson's next session: its positions are forgotten, and asked for again. */

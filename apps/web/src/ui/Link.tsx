@@ -17,7 +17,8 @@ const link = tv({
         "data-hovered:decoration-2 data-pressed:text-primary-pressed",
       ],
       heading: [
-        "block border-0 bg-transparent p-0 text-fg",
+        // A line of its own in the header, so it takes a full 44px target (UX-23).
+        "flex min-h-11 items-center border-0 bg-transparent p-0 text-fg",
         "data-hovered:text-primary data-pressed:text-primary-pressed",
       ],
     },

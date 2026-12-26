@@ -860,7 +860,12 @@ once it has come up more than once, with its direction in words (UX-124) and no 
 "Recent games", the last three finished games, each a link to its review. The direction is the one
 the principle's own page gives: lessons a game in the older half of the recent games against the
 newer half. With too few games to compare, the sentence claims no direction. The practice line and
-button never name a lesson (UX-129).
+button never name a lesson (UX-129). The line gives every position due; the button gives no number,
+as one session may hold fewer.
+
+A game in progress that fails to load is not the same as having none. Home, the board (`/app/play`)
+and the new game form then stay where they are and offer no new game, which would resign the game
+unasked (UX-15): an alert says so, with "Try again".
 
 Home shows no charts, openings, streaks or settings. What chooses the primary action is waited for,
 as a skeleton; the sections under it come together, so nothing moves (UX-27).
@@ -871,7 +876,7 @@ a game there then asks first, as New game does (UX-15).
 | Where                       | Copy (en-GB)                                                                                                                            |
 | :-------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
 | A game in progress          | "Game in progress", "vs 1400 · you are White · move 12", "Resume game", "New game"                                                      |
-| Positions due               | "Practise your mistakes", "6 positions from your own games are ready.", "Practise 6 positions", "New game"                              |
+| Positions due               | "Practise your mistakes", "6 positions from your own games are ready.", "Practise now", "New game"                                      |
 | Neither                     | "Learn from your own mistakes", then the line below, "Start a game", "Change options"                                                   |
 | Its line                    | "Play a game: when a mistake comes back to bite you, it pauses and shows you the move that caused it."                                  |
 | The focus, with a direction | "This comes up less often than it used to.", "This comes up more often than it used to.", "This comes up about as often as it used to." |
@@ -879,6 +884,8 @@ a game there then asks first, as New game does (UX-15).
 | The focus's link            | "See your progress on it"                                                                                                               |
 | A recent game               | "vs 1400 · Won", "3 lessons"; an imported game with no rating leaves out "vs 1400"                                                      |
 | Under them                  | "See all games"                                                                                                                         |
+| The game didn't load        | "Couldn't check for a game in progress. Check your connection and try again.", "Try again"                                              |
+| Back, on a game opened here | "Back to home"                                                                                                                          |
 
 ## Known gaps
 

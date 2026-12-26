@@ -5,7 +5,7 @@ import type {
   ProgressResponse,
 } from "@chess-teacher/contract";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,27 +24,36 @@ const perGame = (...counts: number[]) => counts.map((count) => ({ count }));
 
 describe("what Home offers first", () => {
   it("is the game in progress, even with positions to practise", () => {
-    expect(homeState({ inProgress: true, due: 6 })).toEqual({ kind: "resume" });
-    expect(homeState({ inProgress: true, due: 0 })).toEqual({ kind: "resume" });
+    expect(homeState({ game: "inProgress", due: 6 })).toEqual({ kind: "resume" });
+    expect(homeState({ game: "inProgress", due: 0 })).toEqual({ kind: "resume" });
   });
 
   it("is practice when no game is in progress and a position is due", () => {
-    expect(homeState({ inProgress: false, due: 6 })).toEqual({ kind: "practice", due: 6 });
-    expect(homeState({ inProgress: false, due: 1 })).toEqual({ kind: "practice", due: 1 });
+    expect(homeState({ game: "none", due: 6 })).toEqual({ kind: "practice", due: 6 });
+    expect(homeState({ game: "none", due: 1 })).toEqual({ kind: "practice", due: 1 });
   });
 
   it("is a new game when there is nothing to go on with", () => {
-    expect(homeState({ inProgress: false, due: 0 })).toEqual({ kind: "new" });
+    expect(homeState({ game: "none", due: 0 })).toEqual({ kind: "new" });
+  });
+
+  it("is nothing when the game in progress didn't load, as there may be one", () => {
+    expect(homeState({ game: "unknown", due: 0 })).toEqual({ kind: "unknown" });
+    expect(homeState({ game: "unknown", due: 6 })).toEqual({ kind: "unknown" });
   });
 });
 
 describe("the positions ready, in words", () => {
   it.each([
-    [1, "1 position from your own games is ready.", "Practise 1 position"],
-    [6, "6 positions from your own games are ready.", "Practise 6 positions"],
-  ])("for %i", (count, line, button) => {
+    [1, "1 position from your own games is ready."],
+    [6, "6 positions from your own games are ready."],
+  ])("for %i", (count, line) => {
     expect(m.home_practice_ready({ count }, { locale: "en-GB" })).toBe(line);
-    expect(m.home_practice_start({ count }, { locale: "en-GB" })).toBe(button);
+  });
+
+  it("aren't counted on the button, as one session may not have them all", () => {
+    expect(m.home_practice_start({}, { locale: "en-GB" })).toBe("Practise now");
+    expect(m.home_practice_start({}, { locale: "en-US" })).toBe("Practice now");
   });
 });
 
@@ -120,8 +129,11 @@ interface Answers {
   perGame?: number[];
 }
 
+/** What Home is told beside the server's answers. */
+type Props = Partial<Pick<ComponentProps<typeof Home>, "load" | "error" | "starting">>;
+
 /** Home with these answers from the server, and the rest still loading. */
-function render(answers: Answers, game: HomeGame | null = null, loaded = true) {
+function render(answers: Answers, game: HomeGame | null = null, props: Props = {}) {
   const client = new QueryClient();
   const { due, games } = answers;
   if (due !== undefined) client.setQueryData<PracticeSummaryResponse>(practiceSummaryQuery.queryKey, { due });
@@ -144,13 +156,16 @@ function render(answers: Answers, game: HomeGame | null = null, loaded = true) {
       QueryClientProvider,
       { client },
       createElement(Home, {
-        loaded,
+        load: "loaded",
+        onRetryLoad: () => {},
         game,
         error: null,
+        onDismissError: () => {},
         starting: false,
         onResume: () => {},
         onNewGame: () => {},
         onStart: () => {},
+        ...props,
       }),
     ),
   );
@@ -166,6 +181,12 @@ function render(answers: Answers, game: HomeGame | null = null, loaded = true) {
     h1: all(/<h1[^>]*>(.*?)<\/h1>/g),
     h2: all(/<h2[^>]*>(.*?)<\/h2>/g),
     loading: /role="status"/.test(html),
+    alerts: all(/<div role="alert"[^>]*>(.*?)<\/div>/g),
+    /** Each button's name, and whether it is waiting for what it started. */
+    buttons: [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attrs = "", inner = ""]) => ({
+      name: strip(inner),
+      waiting: attrs.includes("data-pending"),
+    })),
     links: [...html.matchAll(/href="([^"]*)"/g)].map(([, href]) => href),
   };
 }
@@ -191,9 +212,10 @@ describe("Home", () => {
   });
 
   it("offers practice when positions are due", () => {
-    const page = render({ due: 1, games: [], progress: progress(0) });
+    const page = render({ due: 9, games: [], progress: progress(0) });
     expect(page.h1).toEqual(["Practise your mistakes"]);
-    expect(page.text).toContain("Practise 1 position");
+    expect(page.text).toContain("9 positions from your own games are ready.");
+    expect(page.text).toContain("Practise now");
     expect(page.text).toContain("New game");
     expect(page.links).toEqual(["/practice"]);
   });
@@ -226,7 +248,7 @@ describe("Home", () => {
   });
 
   it("waits for the game in progress before offering anything", () => {
-    const page = render({ due: 6, games: [], progress: progress(0) }, null, false);
+    const page = render({ due: 6, games: [], progress: progress(0) }, null, { load: "loading" });
     expect(page.loading).toBe(true);
     expect(page.h1).toEqual([]);
   });
@@ -235,5 +257,28 @@ describe("Home", () => {
     const page = render({}, GAME);
     expect(page.h1).toEqual(["Game in progress"]);
     expect(page.loading).toBe(true);
+  });
+
+  it("keeps the button's name while a game starts, showing that it is waiting", () => {
+    const page = render({ due: 0, games: [], progress: progress(0) }, null, { starting: true });
+    expect(page.buttons).toEqual([{ name: "Start a game", waiting: true }]);
+    expect(page.text).toContain("Change options");
+  });
+
+  it("offers to try again, and no game to start, when the game in progress didn't load", () => {
+    const page = render({ due: 0, games: [finished("a")], progress: progress(0) }, null, { load: "failed" });
+    expect(page.alerts).toEqual([
+      "Couldn't check for a game in progress. Check your connection and try again. Try again",
+    ]);
+    expect(page.buttons).toEqual([{ name: "Try again", waiting: false }]);
+    expect(page.links).not.toContain("/new");
+    expect(page.h1).toHaveLength(1);
+    // What did load still shows.
+    expect(page.h2).toEqual(["Recent games"]);
+  });
+
+  it("says what went wrong, until it is dismissed", () => {
+    const page = render({ due: 0, games: [], progress: progress(0) }, GAME, { error: "It broke." });
+    expect(page.alerts).toEqual(["It broke. Dismiss"]);
   });
 });

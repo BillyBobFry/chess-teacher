@@ -5,11 +5,23 @@ import type { Locale } from "@chess-teacher/lesson-text";
 import { knownPrinciples, type KnownPrinciple } from "./principles.ts";
 import { LESSONS_CHART_GAMES, lessonsChange } from "./trend.ts";
 
-export type HomeState = { kind: "resume" } | { kind: "practice"; due: number } | { kind: "new" };
+export type HomeState =
+  | { kind: "resume" }
+  | { kind: "practice"; due: number }
+  | { kind: "new" }
+  /** The game in progress didn't load, so nothing is offered that might resign one unasked (UX-15). */
+  | { kind: "unknown" };
 
 /** The page's one primary action: the game in progress, else positions due, else a new game. */
-export function homeState({ inProgress, due }: { inProgress: boolean; due: number }): HomeState {
-  if (inProgress) return { kind: "resume" };
+export function homeState({
+  game,
+  due,
+}: {
+  game: "inProgress" | "none" | "unknown";
+  due: number;
+}): HomeState {
+  if (game === "unknown") return { kind: "unknown" };
+  if (game === "inProgress") return { kind: "resume" };
   return due > 0 ? { kind: "practice", due } : { kind: "new" };
 }
 

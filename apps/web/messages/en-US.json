@@ -2524,20 +2524,7 @@
       }
     }
   ],
-  "home_practice_start": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countValue = count: number"
-      ],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Practice {countValue} position",
-        "countPlural=other": "Practice {countValue} positions"
-      }
-    }
-  ],
+  "home_practice_start": "Practice now",
   "home_new_title": "Learn from your own mistakes",
   "home_new_intro": "Play a game: when a mistake comes back to bite you, it pauses and shows you the move that caused it.",
   "home_new_start": "Start a game",
@@ -2558,5 +2545,7 @@
     }
   ],
   "home_all_games": "See all games",
-  "home_error": "Some of this page didn't load. Check your connection and try again."
+  "home_error": "Some of this page didn't load. Check your connection and try again.",
+  "home_back": "Back to home",
+  "game_active_load_error": "Couldn't check for a game in progress. Check your connection and try again."
 }

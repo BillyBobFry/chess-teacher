@@ -4,7 +4,9 @@
  * headless Chromium:
  *   the build's routes for a page of the app, its script and a missing file → landing page → create an account, the
  *   new instance's first, so its admin → sign-ups opened, after a limit is set, as an instance from before invite-only →
- *   Home for a new player, with no empty cards, and on to the new game form → play 1. e4 → play 2. Nf3 by keyboard alone →
+ *   Home for a new player, with no empty cards, and on to the new game form → a second player: the
+ *   board's address with no game leads to Home, a failed request and Try again, Start a game with the
+ *   choices remembered, and a game in progress that fails to load, never taken for none → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox, under More options, closed on every visit → choose an opening, with a link to read
  *   more in a new tab, then named from its moves in the game, in view on a phone → reload and resume → the
@@ -636,6 +638,120 @@ try {
     await page.waitForURL(`${BASE}/app/new`);
     await newGameForm(page).waitFor();
   });
+
+  // A second player, so the first one's games and choices stay as the steps after this count on.
+  const other = await browser.newContext({
+    locale: "en-GB",
+    viewport: { width: 1280, height: 860 },
+    deviceScaleFactor: scale,
+  });
+  const newcomer = await other.newPage();
+  newcomer.on("pageerror", (e) => errors.push(e.message));
+  newcomer.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
+  const homeMain = newcomer.getByRole("main");
+  const startAGame = homeMain.getByRole("button", { name: "Start a game", exact: true });
+
+  await step("the board's address with no game leads to Home", async () => {
+    const res = await newcomer.request.post(`${BASE}/api/auth/sign-up/email`, {
+      headers: { origin: BASE },
+      data: { name: "Newcomer", email: "newcomer@example.com", password: PASSWORD },
+    });
+    if (!res.ok()) throw new Error(`signing up answered ${res.status()} ${await res.text()}`);
+    await newcomer.goto(`${BASE}/app/play`);
+    await newcomer.waitForURL(`${BASE}/app/`, { timeout: 30_000 });
+    await homeMain.getByRole("heading", { level: 1, name: "Learn from your own mistakes" }).waitFor();
+    // The way home is a full target (UX-23).
+    const brand = await newcomer.getByRole("link", { name: "Chess Teacher" }).boundingBox();
+    if (!brand || brand.height < 44) throw new Error(`the header's link home is ${brand?.height}px high`);
+  });
+
+  await step("Home, when a request fails: an alert, and Try again loads it", async () => {
+    const summaryUrl = `${BASE}/api/me/practice/summary`;
+    try {
+      // Every request fails, the app's own retries included, until the player tries again.
+      await newcomer.route(summaryUrl, (r) => r.fulfill({ status: 503, json: { error: "Unavailable" } }));
+      await newcomer.goto(`${BASE}/app/`);
+      const failed = homeMain.getByRole("alert").filter({ hasText: "Some of this page didn't load." });
+      await failed.waitFor({ timeout: 30_000 });
+      await newcomer.unroute(summaryUrl);
+      await failed.getByRole("button", { name: "Try again" }).click();
+      await failed.waitFor({ state: "detached" });
+      await startAGame.waitFor();
+    } finally {
+      await newcomer.unroute(summaryUrl);
+    }
+  });
+
+  await step("Start a game on Home: the board, with the choices remembered (UX-18)", async () => {
+    // NEW_GAME_SETTINGS_KEY, not imported as its module pulls in the engines.
+    await newcomer.evaluate(() =>
+      localStorage.setItem(
+        "chess-teacher.new-game-settings.v1",
+        JSON.stringify({ colour: "b", opponentRating: 1300, easy: true, opening: null, thinkTime: 0 }),
+      ),
+    );
+    // The new game is held on its way to the server, so the button can be seen waiting.
+    const gamesUrl = `${BASE}/api/games`;
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await newcomer.route(gamesUrl, async (r) => {
+      await answered;
+      await r.continue();
+    });
+    try {
+      const options = homeMain.getByRole("link", { name: "Change options" });
+      const before = [await startAGame.boundingBox(), await options.boundingBox()];
+      await startAGame.click();
+      await eventually(
+        async () => (await startAGame.getAttribute("aria-busy")) === "true",
+        "Start a game doesn't show it is waiting, under its own name",
+      );
+      const during = [await startAGame.boundingBox(), await options.boundingBox()];
+      if (JSON.stringify(during) !== JSON.stringify(before))
+        throw new Error(`starting a game moved its buttons: ${JSON.stringify({ before, during })}`);
+      await newcomer.screenshot({ path: join(outDir, "1c-home-starting.png") });
+    } finally {
+      answer();
+    }
+    await newcomer.waitForURL(`${BASE}/app/play`, { timeout: 60_000 });
+    await newcomer.unroute(gamesUrl);
+    await newcomer.getByRole("grid", { name: "Game board" }).waitFor();
+    // Black was chosen, so White has moved and it is the player's turn.
+    await newcomer.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 60_000 });
+    await newcomer.waitForTimeout(500); // let the last save finish
+    await newcomer.goto(`${BASE}/app/`);
+    await homeMain
+      .getByText("vs 1300 · you are Black · move 1", { exact: true })
+      .waitFor({ timeout: 30_000 });
+  });
+
+  await step("a game in progress that fails to load is never taken for none (UX-15)", async () => {
+    const activeUrl = `${BASE}/api/games?status=active`;
+    const isActive = (url: URL) => url.href === activeUrl;
+    const failed = homeMain.getByRole("alert").filter({ hasText: "Couldn't check for a game in progress." });
+    try {
+      for (const path of ["/app/play", "/app/", "/app/new"]) {
+        await newcomer.route(isActive, (r) => r.fulfill({ status: 503, json: { error: "Unavailable" } }));
+        await newcomer.goto(`${BASE}${path}`);
+        await failed.waitFor({ timeout: 30_000 });
+        if (new URL(newcomer.url()).pathname !== path) throw new Error(`${path} led to ${newcomer.url()}`);
+        if (await homeMain.getByRole("button", { name: /^(Start (a )?game|New game)$/ }).count())
+          throw new Error(`${path} offers a new game though the one in progress didn't load`);
+        await newcomer.unroute(isActive);
+        await failed.getByRole("button", { name: "Try again" }).click();
+        await failed.waitFor({ state: "detached" });
+        if (path === "/app/play") await newcomer.getByRole("grid", { name: "Game board" }).waitFor();
+        else if (path === "/app/") await homeMain.getByRole("button", { name: "Resume game" }).waitFor();
+        else {
+          await homeMain.getByRole("button", { name: "Start game", exact: true }).click();
+          await newcomer.getByRole("alertdialog", { name: "Start a new game?" }).waitFor();
+        }
+      }
+    } finally {
+      await newcomer.unroute(isActive);
+    }
+  });
+  await other.close();
 
   await step("start a game and play 1. e4", async () => {
     // A new player's opponent starts at the default rating.
@@ -2775,7 +2891,8 @@ try {
     await recent.first().click();
     await page.waitForURL(/\/app\/games\/[^/]+$/);
     await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
-    await page.goBack();
+    await page.getByRole("button", { name: "Back to home" }).click();
+    await page.waitForURL(`${BASE}/app/`);
     await main.getByRole("button", { name: "Resume game" }).click();
     await page.waitForURL(`${BASE}/app/play`);
     // The most recent unfinished game (the rewound one).
@@ -4549,12 +4666,14 @@ try {
   });
 
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
-  // outage its 503s, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
+  // outage its 503s, as Home's and the game in progress's do, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
   // should.
   const unexpected = errors.filter(
     (e) =>
       !/401/.test(e) &&
-      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/me\/progress$/.test(e) &&
+      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/(me\/progress|me\/practice\/summary|games\?status=active)$/.test(
+        e,
+      ) &&
       !/status of 404 \(Not Found\) http:\/\/localhost:\d+\/api\/import\/fetch$/.test(e),
   );
 
