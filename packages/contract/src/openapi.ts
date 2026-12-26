@@ -54,6 +54,7 @@ import {
   PracticeResponseSchema,
   PracticeResultBody,
   PracticeResultResponseSchema,
+  PracticeSummaryResponseSchema,
   PrincipleDetailResponseSchema,
   PrincipleGameCountSchema,
   PrincipleGameSchema,
@@ -146,6 +147,7 @@ const RESPONSES = {
   PlayerSettings: PlayerSettingsSchema,
   PracticeResponse: PracticeResponseSchema,
   PracticeResultResponse: PracticeResultResponseSchema,
+  PracticeSummaryResponse: PracticeSummaryResponseSchema,
   GameSummaryList: z.array(GameSummarySchema),
   OpeningFamiliesResponse: OpeningFamiliesResponseSchema,
   GameRecord: GameRecordSchema,
@@ -416,6 +418,18 @@ export const API_ROUTES: readonly ApiRoute[] = [
     queryFrom: "PracticeQuery",
     success: { status: 200, description: "The session's positions.", schema: "PracticeResponse" },
     errors: { 400: ["invalid_request"] },
+  },
+  {
+    method: "get",
+    path: "/me/practice/summary",
+    operationId: "practiceSummary",
+    summary: "How many positions are due to practise now",
+    description:
+      "Changes nothing: it counts what `/me/practice/next` would offer, session after session, including " +
+      "lessons it hasn't offered yet, which are due at once.",
+    signedIn: true,
+    success: { status: 200, description: "The positions due.", schema: "PracticeSummaryResponse" },
+    errors: {},
   },
   {
     method: "post",

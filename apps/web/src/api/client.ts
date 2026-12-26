@@ -35,6 +35,7 @@ import type {
   PracticeResponse,
   PracticeResultBody,
   PracticeResultResponse,
+  PracticeSummaryResponse,
   PrincipleDetailResponse,
   PrincipleSource,
   ProgressResponse,
@@ -111,6 +112,7 @@ export const api = {
     request<PracticeResponse>(
       `/me/practice/next${lesson ? `?${new URLSearchParams({ source: lesson.source, id: lesson.id })}` : ""}`,
     ),
+  practiceSummary: () => request<PracticeSummaryResponse>("/me/practice/summary"),
   practiceResult: (id: string, body: PracticeResultBody) =>
     request<PracticeResultResponse>(`/me/practice/${encodeURIComponent(id)}/result`, {
       method: "POST",

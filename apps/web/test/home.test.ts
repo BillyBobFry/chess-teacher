@@ -1,0 +1,239 @@
+import type {
+  GameSummary,
+  PracticeSummaryResponse,
+  PrincipleDetailResponse,
+  ProgressResponse,
+} from "@chess-teacher/contract";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  finishedGamesQuery,
+  practiceSummaryQuery,
+  principleQuery,
+  progressQuery,
+} from "../src/api/queries.ts";
+import { Home, type HomeGame } from "../src/components/Home.tsx";
+import { focusOf, focusTrend, homeState } from "../src/lib/home.ts";
+import { m } from "../src/paraglide/messages.js";
+
+const GAME: HomeGame = { opponentRating: 1400, colour: "b", moveNumber: 12 };
+
+const perGame = (...counts: number[]) => counts.map((count) => ({ count }));
+
+describe("what Home offers first", () => {
+  it("is the game in progress, even with positions to practise", () => {
+    expect(homeState({ inProgress: true, due: 6 })).toEqual({ kind: "resume" });
+    expect(homeState({ inProgress: true, due: 0 })).toEqual({ kind: "resume" });
+  });
+
+  it("is practice when no game is in progress and a position is due", () => {
+    expect(homeState({ inProgress: false, due: 6 })).toEqual({ kind: "practice", due: 6 });
+    expect(homeState({ inProgress: false, due: 1 })).toEqual({ kind: "practice", due: 1 });
+  });
+
+  it("is a new game when there is nothing to go on with", () => {
+    expect(homeState({ inProgress: false, due: 0 })).toEqual({ kind: "new" });
+  });
+});
+
+describe("the positions ready, in words", () => {
+  it.each([
+    [1, "1 position from your own games is ready.", "Practise 1 position"],
+    [6, "6 positions from your own games are ready.", "Practise 6 positions"],
+  ])("for %i", (count, line, button) => {
+    expect(m.home_practice_ready({ count }, { locale: "en-GB" })).toBe(line);
+    expect(m.home_practice_start({ count }, { locale: "en-GB" })).toBe(button);
+  });
+});
+
+describe("the direction of the focus", () => {
+  it("compares the older half of the games with the newer", () => {
+    expect(focusTrend(perGame(2, 2, 2, 2, 1, 1, 1, 1))).toBe("less");
+    expect(focusTrend(perGame(0, 0, 0, 0, 1, 1, 1, 1))).toBe("more");
+    expect(focusTrend(perGame(1, 0, 1, 0, 0, 1, 0, 1))).toBe("same");
+  });
+
+  it("claims none with too few games to compare", () => {
+    expect(focusTrend(perGame(3, 2, 1, 0))).toBeNull();
+    expect(focusTrend([])).toBeNull();
+  });
+});
+
+const RULE = "chess-teacher/opening/early_queen";
+const progress = (lessons: number): ProgressResponse => ({
+  games: 8,
+  lessons,
+  principles:
+    lessons === 0
+      ? []
+      : [
+          {
+            source: "rule",
+            id: RULE,
+            title: { "en-GB": "Develop before the queen" },
+            lessons,
+            fixed: 0,
+            recentGames: 1,
+          },
+        ],
+  trend: { games: [] },
+});
+
+describe("the focus", () => {
+  it("is the lesson that came up most, once it has come up again", () => {
+    expect(focusOf(progress(2), "en-GB")?.title).toBe("Develop before the queen");
+    expect(focusOf(progress(1), "en-GB")).toBeNull();
+    expect(focusOf(progress(0), "en-GB")).toBeNull();
+  });
+
+  it("passes over a lesson this version of the app doesn't know", () => {
+    const unknown = { source: "rule", id: "pack/gone", lessons: 5, fixed: 0, recentGames: 1 } as const;
+    const { principles, ...rest } = progress(2);
+    expect(focusOf({ ...rest, principles: [unknown, ...principles] }, "en-GB")?.progress.id).toBe(RULE);
+  });
+});
+
+const finished = (id: string, over: Partial<GameSummary> = {}): GameSummary => ({
+  id,
+  source: "played",
+  mode: "standard",
+  userColour: "w",
+  moves: 40,
+  finished: true,
+  outcome: "won",
+  opponentRating: 1400,
+  lessons: 3,
+  rewinds: 0,
+  updatedAt: "2026-11-02T10:00:00.000Z",
+  playedAt: null,
+  playedTimeKnown: false,
+  opening: null,
+  ...over,
+});
+
+interface Answers {
+  due?: number;
+  games?: GameSummary[];
+  progress?: ProgressResponse;
+  perGame?: number[];
+}
+
+/** Home with these answers from the server, and the rest still loading. */
+function render(answers: Answers, game: HomeGame | null = null, loaded = true) {
+  const client = new QueryClient();
+  const { due, games } = answers;
+  if (due !== undefined) client.setQueryData<PracticeSummaryResponse>(practiceSummaryQuery.queryKey, { due });
+  if (games) client.setQueryData<GameSummary[]>(finishedGamesQuery({}).queryKey, games);
+  if (answers.progress) client.setQueryData<ProgressResponse>(progressQuery.queryKey, answers.progress);
+  if (answers.perGame)
+    client.setQueryData<PrincipleDetailResponse>(principleQuery("rule", RULE).queryKey, {
+      games: answers.perGame.length,
+      progress: null,
+      occurrences: [],
+      perGame: answers.perGame.map((count, i) => ({
+        id: String(i),
+        date: "2026-11-02T10:00:00.000Z",
+        outcome: "won",
+        count,
+      })),
+    });
+  const html = renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(Home, {
+        loaded,
+        game,
+        error: null,
+        starting: false,
+        onResume: () => {},
+        onNewGame: () => {},
+        onStart: () => {},
+      }),
+    ),
+  );
+  const strip = (s: string) =>
+    s
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&#x27;/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+  const all = (tag: RegExp) => [...html.matchAll(tag)].map(([, inner = ""]) => strip(inner));
+  return {
+    text: strip(html),
+    h1: all(/<h1[^>]*>(.*?)<\/h1>/g),
+    h2: all(/<h2[^>]*>(.*?)<\/h2>/g),
+    loading: /role="status"/.test(html),
+    links: [...html.matchAll(/href="([^"]*)"/g)].map(([, href]) => href),
+  };
+}
+
+describe("Home", () => {
+  it("shows a new player how to start, and no empty cards", () => {
+    const page = render({ due: 0, games: [], progress: progress(0) });
+    expect(page.h1).toEqual(["Learn from your own mistakes"]);
+    expect(page.h2).toEqual([]);
+    expect(page.text).toContain("Start a game");
+    expect(page.text).toContain("Change options");
+    expect(page.links).toEqual(["/new"]);
+    expect(page.loading).toBe(false);
+  });
+
+  it("offers the game in progress first, saying which it is", () => {
+    const page = render({ due: 6, games: [], progress: progress(0) }, GAME);
+    expect(page.h1).toEqual(["Game in progress"]);
+    expect(page.text).toContain("vs 1400 · you are Black · move 12");
+    expect(page.text).toContain("Resume game");
+    expect(page.text).toContain("New game");
+    expect(page.text).not.toContain("Practise");
+  });
+
+  it("offers practice when positions are due", () => {
+    const page = render({ due: 1, games: [], progress: progress(0) });
+    expect(page.h1).toEqual(["Practise your mistakes"]);
+    expect(page.text).toContain("Practise 1 position");
+    expect(page.text).toContain("New game");
+    expect(page.links).toEqual(["/practice"]);
+  });
+
+  it("lists the last three finished games, each leading to its review, and the way to all of them", () => {
+    const games = [
+      finished("a"),
+      finished("b", { outcome: "lost", lessons: 1 }),
+      finished("c", { opponentRating: null, source: "pgn", outcome: "drawn", lessons: 0 }),
+      finished("d"),
+    ];
+    const page = render({ due: 0, games, progress: progress(0) });
+    expect(page.h2).toEqual(["Recent games"]);
+    expect(page.text).toContain("vs 1400 · Won 3 lessons");
+    expect(page.text).toContain("vs 1400 · Lost 1 lesson");
+    expect(page.text).toContain("Drawn 0 lessons");
+    expect(page.text).toContain("See all games");
+    expect(page.links).toEqual(["/new", "/games/a", "/games/b", "/games/c", "/games"]);
+  });
+
+  it("says in words which way the focus is going, with the way to its page", () => {
+    const answers = { due: 0, games: [], progress: progress(4) };
+    const page = render({ ...answers, perGame: [1, 1, 1, 1, 0, 0, 0, 0] });
+    expect(page.h2).toEqual(["Your focus"]);
+    expect(page.text).toContain("Develop before the queen This comes up less often than it used to.");
+    expect(page.links).toContain(`/progress/rule/${encodeURIComponent(RULE)}`);
+    expect(render({ ...answers, perGame: [2, 2] }).text).toContain(
+      "This comes up most in your recent games.",
+    );
+  });
+
+  it("waits for the game in progress before offering anything", () => {
+    const page = render({ due: 6, games: [], progress: progress(0) }, null, false);
+    expect(page.loading).toBe(true);
+    expect(page.h1).toEqual([]);
+  });
+
+  it("offers the game in progress without waiting for the rest of the page", () => {
+    const page = render({}, GAME);
+    expect(page.h1).toEqual(["Game in progress"]);
+    expect(page.loading).toBe(true);
+  });
+});

@@ -1,8 +1,9 @@
 import type { ConfigResponse } from "@chess-teacher/contract";
 import { gameOf, isUserTurn } from "@chess-teacher/core";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "./api/client.ts";
+import { errorText } from "./api/errors.ts";
 import { configQuery } from "./api/queries.ts";
 import { AccountMenu } from "./components/AccountMenu.tsx";
 import { DebugSheet } from "./components/DebugSheet.tsx";
@@ -12,10 +13,11 @@ import { GameLayout, GameLayoutSkeleton, STATUS_LINE, type StatusLine } from "./
 import { GameReview } from "./components/GameReview.tsx";
 import { HeldMove, StatusLineButton } from "./components/HeldMove.tsx";
 import { Games } from "./components/Games.tsx";
+import { Home } from "./components/Home.tsx";
 import { ImportGames } from "./components/ImportGames.tsx";
 import { Licences } from "./components/Licences.tsx";
 import { MovesPanel, MovesPanelSkeleton } from "./components/MovesPanel.tsx";
-import { NewGame } from "./components/NewGame.tsx";
+import { NewGame, newGameStart } from "./components/NewGame.tsx";
 import { OpeningPage } from "./components/OpeningPage.tsx";
 import { PAST_GAME_EXPANDED, PastGame, PastGameSkeleton } from "./components/PastGame.tsx";
 import { PRACTICE_EXPANDED, Practice, PracticeSkeleton } from "./components/Practice.tsx";
@@ -55,8 +57,15 @@ const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
   opponent: m.busy_opponent,
 };
 
-/** The game (or choosing a new one); every other page leads back to it. */
+const HOME: Route = { page: "home" };
+const NEW: Route = { page: "new" };
+/** The board: the game in progress, or the one just finished here. */
 const PLAY: Route = { page: "play" };
+
+const noStep = () => {};
+
+/** A game to start, and the choices to remember for the next one. */
+type Start = ReturnType<typeof newGameStart>;
 
 /** Signed out → sign-in screen; signed in → the page the URL names. */
 export function App() {
@@ -72,15 +81,15 @@ export function App() {
   const pathname = usePathname();
   const known = routeOf(pathname);
   const isPage = known !== null;
-  const route = known ?? PLAY;
+  const route = known ?? HOME;
   const signedIn = !!session.data;
 
-  // A path that isn't a page (a typo, an old link) shows the game, so say so in the address bar;
+  // A path that isn't a page (a typo, an old link) shows Home, so say so in the address bar;
   // `/settings` shows its first area, so the address bar names it.
   const area = route.page === "settings" ? route.area : null;
   const opensArea = area !== null && pathname.replace(/\/$/, "") !== hrefOf({ page: "settings", area });
   useEffect(() => {
-    if (!isPage) navigate(PLAY, { replace: true });
+    if (!isPage) navigate(HOME, { replace: true });
     else if (opensArea && area !== null) navigate({ page: "settings", area }, { replace: true });
   }, [isPage, opensArea, area]);
 
@@ -92,7 +101,7 @@ export function App() {
     return (
       <Shell layout="page" toasts={null}>
         <main className="page">
-          <Licences onBack={() => goBack(PLAY)} />
+          <Licences onBack={() => goBack(HOME)} />
         </main>
       </Shell>
     );
@@ -102,7 +111,7 @@ export function App() {
     return (
       <Shell layout="page" toasts={null}>
         <main className="page">
-          <OpeningPage key={route.id} id={route.id} signedIn={false} onBack={() => goBack(PLAY)} />
+          <OpeningPage key={route.id} id={route.id} signedIn={false} onBack={() => goBack(HOME)} />
         </main>
       </Shell>
     );
@@ -134,6 +143,19 @@ export function App() {
   );
 }
 
+/**
+ * A page's heading on its way. An h1's line and margins, as the browser sets them: an
+ * approximation shared by the pages, as Progress's heading has no top margin and Principle's has a
+ * back link above.
+ */
+function PageSkeleton() {
+  return (
+    <Skeleton label={BUSY_TEXT.loading()}>
+      <SkeletonText className="my-[0.67em] w-1/2 text-[2em]" />
+    </Skeleton>
+  );
+}
+
 function GameApp({
   route,
   userName,
@@ -146,31 +168,65 @@ function GameApp({
   // Read once: a game in progress keeps the think time it started with, whatever is chosen next.
   const [resumedThinkTime] = useState(() => loadNewGameSettings(browserStorage()).thinkTime);
   const g = useGame({ llmEnabled, resumedThinkTime });
-  const [choosing, setChoosing] = useState(false);
-  const [confirmingNewGame, setConfirmingNewGame] = useState(false);
+  /** Asking before a new game resigns the one in progress; with `start`, the game to start then. */
+  const [confirmingNewGame, setConfirmingNewGame] = useState<{ start: Start | null } | null>(null);
+  /** The game in progress the player agreed to resign, while they choose the new one. */
+  const [resigning, setResigning] = useState<string | null>(null);
   const [confirmingResign, setConfirmingResign] = useState(false);
   // The game whose debug sheet is open.
   const [debugging, setDebugging] = useState<string | null>(null);
   const saved = g.game;
   // The game on screen, whose debug sheet the account menu offers an operator.
-  const debugGame =
-    route.page === "pastGame" ? route.id : route.page === "play" && !choosing ? (saved?.id ?? null) : null;
+  const debugGame = route.page === "pastGame" ? route.id : route.page === "play" ? (saved?.id ?? null) : null;
   // Gone from the screen, the sheet is closed: it doesn't open again by itself when it is back.
   if (debugging !== null && debugging !== debugGame) setDebugging(null);
   const inProgress = !!saved && !saved.finished;
+  // Agreed for one visit to the form: opened again, starting a game asks again.
+  if (resigning !== null && route.page !== "new") setResigning(null);
+  // Home offers the game in progress and a new one itself, so its header doesn't too.
+  const atHome = route.page === "home";
   // Away from the game in progress (a page from the account menu, or choosing a new game),
   // the way back to it is always in the header.
-  const awayFromGame = inProgress && (route.page !== "play" || choosing);
+  const awayFromGame = inProgress && route.page !== "play";
   const backToGame = () => {
     if (route.page !== "play") navigate(PLAY);
-    setChoosing(false);
   };
   const chooseNewGame = () => {
-    if (route.page !== "play") navigate(PLAY);
-    setChoosing(true);
+    if (route.page !== "new") navigate(NEW);
   };
   // Starting a new game resigns one in progress, so that asks first (UX-15).
-  const requestNewGame = () => (saved && !saved.finished ? setConfirmingNewGame(true) : chooseNewGame());
+  const requestNewGame = () => (inProgress ? setConfirmingNewGame({ start: null }) : chooseNewGame());
+
+  const starting = useMutation({
+    mutationFn: async ({ start: { game, remembered } }: { start: Start; from: Route["page"] }) => {
+      // A random colour stores `openingChoice: null`, on purpose: an opening is for one colour,
+      // so none is remembered.
+      saveNewGameSettings(browserStorage(), remembered);
+      await g.newGame(game);
+    },
+    onSuccess: () => {
+      // Unless the player went to another page meanwhile, where the header leads to the game. The
+      // form gives way to the board, so Back from it isn't the form again.
+      const page = routeOf(window.location.pathname)?.page;
+      if (page === "home" || page === "new") navigate(PLAY, { replace: page === "new" });
+    },
+  });
+  // Said on the page it was started from, not on another opened since.
+  const startError =
+    starting.error && starting.variables?.from === route.page ? errorText(starting.error) : null;
+  // The form can be reached with a game in progress without being asked (its address, or Back).
+  const start = (next: Start) => {
+    if (starting.isPending) return;
+    if (inProgress && resigning !== saved.id) setConfirmingNewGame({ start: next });
+    else starting.mutate({ start: next, from: route.page });
+  };
+
+  // The board's address with no game to show: a link or a reload once the game is over. Not while
+  // a game starts, as it is on its way here.
+  const noGame = route.page === "play" && g.loaded && !saved && !starting.isPending;
+  useEffect(() => {
+    if (noGame) navigate(HOME, { replace: true });
+  }, [noGame]);
 
   // A move being checked is shown made, and a held move too, though neither is played yet.
   const heldUci = g.candidate?.uci ?? null;
@@ -187,7 +243,9 @@ function GameApp({
   const boardBox = useRef<HTMLDivElement>(null);
 
   const { undo, redo } = g;
-  useUndoShortcuts(undo, redo);
+  // Only with the board on screen: away from it, a move would be taken back unseen.
+  const onBoard = route.page === "play";
+  useUndoShortcuts(onBoard ? undo : noStep, onBoard ? redo : noStep);
 
   const canMove =
     !!saved && !saved.finished && !saved.reveal && !g.busy && !g.pendingMove && isUserTurn(saved.state);
@@ -196,7 +254,7 @@ function GameApp({
 
   const nav = (
     <>
-      {awayFromGame ? (
+      {atHome ? null : awayFromGame ? (
         <Button onPress={backToGame}>{m.game_back_to_current()}</Button>
       ) : (
         inProgress && (
@@ -205,7 +263,9 @@ function GameApp({
           </Button>
         )
       )}
-      {saved && !choosing && <Button onPress={requestNewGame}>{m.nav_new_game()}</Button>}
+      {saved && !atHome && route.page !== "new" && (
+        <Button onPress={requestNewGame}>{m.nav_new_game()}</Button>
+      )}
       {saved && board && (
         <ConfirmDialog
           open={confirmingResign}
@@ -222,17 +282,22 @@ function GameApp({
       )}
       {saved && board && (
         <ConfirmDialog
-          open={confirmingNewGame}
+          open={confirmingNewGame !== null}
           title={m.confirm_new_game_title()}
           body={m.confirm_new_game_body({ moveNumber: board.game.chess.moveNumber() })}
           confirmLabel={m.confirm_new_game_confirm()}
           cancelLabel={m.confirm_new_game_cancel()}
           pending={false}
           onClose={(confirmed) => {
-            setConfirmingNewGame(false);
+            setConfirmingNewGame(null);
             // Keep playing means play: from a past game or another page, that's back to the board.
-            if (confirmed) chooseNewGame();
-            else backToGame();
+            if (!confirmed) backToGame();
+            else if (confirmingNewGame?.start)
+              starting.mutate({ start: confirmingNewGame.start, from: route.page });
+            else {
+              chooseNewGame();
+              setResigning(saved.id);
+            }
           }}
         />
       )}
@@ -254,7 +319,33 @@ function GameApp({
     </>
   );
 
-  // Every page waits for the game in progress, since what it offers depends on it. Meanwhile a
+  if (atHome)
+    return (
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
+        <main className="page">
+          <Home
+            loaded={g.loaded}
+            game={
+              inProgress && board
+                ? {
+                    opponentRating: saved.opponentRating,
+                    colour: saved.state.userColour,
+                    moveNumber: board.game.chess.moveNumber(),
+                  }
+                : null
+            }
+            error={startError ?? g.error}
+            starting={starting.isPending}
+            onResume={backToGame}
+            onNewGame={requestNewGame}
+            // As the form would start it untouched: every game punishes until that is turned off.
+            onStart={() => start(newGameStart({ ...loadNewGameSettings(browserStorage()), punish: true }))}
+          />
+        </main>
+      </Shell>
+    );
+
+  // Every other page waits for the game in progress, since what it offers depends on it. Meanwhile a
   // game screen shows its own skeleton (UX-27), and any other page its heading's.
   if (!g.loaded) {
     if (route.page === "play") {
@@ -294,11 +385,7 @@ function GameApp({
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          <Skeleton label={BUSY_TEXT.loading()}>
-            {/* An h1's line and margins, as the browser sets them: an approximation shared by the
-                pages, as Progress's heading has no top margin and Principle's has a back link above. */}
-            <SkeletonText className="my-[0.67em] w-1/2 text-[2em]" />
-          </Skeleton>
+          <PageSkeleton />
         </main>
       </Shell>
     );
@@ -308,7 +395,7 @@ function GameApp({
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          <Progress onBack={() => goBack(PLAY)} onNewGame={requestNewGame} />
+          <Progress onBack={() => goBack(HOME)} onNewGame={requestNewGame} />
         </main>
       </Shell>
     );
@@ -356,7 +443,7 @@ function GameApp({
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          <OpeningPage key={route.id} id={route.id} signedIn onBack={() => goBack(PLAY)} />
+          <OpeningPage key={route.id} id={route.id} signedIn onBack={() => goBack(HOME)} />
         </main>
       </Shell>
     );
@@ -371,7 +458,7 @@ function GameApp({
             area={route.area}
             isAdmin={g.me?.isAdmin ?? null}
             toast={g.toast}
-            onBack={() => goBack(PLAY)}
+            onBack={() => goBack(HOME)}
           />
         </main>
       </Shell>
@@ -385,7 +472,7 @@ function GameApp({
           <Games
             onNewGame={requestNewGame}
             onBackToGame={inProgress ? backToGame : null}
-            onBack={() => goBack(PLAY)}
+            onBack={() => goBack(HOME)}
             toast={g.toast}
           />
         </main>
@@ -410,26 +497,31 @@ function GameApp({
     );
   }
 
-  if (choosing || !saved || !board) {
+  if (route.page === "new") {
+    const error = startError ?? g.error;
     return (
       <Shell nav={nav} layout="page" toasts={g.toasts}>
         <main className="page">
-          {g.error && <Alert className="mb-4">{g.error}</Alert>}
+          {error && <Alert className="mb-4">{error}</Alert>}
           <NewGame
-            busy={g.busy === "engine"}
+            busy={starting.isPending}
             initial={loadNewGameSettings(browserStorage())}
-            onStart={async ({ game, remembered }) => {
-              // A random colour stores `openingChoice: null`, on purpose: an opening is for one colour,
-              // so none is remembered.
-              saveNewGameSettings(browserStorage(), remembered);
-              await g.newGame(game);
-              setChoosing(false);
-            }}
+            onStart={start}
           />
         </main>
       </Shell>
     );
   }
+
+  // Only until the address changes to Home's, or the game being started shows.
+  if (!saved || !board)
+    return (
+      <Shell nav={nav} layout="page" toasts={g.toasts}>
+        <main className="page">
+          <PageSkeleton />
+        </main>
+      </Shell>
+    );
 
   const state = saved.state;
   const orientation = orientationOf(state.userColour);
@@ -512,7 +604,7 @@ function GameApp({
           aboveReview={
             g.finishedAt && <FinishedGameActions game={saved} finishedAt={g.finishedAt} toast={g.toast} />
           }
-          onNewGame={() => setChoosing(true)}
+          onNewGame={chooseNewGame}
           onBackToGame={null}
           onProgress={() => navigate({ page: "progress" })}
         />

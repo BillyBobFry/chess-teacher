@@ -36,6 +36,7 @@ import type {
   PlayerSettings,
   PracticeResponse,
   PracticeResultResponse,
+  PracticeSummaryResponse,
   PrincipleDetailResponse,
   ProgressResponse,
   RememberPlayerNameResponse,
@@ -44,6 +45,7 @@ import type {
 import {
   Game,
   identifyOpening,
+  isDue,
   isGameFen,
   loadOpeningBook,
   PLAYED_AHEAD_MS,
@@ -71,7 +73,7 @@ import {
   practiceItems,
   user,
 } from "./db/schema.ts";
-import { practisableOf } from "./practice.ts";
+import { practisableOf, scheduleOf } from "./practice.ts";
 import { isPrinciple, outcomeOf, principleDetailOf, progressOf, summaryOf } from "./progress.ts";
 import { canDebug, type Env } from "./env.ts";
 import { debugRoutes } from "./debug-routes.ts";
@@ -390,6 +392,21 @@ export function createApp(deps: AppDeps) {
 
   // ------------------------------------------------------------------ practice
 
+  const practiceItemsOf = (userId: string) =>
+    db.select().from(practiceItems).where(eq(practiceItems.userId, userId));
+
+  /**
+   * How many positions are due, for the home page: what `/me/practice/next` would offer, without
+   * making practice items of the lessons it hasn't offered yet, which are due at once.
+   */
+  app.get("/me/practice/summary", async (c) => {
+    const userId = c.get("userId");
+    const [positions, items] = await Promise.all([practisableFor(userId), practiceItemsOf(userId)]);
+    const at = now().getTime();
+    const due = scheduleOf(positions, items, at).filter((p) => isDue(p, at)).length;
+    return c.json<PracticeSummaryResponse>({ due });
+  });
+
   /**
    * A practice session: positions from the lessons of the finished games among the user's recent
    * games (the ones `/me`'s `hasLessons` reads) that are due, mixed across principles. A lesson becomes a practice item the first time it is offered,
@@ -408,16 +425,15 @@ export function createApp(deps: AppDeps) {
         .values(positions.map((p) => ({ userId, gameId: p.gameId, lessonId: p.lesson.id, dueAt: at })))
         .onConflictDoNothing();
     }
-    const rows = await db.select().from(practiceItems).where(eq(practiceItems.userId, userId));
-    const byLesson = new Map(rows.map((r) => [`${r.gameId}:${r.lessonId}`, r]));
-    const candidates = positions.flatMap((p) => {
-      const row = byLesson.get(`${p.gameId}:${p.lesson.id}`);
-      return row ? [{ ...p, row, dueAt: row.dueAt.getTime(), attempts: row.attempts }] : [];
-    });
-    const items = practiceBatch(candidates, now().getTime(), PRACTICE_SESSION_SIZE);
+    const at = now().getTime();
+    const candidates = scheduleOf(positions, await practiceItemsOf(userId), at);
+    const items = practiceBatch(candidates, at, PRACTICE_SESSION_SIZE);
     const waiting = candidates.filter((p) => !items.includes(p)).map((p) => p.dueAt);
     return c.json<PracticeResponse>({
-      items: items.map((p) => ({ id: p.row.id, gameId: p.gameId, lesson: p.lesson, history: p.history })),
+      // Each position was given its item above. One whose game was deleted since has none.
+      items: items.flatMap((p) =>
+        p.itemId === null ? [] : [{ id: p.itemId, gameId: p.gameId, lesson: p.lesson, history: p.history }],
+      ),
       positions: positions.length,
       nextDue: waiting.length > 0 ? new Date(Math.min(...waiting)).toISOString() : null,
     });

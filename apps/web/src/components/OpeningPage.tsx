@@ -55,10 +55,10 @@ export function OpeningPage({ id, signedIn, onBack }: { id: string; signedIn: bo
   const page = registry?.byId(id);
   // The router sends here only an id with a file, and the pack's tests check each file's entry
   // has its name as its id, so a loaded registry has it. Should one not, there is no page to
-  // show: go to the game instead, replacing the URL so Back doesn't land on it again.
+  // show: go home instead, replacing the URL so Back doesn't land on it again.
   const missing = !!registry && !page;
   useEffect(() => {
-    if (missing) navigate({ page: "play" }, { replace: true });
+    if (missing) navigate({ page: "home" }, { replace: true });
   }, [missing]);
 
   return (

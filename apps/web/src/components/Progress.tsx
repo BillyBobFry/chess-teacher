@@ -2,7 +2,7 @@ import { isImportedGame, type PrincipleProgress, type TrendGame } from "@chess-t
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { meQuery, progressQuery } from "../api/queries.ts";
-import { principleCopy } from "../lib/principles.ts";
+import { knownPrinciples } from "../lib/principles.ts";
 import { chartResult, chartResultText } from "../lib/result.ts";
 import { hrefOf } from "../lib/router.ts";
 import {
@@ -48,11 +48,7 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
   const canPractise = useQuery(meQuery).data?.hasLessons ?? false;
   const locale = getLocale();
   const list = new Intl.ListFormat(locale, { style: "narrow", type: "unit" });
-  // Ids from the server that this version of the core doesn't know are left out.
-  const principles = (data?.principles ?? []).flatMap((p) => {
-    const copy = principleCopy(p, locale);
-    return copy ? [{ progress: p, ...copy, key: `${p.source}:${p.id}` }] : [];
-  });
+  const principles = knownPrinciples(data?.principles ?? [], locale);
   const focus = principles[0];
 
   const retry = () => void refetch();
@@ -105,10 +101,11 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
           <ActionList label={m.progress_list()} className="mb-6">
             {principles.map((p) => {
               const count = m.progress_lessons({ count: p.progress.lessons });
+              const key = `${p.progress.source}:${p.progress.id}`;
               return (
                 <ActionListItem
-                  key={p.key}
-                  id={p.key}
+                  key={key}
+                  id={key}
                   href={hrefOf({ page: "principle", source: p.progress.source, id: p.progress.id })}
                   textValue={list.format([p.title, count])}
                   actions={null}

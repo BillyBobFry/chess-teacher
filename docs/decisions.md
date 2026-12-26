@@ -16,6 +16,21 @@ month the decision was made.
 
 ## 2026-12
 
+- **Home page: `/app/` is Home, and the new game form is at `/app/new`.** An unfinished game no
+  longer opens on the board from `/app/`; Home offers "Resume game". Its one primary action is, in
+  order: resume the game in progress, practise the positions due, start a new game. Under it are the
+  player's focus and their last three games, once they have them; charts, openings, streaks and
+  settings are not on Home. Why: there was no home page, only the board or the form at `/app/`.
+  Status: **decided** (William agreed this shape and said "Build it", Dec 2026). Where: UX-132,
+  `apps/web/src/components/Home.tsx`, `apps/web/src/lib/home.ts`.
+  - Implementation choices, not William's decisions, so open to change: the board has its own
+    address, `/app/play`, so a reload mid-game stays on it, and it leads to Home when there is no
+    game; "Start a game" starts one with the remembered choices, and "Change options" opens the
+    form; the form's heading is "New game", as Home now has "Learn from your own mistakes"; the
+    focus needs two lessons or more, and its direction is in lessons a game, as its own page says
+    it, not in points lost or by the week, which nothing measures for one principle; a drawn game
+    reads "Drawn", as in Your games; and the number of positions due is
+    `GET /me/practice/summary`, which counts lessons practice hasn't offered yet and writes nothing.
 - **Chart marks are coloured by the game's result.** On the progress page's trend and a
   principle's "Lessons per game" chart, a win's mark is green, a loss's red and a draw's grey. It
   amends the all-muted marks of UX-124; the colours of moves and lessons keep their meanings.
