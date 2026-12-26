@@ -6,8 +6,8 @@
  * this). Nothing here is a sentence.
  */
 
-import { Position, parseSquare } from "./board.ts";
-import { nullMoveFen, type Claim, type LineOutcome } from "./claims.ts";
+import { Position, opposite, parseSquare } from "./board.ts";
+import { nullMoveFen, victimSquare, type Claim, type LineOutcome } from "./claims.ts";
 import type { ConceptId, MistakeKind } from "./concepts.ts";
 import { Game, sanOf, variationSan, uciParts } from "./game.ts";
 import {
@@ -226,16 +226,24 @@ function claimFact(l: DiagnosedLesson, c: Claim): ClaimFact | null {
       };
     case "count": {
       if (c.attackers <= c.defenders) return null;
-      // The piece is the one the line wins there: the user's when punished, theirs when missed.
+      // The user's piece when the line punishes them, theirs when it was missed.
       const won = l.claims.find(
         (x): x is Extract<Claim, { kind: "punishment" | "missed_win" }> =>
           (x.kind === "punishment" || x.kind === "missed_win") && x.outcome.key?.square === c.square,
       );
-      const took = won?.outcome.key?.took;
+      const theirs = won?.kind === "missed_win";
+      const key = won?.outcome.key;
+      const start = new Position(theirs ? before : moved);
+      // Only a line's first capture can take, en passant, a pawn that stood there at its start.
+      const stood = start.pieceAt(key?.index === 0 ? victimSquare(start, key.move) : parseSquare(c.square));
+      // Games saved earlier can count a square where no piece stood.
+      if (won && stood?.color !== (theirs ? opposite(l.userColour) : l.userColour)) return null;
       return {
         kind: "outnumbered",
-        target: took ? { piece: took, square: c.square } : null,
-        side: won?.kind === "missed_win" ? "theirs" : "yours",
+        // After trades on the square, the piece the line wins there can be one that took back.
+        // The line names that one, so only the square is named here.
+        target: key && stood?.type === key.took ? { piece: key.took, square: c.square } : null,
+        side: theirs ? "theirs" : "yours",
         square: c.square,
         attackers: c.attackers,
         defenders: c.defenders,

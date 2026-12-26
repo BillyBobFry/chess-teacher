@@ -10,6 +10,7 @@ import {
   nullMoveFen,
   plainBalance,
   positionalFacts,
+  takesUndefended,
   winFacts,
   type Claim,
   type LineCapture,
@@ -182,8 +183,14 @@ export async function diagnose(
   if (kind === "misses_material" || kind === "misses_mate") claims.push(...winFacts(fenBefore, bestLine));
   else claims.push({ kind: "best_line", outcome: bestLine });
   claims.push(...positionalFacts(fenBefore, userMove, punish.line, bestLine.line, user, midExchange));
-  // The better move simply takes something the move left on the board.
-  if (bestLine.key?.index === 0 && gained >= 1 && kind !== "mated")
+  // The better move simply takes something the move left on the board, and nothing can take
+  // back. A gain that needs the line to show it (won by what follows a recapture) isn't free.
+  if (
+    bestLine.key?.index === 0 &&
+    gained >= 1 &&
+    kind !== "mated" &&
+    takesUndefended(fenBefore, bestLine.key.move)
+  )
     claims.push({ kind: "free_capture", square: bestLine.key.square, took: bestLine.key.took });
 
   const chosen = chooseConcepts(kind, claims, disabled);
