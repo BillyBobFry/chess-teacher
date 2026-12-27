@@ -6,7 +6,13 @@ import { playerSettingsQuery, principleQuery } from "../api/queries.ts";
 import { lessonAbout, principleCopy } from "../lib/principles.ts";
 import { chartResult, chartResultText, gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf, navigate, type LessonScope } from "../lib/router.ts";
-import { LESSONS_CHART_GAMES, lessonsChange, pickedIndex } from "../lib/trend.ts";
+import {
+  LESSONS_CHART_GAMES,
+  lessonsChange,
+  pickedIndex,
+  rollingAverage,
+  TREND_WINDOW,
+} from "../lib/trend.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
@@ -178,15 +184,21 @@ const CHART_WORDS = "mt-0 mb-3";
 const CHART_VALUE = `${CHART_VALUE_BOX} mb-0 tabular-nums`;
 
 /**
- * How many lessons on the principle each recent game had, oldest first, as bars: whether it comes
- * up less often than it did, in words (UX-36), and the picked game (the latest to start with)
- * under it, with how it ended. Nothing when none of them had one: the page says so already.
+ * How many lessons on the principle each recent game had, oldest first, as bars, with a line for
+ * their rolling average: whether it comes up less often than it did, in words (UX-36), and the
+ * picked game (the latest to start with) under it, with how it ended. Nothing when none of them
+ * had one: the page says so already.
  */
 function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
   const locale = getLocale();
   const headingId = useId();
   const shown = useMemo(() => perGame.slice(-LESSONS_CHART_GAMES), [perGame]);
   const counts = useMemo(() => shown.map((g) => g.count), [shown]);
+  // The rolling average's first point is the 10th game, and a line needs two: it shows from 11.
+  const average = useMemo(
+    () => (counts.length >= TREND_WINDOW ? rollingAverage(counts, TREND_WINDOW) : null),
+    [counts],
+  );
   const dates = useMemo(() => shown.map((g) => g.date), [shown]);
   const ids = useMemo(() => shown.map((g) => g.id), [shown]);
   const results = useMemo(() => shown.map((g) => chartResult(g.outcome)), [shown]);
@@ -223,7 +235,7 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             label={m.principle_chart_scrubber()}
             kind="bars"
             values={counts}
-            average={null}
+            average={average}
             integers
             results={results}
             ringed={null}

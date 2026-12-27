@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { principleQuery, progressQuery } from "../src/api/queries.ts";
 import { Principle } from "../src/components/Principle.tsx";
 import { Progress } from "../src/components/Progress.tsx";
+import { axisScale, rollingAverage, TREND_WINDOW } from "../src/lib/trend.ts";
 
 /** What a page shows with its query answered: its text, and its markup for roles and links. */
 function render(element: ReactElement, key: readonly unknown[], data: unknown) {
@@ -76,6 +77,18 @@ const chartKey = (html: string) =>
       /<li.*?<\/li>/g,
     ),
   ].map(([item]) => item.replace(/<[^>]+>/g, ""));
+/** The paths a chart draws, in order: each one's points, and where it is in the markup. */
+const paths = (html: string) =>
+  [...html.matchAll(/<path[^>]*>/g)].map((match) => ({
+    at: match.index,
+    tag: match[0],
+    points: (/ d="M([^"]*)"/.exec(match[0])?.[1] ?? "").split(" L").map((p) => p.split(" ").map(Number)),
+  }));
+/** Where the first and last of a chart's marks are in its markup. */
+const marksAt = (html: string) => {
+  const at = [...html.matchAll(/<span[^>]*data-result=/g)].map((match) => match.index);
+  return { first: Math.min(...at), last: Math.max(...at) };
+};
 const OUTCOMES: (GameOutcome | null)[] = ["won", "lost", "drawn", "ended", null];
 
 const page = () => createElement(Progress, { onBack: () => {}, onNewGame: () => {} });
@@ -145,6 +158,13 @@ describe("How your moves are changing, on the progress page", () => {
     expect(ten.html).not.toContain("<path");
     const eleven = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(11).fill(2))));
     expect(eleven.html).toContain("<path");
+  });
+
+  it("draws the average's line under the dots", () => {
+    const { html } = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(11).fill(2))));
+    const lines = paths(html);
+    expect(lines).toHaveLength(1);
+    for (const { at } of lines) expect(at).toBeLessThan(marksAt(html).first);
   });
 
   it("gives the average over a few games, with no comparison", () => {
@@ -315,6 +335,39 @@ describe("Lessons per game, on a principle's page", () => {
     const { html, text } = render(principle(), key, detail(Array<number>(30).fill(1)));
     expect(text).toContain("Lessons per game, last 30");
     expect(bars(html)).toHaveLength(30);
+  });
+
+  it("draws the rolling average from 11 games, when it has a second point", () => {
+    const ten = render(principle(), key, detail(Array<number>(10).fill(1)));
+    expect(bars(ten.html)).toHaveLength(10);
+    expect(ten.html).not.toContain("<path");
+    // The last 10 games' mean falls from 2 to 1.6, on an axis from 0 to 5.
+    const counts = [4, 0, 3, 1, 2, 0, 4, 1, 3, 2, 0, 0];
+    const { html } = render(principle(), key, detail(counts));
+    const { max } = axisScale(4, true);
+    expect(max).toBe(5);
+    const expected = rollingAverage(counts, TREND_WINDOW).flatMap((v, i) =>
+      v === null ? [] : [[i, 1 - v / max]],
+    );
+    expect(expected).toHaveLength(3);
+    const lines = paths(html);
+    expect(lines).toHaveLength(2);
+    for (const { points } of lines) {
+      expect(points).toEqual(expected);
+      const [game, down] = points.at(-1) ?? [];
+      expect(game).toBe(11);
+      expect(down).toBeCloseTo(1 - 1.6 / 5);
+    }
+  });
+
+  it("draws the average's line over the bars, on a halo of the background", () => {
+    const { html } = render(principle(), key, detail(Array<number>(11).fill(1)));
+    const lines = paths(html);
+    expect(lines.map(({ tag }) => /stroke-(?:canvas|fg-muted)/.exec(tag)?.[0])).toEqual([
+      "stroke-canvas",
+      "stroke-fg-muted",
+    ]);
+    for (const { at } of lines) expect(at).toBeGreaterThan(marksAt(html).last);
   });
 
   it("shows every game the server counts, and no more", () => {
