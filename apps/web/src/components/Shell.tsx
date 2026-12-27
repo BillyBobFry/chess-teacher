@@ -27,12 +27,16 @@ export function Shell({
     <div className={`flex flex-col ${layout === "game" ? "h-dvh" : "min-h-dvh"}`}>
       {/* Wraps rather than scrolls: on a narrow phone the nav takes a second line (UX-40). */}
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-3 max-sm:px-3 max-sm:py-2">
-        <a className="text-lg font-bold whitespace-nowrap text-fg no-underline" href="/app/">
-          <span className="me-1 text-2xl" aria-hidden>
-            ♞
-          </span>{" "}
-          {m.app_name()}
-        </a>
+        {/* Through the router, not a page load: the way home from a game keeps the engine ready
+            and a save on its way. */}
+        <Link variant="heading" href={hrefOf({ page: "home" })}>
+          <span className="text-lg font-bold whitespace-nowrap">
+            <span className="me-1 text-2xl" aria-hidden>
+              ♞
+            </span>{" "}
+            {m.app_name()}
+          </span>
+        </Link>
         <nav className="ms-auto flex items-center gap-2">{nav}</nav>
       </header>
       {children}

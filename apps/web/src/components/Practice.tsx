@@ -13,8 +13,7 @@ import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Move } from "chess.js";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { api } from "../api/client.ts";
-import { nextPractice, practiceQuery, principleQuery } from "../api/queries.ts";
+import { nextPractice, practiceQuery, practiceResultMutation, principleQuery } from "../api/queries.ts";
 import { getAnalysis } from "../engine/engines.ts";
 import { lineMoves, moveTitle } from "../lib/moves.ts";
 import {
@@ -364,9 +363,7 @@ function Exercise({
   const [step, setStep] = useState<PracticeStep>({ kind: "answer", misses: [] });
   const [checkFailed, setCheckFailed] = useState(false);
   const [expanded, setExpanded] = useState(PRACTICE_EXPANDED);
-  const report = useMutation({
-    mutationFn: (result: PracticeResult) => api.practiceResult(item.id, { result }),
-  });
+  const report = useMutation(practiceResultMutation(item.id));
 
   const canMove = step.kind === "answer" && analysis.status === "ready";
 

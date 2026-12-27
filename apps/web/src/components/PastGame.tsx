@@ -19,9 +19,19 @@ import { GameReview, REPLAY_CONTROLS } from "./GameReview.tsx";
 import { LessonRowSkeleton } from "./LessonRow.tsx";
 
 /**
- * Where a past game's Back button leads: the principle page it was opened from, or else the
- * list of games.
+ * Where a past game's Back button leads: Home or the principle page it was opened from, or else
+ * the list of games. `principleName` is null when that page isn't one, or has no name to give.
  */
+export function backFrom(
+  previous: Route | null,
+  principleName: string | null,
+): { route: Route; label: string } {
+  if (previous?.page === "home") return { route: previous, label: m.home_back() };
+  if (previous?.page === "principle" && principleName !== null)
+    return { route: previous, label: m.principle_back({ name: principleName }) };
+  return { route: { page: "games" }, label: m.games_back() };
+}
+
 function useBack(): { route: Route; label: string } {
   const previous = usePreviousRoute();
   const principle = previous?.page === "principle" ? previous : null;
@@ -33,9 +43,7 @@ function useBack(): { route: Route; label: string } {
   const copy = principle
     ? principleCopy({ source: principle.source, id: principle.id, title: data?.progress?.title }, getLocale())
     : null;
-  return previous?.page === "principle" && copy
-    ? { route: previous, label: m.principle_back({ name: copy.title }) }
-    : { route: { page: "games" }, label: m.games_back() };
+  return backFrom(previous, copy?.title ?? null);
 }
 
 /**

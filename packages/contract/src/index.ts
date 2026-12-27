@@ -1067,6 +1067,13 @@ export const PracticeResponseSchema = z.object({
 });
 export type PracticeResponse = z.infer<typeof PracticeResponseSchema>;
 
+/** What there is to practise, without starting a session. */
+export const PracticeSummaryResponseSchema = z.object({
+  /** Positions due now, across every lesson: those never offered yet are due. */
+  due: count,
+});
+export type PracticeSummaryResponse = z.infer<typeof PracticeSummaryResponseSchema>;
+
 /** How an exercise went (core's `PracticeResult`). */
 export const PracticeResultBody = z.object({ result: z.enum(["first_try", "second_try", "missed"]) });
 export type PracticeResultBody = z.infer<typeof PracticeResultBody>;

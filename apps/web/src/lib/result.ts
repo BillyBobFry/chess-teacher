@@ -14,6 +14,9 @@ const OUTCOME: Record<GameOutcome, () => string> = {
   ended: m.games_ended,
 };
 
+/** How a game ended, in a word. */
+export const outcomeText = (outcome: GameOutcome): string => OUTCOME[outcome]();
+
 /** How a chart marks a game by its result; "none" for one stopped early or still being played. */
 export type ChartResult = Exclude<GameOutcome, "ended"> | "none";
 

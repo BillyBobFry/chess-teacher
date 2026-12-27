@@ -277,6 +277,7 @@ buttons, headings and errors. The glossary (en-GB; each locale keeps its own lis
 | rewind            | go back to before the mistake and play on from there                                   | undo, take back                        |
 | undo, redo        | remove the player's latest move and the opponent's reply; play them again              | take back, takeback, rewind            |
 | carry on          | continue the game after a lesson                                                       | resume, continue                       |
+| resume            | go back to the game in progress ("Resume game")                                        | carry on, continue                     |
 | resign            | end the game before it's over, as a loss; starting a new game mid-game does it too     | abandon, forfeit, end game, quit       |
 | sign in, sign out | start and end a session; a new player's button is "Create account"                     | log in, log out, register              |
 
@@ -845,6 +846,52 @@ its page leaves the paragraph out (UX-54).
 | :------------- | :---------------------------------------------------------------------------------------------------------------------------- |
 | What it is     | "In the opening, bring out your knights and bishops first. Move your queen early only when it wins something or you have to." |
 | Why it matters | "Cheaper pieces can attack an early queen, so you spend moves saving it while your opponent develops."                        |
+
+**UX-132 Home leads with one thing to do next.** The app's first page (`/app/`) never opens a game
+by itself. Its heading, a line under it and its one primary button (UX-12) are chosen by the first
+of these that is true: a game is in progress; a practice position is due; neither. "New game" is
+beside the first two as the secondary button; the third is also what a new player sees, with
+"Change options" leading to the new game form (`/app/new`). "Start a game" starts one with the
+choices remembered (UX-18). The header leaves out the current game and New game here, as the page
+offers them.
+
+Under it, only once there is something to show (UX-17): "Your focus", the progress page's focus
+once it has come up more than once, with its direction in words (UX-124) and no figure; and
+"Recent games", the last three finished games, each a link to its review. The direction is the one
+the principle's own page gives: lessons a game in the older half of the recent games against the
+newer half. With too few games to compare, the sentence claims no direction. The practice line and
+button never name a lesson (UX-129). The line gives every position due; the button gives no number,
+as one session may hold fewer.
+
+A game in progress that fails to load is not the same as having none. Home, the board (`/app/play`)
+and the new game form then stay where they are and offer no new game, which would resign the game
+unasked (UX-15): an alert says so, with "Try again". While it tries, the page keeps what it shows
+and the button waits (UX-12), rather than going back to skeletons.
+
+A game that fails to start is said on the page it was started from (UX-14), and forgotten once the
+player leaves having seen it. If they had left before it failed, a toast says so wherever they are.
+
+Home shows no charts, openings, streaks or settings. What chooses the primary action is waited for,
+as a skeleton; the sections under it come together, so nothing moves (UX-27). That holds on coming
+back too: a request that failed on an earlier visit is asked for again, and waited for the same way.
+
+The new game form can be opened at its address, or with Back, while a game is in progress. Starting
+a game there then asks first, as New game does (UX-15).
+
+| Where                       | Copy (en-GB)                                                                                                                            |
+| :-------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| A game in progress          | "Game in progress", "vs 1400 · you are White · move 12", "Resume game", "New game"                                                      |
+| Positions due               | "Practise your mistakes", "6 positions from your own games are ready.", "Practise now", "New game"                                      |
+| Neither                     | "Learn from your own mistakes", then the line below, "Start a game", "Change options"                                                   |
+| Its line                    | "Play a game: when a mistake comes back to bite you, it pauses and shows you the move that caused it."                                  |
+| The focus, with a direction | "This comes up less often than it used to.", "This comes up more often than it used to.", "This comes up about as often as it used to." |
+| The focus, without one      | "This comes up most in your recent games."                                                                                              |
+| The focus's link            | "See your progress on it"                                                                                                               |
+| A recent game               | "vs 1400 · Won", "3 lessons"; an imported game with no rating leaves out "vs 1400"                                                      |
+| Under them                  | "See all games"                                                                                                                         |
+| The game didn't load        | "Couldn't check for a game in progress. Check your connection and try again.", "Try again"                                              |
+| The game didn't start, away | "Your new game didn't start.", then why and what to do                                                                                  |
+| Back, on a game opened here | "Back to home"                                                                                                                          |
 
 ## Known gaps
 

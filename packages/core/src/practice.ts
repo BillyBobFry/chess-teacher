@@ -181,8 +181,11 @@ export function schedulePractice(
   return { intervalDays: next, dueAt: now + next * DAY_MS };
 }
 
+/** Whether a position is due at `now` (milliseconds since the epoch). */
+export const isDue = (item: { dueAt: number }, now: number): boolean => item.dueAt <= now;
+
 /**
- * A session's positions: those due. Ones practised before come first, longest waiting first:
+ * A session's positions: those due (`isDue`). Ones practised before come first, longest waiting first:
  * they are the reviews the schedule is for. Then the new ones (`attempts` 0), all as if due
  * together, since a lesson is only given a time when it is first offered: one left over from an
  * earlier game hasn't waited for anything. Positions due together come in a random order spread
@@ -200,7 +203,7 @@ export function practiceBatch<
   // Reviews by due time, then the new ones, all tied.
   const waited = (a: T, b: T) =>
     a.attempts === 0 ? (b.attempts === 0 ? 0 : 1) : b.attempts === 0 ? -1 : a.dueAt - b.dueAt;
-  const due = items.filter((item) => item.dueAt <= now).map((item) => ({ item, key: random() }));
+  const due = items.filter((item) => isDue(item, now)).map((item) => ({ item, key: random() }));
   const uses = new Map<string, number>();
   const batch: T[] = [];
   while (batch.length < size && due.length > 0) {

@@ -38,6 +38,23 @@ export function principleCopy(
   }
 }
 
+/** One of the player's principles, with its words. */
+export interface KnownPrinciple {
+  progress: PrincipleProgress;
+  title: string;
+  text: string | null;
+}
+
+/**
+ * The player's principles, in the server's order (most common first, so the first is their
+ * focus), each with its words. Ids this version of the core doesn't know are left out.
+ */
+export const knownPrinciples = (principles: readonly PrincipleProgress[], locale: Locale): KnownPrinciple[] =>
+  principles.flatMap((progress) => {
+    const copy = principleCopy(progress, locale);
+    return copy ? [{ progress, ...copy }] : [];
+  });
+
 /**
  * What a lesson is and why it matters, for its page (UX-130). Known from its id alone, so it
  * shows before the page's data arrives. Null for a lesson the app has no such text for: a rule

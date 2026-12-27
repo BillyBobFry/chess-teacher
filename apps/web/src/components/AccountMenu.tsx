@@ -98,7 +98,7 @@ export function AccountMenu({
               nothing of this account's state stays behind. */}
           <MenuItem
             onAction={() =>
-              void authClient.signOut().then(() => window.location.assign(hrefOf({ page: "play" })))
+              void authClient.signOut().then(() => window.location.assign(hrefOf({ page: "home" })))
             }
           >
             {m.account_sign_out()}

@@ -16,16 +16,22 @@ const link = tv({
         "inline border-0 bg-transparent p-0 text-start text-primary underline underline-offset-2",
         "data-hovered:decoration-2 data-pressed:text-primary-pressed",
       ],
+      heading: [
+        // A line of its own in the header, so it takes a full 44px target (UX-23).
+        "flex min-h-11 items-center border-0 bg-transparent p-0 text-fg",
+        "data-hovered:text-primary data-pressed:text-primary-pressed",
+      ],
     },
   },
 });
 
 type LinkProps = Omit<AriaLinkProps, "className"> & {
   /**
-   * A text link on its own, one inside a sentence, or a secondary button's look where it sits
-   * among buttons (UX-58).
+   * A text link on its own, one inside a sentence, or a button's look where it sits among
+   * buttons (UX-58): the view's main action (UX-12) or a secondary one. `heading` is the app's
+   * name in the header: the text's colour, its size and weight the caller's.
    */
-  variant: "link" | "text" | "secondary";
+  variant: "link" | "text" | "primary" | "secondary" | "heading";
   /** Placement only (margin, width, grid or flex placement); looks come from `variant`. */
   className?: string;
 };

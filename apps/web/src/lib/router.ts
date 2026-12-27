@@ -16,6 +16,11 @@ export interface LessonScope {
  * History API: the app has a handful of flat routes and no nested layouts.
  */
 export type Route =
+  /** The app's first page: what to do next. */
+  | { page: "home" }
+  /** Choosing a new game. */
+  | { page: "new" }
+  /** The board: the game in progress, or the review of the one just finished here. */
   | { page: "play" }
   | { page: "games" }
   /** A finished game's review; with `lesson`, that lesson starts open. */
@@ -69,8 +74,12 @@ const base = () => import.meta.env.BASE_URL.replace(/\/$/, "");
 /** The path of a route, ready for an `href` or `history.pushState`. */
 export function hrefOf(route: Route): string {
   switch (route.page) {
-    case "play":
+    case "home":
       return `${base()}/`;
+    case "new":
+      return `${base()}/new`;
+    case "play":
+      return `${base()}/play`;
     case "games":
       return `${base()}/games`;
     case "pastGame": {
@@ -99,8 +108,10 @@ export function routeOf(pathname: string): Route | null {
   const prefix = base();
   if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return null;
   const parts = pathname.slice(prefix.length).split("/").filter(Boolean);
-  if (parts.length === 0) return { page: "play" };
+  if (parts.length === 0) return { page: "home" };
   if (parts.length === 1) {
+    if (parts[0] === "new") return { page: "new" };
+    if (parts[0] === "play") return { page: "play" };
     if (parts[0] === "games") return { page: "games" };
     if (parts[0] === "progress") return { page: "progress" };
     if (parts[0] === "practice") return { page: "practice" };
@@ -237,8 +248,10 @@ export function goBackTo(route: Route) {
   else navigate(route);
 }
 
-/** A page's name for the browser tab and history list; the game page is the app itself. */
+/** A page's name for the browser tab and history list; Home and the board are the app itself. */
 const PAGE_TITLE: Record<Route["page"], (() => string) | null> = {
+  home: null,
+  new: m.new_game_title,
   play: null,
   games: m.games_title,
   pastGame: m.review_title,
@@ -260,11 +273,28 @@ export function useFocusOnNavigate(pathname: string) {
   useEffect(() => {
     if (shown.current === pathname) return;
     shown.current = pathname;
-    const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
-    if (!target) return;
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus({ preventScroll: true });
+    focusPage();
   }, [pathname]);
+}
+
+/** Moves focus to the page's heading, or the page itself: for when the control that had it goes. */
+export function focusPage() {
+  const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+}
+
+/**
+ * Once a retry has worked, its Try again goes with the error, and the focus with it: that moves to
+ * the page's heading, as after a navigation. Focus still on something is left there.
+ */
+export function useFocusAfterRetry(retrying: boolean) {
+  const was = useRef(retrying);
+  useEffect(() => {
+    if (was.current && !retrying && document.activeElement === document.body) focusPage();
+    was.current = retrying;
+  }, [retrying]);
 }
 
 /** The pages that are the same signed out; every other page is the sign-in screen then. */

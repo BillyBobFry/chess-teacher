@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from "react-aria-components";
 import { tv, type VariantProps } from "tailwind-variants";
@@ -132,7 +133,11 @@ const setAttribute = (el: HTMLElement | null, name: string, value: string | unde
   else el?.removeAttribute(name);
 };
 
-/** Every button in the app (UX-37). Props are React Aria's: `onPress`, `isDisabled`, `type`. */
+/**
+ * Every button in the app (UX-37). Props are React Aria's: `onPress`, `isDisabled`, `type`. With
+ * `isPending` it can't be pressed and a spinner covers its label, which keeps the button's width
+ * and its name (UX-12).
+ */
 export function Button({
   variant,
   size,
@@ -142,6 +147,7 @@ export function Button({
   "aria-current": current,
   badge,
   children,
+  isPending,
   ...props
 }: ButtonProps) {
   // React Aria doesn't pass these through to the element, so set them here.
@@ -149,7 +155,8 @@ export function Button({
   useLayoutEffect(() => {
     setAttribute(ref.current, "aria-keyshortcuts", keyShortcuts);
     setAttribute(ref.current, "aria-current", current);
-  }, [keyShortcuts, current]);
+    setAttribute(ref.current, "aria-busy", isPending ? "true" : undefined);
+  }, [keyShortcuts, current, isPending]);
 
   return (
     <AriaButton
@@ -157,13 +164,34 @@ export function Button({
       // shows its error on blur, the button moves before the press ends, and the press is lost.
       // Submitting then shows every error and focuses the first invalid field (UX-20).
       {...props}
+      isPending={isPending}
       preventFocusOnPress={props.type === "submit" || props.preventFocusOnPress}
       ref={ref}
-      className={button({ variant, size, shape, className: [badge && "relative", className] })}
+      className={button({
+        variant,
+        size,
+        shape,
+        className: [(badge || isPending) && "relative", isPending && "cursor-default", className],
+      })}
     >
       {(values) => (
         <>
-          {typeof children === "function" ? children(values) : children}
+          {isPending ? (
+            <>
+              {/* Seen through, not hidden: a hidden label would leave the button without a name. */}
+              <span className="inline-flex items-center justify-center gap-2 opacity-0">
+                {typeof children === "function" ? children(values) : children}
+              </span>
+              <span aria-hidden className="absolute inset-0 flex items-center justify-center">
+                {/* Under reduced motion it slows rather than stops, so it still reads as busy (UX-26). */}
+                <LoaderCircle className="size-5 animate-spin motion-reduce:[animation-duration:6s]" />
+              </span>
+            </>
+          ) : typeof children === "function" ? (
+            children(values)
+          ) : (
+            children
+          )}
           {badge && (
             <>
               {/* On the corner, so the button keeps its size as the count comes and goes. */}

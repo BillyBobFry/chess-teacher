@@ -13,7 +13,7 @@ import {
   type Lesson,
   type SavedSessionState,
 } from "@chess-teacher/core";
-import type { GameRow } from "./db/schema.ts";
+import type { GameRow, practiceItems } from "./db/schema.ts";
 import { principleOf, savedLessons } from "./progress.ts";
 
 export interface Practisable {
@@ -65,4 +65,39 @@ export function practisableOf(rows: GameRow[], disabledLessons: readonly string[
           };
         });
     });
+}
+
+/** What the schedule reads of a practice item. */
+type ScheduledItem = Pick<
+  typeof practiceItems.$inferSelect,
+  "id" | "gameId" | "lessonId" | "dueAt" | "attempts"
+>;
+
+/** A position with its place in the schedule. */
+export type ScheduledPosition = Practisable & {
+  /** Its practice item's id, or null while it has none: practice hasn't offered it yet. */
+  itemId: string | null;
+  dueAt: number;
+  attempts: number;
+};
+
+/**
+ * Where each position is in the player's schedule (`items`, their practice items). One practice
+ * hasn't offered yet has no item, and is due at once: `now`, in milliseconds since the epoch.
+ */
+export function scheduleOf(
+  positions: readonly Practisable[],
+  items: readonly ScheduledItem[],
+  now: number,
+): ScheduledPosition[] {
+  const byLesson = new Map(items.map((item) => [`${item.gameId}:${item.lessonId}`, item]));
+  return positions.map((p) => {
+    const item = byLesson.get(`${p.gameId}:${p.lesson.id}`);
+    return {
+      ...p,
+      itemId: item?.id ?? null,
+      dueAt: item?.dueAt.getTime() ?? now,
+      attempts: item?.attempts ?? 0,
+    };
+  });
 }

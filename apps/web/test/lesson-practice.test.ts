@@ -9,8 +9,11 @@ import {
   nextPractice,
   playerSettingsQuery,
   practiceQuery,
+  practiceResultMutation,
+  practiceSummaryQuery,
   principleQuery,
   queryClient,
+  runMutation,
 } from "../src/api/queries.ts";
 import { Practice } from "../src/components/Practice.tsx";
 import { Principle } from "../src/components/Principle.tsx";
@@ -272,5 +275,30 @@ describe("Practise more positions", () => {
     const data: PracticeResponse = { items: [], positions: 1, nextDue: "2026-12-23T09:00:01.000Z" };
     expect(moreDue(data, session)).toBe(false);
     expect(moreDue({ ...data, nextDue: null }, session)).toBe(false);
+  });
+});
+
+describe("a practice result saved", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    queryClient.clear();
+  });
+
+  const summaryIsStale = () => queryClient.getQueryState(practiceSummaryQuery.queryKey)?.isInvalidated;
+
+  it("has the number due counted again, and leaves the session under way as it is", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+    queryClient.setQueryData(practiceSummaryQuery.queryKey, { due: 6 });
+    queryClient.setQueryData(practiceQuery(null).queryKey, { items: [], positions: 6, nextDue: null });
+    await runMutation(practiceResultMutation("p1"), "first_try");
+    expect(summaryIsStale()).toBe(true);
+    expect(queryClient.getQueryState(practiceQuery(null).queryKey)?.isInvalidated).toBe(false);
+  });
+
+  it("changes nothing when the save fails", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ error: "internal" }, { status: 500 }));
+    queryClient.setQueryData(practiceSummaryQuery.queryKey, { due: 6 });
+    await expect(runMutation(practiceResultMutation("p1"), "missed")).rejects.toThrow();
+    expect(summaryIsStale()).toBe(false);
   });
 });

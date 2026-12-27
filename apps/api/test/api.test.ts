@@ -25,6 +25,7 @@ import {
   PlayerSettingsSchema,
   PracticeResponseSchema,
   PracticeResultResponseSchema,
+  PracticeSummaryResponseSchema,
   PrincipleDetailResponseSchema,
   PROGRESS_GAMES,
   ProgressResponseSchema,
@@ -218,6 +219,7 @@ const RESPONSES: [method: string, path: RegExp, schema: z.ZodType][] = [
   ["GET", /^\/api\/me\/settings$/, PlayerSettingsSchema],
   ["PUT", /^\/api\/me\/settings$/, PlayerSettingsSchema],
   ["GET", /^\/api\/me\/practice\/next$/, PracticeResponseSchema],
+  ["GET", /^\/api\/me\/practice\/summary$/, PracticeSummaryResponseSchema],
   ["POST", /^\/api\/me\/practice\/[^/]+\/result$/, PracticeResultResponseSchema],
   ["GET", /^\/api\/games$/, z.array(GameSummarySchema)],
   ["GET", /^\/api\/games\/openings$/, OpeningFamiliesResponseSchema],
@@ -3865,12 +3867,12 @@ describe("practice", () => {
   /** A server whose clock the test moves on. */
   async function practising(email: string) {
     const clock = { at: Date.UTC(2026, 11, 2, 9) };
-    const { call, signUp } = await setup({ llm: null, now: () => new Date(clock.at) });
+    const { server, call, signUp } = await setup({ llm: null, now: () => new Date(clock.at) });
     const cookie = await signUp(email);
     const next = async (query = "") => (await call(`/api/me/practice/next${query}`, { cookie })).json();
     const report = (id: string, result: string) =>
       call(`/api/me/practice/${id}/result`, { method: "POST", cookie, json: { result } });
-    return { call, cookie, clock, next, report, signUp };
+    return { call, cookie, clock, db: server.db, next, report, signUp };
   }
 
   it("is offered once a finished game has a lesson, and not for a game still being played", async () => {
@@ -4034,6 +4036,75 @@ describe("practice", () => {
       expect(await res.json()).toMatchObject({ error: "invalid_request" });
     },
   );
+
+  describe("the summary of what is due", () => {
+    /** The positions `practice/next` would serve, session after session, found on their first try. */
+    async function drain(p: Awaited<ReturnType<typeof practising>>) {
+      let served = 0;
+      for (let session = await p.next(); session.items.length > 0; session = await p.next()) {
+        served += session.items.length;
+        for (const item of session.items) await p.report(item.id, "first_try");
+      }
+      return served;
+    }
+    const dueFor = async ({ call, cookie }: Awaited<ReturnType<typeof practising>>) =>
+      (await (await call("/api/me/practice/summary", { cookie })).json()).due;
+
+    it("is zero for a new player, and for a game still being played", async () => {
+      const p = await practising("sam@example.com");
+      expect(await dueFor(p)).toBe(0);
+      await p.call("/api/games", { method: "POST", cookie: p.cookie, json: newGameBody(recorded) });
+      expect(await dueFor(p)).toBe(0);
+    });
+
+    // A lesson becomes a practice item only when `practice/next` first offers it, due at once. So
+    // the summary counts a lesson with no item yet as due, and leaves making the item to `next`.
+    it("counts lessons not offered yet as due, without making practice items of them", async () => {
+      const p = await practising("sid@example.com");
+      await p.call("/api/games", { method: "POST", cookie: p.cookie, json: finishedGame });
+      const { practiceItems } = await import("../src/db/schema.ts");
+      expect(await dueFor(p)).toBe(practisable.length);
+      expect(await p.db.select().from(practiceItems)).toEqual([]);
+      expect(await drain(p)).toBe(practisable.length);
+    });
+
+    it("counts what practice would serve as positions are done and come back", async () => {
+      const p = await practising("sue@example.com");
+      await p.call("/api/games", { method: "POST", cookie: p.cookie, json: finishedGame });
+      const [solved, missed] = (await p.next()).items;
+      await p.report(solved.id, "first_try");
+      await p.report(missed.id, "missed");
+      expect(await dueFor(p)).toBe(practisable.length - 2);
+      p.clock.at += 60 * 60 * 1000;
+      expect(await dueFor(p)).toBe(practisable.length - 1);
+      expect(await drain(p)).toBe(practisable.length - 1);
+      expect(await dueFor(p)).toBe(0);
+      p.clock.at += DAY;
+      expect(await dueFor(p)).toBe(practisable.length);
+    });
+
+    it("leaves out the lessons turned off, as practice does", async () => {
+      const p = await practising("sky@example.com");
+      await p.call("/api/games", { method: "POST", cookie: p.cookie, json: finishedGame });
+      const concept = practisable.map((l) => diagnosed(l).concept).find((c) => c !== null);
+      await p.call("/api/me/settings", {
+        method: "PUT",
+        cookie: p.cookie,
+        json: { disabledLessons: [concept] },
+      });
+      const due = await dueFor(p);
+      expect(due).toBe(practisable.filter((l) => diagnosed(l).concept !== concept).length);
+      expect(due).toBe((await p.next()).positions);
+    });
+
+    it("is each player's own, and needs signing in", async () => {
+      const p = await practising("stu@example.com");
+      await p.call("/api/games", { method: "POST", cookie: p.cookie, json: finishedGame });
+      const other = await p.signUp("una@example.com");
+      expect(await dueFor({ ...p, cookie: other })).toBe(0);
+      expect((await p.call("/api/me/practice/summary")).status).toBe(401);
+    });
+  });
 
   it("refuses a result it can't record, and keeps each user's positions private", async () => {
     const { call, cookie, next, report, signUp } = await practising("tam@example.com");

@@ -3,10 +3,14 @@
  * scripts/serve-vercel-output.mjs with an embedded Postgres and the fake LLM, driven in
  * headless Chromium:
  *   the build's routes for a page of the app, its script and a missing file → landing page → create an account, the
- *   new instance's first, so its admin → sign-ups opened, after a limit is set, as an instance from before invite-only → play 1. e4 → play 2. Nf3 by keyboard alone →
+ *   new instance's first, so its admin → sign-ups opened, after a limit is set, as an instance from before invite-only →
+ *   Home for a new player, with no empty cards, and on to the new game form → a second player: the
+ *   board's address with no game leads to Home, a failed request and Try again, Start a game with the
+ *   choices remembered, and a game in progress that fails to load, never taken for none → play 1. e4 → play 2. Nf3 by keyboard alone →
  *   Ctrl+Z inside the new-game dialog leaves the game alone → the moves panel's Undo and Redo →
  *   the new-game dialog and its settings' checkbox, under More options, closed on every visit → choose an opening, with a link to read
- *   more in a new tab, then named from its moves in the game, in view on a phone → reload and resume →
+ *   more in a new tab, then named from its moves in the game, in view on a phone → reload and resume → the
+ *   form's own address mid-game, where starting a game still asks first →
  *   a recorded game at a reveal (the move that caused it, light and dark → AI explanation →
  *   futures → rewind) → resign and see the earlier try in the review, and go back to the game from its
  *   end → resign a game and review it, with its actions (its PGN, not deleting it), the engine's
@@ -17,7 +21,8 @@
  *   a principle's lessons from the progress page, and on into a game's review →
  *   a past game's row: its "…" shown on hover or keyboard focus, with no box or tooltip →
  *   past games, with the coach's explanation kept → a past game's URL survives a reload, and
- *   back and forward move between pages → sign out and back in → the theme, from the account
+ *   back and forward move between pages → sign out and back in → Home with a game in progress:
+ *   its focus and latest games, one opened and back, then Resume game → the theme, from the account
  *   menu, on desktop, a phone and the landing page → licences → a forced mate's
  *   line in a review → a reviewed game's opening name, on to its page and back → an opening's
  *   page signed out, on a phone, light and dark → a missed mate, and a chance to win material missed with the last move,
@@ -45,7 +50,7 @@
  *   as the base URL changes, Test connection's check against a fake model,
  *   and the allowance saved and shown in the account menu; a second player sees neither →
  *   a short settings area and a long one, with a scrollbar that takes room: nothing moves sideways →
- *   phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
+ *   Home on a phone, then the phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
  *   open, the admin switches to invite-only, lists a domain and an address and removes one, focus
  *   following, and the sign-up screen says so, refuses a stranger and lets in the domain → a key
  *   saved for Ollama's address, another typed for another address and sent there only with Load
@@ -206,6 +211,25 @@ async function openMoreOptions(page: Page): Promise<void> {
     throw new Error("More options doesn't start closed");
   await trigger.click();
   if ((await trigger.getAttribute("aria-expanded")) !== "true") throw new Error("More options didn't open");
+}
+
+/** The new game form's heading. */
+const newGameForm = (page: Page) => page.getByRole("heading", { level: 1, name: "New game", exact: true });
+
+/** From Home to the new game form, whatever Home offers first, agreeing to resign a game in progress. */
+async function openNewGame(page: Page): Promise<void> {
+  await page.goto(`${BASE}/app/`);
+  const main = page.getByRole("main");
+  const options = main.getByRole("link", { name: "Change options" });
+  const newGame = main.getByRole("button", { name: "New game" });
+  await options.or(newGame).first().waitFor({ timeout: 30_000 });
+  if (await options.isVisible()) await options.click();
+  else await newGame.click();
+  const form = newGameForm(page);
+  const confirm = page.getByRole("alertdialog", { name: "Start a new game?" });
+  await form.or(confirm).first().waitFor();
+  if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Start a new game" }).click();
+  await form.waitFor();
 }
 
 /** What practice reads of a position's lesson. */
@@ -599,6 +623,136 @@ try {
     },
   );
 
+  await step("Home, for a new player: how to start, and no empty cards", async () => {
+    await page.goto(`${BASE}/app/`);
+    const main = page.getByRole("main");
+    await main.getByRole("heading", { level: 1, name: "Learn from your own mistakes" }).waitFor();
+    await main.getByRole("button", { name: "Start a game" }).waitFor();
+    // The rest of the page has loaded, and there is nothing to show in it (UX-17).
+    await main.getByText("Loading…", { exact: true }).waitFor({ state: "detached" });
+    if (await main.getByRole("heading", { level: 2 }).count())
+      throw new Error("Home shows a new player a section with nothing in it");
+    if (await main.getByRole("alert").count()) throw new Error("Home didn't load whole");
+    await shot("1b-home-new", true);
+    await main.getByRole("link", { name: "Change options" }).click();
+    await page.waitForURL(`${BASE}/app/new`);
+    await newGameForm(page).waitFor();
+  });
+
+  // A second player, so the first one's games and choices stay as the steps after this count on.
+  const other = await browser.newContext({
+    locale: "en-GB",
+    viewport: { width: 1280, height: 860 },
+    deviceScaleFactor: scale,
+  });
+  const newcomer = await other.newPage();
+  newcomer.on("pageerror", (e) => errors.push(e.message));
+  newcomer.on("console", (m) => m.type() === "error" && errors.push(`${m.text()} ${m.location().url}`));
+  const homeMain = newcomer.getByRole("main");
+  const startAGame = homeMain.getByRole("button", { name: "Start a game", exact: true });
+
+  await step("the board's address with no game leads to Home", async () => {
+    const res = await newcomer.request.post(`${BASE}/api/auth/sign-up/email`, {
+      headers: { origin: BASE },
+      data: { name: "Newcomer", email: "newcomer@example.com", password: PASSWORD },
+    });
+    if (!res.ok()) throw new Error(`signing up answered ${res.status()} ${await res.text()}`);
+    await newcomer.goto(`${BASE}/app/play`);
+    await newcomer.waitForURL(`${BASE}/app/`, { timeout: 30_000 });
+    await homeMain.getByRole("heading", { level: 1, name: "Learn from your own mistakes" }).waitFor();
+    // The way home is a full target (UX-23).
+    const brand = await newcomer.getByRole("link", { name: "Chess Teacher" }).boundingBox();
+    if (!brand || brand.height < 44) throw new Error(`the header's link home is ${brand?.height}px high`);
+  });
+
+  await step("Home, when a request fails: an alert, and Try again loads it", async () => {
+    const summaryUrl = `${BASE}/api/me/practice/summary`;
+    try {
+      // Every request fails, the app's own retries included, until the player tries again.
+      await newcomer.route(summaryUrl, (r) => r.fulfill({ status: 503, json: { error: "Unavailable" } }));
+      await newcomer.goto(`${BASE}/app/`);
+      const failed = homeMain.getByRole("alert").filter({ hasText: "Some of this page didn't load." });
+      await failed.waitFor({ timeout: 30_000 });
+      await newcomer.unroute(summaryUrl);
+      await failed.getByRole("button", { name: "Try again" }).click();
+      await failed.waitFor({ state: "detached" });
+      await startAGame.waitFor();
+    } finally {
+      await newcomer.unroute(summaryUrl);
+    }
+  });
+
+  await step("Start a game on Home: the board, with the choices remembered (UX-18)", async () => {
+    // NEW_GAME_SETTINGS_KEY, not imported as its module pulls in the engines.
+    await newcomer.evaluate(() =>
+      localStorage.setItem(
+        "chess-teacher.new-game-settings.v1",
+        JSON.stringify({ colour: "b", opponentRating: 1300, easy: true, opening: null, thinkTime: 0 }),
+      ),
+    );
+    // The new game is held on its way to the server, so the button can be seen waiting.
+    const gamesUrl = `${BASE}/api/games`;
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await newcomer.route(gamesUrl, async (r) => {
+      await answered;
+      await r.continue();
+    });
+    try {
+      const options = homeMain.getByRole("link", { name: "Change options" });
+      const before = [await startAGame.boundingBox(), await options.boundingBox()];
+      await startAGame.click();
+      await eventually(
+        async () => (await startAGame.getAttribute("aria-busy")) === "true",
+        "Start a game doesn't show it is waiting, under its own name",
+      );
+      const during = [await startAGame.boundingBox(), await options.boundingBox()];
+      if (JSON.stringify(during) !== JSON.stringify(before))
+        throw new Error(`starting a game moved its buttons: ${JSON.stringify({ before, during })}`);
+      await newcomer.screenshot({ path: join(outDir, "1c-home-starting.png") });
+    } finally {
+      answer();
+    }
+    await newcomer.waitForURL(`${BASE}/app/play`, { timeout: 60_000 });
+    await newcomer.unroute(gamesUrl);
+    await newcomer.getByRole("grid", { name: "Game board" }).waitFor();
+    // Black was chosen, so White has moved and it is the player's turn.
+    await newcomer.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 60_000 });
+    await newcomer.waitForTimeout(500); // let the last save finish
+    await newcomer.goto(`${BASE}/app/`);
+    await homeMain
+      .getByText("vs 1300 · you are Black · move 1", { exact: true })
+      .waitFor({ timeout: 30_000 });
+  });
+
+  await step("a game in progress that fails to load is never taken for none (UX-15)", async () => {
+    const activeUrl = `${BASE}/api/games?status=active`;
+    const isActive = (url: URL) => url.href === activeUrl;
+    const failed = homeMain.getByRole("alert").filter({ hasText: "Couldn't check for a game in progress." });
+    try {
+      for (const path of ["/app/play", "/app/", "/app/new"]) {
+        await newcomer.route(isActive, (r) => r.fulfill({ status: 503, json: { error: "Unavailable" } }));
+        await newcomer.goto(`${BASE}${path}`);
+        await failed.waitFor({ timeout: 30_000 });
+        if (new URL(newcomer.url()).pathname !== path) throw new Error(`${path} led to ${newcomer.url()}`);
+        if (await homeMain.getByRole("button", { name: /^(Start (a )?game|New game)$/ }).count())
+          throw new Error(`${path} offers a new game though the one in progress didn't load`);
+        await newcomer.unroute(isActive);
+        await failed.getByRole("button", { name: "Try again" }).click();
+        await failed.waitFor({ state: "detached" });
+        if (path === "/app/play") await newcomer.getByRole("grid", { name: "Game board" }).waitFor();
+        else if (path === "/app/") await homeMain.getByRole("button", { name: "Resume game" }).waitFor();
+        else {
+          await homeMain.getByRole("button", { name: "Start game", exact: true }).click();
+          await newcomer.getByRole("alertdialog", { name: "Start a new game?" }).waitFor();
+        }
+      }
+    } finally {
+      await newcomer.unroute(isActive);
+    }
+  });
+  await other.close();
+
   await step("start a game and play 1. e4", async () => {
     // A new player's opponent starts at the default rating.
     const rating = page.getByRole("slider", { name: "Opponent rating" });
@@ -616,6 +770,7 @@ try {
       throw new Error("the options under More options show while it is closed");
     await page.getByRole("button", { name: "Start game" }).click();
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 60_000 });
+    await page.waitForURL(`${BASE}/app/play`);
     // Select the pawn with the pointer and wait until e4 shows as a legal move, then move.
     await page.locator("#main-square-e2").click();
     await page.getByRole("gridcell", { name: /^e4, empty, you can move here$/ }).waitFor({ timeout: 5_000 });
@@ -732,7 +887,7 @@ try {
     await dialog.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "New game" }).click();
     await dialog.getByRole("button", { name: "Start a new game" }).click();
-    await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor();
+    await newGameForm(page).waitFor();
     // The warning starts ticked; its label unticks and reticks it.
     await openMoreOptions(page);
     const warnText = "Warn me when my opponent spots a weakness";
@@ -753,7 +908,7 @@ try {
       .getByRole("alertdialog", { name: "Start a new game?" })
       .getByRole("button", { name: "Start a new game" })
       .click();
-    await page.getByRole("heading", { name: "Learn from your own mistakes" }).waitFor();
+    await newGameForm(page).waitFor();
     await openMoreOptions(page);
     // Random colour has no openings, and says why.
     await page
@@ -834,6 +989,17 @@ try {
   await step("reload: still signed in, game resumes from the server", async () => {
     await page.waitForTimeout(500); // let the last save finish
     await page.reload();
+    await opponentReplied(page);
+  });
+
+  await step("the new game form's address, mid-game: starting a game still asks first (UX-15)", async () => {
+    await page.goto(`${BASE}/app/new`);
+    await newGameForm(page).waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Start game" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Start a new game?" });
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Keep playing" }).click();
+    await page.waitForURL(`${BASE}/app/play`);
     await opponentReplied(page);
   });
 
@@ -1178,12 +1344,28 @@ try {
    * The gap from `top` to the review's actions under the panel below the move table, both read in
    * the same frame, once nothing is animating: what moves if the panel grows or shrinks under it.
    * Read in one frame, as pressing a button can scroll it into view, which `top`'s own y would count.
+   * With `whilePending` it is read while a button waits on its action: that button's spinner turns
+   * until the action ends (UX-12), so it alone isn't waited for.
    */
-  const gapUnder = async (top: Locator) => {
+  const gapUnder = async (top: Locator, { whilePending = false } = {}) => {
     const on = top.page();
     const below = on.locator(".review .actions");
     if ((await below.count()) !== 1) throw new Error("the review has no actions under its move table");
-    await on.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await on.waitForFunction(
+      (pending) =>
+        document
+          .getAnimations()
+          .every(
+            (a) =>
+              a.playState !== "running" ||
+              (pending &&
+                a instanceof CSSAnimation &&
+                a.animationName === "spin" &&
+                a.effect instanceof KeyframeEffect &&
+                !!a.effect.target?.closest('button[aria-busy="true"]')),
+          ),
+      whilePending,
+    );
     const handle = await top.elementHandle();
     if (!handle) throw new Error("what the gap is measured from is gone");
     return below.evaluate((h, r) => h.getBoundingClientRect().top - r.getBoundingClientRect().top, handle);
@@ -1631,7 +1813,7 @@ try {
       // It waits with Stop beside it, on the same line, so nothing under it moves (UX-27).
       const stop = panel.getByRole("button", { name: "Stop checking", exact: true });
       await stop.waitFor({ timeout: 10_000 });
-      const during = await gapUnder(sentence);
+      const during = await gapUnder(sentence, { whilePending: true });
       desktopHold.measured(await stop.isVisible(), "on the desktop");
       if (Math.abs(before - during) > 0.5)
         throw new Error(`checking a move moved what is under it from ${before} to ${during}`);
@@ -1718,7 +1900,7 @@ try {
             .then(() => true)
             .catch(() => false);
           if (held && !waiting) throw new Error("on a phone, the held check never showed Stop");
-          const during = waiting ? await gapUnder(said) : null;
+          const during = waiting ? await gapUnder(said, { whilePending: true }) : null;
           const stillChecking = during !== null && (await stopping.isVisible());
           if (held) {
             phoneHold.measured(stillChecking, "on a phone");
@@ -2631,13 +2813,14 @@ try {
     },
   );
 
-  // The game page; the finished game it shows has a review too, so tell them apart by the board.
-  const gamePage = () => page.locator("#main-square-e1").waitFor({ timeout: 30_000 });
+  // Home, with a game in progress: the ones posted above and never finished.
+  const homePage = () =>
+    page.getByRole("heading", { level: 1, name: "Game in progress" }).waitFor({ timeout: 30_000 });
   const pastGamePage = () => page.locator("#past-square-e1").waitFor({ timeout: 30_000 });
 
   await step("a past game has its own URL: reload, back and forward", async () => {
     await page.waitForURL(`${BASE}/app/`);
-    await gamePage();
+    await homePage();
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByRole("menuitem", { name: "Your games" }).click();
     await page.getByRole("heading", { name: "Your games" }).waitFor();
@@ -2656,18 +2839,18 @@ try {
     await page.goBack();
     await page.getByRole("heading", { name: "Your games" }).waitFor();
     await page.goBack();
-    await gamePage();
+    await homePage();
     await page.goForward();
     await page.getByRole("heading", { name: "Your games" }).waitFor();
     await page.goForward();
     await pastGamePage();
-    // In-app Back from a deep link, with no page of the app before it, goes to the game.
+    // In-app Back from a deep link, with no page of the app before it, goes to Home.
     await page.goto(`${BASE}/app/progress`);
     await page.getByRole("heading", { name: "Your progress" }).waitFor();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.waitForURL(`${BASE}/app/`);
-    await gamePage();
-    // The game page is the app itself: the tab says only its name.
+    await homePage();
+    // Home is the app itself: the tab says only its name.
     if ((await page.title()) !== "Chess Teacher") throw new Error(`title: ${await page.title()}`);
   });
 
@@ -2695,7 +2878,40 @@ try {
     await page.getByRole("alert").waitFor();
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
-    // Back to the most recent unfinished game (the rewound one).
+    await page.getByRole("heading", { level: 1, name: "Game in progress" }).waitFor({ timeout: 30_000 });
+  });
+
+  await step("Home, with a game in progress: which it is, the latest games, and Resume game", async () => {
+    // The game doesn't open by itself: Home says which it is.
+    if (await page.getByRole("grid", { name: "Game board" }).count())
+      throw new Error("the game in progress opened by itself");
+    const main = page.getByRole("main");
+    await main.getByText(/^vs \d+ · you are (White|Black) · move \d+$/).waitFor();
+    await main.getByRole("button", { name: "New game" }).waitFor();
+    // The player has lessons by now: a focus, said in words, and three games at most.
+    await main.getByRole("heading", { level: 2, name: "Your focus" }).waitFor({ timeout: 30_000 });
+    await main.getByText(/^This comes up (less often|more often|about as often|most) /).waitFor();
+    await main.getByRole("link", { name: "See your progress on it" }).waitFor();
+    const recent = main.getByRole("grid", { name: "Recent games" }).getByRole("row");
+    if ((await recent.count()) !== 3) throw new Error(`Home lists ${await recent.count()} games, not 3`);
+    const first = (await recent.first().textContent()) ?? "";
+    if (!/^vs \d+ · (Won|Lost|Drawn)\d+ lessons?$/.test(first))
+      throw new Error(`Home's latest game reads "${first}"`);
+    await shot("6e0-home-resume", true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    await shot("6e0-home-resume-dark", true);
+    await page.emulateMedia({ colorScheme: null });
+    await main.getByRole("link", { name: "See all games" }).waitFor();
+    // A row opens its game's review, and Back comes home.
+    await recent.first().click();
+    await page.waitForURL(/\/app\/games\/[^/]+$/);
+    await page.getByRole("heading", { name: "Game review" }).waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Back to home" }).click();
+    await page.waitForURL(`${BASE}/app/`);
+    await main.getByRole("button", { name: "Resume game" }).click();
+    await page.waitForURL(`${BASE}/app/play`);
+    // The most recent unfinished game (the rewound one).
     await page.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 60_000 });
   });
 
@@ -2826,7 +3042,7 @@ try {
           throw new Error("the landing page doesn't hold Light against a dark device");
         await p.evaluate((k) => localStorage.setItem(k, "dark"), THEME_KEY);
         await p.emulateMedia({ colorScheme: "light" });
-        await p.goto(`${BASE}/app/`);
+        await p.goto(`${BASE}/app/play`);
         await p.getByRole("status").filter({ hasText: YOUR_MOVE }).waitFor({ timeout: 30_000 });
         await openMenu(p);
         await settled(p);
@@ -2868,7 +3084,7 @@ try {
       mateLines: [null, null, null, null, null, ["h5f7"]],
     };
     await postGame(page, gameBody(state));
-    await page.goto(`${BASE}/app/`);
+    await page.goto(`${BASE}/app/play`);
     await page.getByRole("button", { name: "Resign" }).click();
     await page.getByRole("button", { name: "Resign game" }).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor();
@@ -2895,7 +3111,7 @@ try {
     // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5: an Italian Game, which has a page.
     const moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
     await postGame(page, gameBody({ ...newSession({ userColour: "w" }), moves }));
-    await page.goto(`${BASE}/app/`);
+    await page.goto(`${BASE}/app/play`);
     await page.getByRole("button", { name: "Resign" }).click();
     await page.getByRole("button", { name: "Resign game" }).click();
     await page.getByRole("heading", { name: "Game review" }).waitFor();
@@ -3123,7 +3339,7 @@ try {
     state = (await opponentMove(state, engines)).state;
     state = (await startUserTurn(state, engines)).state;
     await postGame(page, gameBody(state, { lessonId: 1 }));
-    await page.goto(`${BASE}/app/`);
+    await page.goto(`${BASE}/app/play`);
     await page.getByRole("heading", { name: "Your last move missed a forced checkmate." }).waitFor();
     await page.getByText("Your coach", { exact: true }).waitFor({ timeout: 30_000 });
     await page
@@ -3158,7 +3374,7 @@ try {
     state = (await userMove(state, "h2h3", engines)).state;
     state = (await opponentMove(state, engines)).state;
     await postGame(page, gameBody(state));
-    await page.goto(`${BASE}/app/`);
+    await page.goto(`${BASE}/app/play`);
     await page
       .getByRole("heading", { name: "Your last move missed a chance to win material." })
       .waitFor({ timeout: 60_000 });
@@ -3184,7 +3400,7 @@ try {
     // costs about 10 cp, and the engine lets it off.)
     const start = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 10";
     await postGame(page, gameBody(newSession({ userColour: "w", startFen: start })));
-    await page.goto(`${BASE}/app/`);
+    await page.goto(`${BASE}/app/play`);
     await page.getByText(YOUR_MOVE).waitFor({ timeout: 60_000 });
     await page.locator("#main-square-b2").click();
     await page.getByRole("gridcell", { name: /^b3, empty, you can move here$/ }).waitFor({ timeout: 5_000 });
@@ -3513,18 +3729,7 @@ try {
   );
 
   await step("a test game: punishing turned off, nothing to take back, tagged in the list", async () => {
-    await page.goto(`${BASE}/app/`);
-    const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
-    const newGame = page.getByRole("button", { name: "New game" }).first();
-    await form.or(newGame).first().waitFor({ timeout: 30_000 });
-    if (!(await form.isVisible())) {
-      await newGame.click();
-      // A game in progress asks first.
-      const confirm = page.getByRole("alertdialog", { name: "Start a new game?" });
-      await form.or(confirm).first().waitFor();
-      if (await confirm.isVisible()) await confirm.getByRole("button", { name: "Start a new game" }).click();
-      await form.waitFor();
-    }
+    await openNewGame(page);
     // Punishing starts ticked, whatever the last game was, and says what turning it off does.
     await openMoreOptions(page);
     const punishText = "Punish me for my mistakes";
@@ -3628,18 +3833,7 @@ try {
   await step(
     "think time: the first move, a book move and an only legal move play at once, one out of the book waits with a count, is cancelled, then plays",
     async () => {
-      await page.goto(`${BASE}/app/`);
-      const form = page.getByRole("heading", { name: "Learn from your own mistakes" });
-      const newGame = page.getByRole("button", { name: "New game" }).first();
-      await form.or(newGame).first().waitFor({ timeout: 30_000 });
-      if (!(await form.isVisible())) {
-        await newGame.click();
-        const confirm = page.getByRole("alertdialog", { name: "Start a new game?" });
-        await form.or(confirm).first().waitFor();
-        if (await confirm.isVisible())
-          await confirm.getByRole("button", { name: "Start a new game" }).click();
-        await form.waitFor();
-      }
+      await openNewGame(page);
       await openMoreOptions(page);
       const thinkTime = page.getByRole("radiogroup", { name: "Think time before a move plays" });
       if (!(await thinkTime.getByRole("radio", { name: "Off" }).isChecked()))
@@ -3681,7 +3875,7 @@ try {
         await page.waitForTimeout(500); // let the last game's save finish
         await postGame(page, gameBody({ ...newSession({ userColour: "b" }), moves }));
         const loading = Date.now();
-        await page.goto(`${BASE}/app/`);
+        await page.goto(`${BASE}/app/play`);
         await page
           .locator(".moves")
           .getByRole("button", { name: new RegExp(`^${blackFirst} \\(Black's move 1: `) })
@@ -3862,7 +4056,7 @@ try {
         [NEW_GAME_SETTINGS_KEY, longest] as const,
       );
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto(`${BASE}/app/`);
+      await page.goto(`${BASE}/app/play`);
       const stopWaiting = page.getByRole("button", { name: "Stop waiting", exact: true });
       const briefCount = page.getByText(/^\d+s$/);
       // Offered while the turn's time runs, before a move is made.
@@ -3952,7 +4146,7 @@ try {
         .getByRole("alertdialog", { name: "Start a new game?" })
         .getByRole("button", { name: "Start a new game" })
         .click();
-      await form.waitFor();
+      await newGameForm(page).waitFor();
       // Closed again, and naming the think time that differs from its default.
       if ((await moreOptions(page).textContent()) !== "More options · 10s think time")
         throw new Error("More options doesn't name the think time remembered");
@@ -4488,12 +4682,14 @@ try {
   });
 
   // A failed sign-in is expected to log a 401 in the console, the progress page's made-up
-  // outage its 503s, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
+  // outage its 503s, as Home's and the game in progress's do, and the fetch by a name the fake Lichess doesn't know its 404; nothing else
   // should.
   const unexpected = errors.filter(
     (e) =>
       !/401/.test(e) &&
-      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/me\/progress$/.test(e) &&
+      !/status of 503 \(Service Unavailable\) http:\/\/localhost:\d+\/api\/(me\/progress|me\/practice\/summary|games\?status=active)$/.test(
+        e,
+      ) &&
       !/status of 404 \(Not Found\) http:\/\/localhost:\d+\/api\/import\/fetch$/.test(e),
   );
 
@@ -4511,6 +4707,13 @@ try {
     await mobile.goto(`${BASE}/app/`);
     await postGame(mobile, gameBody(atTrigger.state, { lessonId: lesson.id }));
     await mobile.reload();
+    const resume = mobile.getByRole("button", { name: "Resume game" });
+    await resume.waitFor({ timeout: 30_000 });
+    await mobile.getByRole("grid", { name: "Recent games" }).waitFor({ timeout: 30_000 });
+    await mobile.screenshot({ path: join(outDir, "7-phone-home.png"), fullPage: true });
+    if (await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+      throw new Error("Home scrolls sideways on a phone");
+    await resume.tap();
     await mobile.getByText("The better move, then…").first().waitFor({ timeout: 30_000 });
     await mobile.getByText("Your coach", { exact: true }).waitFor({ timeout: 30_000 });
     // The browser asks for en-US, so the app speaks it (UX-39).

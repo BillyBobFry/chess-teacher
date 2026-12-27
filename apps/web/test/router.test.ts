@@ -3,6 +3,8 @@ import { hrefOf, routeOf, type Route } from "../src/lib/router.ts";
 
 describe("routes", () => {
   const routes: Route[] = [
+    { page: "home" },
+    { page: "new" },
     { page: "play" },
     { page: "games" },
     { page: "pastGame", id: "3f2c9a10-7d4e-4b8a-9c1e-2a6f5b8d0e47" },
@@ -28,8 +30,17 @@ describe("routes", () => {
     expect(routeOf(hrefOf(route))).toEqual(route);
   });
 
+  it("has Home at the app's own address, the new game form and the board each at theirs", () => {
+    const home = hrefOf({ page: "home" });
+    expect(routeOf(home)).toEqual({ page: "home" });
+    expect(routeOf(`${home}new`)).toEqual({ page: "new" });
+    expect(routeOf(`${home}new/`)).toEqual({ page: "new" });
+    expect(routeOf(`${home}play`)).toEqual({ page: "play" });
+    expect(routeOf(`${home}new/x`)).toBeNull();
+  });
+
   it("leads the settings to their first area", () => {
-    expect(routeOf(hrefOf({ page: "play" }) + "settings")).toEqual({ page: "settings", area: "lessons" });
+    expect(routeOf(hrefOf({ page: "home" }) + "settings")).toEqual({ page: "settings", area: "lessons" });
   });
 
   it("ignores a trailing slash", () => {

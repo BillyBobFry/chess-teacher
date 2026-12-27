@@ -577,6 +577,48 @@
         }
       }
     },
+    "/me/practice/summary": {
+      "get": {
+        "operationId": "practiceSummary",
+        "summary": "How many positions are due to practise now",
+        "description": "Changes nothing: it counts what `/me/practice/next` would offer, session after session, including lessons it hasn't offered yet, which are due at once.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The positions due.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Fails with `not_signed_in`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["not_signed_in"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/practice/{id}/result": {
       "post": {
         "operationId": "reportPracticeResult",
@@ -4518,6 +4560,18 @@
           }
         },
         "required": ["dueAt"],
+        "additionalProperties": false
+      },
+      "PracticeSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "due": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["due"],
         "additionalProperties": false
       },
       "PrincipleDetailResponse": {

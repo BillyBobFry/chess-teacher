@@ -563,6 +563,8 @@ GET  /api/me/settings                             the player's own settings: { d
 PUT  /api/me/settings                             replace them; a lesson the app doesn't have, or
                                                   one twice, is 400. A game created after copies
                                                   them into its config (rules.md)
+GET  /api/me/practice/summary                     how many positions are due; writes nothing, and
+                                                  counts lessons not offered yet, due at once
 GET  /api/me/practice/next                        a practice session: due positions, mixed
                                                   across principles (lesson-core-design §4.6),
                                                   less the lessons turned off now;
@@ -776,11 +778,12 @@ serves the same layout:
 
 ```
 example.com/          static landing / pricing pages (prerendered HTML, search-friendly)  [MS3+]
-example.com/app/...   the SPA: sign-in screen, games, progress
+example.com/app/...   the SPA: sign-in screen, Home, games, progress
 example.com/api/...   the Hono API
 ```
 
-Each page of the app has its own URL (`/app/`, `/app/games`, `/app/games/:id`,
+Each page of the app has its own URL (`/app/`, which is Home (UX-132), `/app/new` (the new game
+form), `/app/play` (the board: the game in progress, or the one just finished), `/app/games`, `/app/games/:id`,
 `/app/progress`, `/app/practice`, `/app/practice/concept/:id` (one lesson's, as on its progress page), `/app/import`, `/app/licences`, `/app/settings/:area`, which `/app/settings` opens on its first; `apps/web/src/lib/router.ts`), so a refresh stays put and
 the browser's back and forward work; the build rewrites every `/app/*` path to the SPA.
 Visiting `/app` signed out redirects to `/app/sign-in`; the marketing pages' "Sign in" and

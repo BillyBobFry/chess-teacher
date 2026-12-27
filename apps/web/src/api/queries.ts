@@ -16,6 +16,7 @@ import type {
   PlayerName,
   PlayerSettings,
   PlayerSettingsBody,
+  PracticeResultBody,
   PrincipleSource,
   SaveGameBody,
   SignupMode,
@@ -229,6 +230,27 @@ export const practiceQuery = (lesson: LessonScope | null) =>
     refetchOnReconnect: false,
   });
 
+/**
+ * How many positions are due, for the home page. Under the sessions' key, so what changes them
+ * reads it again; asked for afresh on each visit, as it chooses what the page offers first.
+ */
+export const practiceSummaryQuery = queryOptions({
+  queryKey: ["practice", "summary"],
+  queryFn: api.practiceSummary,
+  gcTime: 0,
+});
+
+/**
+ * Saves how a position was answered, which schedules it again: one fewer is due. Only that count is
+ * read again: the sessions, whose key it is under, are fetched afresh as each one starts.
+ */
+export const practiceResultMutation = (id: string) => ({
+  mutationFn: (result: PracticeResultBody["result"]) => api.practiceResult(id, { result }),
+  onSuccess: () => {
+    void queryClient.invalidateQueries({ queryKey: practiceSummaryQuery.queryKey });
+  },
+});
+
 /** Starts the lesson's next session: its positions are forgotten, and asked for again. */
 export const nextPractice = (lesson: LessonScope) =>
   queryClient.resetQueries({ queryKey: practiceQuery(lesson).queryKey, exact: true });
@@ -315,9 +337,18 @@ export const importGameMutation = {
 
 export const saveGame = {
   mutationFn: ({ id, body }: { id: string; body: SaveGameBody }) => api.saveGame(id, body),
-  // A finished game's lessons can be practised: the account menu offers practice once there are some.
+  // A finished game's lessons can be practised, and the game is one more in the lists and in
+  // progress: the account menu and the home page, opened before the save was done, say so.
   onSuccess: (_: unknown, { body }: { body: SaveGameBody }) => {
-    if (body.finished) void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+    if (!body.finished) return;
+    for (const queryKey of [
+      meQuery.queryKey,
+      finishedGamesQuery({}).queryKey,
+      openingFamiliesQuery.queryKey,
+      progressQuery.queryKey,
+      practiceSummaryQuery.queryKey,
+    ])
+      void queryClient.invalidateQueries({ queryKey });
   },
 };
 
