@@ -1424,6 +1424,47 @@ describe("imported games", () => {
     });
   });
 
+  it("counts as many games as the page's zoom asks for, and practice stays on its own", async () => {
+    const { call, cookie, post } = await importing("zoe@example.com");
+    // The one game with lessons is older than the 50 that practice draws on.
+    await post(cookie, importBody({ externalId: "pgn:old", playedAt: "2019-01-01T00:00:00.000Z" }));
+    const quiet = { ...imported, lessons: [] };
+    for (let i = 0; i < PROGRESS_GAMES + 5; i++) {
+      const playedAt = new Date(Date.UTC(2020, 0, 1 + i)).toISOString();
+      const res = await post(cookie, importBody({ state: quiet, externalId: `pgn:${i}`, playedAt }));
+      expect(res.status).toBe(201);
+    }
+    const get = async (path: string) => (await call(path, { cookie })).json();
+    const counts = async (query: string) => {
+      const { games, lessons } = await get(`/api/me/progress${query}`);
+      return { games, any: lessons > 0 };
+    };
+    expect(await counts("")).toEqual({ games: PROGRESS_GAMES, any: false });
+    expect(await counts("?games=10")).toEqual({ games: 10, any: false });
+    // Fewer than asked for: there are no more.
+    expect(await counts("?games=200")).toEqual({ games: PROGRESS_GAMES + 6, any: true });
+
+    const [principle] = (await get("/api/me/progress?games=200")).principles;
+    const page = `/api/me/progress/${principle.source}/${encodeURIComponent(principle.id)}`;
+    const usual = await get(page);
+    expect(usual).toMatchObject({ games: PROGRESS_GAMES, progress: null, occurrences: [] });
+    const zoomed = await get(`${page}?games=200`);
+    expect(zoomed).toMatchObject({ games: PROGRESS_GAMES + 6, progress: principle });
+    expect(zoomed.perGame).toHaveLength(PROGRESS_GAMES + 6);
+
+    expect((await get("/api/me")).hasLessons).toBe(false);
+    expect(await get("/api/me/practice/next?games=200")).toEqual({ items: [], positions: 0, nextDue: null });
+  });
+
+  it.each(["0", "30", "500", "10.5", "-10", "ten", ""])("refuses to count %j games", async (games) => {
+    const { call, cookie } = await importing("zed@example.com");
+    for (const path of ["/api/me/progress", "/api/me/progress/diagnosis/fork"]) {
+      const res = await call(`${path}?games=${games}`, { cookie });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_request" });
+    }
+  });
+
   it("can't be saved over: it stays as it was played", async () => {
     const { call, cookie, post } = await importing("sav@example.com");
     const game = await (await post(cookie, importBody({ opponentRating: null }))).json();

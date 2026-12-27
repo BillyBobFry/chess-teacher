@@ -533,7 +533,9 @@ GET  /api/me                                      user + allowance of coached ga
                                                   there is anything to practise + whether the
                                                   user is the instance's admin
 GET  /api/me/progress                             lessons by principle, concept or rule across
-                                                  the player's 50 most recent games (never test
+                                                  the player's 50 most recent games, or as many
+                                                  as `?games=` says: 10, 20, 50, 100 or 200, as
+                                                  on `/me/progress/:source/:id` (never test
                                                   games, nor for /me and practice), and `trend`:
                                                   each finished one's average loss per judged move
                                                   (core's `gameLoss`, saves from version 12
@@ -679,8 +681,8 @@ no time. A date not whole (`2024.??.??`) or before the year 1000 is none. The se
 drops one more than a day ahead of its clock, as the player's clock may be ahead of it: the game
 still imports, with no date. A request without `playedAt` or `playedTimeKnown` (a tab open since
 before imports sent them) is taken as having none. A game's date is `played_at` when there is one, otherwise
-`updated_at`: the lists of games show it and are ordered by it, and so are the 50 recent games
-progress and practice count, so importing old games doesn't push out the games played lately.
+`updated_at`: the lists of games show it and are ordered by it, and so are the recent games
+progress and practice count (50, or progress's zoom), so importing old games doesn't push out the games played lately.
 The import's `externalId` doesn't include it.
 
 An imported game also keeps its own PGN (`pgn`): the text of that one game as it was pasted or

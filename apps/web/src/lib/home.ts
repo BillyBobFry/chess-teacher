@@ -4,7 +4,7 @@ import type { PrincipleGameCount, ProgressResponse } from "@chess-teacher/contra
 import type { Locale } from "@chess-teacher/lesson-text";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { knownPrinciples, type KnownPrinciple } from "./principles.ts";
-import { LESSONS_CHART_GAMES, lessonsChange } from "./trend.ts";
+import { lessonsChange } from "./trend.ts";
 
 export type HomeState =
   | { kind: "resume" }
@@ -45,7 +45,7 @@ export function focusOf(progress: ProgressResponse, locale: Locale): KnownPrinci
 export function focusTrend(
   perGame: readonly Pick<PrincipleGameCount, "count">[],
 ): "less" | "more" | "same" | null {
-  const change = lessonsChange(perGame.slice(-LESSONS_CHART_GAMES).map((g) => g.count));
+  const change = lessonsChange(perGame.map((g) => g.count));
   if (change.kind === "total") return null;
   if (change.now === change.before) return "same";
   return change.now < change.before ? "less" : "more";

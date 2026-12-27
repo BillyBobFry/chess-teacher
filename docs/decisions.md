@@ -16,6 +16,23 @@ month the decision was made.
 
 ## 2026-12
 
+- **The charts of games zoom, and their pages' figures follow.** The progress page's trend and a
+  principle's "Lessons per game" chart can show 10, 20, 50, 100 or 200 of the latest games, 50 to
+  start with. The zoom changes how many games are loaded, so nothing on the page (totals, counts by
+  principle, the sentence, the chart) is about other games than the chart is. It is done by
+  pinching the chart, or ctrl+wheel or a trackpad's pinch, and by visible buttons too, as no
+  control is a gesture alone (UX-23). Practice stays on the latest 50. It supersedes the limit of 50
+  games in "Charts are by game, not by day" below, and the progress page's sentence now compares the
+  newer half of the games shown with the older half, not the last 10 with the 10 before. Status:
+  **decided** (William, Dec 2026). Where: UX-133, UX-124, `ProgressQuery` in
+  `packages/contract/src/index.ts`, `apps/web/src/lib/chart-zoom.ts`.
+  - Implementation choices, not William's decisions, so open to change: the zoom is in the page's
+    URL (`?games=100`), so a reload and Back keep it, and a principle opened from a zoomed progress
+    page opens at the same zoom; it isn't remembered between visits; a step in that would show the
+    same games is passed over; the sentence compares halves from 8 games, as a principle's does,
+    and leaves the middle one of an odd number out; the average's line stays at 10 games; and
+    "Practise this lesson" is offered by the latest 50 games' lessons, read separately when the
+    page is zoomed.
 - **Home page: `/app/` is Home, and the new game form is at `/app/new`.** An unfinished game no
   longer opens on the board from `/app/`; Home offers "Resume game". Its one primary action is, in
   order: resume the game in progress, practise the positions due, start a new game. Under it are the
@@ -59,7 +76,7 @@ month the decision was made.
   last games' dates under their ends, so they read as a day-by-day axis, when a player may play ten
   games in a day. The ends now say "Oldest game" and "Latest game", and the picked game says its
   place among the games shown, then its date ("Game 7 of 20, 3 Dec: 2 lessons"). The lessons chart
-  shows up to 50 games, not 20: every game the server counts (`PROGRESS_GAMES`, now in the
+  shows up to 50 games (up to 200 since the charts zoom, above), not 20: every game the server counts (`PROGRESS_GAMES`, now in the
   contract, so the two can't differ). The sentence above the lessons chart compares the older half
   of the games shown with the newer, so at 50 games it compares 25 with 25, a slower "now"; that is
   intended. Status: **decided**. Where: UX-124,

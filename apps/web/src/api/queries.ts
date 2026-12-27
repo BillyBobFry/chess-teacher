@@ -3,23 +3,27 @@
  * with `useQuery` and `useMutation` in components, or through `queryClient` in the game loop.
  */
 
-import type {
-  AllowlistResponse,
-  CreateGameBody,
-  ExplanationResponse,
-  FeedbackBody,
-  GameExplanationResponse,
-  GameSummary,
-  InstanceSettingsResponse,
-  LlmModelsBody,
-  LlmSettingsBody,
-  PlayerName,
-  PlayerSettings,
-  PlayerSettingsBody,
-  PracticeResultBody,
-  PrincipleSource,
-  SaveGameBody,
-  SignupMode,
+import {
+  PROGRESS_GAMES,
+  type AllowlistResponse,
+  type CreateGameBody,
+  type ExplanationResponse,
+  type FeedbackBody,
+  type GameExplanationResponse,
+  type GameSummary,
+  type InstanceSettingsResponse,
+  type LlmModelsBody,
+  type LlmSettingsBody,
+  type PlayerName,
+  type PlayerSettings,
+  type PlayerSettingsBody,
+  type PracticeResultBody,
+  type PrincipleDetailResponse,
+  type PrincipleProgress,
+  type PrincipleSource,
+  type ProgressGames,
+  type SaveGameBody,
+  type SignupMode,
 } from "@chess-teacher/contract";
 import {
   MutationObserver,
@@ -156,7 +160,12 @@ export const removeFromAllowlistMutation = {
   },
 };
 
-export const progressQuery = queryOptions({ queryKey: ["progress"], queryFn: api.progress });
+/** Every progress query's prefix, whatever its zoom: what changes the player's games invalidates it. */
+const PROGRESS_KEY = ["progress"] as const;
+
+/** Progress across the latest `games` games: the usual ones, unless its page is zoomed. */
+export const progressQuery = (games: ProgressGames = PROGRESS_GAMES) =>
+  queryOptions({ queryKey: [...PROGRESS_KEY, { games }], queryFn: () => api.progress(games) });
 
 /** The player's own settings: the lessons their new games leave out. */
 export const playerSettingsQuery = queryOptions({
@@ -255,9 +264,26 @@ export const practiceResultMutation = (id: string) => ({
 export const nextPractice = (lesson: LessonScope) =>
   queryClient.resetQueries({ queryKey: practiceQuery(lesson).queryKey, exact: true });
 
-/** One principle and its lessons across the recent games. */
-export const principleQuery = (source: PrincipleSource, id: string) =>
-  queryOptions({ queryKey: ["progress", source, id], queryFn: () => api.principle(source, id) });
+/** One principle and its lessons across the latest `games` games, as in `progressQuery`. */
+export const principleQuery = (source: PrincipleSource, id: string, games: ProgressGames = PROGRESS_GAMES) =>
+  queryOptions({
+    queryKey: [...PROGRESS_KEY, source, id, { games }],
+    queryFn: () => api.principle(source, id, games),
+  });
+
+/**
+ * A rule's title from whichever zoom of its page has been read and has it: it comes with the
+ * rule's lessons, which the latest few games may have none of.
+ */
+export const titleRead = (
+  client: QueryClient,
+  source: PrincipleSource,
+  id: string,
+): PrincipleProgress["title"] =>
+  client
+    .getQueriesData<PrincipleDetailResponse>({ queryKey: [...PROGRESS_KEY, source, id] })
+    .map(([, data]) => data?.progress?.title)
+    .find((title) => title !== undefined);
 
 /**
  * The latest finished games that match the filters. With none, its key is every such list's
@@ -328,7 +354,7 @@ export const importGameMutation = {
     for (const queryKey of [
       finishedGamesQuery({}).queryKey,
       openingFamiliesQuery.queryKey,
-      progressQuery.queryKey,
+      PROGRESS_KEY,
       meQuery.queryKey,
     ])
       void queryClient.invalidateQueries({ queryKey });
@@ -345,7 +371,7 @@ export const saveGame = {
       meQuery.queryKey,
       finishedGamesQuery({}).queryKey,
       openingFamiliesQuery.queryKey,
-      progressQuery.queryKey,
+      PROGRESS_KEY,
       practiceSummaryQuery.queryKey,
     ])
       void queryClient.invalidateQueries({ queryKey });
@@ -368,7 +394,7 @@ export const deleteGameMutation = {
       finishedGamesQuery({}).queryKey,
       activeGamesQuery.queryKey,
       openingFamiliesQuery.queryKey,
-      progressQuery.queryKey,
+      PROGRESS_KEY,
       practiceQuery(null).queryKey,
       meQuery.queryKey,
     ])

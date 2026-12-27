@@ -1,7 +1,7 @@
 import { gameOf } from "@chess-teacher/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
-import { configQuery, forgetGame, principleQuery, savedGameQuery } from "../api/queries.ts";
+import { configQuery, forgetGame, principleQuery, savedGameQuery, titleRead } from "../api/queries.ts";
 import type { Toast } from "../lib/game-actions.ts";
 import { gamePgn } from "../lib/game-pgn.ts";
 import { principleCopy } from "../lib/principles.ts";
@@ -35,13 +35,21 @@ export function backFrom(
 function useBack(): { route: Route; label: string } {
   const previous = usePreviousRoute();
   const principle = previous?.page === "principle" ? previous : null;
-  // A rule's title comes with its page's data, which the player has just seen.
+  const client = useQueryClient();
+  // A rule's title comes with its page's data, which the player has just seen, at whatever zoom.
   const { data } = useQuery({
     ...principleQuery(principle?.source ?? "rule", principle?.id ?? ""),
     enabled: principle?.source === "rule",
   });
   const copy = principle
-    ? principleCopy({ source: principle.source, id: principle.id, title: data?.progress?.title }, getLocale())
+    ? principleCopy(
+        {
+          source: principle.source,
+          id: principle.id,
+          title: data?.progress?.title ?? titleRead(client, principle.source, principle.id),
+        },
+        getLocale(),
+      )
     : null;
   return backFrom(previous, copy?.title ?? null);
 }

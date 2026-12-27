@@ -38,6 +38,7 @@ import type {
   PracticeSummaryResponse,
   PrincipleDetailResponse,
   PrincipleSource,
+  ProgressGames,
   ProgressResponse,
   RememberPlayerNameResponse,
   SaveGameBody,
@@ -46,6 +47,7 @@ import type {
 } from "@chess-teacher/contract";
 import { openReveal, upgradeSession, type SavedSessionState, type SessionState } from "@chess-teacher/core";
 import { searchOf, type GameFilters } from "../lib/filters.ts";
+import { gamesSearch } from "../lib/chart-zoom.ts";
 import type { LessonScope } from "../lib/router.ts";
 import { createAuthClient } from "better-auth/react";
 
@@ -97,7 +99,7 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
 export const api = {
   config: () => request<ConfigResponse>("/config"),
   me: () => request<MeResponse>("/me"),
-  progress: () => request<ProgressResponse>("/me/progress"),
+  progress: (games: ProgressGames) => request<ProgressResponse>(`/me/progress${gamesSearch(games)}`),
   playerSettings: () => request<PlayerSettings>("/me/settings"),
   savePlayerSettings: (body: PlayerSettingsBody) =>
     request<PlayerSettings>("/me/settings", { method: "PUT", json: body }),
@@ -106,8 +108,8 @@ export const api = {
     request<RememberPlayerNameResponse>("/me/player-names", { method: "POST", json: body }),
   forgetPlayerName: (body: PlayerName) =>
     request<OkResponse>(`/me/player-names?${new URLSearchParams(body)}`, { method: "DELETE" }),
-  principle: (source: PrincipleSource, id: string) =>
-    request<PrincipleDetailResponse>(`/me/progress/${source}/${encodeURIComponent(id)}`),
+  principle: (source: PrincipleSource, id: string, games: ProgressGames) =>
+    request<PrincipleDetailResponse>(`/me/progress/${source}/${encodeURIComponent(id)}${gamesSearch(games)}`),
   practice: (lesson: LessonScope | null) =>
     request<PracticeResponse>(
       `/me/practice/next${lesson ? `?${new URLSearchParams({ source: lesson.source, id: lesson.id })}` : ""}`,

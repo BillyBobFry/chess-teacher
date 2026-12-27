@@ -1,22 +1,18 @@
 import type { PrincipleGame, PrincipleGameCount, PrincipleSource } from "@chess-teacher/contract";
 import { isPractisable, type Lesson } from "@chess-teacher/core";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
-import { playerSettingsQuery, principleQuery } from "../api/queries.ts";
+import { playerSettingsQuery, principleQuery, titleRead } from "../api/queries.ts";
 import { lessonAbout, principleCopy } from "../lib/principles.ts";
 import { chartResult, chartResultText, gameDate, gameFacts } from "../lib/result.ts";
 import { goBackTo, hrefOf, navigate, type LessonScope } from "../lib/router.ts";
-import {
-  LESSONS_CHART_GAMES,
-  lessonsChange,
-  pickedIndex,
-  rollingAverage,
-  TREND_WINDOW,
-} from "../lib/trend.ts";
+import { lessonsChange, pickedIndex, rollingAverage, TREND_WINDOW } from "../lib/trend.ts";
+import { gamesZoom, useGamesWindow, useKept, type GamesZoom } from "../lib/useGamesZoom.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { ChartZoom, ChartZoomSkeleton } from "../ui/ChartZoom.tsx";
 import { DisclosureGroup, type Key } from "../ui/Disclosure.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
@@ -35,14 +31,31 @@ const keyOf = (gameId: string, lessonId: number) => `${gameId}:${lessonId}`;
 
 /**
  * One principle from the progress page: what it is and why it matters (UX-130), how the player
- * is doing with it, and every lesson on it across their recent games, newest game first, each
- * opening in place as in a review, so they can be read side by side.
+ * is doing with it, and every lesson on it across as many of their latest games as its chart is
+ * zoomed to (UX-133), newest game first, each opening in place as in a review, so they can be read side by side.
  */
 export function Principle({ source, id }: { source: PrincipleSource; id: string }) {
   const locale = getLocale();
-  const { data, isError, isFetching, refetch } = useQuery(principleQuery(source, id));
-  // A rule's title comes with its counts.
-  const copy = principleCopy({ source, id, title: data?.progress?.title }, locale);
+  const client = useQueryClient();
+  const window = useGamesWindow();
+  const {
+    data: read,
+    isError,
+    isFetching,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...principleQuery(source, id, window),
+    // The page stays while another zoom loads, rather than giving way to its skeleton (UX-27).
+    placeholderData: keepPreviousData,
+  });
+  const data = useKept(read);
+  // Practice draws on the usual games whatever the zoom, so whether it is offered goes by them.
+  // Unzoomed, this is the query above, not another request.
+  const usual = useQuery(principleQuery(source, id)).data;
+  // A rule's title comes with its counts, which the games zoomed in to may not have.
+  const title = data?.progress?.title ?? titleRead(client, source, id);
+  const copy = principleCopy({ source, id, title }, locale);
   const about = lessonAbout({ source, id }, locale);
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
@@ -70,13 +83,19 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           {about.what} {about.why}
         </p>
       )}
-      {data?.progress && (
-        <p className="mb-4">
-          <PrincipleStats progress={data.progress} games={data.games} />
+      {/* Its line is kept when zooming leaves nothing to say, so the zoom's buttons hold still (UX-27). */}
+      {data && (
+        <p className="mb-4 min-h-lh text-sm">
+          {data.progress && <PrincipleStats progress={data.progress} games={data.games} />}
         </p>
       )}
-      {data?.occurrences.some(hasPositions) && <PractiseLesson source={source} id={id} />}
-      {data && <LessonsPerGame perGame={data.perGame} />}
+      {data && usual?.occurrences.some(hasPositions) && <PractiseLesson source={source} id={id} />}
+      {data && data.games > 0 && (
+        <LessonsPerGame
+          perGame={data.perGame}
+          zoom={gamesZoom(window, data.games, read !== undefined && !isPlaceholderData)}
+        />
+      )}
       {error && (
         <Alert className="mb-4">
           {m.principle_error()}{" "}
@@ -153,7 +172,10 @@ function PrincipleSkeleton() {
       <SkeletonBlock className={PRACTISE_BUTTON} />
       {/* The chart, as most principles have: one game's sentence, or no chart at all, is the
           other kind of content that changes the layout as it arrives (UX-27). */}
-      <SkeletonText className={`${CHART_HEADING} w-1/2`} />
+      <div className={CHART_HEADING_ROW}>
+        <SkeletonText className={`${CHART_HEADING} w-1/2`} />
+        <ChartZoomSkeleton />
+      </div>
       <SkeletonText className={`${CHART_WORDS} w-2/5`} />
       <TrendChartSkeleton />
       <div className={CHART_VALUE}>
@@ -179,48 +201,54 @@ function PrincipleSkeleton() {
 }
 
 /** The lessons per game chart's heading, sentence and picked game, shared with the skeleton. */
-const CHART_HEADING = "mt-6 mb-1 text-base font-semibold";
+const CHART_HEADING_ROW = "mt-6 mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1";
+const CHART_HEADING = "m-0 text-base font-semibold";
 const CHART_WORDS = "mt-0 mb-3";
 const CHART_VALUE = `${CHART_VALUE_BOX} mb-0 tabular-nums`;
 
 /**
  * How many lessons on the principle each recent game had, oldest first, as bars, with a line for
  * their rolling average: whether it comes up less often than it did, in words (UX-36), and the
- * picked game (the latest to start with) under it, with how it ended. Nothing when none of them
- * had one: the page says so already.
+ * picked game (the latest to start with) under it, with how it ended. When none of them had
+ * one there is no chart, as the page says so already, but the zoom stays: more games may have one.
  */
-function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
+function LessonsPerGame({ perGame, zoom }: { perGame: PrincipleGameCount[]; zoom: GamesZoom }) {
   const locale = getLocale();
   const headingId = useId();
-  const shown = useMemo(() => perGame.slice(-LESSONS_CHART_GAMES), [perGame]);
-  const counts = useMemo(() => shown.map((g) => g.count), [shown]);
+  const counts = useMemo(() => perGame.map((g) => g.count), [perGame]);
   // The rolling average's first point is the 10th game, and a line needs two: it shows from 11.
   const average = useMemo(
     () => (counts.length >= TREND_WINDOW ? rollingAverage(counts, TREND_WINDOW) : null),
     [counts],
   );
-  const dates = useMemo(() => shown.map((g) => g.date), [shown]);
-  const ids = useMemo(() => shown.map((g) => g.id), [shown]);
-  const results = useMemo(() => shown.map((g) => chartResult(g.outcome)), [shown]);
+  const dates = useMemo(() => perGame.map((g) => g.date), [perGame]);
+  const ids = useMemo(() => perGame.map((g) => g.id), [perGame]);
+  const results = useMemo(() => perGame.map((g) => chartResult(g.outcome)), [perGame]);
   // Null until the player picks one, so a game played since shows as the latest.
   const [picked, setPicked] = useState<string | null>(null);
   const selected = pickedIndex(ids, picked);
-  const game = shown[selected];
-  if (!game || counts.every((c) => c === 0)) return null;
+  const game = perGame[selected];
+  const heading = (
+    <div className={CHART_HEADING_ROW}>
+      <h2 id={headingId} className={CHART_HEADING}>
+        {m.principle_chart_title({ count: perGame.length })}
+      </h2>
+      <ChartZoom {...zoom} />
+    </div>
+  );
+  if (!game || counts.every((c) => c === 0)) return <section aria-labelledby={headingId}>{heading}</section>;
 
   const result = chartResult(game.outcome);
   const change = lessonsChange(counts);
   const value = m.principle_chart_game({
     position: selected + 1,
-    total: shown.length,
+    total: perGame.length,
     date: chartDateFormat(dates, locale).format(new Date(game.date)),
     count: game.count,
   });
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className={CHART_HEADING}>
-        {m.principle_chart_title({ count: shown.length })}
-      </h2>
+      {heading}
       <p className={CHART_WORDS}>
         {change.kind === "total"
           ? m.principle_chart_total(change)
@@ -229,7 +257,7 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             : m.principle_chart_change(change)}
       </p>
       {/* One game is a count, not a chart. */}
-      {shown.length > 1 && (
+      {perGame.length > 1 && (
         <>
           <TrendChart
             label={m.principle_chart_scrubber()}
@@ -241,6 +269,7 @@ function LessonsPerGame({ perGame }: { perGame: PrincipleGameCount[] }) {
             ringed={null}
             selected={selected}
             onSelect={(i) => setPicked(ids[i] ?? null)}
+            onZoom={zoom.onZoom}
             valueText={m.chart_game_result({ game: value, result: chartResultText(result) })}
           />
           <div className={CHART_VALUE}>
