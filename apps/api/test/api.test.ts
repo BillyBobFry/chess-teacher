@@ -1456,13 +1456,13 @@ describe("imported games", () => {
     expect(await get("/api/me/practice/next?games=200")).toEqual({ items: [], positions: 0, nextDue: null });
   });
 
-  it.each(["0", "30", "500", "10.5", "-10", "ten", ""])("refuses to count %j games", async (games) => {
+  it("refuses to count a number of games that isn't one of the zoom's", async () => {
     const { call, cookie } = await importing("zed@example.com");
-    for (const path of ["/api/me/progress", "/api/me/progress/diagnosis/fork"]) {
-      const res = await call(`${path}?games=${games}`, { cookie });
-      expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "invalid_request" });
-    }
+    for (const path of ["/api/me/progress", "/api/me/progress/diagnosis/fork"])
+      for (const games of ["0", "30", "500", "10.5", "-10", "ten", ""]) {
+        const res = await call(`${path}?games=${games}`, { cookie });
+        expect([games, res.status, await res.json()]).toEqual([games, 400, { error: "invalid_request" }]);
+      }
   });
 
   it("can't be saved over: it stays as it was played", async () => {
