@@ -8,6 +8,11 @@ import {
   type LessonKind,
   type SessionState,
 } from "@chess-teacher/core";
+import type { Move } from "chess.js";
+import type { BoardArrow } from "../components/Board.tsx";
+import { m } from "../paraglide/messages.js";
+import { playableMoves } from "./moves.ts";
+import { betterMoveOf } from "./practice.ts";
 
 /** A lesson on the line the replay shows, with the steps its marks go on. */
 export interface ReplayLesson {
@@ -35,6 +40,54 @@ export function replayLessons(state: SessionState, line: number): ReplayLesson[]
     // Punished on its own line, which this one may have left before then.
     return { lesson, at, punished: whereLinesPart(own, shown) >= punished ? punished : null };
   });
+}
+
+/**
+ * The moves the replay's board draws at `step`, where `next` is the move about to be played: when it
+ * is a lesson's mistake, that move, and the better move the lesson presents (`betterMoveOf`).
+ * Lessons can share a move, so the better move is the first one's that has one to draw: it must be
+ * playable on this board, as saved moves aren't checked, and on other squares than the move played
+ * (another promotion isn't), or the two arrows would be one on top of the other.
+ */
+function drawnMoves(
+  lessons: ReplayLesson[],
+  step: number,
+  next: Move | undefined,
+): { yours: Move; better: Move | undefined } | null {
+  const here = lessons.filter(({ at }) => at === step);
+  if (!next || here.length === 0) return null;
+  const better = here
+    .flatMap(({ lesson }) => betterMoveOf(lesson) ?? [])
+    .flatMap((uci) => playableMoves(next.before, [uci]))
+    .find((mv) => mv.from !== next.from || mv.to !== next.to);
+  return { yours: next, better };
+}
+
+/** The arrows on the replay's board at `step`, just before `next` is played (`drawnMoves`). */
+export function replayArrows(lessons: ReplayLesson[], step: number, next: Move | undefined): BoardArrow[] {
+  const drawn = drawnMoves(lessons, step, next);
+  if (!drawn) return [];
+  const { yours, better } = drawn;
+  const played: BoardArrow = { from: yours.from, to: yours.to, kind: "yours" };
+  return better ? [played, { from: better.from, to: better.to, kind: "better" }] : [played];
+}
+
+/**
+ * The caption of `replayArrows`, null when there are none. It names each arrow's move, so they can
+ * be told apart without their colours (UX-101). No move numbers: both are the move about to be
+ * played, which the lesson's note above numbers, and the caption has one line.
+ */
+export function replayArrowsCaption(
+  lessons: ReplayLesson[],
+  step: number,
+  next: Move | undefined,
+): string | null {
+  const drawn = drawnMoves(lessons, step, next);
+  if (!drawn) return null;
+  const { yours, better } = drawn;
+  return better
+    ? m.replay_arrows_both({ played: yours.san, better: better.san })
+    : m.replay_arrows_played({ played: yours.san });
 }
 
 /**

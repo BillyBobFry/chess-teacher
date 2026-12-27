@@ -1264,7 +1264,41 @@ try {
       if ((await row.getAttribute("aria-expanded")) === "true") await row.click();
       await row.click();
       await boardSide.getByText(mistake, { exact: true }).waitFor();
+      // The move played and the lesson's better move are both drawn, and the caption names each.
+      const [yours, better] = [lesson.userMove, lesson.bestMove].map(
+        (uci) => new Game(lesson.fenBefore).push(uci).san,
+      );
+      const caption = boardSide.getByText(onPage(`Red: ${yours}, yours. Green: ${better}, better.`), {
+        exact: true,
+      });
+      await caption.waitFor();
+      const drawn = await boardSide.locator('.board-visual path[marker-end*="-arrowhead-"]').count();
+      if (drawn !== 2) throw new Error(`the replay draws ${drawn} arrows before a mistake, not 2`);
       await shot("5b-replay", true);
+      // On the narrowest phone the board holds still as the caption comes and goes, and the caption
+      // is one line, all the room a touch screen, with no key hint, keeps for it (UX-27, UX-101).
+      const desktop = page.viewportSize();
+      try {
+        await page.setViewportSize({ width: 320, height: 667 });
+        const handle = page.getByRole("button", { name: "Game review", exact: true });
+        if ((await handle.getAttribute("aria-expanded")) !== "false") await handle.click();
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+        const board = boardSide.locator("[data-board-id]");
+        await replay.getByRole("button", { name: "Back", exact: true }).click();
+        await caption.waitFor({ state: "detached" });
+        const without = JSON.stringify(await board.boundingBox());
+        await replay.getByRole("button", { name: "Forward", exact: true }).click();
+        await caption.waitFor();
+        const withCaption = JSON.stringify(await board.boundingBox());
+        if (withCaption !== without)
+          throw new Error(`the arrows' caption moved the board from ${without} to ${withCaption}`);
+        const lines = await caption.evaluate(
+          (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+        );
+        if (lines > 1.5) throw new Error("the arrows' caption wraps on a 320px screen");
+      } finally {
+        if (desktop) await page.setViewportSize(desktop);
+      }
       // With the lesson closed, the note under the board opens it again.
       await row.click();
       // The opponent's move just before it was played at full strength, to punish an earlier one.
