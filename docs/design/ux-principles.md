@@ -458,7 +458,14 @@ made without a pointer, and the position and the last move can be read out.
 
 **UX-101 Board marks are never colour alone.** Last move, selection, legal targets and arrows each
 differ by shape or pattern as well as colour (a dot for a move, a ring for a capture), and arrows
-are always explained by a caption in text ("What happened", "The better move, then…").
+are always explained by a caption in text ("What happened", "The better move, then…"). In a
+review's replay, just before a lesson's mistake, the move about to be played is the red arrow and
+the lesson's better move, when it has one to show, the green. The caption, under the board, names
+each arrow's move ("Red: Ng5, yours. Green: Nc3, better."), so the squares tell the
+arrows apart without their colours. Its moves have no numbers (UX-106): both are the move about to
+be played, which the lesson's note, above the caption, numbers. The caption takes the key hint's
+line while the arrows show, so nothing moves (UX-27). Its words are few so that, whatever the
+moves, it fits that one line on a 320px screen.
 
 **UX-102 Engine time is visible.** Whenever play waits on the engine, the status line above the board
 says what is happening within 100ms (UX-11), and it is a live region (`role="status"`). The board
@@ -506,7 +513,8 @@ accessible name), count "Move plays in 10s" or just "10s" beside Stop waiting, s
 Waiting is back."
 
 **UX-106 Moves go through one formatter.** Moves are written in standard algebraic notation with move
-numbers ("12. Nf3", "12… Nf6"), always through one formatter, never hand-built, and shown in
+numbers ("12. Nf3", "12… Nf6"; the caption of a replay's arrows is the exception, UX-101), always
+through one formatter, never hand-built, and shown in
 figurines ("12. ♘f3"), as a chess book prints them, the same in every language. Text becomes
 figurines only where it is shown: `<Notation>` and `<Figurines>` (`components/Notation.tsx`)
 render the figurines `aria-hidden` beside the letters for screen readers, so the text in the

@@ -13,6 +13,7 @@ import type { Replay } from "../game/useReplay.ts";
 import { useStepKeys } from "../game/useStepKeys.ts";
 import { moveTitle } from "../lib/moves.ts";
 import type { NamedBookExit } from "../lib/openings.ts";
+import { replayArrows, replayArrowsCaption } from "../lib/replay.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -36,8 +37,8 @@ const findLine = (line: ReviewLine, id: number): ReviewLine | null => {
 
 /**
  * A finished game's board, stepped through move by move. Under it, the lesson whose mistake is
- * the move about to be played (drawn as an arrow) or just played, and which earlier try the
- * board is on when it isn't the game's own line.
+ * the move about to be played (drawn as an arrow, with the better move's) or just played, and
+ * which earlier try the board is on when it isn't the game's own line.
  */
 export function ReplayBoard({
   id,
@@ -57,10 +58,16 @@ export function ReplayBoard({
   const locale = getLocale();
   const { step, moves, go } = replay;
   const last = moves[step - 1] ?? null;
-  const next = moves[step];
   const total = moves.length;
   const lessons = replay.lessons.filter(({ at }) => at === step || at === step - 1);
-  const coming = replay.lessons.some(({ at }) => at === step);
+  const arrows = useMemo(
+    () => replayArrows(replay.lessons, step, moves[step]),
+    [replay.lessons, step, moves],
+  );
+  const caption = useMemo(
+    () => replayArrowsCaption(replay.lessons, step, moves[step]),
+    [replay.lessons, step, moves],
+  );
   // The move just played, if the opponent played it at full strength: undefined if it didn't.
   const pursued = replay.levelled.get(step - 1);
   // The move just played, if it left the opening book.
@@ -109,7 +116,7 @@ export function ReplayBoard({
         // A replay to look at, not a board to play on: not a tab stop (keys step it instead).
         focusable={false}
         lastMove={last}
-        arrows={coming && next ? [{ from: next.from, to: next.to, kind: "yours" }] : []}
+        arrows={arrows}
         animate={replay.stepped}
       />
       {balance && <BalanceGraph state={state} replay={replay} />}
@@ -156,7 +163,20 @@ export function ReplayBoard({
           ))}
         </div>
       </div>
-      <StepKeysHint />
+      {/* The arrows' caption (UX-101) takes the key hint's line while there are arrows. Both keep
+          their place, and touch, with no hint, keeps the line, so nothing moves (UX-27). Under a
+          board narrower than the caption (a phone's), it runs past both edges, on one line, which its
+          words are few enough to fit on a 320px screen. */}
+      <div className="grid grid-cols-1 pointer-coarse:min-h-5">
+        {caption && (
+          <p className="col-start-1 row-start-1 m-0 w-max max-w-[calc(100cqi-2rem)] min-w-full justify-self-center text-sm text-fg-muted">
+            <Notation text={caption} />
+          </p>
+        )}
+        <div className={`col-start-1 row-start-1 ${caption ? "invisible" : ""}`}>
+          <StepKeysHint />
+        </div>
+      </div>
     </>
   );
 }

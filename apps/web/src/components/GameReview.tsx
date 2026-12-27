@@ -9,8 +9,8 @@ import { Review } from "./Review.tsx";
 
 /**
  * Under the replay's board: the stepper (2.75rem), the room kept for notes (4.75rem), the key
- * hint (a line) and the gaps between them. With the balance of power, also its value (a line,
- * two below the wide breakpoint, `--narrow`) and its graph (2.75rem).
+ * hint or the arrows' caption (a line) and the gaps between them. With the balance of power,
+ * also its value (a line, two below the wide breakpoint, `--narrow`) and its graph (2.75rem).
  */
 export const REPLAY_CONTROLS = { plain: "10.5rem", balance: "calc(15.25rem + 1.25rem * var(--narrow))" };
 

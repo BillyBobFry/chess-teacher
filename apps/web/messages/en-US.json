@@ -282,6 +282,8 @@
   "replay_full_strength": "Played at full strength, to punish {#move}{move}{/move}.",
   "replay_full_strength_unknown": "Played at full strength, to punish an earlier mistake.",
   "replay_back_to_game": "Back to the game",
+  "replay_arrows_both": "Red: {played}, yours. Green: {better}, better.",
+  "replay_arrows_played": "Red: {played}, yours.",
   "replay_keyboard_hint": "{#kbd}←{/kbd} and {#kbd}→{/kbd} step through the moves; {#kbd}Home{/kbd} and {#kbd}End{/kbd} go to the start and the end.",
   "balance_label": "Balance of power",
   "balance_about": "About this graph",
