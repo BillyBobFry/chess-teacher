@@ -537,3 +537,50 @@ describe("when a game ended", () => {
     expect(render(10).finishedAt).toBeNull();
   });
 });
+
+describe("the warning that the opponent has spotted something", () => {
+  const WARNING = { text: "Your opponent has spotted something…", tone: "info" };
+  const shown = () => render(0).toasts.map(({ text, tone }) => ({ text, tone }));
+
+  /** The player's next move, answered by `reply`, brings `events` about lessons 1 and 2. */
+  const nextMoveBrings = (reply: string, events: core.GameEvent[]) =>
+    vi.mocked(userMove).mockImplementationOnce((s, uci) => {
+      const lesson = shownLesson(gameOf(ready(GAME)).fen, "d2d4", "f1b5");
+      const state = { ...ready([...s.moves, uci, reply]), lessons: [lesson, { ...lesson, id: 2 }] };
+      return Promise.resolve({ state, events });
+    });
+
+  beforeEach(async () => {
+    server.active = savedGame(ready(GAME));
+    render(0);
+    await wait();
+  });
+
+  it("goes when a lesson opens, and other toasts stay", async () => {
+    nextMoveBrings("d7d5", [
+      { kind: "warning", lessonId: 1 },
+      { kind: "fixed", lessonId: 2 },
+    ]);
+    render(0).move("d2d4");
+    await wait();
+    expect(render(0).game?.reveal).toBeNull();
+    expect(shown()).toEqual([WARNING, expect.objectContaining({ tone: "success" })]);
+
+    nextMoveBrings("g8f6", [{ kind: "triggered", lessonId: 1 }]);
+    render(0).move("f1c4");
+    await wait();
+    expect(render(0).game?.reveal).toEqual({ lessonId: 1 });
+    expect(shown()).toEqual([expect.objectContaining({ tone: "success" })]);
+  });
+
+  it("isn't left over a lesson that opens on the same move", async () => {
+    nextMoveBrings("d7d5", [
+      { kind: "triggered", lessonId: 1 },
+      { kind: "warning", lessonId: 2 },
+    ]);
+    render(0).move("d2d4");
+    await wait();
+    expect(render(0).game?.reveal).toEqual({ lessonId: 1 });
+    expect(shown()).toEqual([]);
+  });
+});

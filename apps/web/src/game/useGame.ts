@@ -117,7 +117,7 @@ export function useGame(opts: {
   const loadRun = useRef(0);
   const [busy, setBusy] = useState<Busy>("loading");
   const [pendingMove, setPendingMove] = useState<string | null>(null);
-  const { toasts, toast } = useToasts();
+  const { toasts, toast, clearToasts } = useToasts();
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
   const enginesReady = useRef(false);
@@ -200,6 +200,8 @@ export function useGame(opts: {
     (g: SavedGame | null) => {
       gameRef.current = g;
       setGame(g);
+      // A lesson is the one interruption (UX-105), and on a phone the toast would cover its buttons.
+      if (g?.reveal) clearToasts("opponentSpotted");
       const key = turnKey(g);
       const newTurn = key !== turn.current.key;
       if (newTurn) {
@@ -227,7 +229,7 @@ export function useGame(opts: {
         setSkip(next);
       }
     },
-    [setCandidate, setSkip, startTurnClock],
+    [clearToasts, setCandidate, setSkip, startTurnClock],
   );
 
   const onSaved = useCallback(
@@ -300,7 +302,7 @@ export function useGame(opts: {
             "success",
           );
         } else if (e.kind === "warning") {
-          toast(m.toast_opponent_spotted());
+          toast(m.toast_opponent_spotted(), "info", "opponentSpotted");
         }
       }
       // The redo moves would replay past a lesson the player has now been shown.
