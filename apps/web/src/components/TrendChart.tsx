@@ -78,7 +78,8 @@ function ResultKey({ results }: { results: readonly ChartResult[] }) {
  * say oldest and latest game, as dates there read as a day-by-day axis (UX-124). A game `ringed`
  * has a ring round its dot, a shape and not a colour (UX-36), which the caller says the meaning
  * of in words beside the chart (UX-128). Each mark's fill is its game's result, which the key
- * under the chart puts into words (UX-131); the picked one is larger, with an ink outline.
+ * under the chart puts into words (UX-131); the picked one is larger, with an ink outline. The
+ * average's line is under dots but over bars, which would hide it, and under the picked mark.
  */
 export function TrendChart({
   label,
@@ -122,6 +123,24 @@ export function TrendChart({
     const points = average.flatMap((v, i) => (v === null ? [] : [`${i} ${1 - v / axis.max}`]));
     return points.length > 1 ? `M${points.join(" L")}` : "";
   }, [average, axis.max]);
+  const stroke = {
+    d: line,
+    strokeLinejoin: "round",
+    vectorEffect: "non-scaling-stroke",
+  } as const;
+  // No z-index, so the picked mark, which has one, is over it wherever it comes.
+  const averageLine = line && (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute inset-0 block size-full overflow-visible"
+      viewBox={`0 0 ${last} 1`}
+      preserveAspectRatio="none"
+    >
+      {/* A halo of the chart's background, so the line stands apart from the bars it crosses. */}
+      {kind === "bars" && <path {...stroke} className="fill-none stroke-canvas" strokeWidth={5} />}
+      <path {...stroke} className="fill-none stroke-fg-muted" strokeWidth={2} />
+    </svg>
+  );
 
   return (
     // Isolated, so the picked mark is raised over the slider's line and nothing outside the chart.
@@ -170,21 +189,7 @@ export function TrendChart({
           <span aria-hidden className="absolute inset-y-0" style={{ insetInline: `calc(-50% / ${last})` }} />
           {/* In HTML, so a dot stays round however the plot is stretched. */}
           <div aria-hidden className="absolute inset-0">
-            {line && (
-              <svg
-                className="absolute inset-0 block size-full overflow-visible"
-                viewBox={`0 0 ${last} 1`}
-                preserveAspectRatio="none"
-              >
-                <path
-                  d={line}
-                  className="fill-none stroke-fg-muted"
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
-            )}
+            {kind === "dots" && averageLine}
             {values.map((v, i) => {
               const picked = i === selected;
               const result = results[i] ?? "none";
@@ -222,6 +227,7 @@ export function TrendChart({
                 />,
               ];
             })}
+            {kind === "bars" && averageLine}
           </div>
         </Scrubber>
       </div>
