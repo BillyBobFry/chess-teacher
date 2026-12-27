@@ -15,23 +15,24 @@ const pixels = (e: WheelEvent) =>
  * Zooms a chart by pinching it, or with ctrl+wheel, which is also what browsers send for a pinch
  * on a trackpad (Safari alone doesn't). Only ever a shortcut for buttons (UX-23). `area` goes on
  * the element round the plot. The plot is a slider that picks a game as a finger lands on it and
- * moves, so it calls the `select` returned here: the second finger of a pinch puts back what the
- * first one picked, and nothing is picked until every finger is up.
+ * moves, so it calls the `pick` returned here: the second finger of a pinch puts back what the
+ * first one picked, and nothing is picked until every finger is up. `picked` is null while the
+ * player has picked none, and is put back as null, so the chart goes on showing the latest game.
  */
 export function useChartZoom({
-  selected,
-  onSelect,
+  picked,
+  onPick,
   onZoom,
 }: {
-  selected: number;
-  onSelect: (index: number) => void;
+  picked: string | null;
+  onPick: (id: string | null) => void;
   onZoom: (zoom: Zoom) => void;
-}): { area: RefObject<HTMLDivElement | null>; select: (index: number) => void } {
+}): { area: RefObject<HTMLDivElement | null>; pick: (id: string | null) => void } {
   const area = useRef<HTMLDivElement>(null);
   const pinching = useRef(false);
   const step = useEffectEvent(onZoom);
-  const picked = useEffectEvent(() => selected);
-  const restore = useEffectEvent(onSelect);
+  const pickedNow = useEffectEvent(() => picked);
+  const restore = useEffectEvent(onPick);
 
   useEffect(() => {
     const el = area.current;
@@ -55,7 +56,7 @@ export function useChartZoom({
     };
 
     const fingers = new Map<number, { x: number; y: number }>();
-    let before = 0;
+    let before: string | null = null;
     let from = 0;
     const apart = () => {
       const [a, b] = [...fingers.values()];
@@ -63,7 +64,7 @@ export function useChartZoom({
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== "touch") return;
-      if (fingers.size === 0) before = picked();
+      if (fingers.size === 0) before = pickedNow();
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (fingers.size < 2) return;
       if (!pinching.current) restore(before);
@@ -103,8 +104,8 @@ export function useChartZoom({
 
   return {
     area,
-    select: (index) => {
-      if (!pinching.current) onSelect(index);
+    pick: (id) => {
+      if (!pinching.current) onPick(id);
     },
   };
 }

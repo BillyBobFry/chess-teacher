@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { chartResultText, type ChartResult } from "../lib/result.ts";
 import type { Zoom } from "../lib/chart-zoom.ts";
-import { axisScale } from "../lib/trend.ts";
+import { axisScale, pickedIndex } from "../lib/trend.ts";
 import { useChartZoom } from "../lib/useChartZoom.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -100,8 +100,9 @@ export function TrendChart({
   integers,
   results,
   ringed,
-  selected,
-  onSelect,
+  ids,
+  picked: pickedId,
+  onPick,
   onZoom,
   valueText,
 }: {
@@ -117,13 +118,18 @@ export function TrendChart({
   results: readonly ChartResult[];
   /** Whether each game, in the order of `values`, has a ring round its dot; null for none. */
   ringed: readonly boolean[] | null;
-  selected: number;
-  onSelect: (index: number) => void;
+  /** Each game's id, in the order of `values`. */
+  ids: readonly string[];
+  /** The picked game's id; null until the player picks one, which shows the latest. */
+  picked: string | null;
+  /** Null puts back that none was picked, as a pinch may. */
+  onPick: (id: string | null) => void;
   onZoom: (zoom: Zoom) => void;
   valueText: string;
 }) {
   const locale = getLocale();
-  const { area, select } = useChartZoom({ selected, onSelect, onZoom });
+  const { area, pick } = useChartZoom({ picked: pickedId, onPick, onZoom });
+  const selected = pickedIndex(ids, pickedId);
   const n = values.length;
   const size = dotSize(n);
   const last = Math.max(n - 1, 1);
@@ -160,7 +166,8 @@ export function TrendChart({
   return (
     // Isolated, so the picked mark is raised over the slider's line and nothing outside the chart.
     <div ref={area} className={`${CHART_GRID} isolate`}>
-      <div aria-hidden className={`relative ${CHART_HEIGHT} ${AXIS_TEXT}`}>
+      {/* A pinch may start here too: like the plot, it mustn't zoom the browser's page. */}
+      <div aria-hidden className={`relative touch-none ${CHART_HEIGHT} ${AXIS_TEXT}`}>
         {/* Holds the column's width: the widest label is the top one. */}
         <span className="invisible">{number.format(axis.max)}</span>
         {axis.ticks.map((t) => (
@@ -196,7 +203,7 @@ export function TrendChart({
           label={label}
           value={selected}
           maxValue={last}
-          onChange={select}
+          onChange={(i) => pick(ids[i] ?? null)}
           size="chart"
           valueText={valueText}
         >

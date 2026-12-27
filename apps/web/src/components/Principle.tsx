@@ -1,7 +1,12 @@
-import type { PrincipleGame, PrincipleGameCount, PrincipleSource } from "@chess-teacher/contract";
+import {
+  PROGRESS_GAMES,
+  type PrincipleGame,
+  type PrincipleGameCount,
+  type PrincipleSource,
+} from "@chess-teacher/contract";
 import { isPractisable, type Lesson } from "@chess-teacher/core";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { playerSettingsQuery, principleQuery, titleRead } from "../api/queries.ts";
 import { lessonAbout, principleCopy } from "../lib/principles.ts";
 import { chartResult, chartResultText, gameDate, gameFacts } from "../lib/result.ts";
@@ -52,7 +57,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
   const data = useKept(read);
   // Practice draws on the usual games whatever the zoom, so whether it is offered goes by them.
   // Unzoomed, this is the query above, not another request.
-  const usual = useQuery(principleQuery(source, id)).data;
+  const usual = useQuery(principleQuery(source, id));
   // A rule's title comes with its counts, which the games zoomed in to may not have.
   const title = data?.progress?.title ?? titleRead(client, source, id);
   const copy = principleCopy({ source, id, title }, locale);
@@ -61,6 +66,24 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
   const error = isError && !isFetching;
   const [open, setOpen] = useState<Key | null>(null);
   const retry = () => void refetch();
+
+  let practice: ReactNode = null;
+  if (usual.data) {
+    if (usual.data.occurrences.some(hasPositions)) practice = <PractiseLesson source={source} id={id} />;
+  } else if (usual.isPending || usual.isFetching) {
+    // Its place is held, so the zoom's buttons under it don't move as it arrives (UX-27).
+    practice = <SkeletonBlock className={PRACTISE_BUTTON} />;
+  } else if (window !== PROGRESS_GAMES) {
+    // Unzoomed, it is the page's own request, whose error is under the chart.
+    practice = (
+      <Alert>
+        {m.principle_practice_error()}{" "}
+        <Button variant="link" onPress={() => void usual.refetch()}>
+          {m.games_retry()}
+        </Button>
+      </Alert>
+    );
+  }
 
   return (
     <section>
@@ -89,7 +112,7 @@ export function Principle({ source, id }: { source: PrincipleSource; id: string 
           {data.progress && <PrincipleStats progress={data.progress} games={data.games} />}
         </p>
       )}
-      {data && usual?.occurrences.some(hasPositions) && <PractiseLesson source={source} id={id} />}
+      {data && practice}
       {data && data.games > 0 && (
         <LessonsPerGame
           perGame={data.perGame}
@@ -267,8 +290,9 @@ function LessonsPerGame({ perGame, zoom }: { perGame: PrincipleGameCount[]; zoom
             integers
             results={results}
             ringed={null}
-            selected={selected}
-            onSelect={(i) => setPicked(ids[i] ?? null)}
+            ids={ids}
+            picked={picked}
+            onPick={setPicked}
             onZoom={zoom.onZoom}
             valueText={m.chart_game_result({ game: value, result: chartResultText(result) })}
           />

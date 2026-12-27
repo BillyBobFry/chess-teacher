@@ -26,9 +26,18 @@ afterEach(() => {
   url.search = "";
 });
 
-function render(element: ReactElement, answers: [readonly unknown[], unknown][] = []) {
-  const client = new QueryClient();
+function render(
+  element: ReactElement,
+  answers: [readonly unknown[], unknown][] = [],
+  failed?: readonly unknown[],
+) {
+  const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   for (const [key, data] of answers) client.setQueryData(key, data);
+  if (failed)
+    client
+      .getQueryCache()
+      .build(client, { queryKey: failed })
+      .setState({ status: "error", error: new Error("offline"), fetchStatus: "idle" });
   const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, element));
   const text = html
     .replace(/<[^>]+>/g, " ")
@@ -105,10 +114,15 @@ describe("The progress page, zoomed", () => {
     ]);
   };
 
+  it("keeps a pinch from the axis, as from the plot, from zooming the browser's page", () => {
+    // The plot's track, and the axis's column beside it.
+    expect(page(50, 50, 3, 20).html.match(/class="[^"]*\btouch-none\b/g)).toHaveLength(2);
+  });
+
   it("shows the figures of the games the URL's zoom loads", () => {
     const { html, text } = page(100, 100, 7, 90);
     expect(text).toContain("7 lessons across your last 100 games.");
-    expect(text).toContain("Latest 45 games:");
+    expect(text).toContain("Latest 45 with move marks:");
     // Every game loaded, those without a score too.
     expect(text).toMatch(/(?<!last )100 games/);
     expect(zoomOf(html)).toEqual({ in: "enabled", out: "enabled" });
@@ -120,6 +134,29 @@ describe("The progress page, zoomed", () => {
       expect(html).not.toContain('type="range"');
       expect(zoomOf(html)).toEqual({ in: "disabled", out: "enabled" });
     }
+  });
+
+  it("points to zooming out, not to a new game, while the games zoomed to have too few move marks", () => {
+    const { text } = page(10, 10, 3, 2);
+    expect(text).toContain(
+      "Too few of the games shown have move marks for a trend. Zoom out to show more games.",
+    );
+    expect(text).not.toMatch(/Play \d/);
+    expect(text).not.toContain("New game");
+  });
+
+  it("doesn't point to zooming out from the furthest zoom", () => {
+    const { text } = page(200, 200, 3, 2);
+    expect(text).toContain("Too few of the games shown have move marks for a trend.");
+    expect(text).not.toContain("Zoom out to show");
+    expect(text).not.toContain("New game");
+  });
+
+  it("asks for more games once every game is shown", () => {
+    const { text } = page(20, 12, 3, 2);
+    expect(text).toContain("Play 1 more game with move marks and a trend appears here.");
+    expect(text).toContain("New game");
+    expect(text).not.toContain("Too few");
   });
 
   it("doesn't say there is nothing yet when only the games zoomed to have no lesson", () => {
@@ -170,15 +207,23 @@ describe("A principle's page, zoomed", () => {
       count: withLesson && i === 0 ? 1 : 0,
     })),
   });
-  const page = (window: ProgressGames, answers: [ProgressGames, PrincipleDetailResponse][]) => {
+  const page = (
+    window: ProgressGames,
+    answers: [ProgressGames, PrincipleDetailResponse][],
+    failed?: ProgressGames,
+  ) => {
     url.search = gamesSearch(window);
-    return render(createElement(Principle, RULE), [
-      [playerSettingsQuery.queryKey, { disabledLessons: [] }],
-      ...answers.map(([games, data]): [readonly unknown[], unknown] => [
-        principleQuery(RULE.source, RULE.id, games).queryKey,
-        data,
-      ]),
-    ]);
+    return render(
+      createElement(Principle, RULE),
+      [
+        [playerSettingsQuery.queryKey, { disabledLessons: [] }],
+        ...answers.map(([games, data]): [readonly unknown[], unknown] => [
+          principleQuery(RULE.source, RULE.id, games).queryKey,
+          data,
+        ]),
+      ],
+      failed && principleQuery(RULE.source, RULE.id, failed).queryKey,
+    );
   };
   const PRACTISE = "Practise this lesson";
 
@@ -200,6 +245,32 @@ describe("A principle's page, zoomed", () => {
     ]);
     expect(text).toContain("Lessons per game, last 200");
     expect(text).not.toContain(PRACTISE);
+  });
+
+  const HELD = /<div[^>]*class="[^"]*h-11 w-44/;
+
+  it("holds the practise button's place until practice's own games are read", () => {
+    const waiting = page(100, [[100, detail(100, true)]]);
+    expect(waiting.html).toMatch(HELD);
+    expect(waiting.text).not.toContain(PRACTISE);
+    expect(waiting.text).toContain("Lessons per game, last 100");
+    const read = page(100, [
+      [100, detail(100, true)],
+      [50, detail(50, true)],
+    ]);
+    expect(read.html).not.toMatch(HELD);
+    expect(read.text).toContain(PRACTISE);
+  });
+
+  it("says when practice's own games didn't load, and keeps the page", () => {
+    const { html, text } = page(100, [[100, detail(100, true)]], 50);
+    expect(html).toContain('role="alert"');
+    expect(text).toContain(
+      "Couldn't check whether you can practise this lesson. Check your connection and try again. Try again",
+    );
+    expect(html).not.toMatch(HELD);
+    expect(text).toContain("Lessons per game, last 100");
+    expect(zoomOf(html)).toEqual({ in: "enabled", out: "enabled" });
   });
 
   it("shows the zoom with one or two games", () => {

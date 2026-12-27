@@ -69,9 +69,10 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
   const principles = knownPrinciples(data?.principles ?? [], locale);
   const focus = principles[0];
 
-  // Fewer games than were asked for are all of them, so there is no lesson yet. Otherwise the
-  // games before those may have some.
-  const nothingYet = settled && read.lessons === 0 && read.games < window;
+  // Fewer games than were asked for are all of them. Otherwise there may be more before those,
+  // with the lessons or the move marks that these lack.
+  const allShown = settled && read.games < window;
+  const nothingYet = allShown && read.lessons === 0;
 
   const retry = () => void refetch();
 
@@ -106,6 +107,7 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
           <LossTrend
             games={data.trend.games}
             zoom={gamesZoom(window, data.games, settled)}
+            allShown={allShown}
             onNewGame={onNewGame}
           />
         </>
@@ -259,10 +261,13 @@ function headlineText(headline: Exclude<LossHeadline, { kind: "empty" }>): strin
 function LossTrend({
   games,
   zoom,
+  allShown,
   onNewGame,
 }: {
   games: TrendGame[];
   zoom: GamesZoom;
+  /** The player has no games but those loaded, so only playing more can give a trend. */
+  allShown: boolean;
   onNewGame: () => void;
 }) {
   const locale = getLocale();
@@ -298,14 +303,22 @@ function LossTrend({
     return (
       <section aria-labelledby={headingId}>
         {heading}
-        <p className={TREND_HEADLINE}>
-          {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
-            count: TREND_MIN_GAMES - games.length,
-          })}
-        </p>
-        <Button variant="primary" onPress={onNewGame}>
-          {m.nav_new_game()}
-        </Button>
+        {allShown ? (
+          <>
+            <p className={TREND_HEADLINE}>
+              {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
+                count: TREND_MIN_GAMES - games.length,
+              })}
+            </p>
+            <Button variant="primary" onPress={onNewGame}>
+              {m.nav_new_game()}
+            </Button>
+          </>
+        ) : (
+          <p className={TREND_HEADLINE}>
+            {m.progress_trend_too_few()} {zoom.steps.out !== null && m.progress_trend_zoom_out()}
+          </p>
+        )}
       </section>
     );
 
@@ -331,8 +344,9 @@ function LossTrend({
           integers={false}
           results={results}
           ringed={ringed}
-          selected={selected}
-          onSelect={(i) => setPicked(ids[i] ?? null)}
+          ids={ids}
+          picked={picked}
+          onPick={setPicked}
           onZoom={zoom.onZoom}
           valueText={m.chart_game_result({
             game: wentBack(game) ? m.progress_trend_went_back({ game: value }) : value,
