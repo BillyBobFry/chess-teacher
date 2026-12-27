@@ -1,4 +1,9 @@
-import { isImportedGame, type PrincipleProgress, type TrendGame } from "@chess-teacher/contract";
+import {
+  isImportedGame,
+  PROGRESS_GAMES,
+  type PrincipleProgress,
+  type TrendGame,
+} from "@chess-teacher/contract";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { meQuery, progressQuery } from "../api/queries.ts";
@@ -266,7 +271,7 @@ function LossTrend({
 }: {
   games: TrendGame[];
   zoom: GamesZoom;
-  /** The player has no games but those loaded, so only playing more can give a trend. */
+  /** The player has no games but those loaded, so there are none to zoom out to. */
   allShown: boolean;
   onNewGame: () => void;
 }) {
@@ -299,28 +304,32 @@ function LossTrend({
 
   // The skeleton has the chart's shape, the usual one: this empty state keeps the heading and
   // only the chart's area changes as it arrives (UX-27).
-  if (headline.kind === "empty" || !game)
+  if (headline.kind === "empty" || !game) {
+    // New games always have move marks. Zooming out from the usual zoom or beyond may find none, as
+    // older games are the likeliest to lack them; from closer in, it is the first thing to try.
+    const offersNewGame = allShown || zoom.games >= PROGRESS_GAMES;
     return (
       <section aria-labelledby={headingId}>
         {heading}
         {allShown ? (
-          <>
-            <p className={TREND_HEADLINE}>
-              {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
-                count: TREND_MIN_GAMES - games.length,
-              })}
-            </p>
-            <Button variant="primary" onPress={onNewGame}>
-              {m.nav_new_game()}
-            </Button>
-          </>
+          <p className={TREND_HEADLINE}>
+            {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
+              count: TREND_MIN_GAMES - games.length,
+            })}
+          </p>
         ) : (
           <p className={TREND_HEADLINE}>
             {m.progress_trend_too_few()} {zoom.steps.out !== null && m.progress_trend_zoom_out()}
           </p>
         )}
+        {offersNewGame && (
+          <Button variant="primary" onPress={onNewGame}>
+            {m.nav_new_game()}
+          </Button>
+        )}
       </section>
     );
+  }
 
   const date = chartDateFormat(dates, locale).format(new Date(game.date));
   const place = { position: selected + 1, total: games.length, date };

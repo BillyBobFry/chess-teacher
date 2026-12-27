@@ -360,16 +360,19 @@ Two icon buttons beside the chart's heading, with the number of games loaded bet
 way to zoom. Pinching the chart, or ctrl+wheel over it (a trackpad's pinch), does the same, and is
 only ever a shortcut (UX-23); a pinch never picks a game. A button is disabled where there is
 nowhere further to go, or no more games to show, and focus on it moves to the other. The buttons
-stay when there is too little to draw a chart, so the player can always zoom back out. The page
-asks for more games to be played only when it shows every game there is; otherwise it points to
-zooming out. While another zoom loads the page keeps what it shows (UX-27). Marks get narrower as
-games are added; the picked one keeps its size.
+stay when there is too little to draw a chart, so the player can always zoom back out. When too few
+of the games shown have move marks for a trend, the page always gives a way on. It points to
+zooming out wherever there is a further zoom, and offers New game when it shows every game there is
+or at least 50, as older games are the likeliest to lack marks. At 200 games, New game is the only
+way on. The page says how many more games to play only when it shows every game there is. While
+another zoom loads the page keeps what it shows (UX-27). Marks get narrower as games are added; the
+picked one keeps its size.
 
 | Where                 | Copy (en-GB)                                                                           |
 | :-------------------- | :------------------------------------------------------------------------------------- |
 | The buttons           | "Zoom in to fewer games", "Zoom out to more games"                                     |
 | Between them          | "50 games"                                                                             |
-| The trend             | "Latest 25 with move marks: 3.0 points lost per move. Oldest 25 with them: 5.0."       |
+| The trend             | "Latest 25 games with move marks: 3.0 points lost per move. Oldest 25 with them: 5.0." |
 | Too few marks in view | "Too few of the games shown have move marks for a trend. Zoom out to show more games." |
 | No lesson in view     | "No lessons in your last 10 games."                                                    |
 

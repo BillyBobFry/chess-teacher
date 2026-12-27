@@ -99,7 +99,7 @@ describe("How your moves are changing, on the progress page", () => {
     const { html, text } = render(page(), progressQuery().queryKey, progress(trendGames(losses)));
     expect(text).toContain("How your moves are changing");
     expect(text).toContain(
-      "Latest 11 with move marks: 3.0 points lost per move. Oldest 11 with them: 5.0. Better by 2.0.",
+      "Latest 11 games with move marks: 3.0 points lost per move. Oldest 11 with them: 5.0. Better by 2.0.",
     );
     expect(text).toContain("Lower is better");
     // The latest game is picked to start with, and its review is a link away.
@@ -119,7 +119,7 @@ describe("How your moves are changing, on the progress page", () => {
       progress(trendGames([...before, ...Array<number>(10).fill(2.44)])),
     );
     expect(worse.text).toContain(
-      "Latest 10 with move marks: 2.4 points lost per move. Oldest 10 with them: 2.0. Worse by 0.4.",
+      "Latest 10 games with move marks: 2.4 points lost per move. Oldest 10 with them: 2.0. Worse by 0.4.",
     );
     const same = render(
       page(),
@@ -127,7 +127,7 @@ describe("How your moves are changing, on the progress page", () => {
       progress(trendGames([...before, ...Array<number>(10).fill(2.04)])),
     );
     expect(same.text).toContain(
-      "Latest 10 with move marks: 2.0 points lost per move. Oldest 10 with them: 2.0. About the same.",
+      "Latest 10 games with move marks: 2.0 points lost per move. Oldest 10 with them: 2.0. About the same.",
     );
   });
 
@@ -172,7 +172,7 @@ describe("How your moves are changing, on the progress page", () => {
   it("gives the average over a few games, with no comparison", () => {
     const { text } = render(page(), progressQuery().queryKey, progress(trendGames([2, 3, 4.6])));
     expect(text).toContain("3.2 points lost per move over 3 games.");
-    expect(text).not.toMatch(/Latest \d+ with/);
+    expect(text).not.toMatch(/Latest \d+ games/);
   });
 
   it("says how many more games a trend needs, with New game as the way to play them", () => {

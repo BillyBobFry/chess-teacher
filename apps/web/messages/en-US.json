@@ -679,7 +679,7 @@
       ],
       "selectors": [],
       "match": {
-        "": "Latest {halfValue} with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. Better by {byValue}."
+        "": "Latest {halfValue} games with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. Better by {byValue}."
       }
     }
   ],
@@ -697,7 +697,7 @@
       ],
       "selectors": [],
       "match": {
-        "": "Latest {halfValue} with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. Worse by {byValue}."
+        "": "Latest {halfValue} games with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. Worse by {byValue}."
       }
     }
   ],
@@ -713,7 +713,7 @@
       ],
       "selectors": [],
       "match": {
-        "": "Latest {halfValue} with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. About the same."
+        "": "Latest {halfValue} games with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. About the same."
       }
     }
   ],

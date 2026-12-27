@@ -122,7 +122,7 @@ describe("The progress page, zoomed", () => {
   it("shows the figures of the games the URL's zoom loads", () => {
     const { html, text } = page(100, 100, 7, 90);
     expect(text).toContain("7 lessons across your last 100 games.");
-    expect(text).toContain("Latest 45 with move marks:");
+    expect(text).toContain("Latest 45 games with move marks:");
     // Every game loaded, those without a score too.
     expect(text).toMatch(/(?<!last )100 games/);
     expect(zoomOf(html)).toEqual({ in: "enabled", out: "enabled" });
@@ -145,11 +145,23 @@ describe("The progress page, zoomed", () => {
     expect(text).not.toContain("New game");
   });
 
-  it("doesn't point to zooming out from the furthest zoom", () => {
+  it("offers a new game too from the usual zoom out, as older games are the likeliest to lack move marks", () => {
+    for (const window of [50, 100] as const) {
+      const { text } = page(window, window, 3, 2);
+      expect(text).toContain(
+        "Too few of the games shown have move marks for a trend. Zoom out to show more games.",
+      );
+      expect(text.match(/New game/g)).toHaveLength(1);
+    }
+    // With no lesson either, still only once.
+    expect(page(50, 50, 0, 2).text.match(/New game/g)).toHaveLength(1);
+  });
+
+  it("offers a new game, and doesn't point to zooming out, at the furthest zoom", () => {
     const { text } = page(200, 200, 3, 2);
     expect(text).toContain("Too few of the games shown have move marks for a trend.");
     expect(text).not.toContain("Zoom out to show");
-    expect(text).not.toContain("New game");
+    expect(text.match(/New game/g)).toHaveLength(1);
   });
 
   it("asks for more games once every game is shown", () => {

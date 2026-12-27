@@ -1,39 +1,74 @@
 import type * as React from "react";
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TrendChart } from "../src/components/TrendChart.tsx";
 import type { Zoom, ZoomSteps } from "../src/lib/chart-zoom.ts";
 import { useChartZoom } from "../src/lib/useChartZoom.ts";
 import { ChartZoom } from "../src/ui/ChartZoom.tsx";
+import { Scrubber } from "../src/ui/Scrubber.tsx";
 
-// Tests have no DOM, so the hooks run on stand-ins: refs that last between renders, and effects
-// run by the test once it has given the refs their elements.
-const react = vi.hoisted(() => {
-  const refs: { current: unknown }[] = [];
-  const effects: (() => unknown)[] = [];
-  return { refs, effects, next: 0 };
-});
+// Tests have no DOM, so the hooks run on stand-ins that keep React's rules between renders: refs
+// last, an effect runs again only when what it depends on changes, and an effect event sees the
+// latest render. The test runs the effects, once it has given the refs their elements.
+interface Effect {
+  run: () => unknown;
+  deps: readonly unknown[] | undefined;
+  due: boolean;
+}
+const react = vi.hoisted(() => ({
+  refs: [] as { current: unknown }[],
+  effects: [] as Effect[],
+  events: [] as ((...args: unknown[]) => unknown)[],
+  next: { ref: 0, effect: 0, event: 0 },
+}));
 vi.mock("react", async () => {
   const actual = await vi.importActual<typeof React>("react");
-  const effect = (run: () => unknown) => void react.effects.push(run);
+  const effect = (run: () => unknown, deps?: readonly unknown[]) => {
+    const i = react.next.effect++;
+    const last = react.effects[i];
+    const same = last?.deps && deps?.every((dep, d) => Object.is(dep, last.deps?.[d]));
+    if (!same) react.effects[i] = { run, deps, due: true };
+  };
   return {
     ...actual,
-    useRef: (initial?: unknown) => (react.refs[react.next++] ??= { current: initial }),
+    useRef: (initial?: unknown) => (react.refs[react.next.ref++] ??= { current: initial }),
+    useMemo: (make: () => unknown) => make(),
     useEffect: effect,
     useLayoutEffect: effect,
-    useEffectEvent: <F>(fn: F) => fn,
+    useEffectEvent: (fn: (...args: unknown[]) => unknown) => {
+      const i = react.next.event++;
+      react.events[i] = fn;
+      return (...args: unknown[]) => react.events[i]?.(...args);
+    },
   };
 });
 
-/** Runs a component or hook once more, keeping its refs. */
+/** Runs a component or hook once more, keeping its refs and effects. */
 function rendered<T>(run: () => T): T {
-  react.next = 0;
-  react.effects.length = 0;
+  react.next = { ref: 0, effect: 0, event: 0 };
   return run();
 }
-const runEffects = () => react.effects.map((run) => run());
+function runEffects() {
+  for (const effect of react.effects) {
+    if (effect.due) effect.run();
+    effect.due = false;
+  }
+}
+
+/** The props of the first element that `matches`, wherever it is in what was rendered. */
+function propsIn<P extends { children?: ReactNode }>(
+  node: ReactNode,
+  matches: (element: ReactElement<P>) => boolean,
+): P | undefined {
+  if (Array.isArray(node)) return node.map((n: ReactNode) => propsIn(n, matches)).find((props) => props);
+  if (!isValidElement<P>(node)) return undefined;
+  return matches(node) ? node.props : propsIn(node.props.children, matches);
+}
 
 beforeEach(() => {
   react.refs.length = 0;
+  react.effects.length = 0;
+  react.events.length = 0;
 });
 
 describe("Zooming a chart by gesture", () => {
@@ -120,6 +155,78 @@ describe("Zooming a chart by gesture", () => {
     send(el, "pointerdown", finger(2, 200));
     expect(picks).toEqual(["game-2", null]);
   });
+
+  describe("on the chart itself", () => {
+    const ids = ["game-0", "game-1", "game-2"];
+
+    /** The chart on a page that keeps the picked game, and draws it again with each pick. */
+    function drawnChart() {
+      let picked: string | null = null;
+      let slider: ComponentProps<typeof Scrubber> | undefined;
+      const draw = () => {
+        const node = rendered(() =>
+          TrendChart({
+            label: "Points lost",
+            kind: "dots",
+            values: [1, 2, 3],
+            average: null,
+            integers: false,
+            results: ["won", "lost", "won"],
+            ringed: null,
+            ids,
+            picked,
+            onPick: (id) => {
+              picked = id;
+              draw();
+            },
+            onZoom: (zoom) => zooms.push(zoom),
+            valueText: "",
+          }),
+        );
+        const [area] = react.refs;
+        if (area) area.current = el;
+        runEffects();
+        slider = propsIn<ComponentProps<typeof Scrubber>>(node, ({ type }) => type === Scrubber);
+      };
+      draw();
+      return {
+        /** What the slider does as a finger lands on it, or moves over it, at a game. */
+        slideTo: (index: number) => {
+          if (!slider) throw new Error("The chart has no slider");
+          slider.onChange(index);
+        },
+        picked: () => picked,
+      };
+    }
+
+    it("picks a game with one finger, and none with a pinch", () => {
+      const chart = drawnChart();
+      send(el, "pointerdown", finger(1, 100));
+      chart.slideTo(0);
+      expect(chart.picked()).toBe("game-0");
+      send(el, "pointerdown", finger(2, 200));
+      expect(chart.picked()).toBeNull();
+      chart.slideTo(1);
+      send(page, "pointermove", finger(2, 230));
+      chart.slideTo(1);
+      expect(zooms).toEqual(["in"]);
+      expect(chart.picked()).toBeNull();
+    });
+
+    it("puts back the game picked last, not the one the chart was first drawn with", () => {
+      const chart = drawnChart();
+      send(el, "pointerdown", finger(1, 100));
+      chart.slideTo(1);
+      send(page, "pointerup", finger(1, 100));
+      expect(chart.picked()).toBe("game-1");
+
+      send(el, "pointerdown", finger(2, 0));
+      chart.slideTo(0);
+      expect(chart.picked()).toBe("game-0");
+      send(el, "pointerdown", finger(3, 200));
+      expect(chart.picked()).toBe("game-1");
+    });
+  });
 });
 
 describe("Focus on a chart's zoom buttons", () => {
@@ -129,12 +236,8 @@ describe("Focus on a chart's zoom buttons", () => {
     onFocus?: () => void;
     onBlur?: (e: { target: { matches: (selector: string) => boolean } }) => void;
   }
-  /** The props of the button for a zoom, wherever it is in what was rendered. */
-  function buttonIn(node: ReactNode, zoom: Zoom): ButtonProps | undefined {
-    if (Array.isArray(node)) return node.map((n: ReactNode) => buttonIn(n, zoom)).find((b) => b);
-    if (!isValidElement<ButtonProps>(node)) return undefined;
-    return node.props["data-zoom"] === zoom ? node.props : buttonIn(node.props.children, zoom);
-  }
+  const buttonIn = (node: ReactNode, zoom: Zoom) =>
+    propsIn<ButtonProps>(node, ({ props }) => props["data-zoom"] === zoom);
 
   let focused: string[];
   function buttons(steps: ZoomSteps) {
