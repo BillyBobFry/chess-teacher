@@ -448,7 +448,8 @@ lesson's reveal still gives its principle.
 
 **UX-105 One interruption at a time.** A lesson is the only thing that pauses play. Other feedback
 (an error, a toast, the allowance) waits or appears in context, and never covers the board while
-it is the player's move.
+it is the player's move. The "opponent spotted something" toast goes when a lesson opens, so it
+never covers the lesson's buttons.
 
 **UX-122 Think time can be stopped when the player is clearly winning.** With a think time set
 (UX-18), a held move waits for it. Some moves never wait: the player's first, a lesson's better move

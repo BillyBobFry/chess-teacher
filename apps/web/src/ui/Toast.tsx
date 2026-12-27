@@ -16,6 +16,8 @@ export interface ToastMessage {
   id: number;
   text: string;
   tone: "info" | "success" | "critical";
+  /** Set on a toast that something can make out of date before its time is up. */
+  kind?: "opponentSpotted" | undefined;
 }
 
 /**
