@@ -22,7 +22,7 @@ const LIST = "m-0 flex list-none flex-col gap-4 p-0";
 export function LessonSettings() {
   const settings = useQuery(playerSettingsQuery);
   // The counts are a nicety: without them (still loading, or failed) the rows show none.
-  const progress = useQuery(progressQuery).data;
+  const progress = useQuery(progressQuery()).data;
 
   const save = useMutation(savePlayerSettingsMutation);
   // A retry in flight shows as loading, not as the error it is retrying; a reread that failed

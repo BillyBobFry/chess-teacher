@@ -138,7 +138,7 @@ describe("Progress while it loads", () => {
       ],
       trend: { games: [] },
     };
-    const { statuses, text } = render(progress(), [[progressQuery.queryKey, data]]);
+    const { statuses, text } = render(progress(), [[progressQuery().queryKey, data]]);
     expect(statuses).toEqual([]);
     expect(text).toContain("Your focus");
     expect(text).toContain("Develop before you attack");

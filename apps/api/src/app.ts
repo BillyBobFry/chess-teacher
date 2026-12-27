@@ -18,6 +18,7 @@ import {
   PracticeQuery,
   PracticeResultBody,
   PROGRESS_GAMES,
+  ProgressQuery,
   SaveGameBody,
 } from "@chess-teacher/contract";
 import type {
@@ -262,18 +263,18 @@ export function createApp(deps: AppDeps) {
   // ------------------------------------------------------------------ me
 
   /**
-   * The user's recent games, newest first by their date: the ones progress counts and practice
-   * draws on. An imported game counts as of when it was played, so importing old games doesn't
+   * The user's latest `limit` games, newest first by their date: the ones progress counts and
+   * practice draws on. An imported game counts as of when it was played, so importing old games doesn't
    * push out the games played lately. Not test games: the player played those to see how they
    * do, not to learn from (as the game's record says, whatever a request says).
    */
-  const recentGames = (userId: string) =>
+  const recentGames = (userId: string, limit: number) =>
     db
       .select(gameColumns)
       .from(games)
       .where(and(eq(games.userId, userId), eq(games.mode, "standard")))
       .orderBy(desc(gameDate))
-      .limit(PROGRESS_GAMES);
+      .limit(limit);
 
   /**
    * The lessons the player has turned off now (`/me/settings`). A lesson the app no longer has is
@@ -289,9 +290,12 @@ export function createApp(deps: AppDeps) {
     );
   }
 
-  /** What the player can practise now: their recent games' lessons, but those turned off. */
+  /** What the player can practise now: their recent games' lessons, but those turned off. However progress is zoomed. */
   const practisableFor = async (userId: string) => {
-    const [rows, disabledLessons] = await Promise.all([recentGames(userId), disabledLessonsOf(userId)]);
+    const [rows, disabledLessons] = await Promise.all([
+      recentGames(userId, PROGRESS_GAMES),
+      disabledLessonsOf(userId),
+    ]);
     return practisableOf(rows, disabledLessons);
   };
 
@@ -313,16 +317,17 @@ export function createApp(deps: AppDeps) {
     });
   });
 
-  /** Lessons by principle or concept across the user's recent games (most common first). */
-  app.get("/me/progress", async (c) =>
-    c.json<ProgressResponse>(progressOf(await recentGames(c.get("userId")))),
+  /** Lessons by principle or concept across the user's latest `?games=` games (most common first). */
+  app.get("/me/progress", zValidator("query", ProgressQuery), async (c) =>
+    c.json<ProgressResponse>(progressOf(await recentGames(c.get("userId"), c.req.valid("query").games))),
   );
 
   /** One principle (`/features/:id` or `/diagnosis/:id`): its counts and the lessons behind them. */
-  app.get("/me/progress/:source/:id", async (c) => {
+  app.get("/me/progress/:source/:id", zValidator("query", ProgressQuery), async (c) => {
     const { source, id } = c.req.param();
     if (!isPrinciple(source, id)) return c.json(failure("not_found"), 404);
-    return c.json<PrincipleDetailResponse>(principleDetailOf(await recentGames(c.get("userId")), source, id));
+    const rows = await recentGames(c.get("userId"), c.req.valid("query").games);
+    return c.json<PrincipleDetailResponse>(principleDetailOf(rows, source, id));
   });
 
   // ------------------------------------------------------------------ the player's settings

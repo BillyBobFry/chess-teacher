@@ -61,6 +61,8 @@ import {
   PrincipleLessonSchema,
   PrincipleProgressSchema,
   PrincipleSourceSchema,
+  PROGRESS_GAMES,
+  ProgressQuery,
   ProgressResponseSchema,
   RememberPlayerNameResponseSchema,
   RevealSchema,
@@ -96,6 +98,7 @@ const BODIES = {
   FetchGamesBody,
   PlayerNameBody,
   PlayerSettingsBody,
+  ProgressQuery,
   PracticeQuery,
   PracticeResultBody,
   ExplanationBody,
@@ -123,6 +126,7 @@ const BODY_NOTES: Partial<Record<string, string>> = {
   PlayerNameBody:
     '`name` is trimmed before its length is checked, and may not be "?" (PGN\'s unknown player).',
   PlayerSettingsBody: "`disabledLessons` names each lesson at most once.",
+  ProgressQuery: `\`games\`, how many of the latest games to count, is ${PROGRESS_GAMES} when left out.`,
   PracticeQuery: "`source` and `id` come together or not at all.",
   LlmSettingsBody:
     "`model` and `apiKey` are trimmed before their length is checked. `baseUrl` is kept without a trailing " +
@@ -314,9 +318,12 @@ export const API_ROUTES: readonly ApiRoute[] = [
     path: "/me/progress",
     operationId: "getProgress",
     summary: "Lessons by principle or concept across the user's recent games, most common first",
+    description:
+      "`games` in the answer is how many were counted: fewer than asked for when the user has no more.",
     signedIn: true,
+    queryFrom: "ProgressQuery",
     success: { status: 200, description: "The user's progress.", schema: "ProgressResponse" },
-    errors: {},
+    errors: { 400: ["invalid_request"] },
   },
   {
     method: "get",
@@ -324,6 +331,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     operationId: "getPrincipleDetail",
     summary: "One principle, concept or rule: its counts and the lessons behind them",
     signedIn: true,
+    queryFrom: "ProgressQuery",
     parameters: [
       {
         name: "source",
@@ -342,7 +350,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
       },
     ],
     success: { status: 200, description: "The principle's page.", schema: "PrincipleDetailResponse" },
-    errors: { 404: ["not_found"] },
+    errors: { 400: ["invalid_request"], 404: ["not_found"] },
   },
   {
     method: "get",

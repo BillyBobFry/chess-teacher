@@ -98,9 +98,21 @@
       "get": {
         "operationId": "getProgress",
         "summary": "Lessons by principle or concept across the user's recent games, most common first",
+        "description": "`games` in the answer is how many were counted: fewer than asked for when the user has no more. `games`, how many of the latest games to count, is 50 when left out.",
         "security": [
           {
             "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "games",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "enum": [10, 20, 50, 100, 200]
+            }
           }
         ],
         "responses": {
@@ -110,6 +122,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgressResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
                 }
               }
             }
@@ -139,6 +166,7 @@
       "get": {
         "operationId": "getPrincipleDetail",
         "summary": "One principle, concept or rule: its counts and the lessons behind them",
+        "description": "`games`, how many of the latest games to count, is 50 when left out.",
         "security": [
           {
             "session": []
@@ -161,6 +189,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "games",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "enum": [10, 20, 50, 100, 200]
+            }
           }
         ],
         "responses": {
@@ -170,6 +207,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PrincipleDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fails with `invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "error": {
+                      "enum": ["invalid_request"]
+                    }
+                  }
                 }
               }
             }
@@ -4722,6 +4774,16 @@
       "PrincipleSource": {
         "type": "string",
         "enum": ["features", "diagnosis", "rule"]
+      },
+      "ProgressQuery": {
+        "description": "`games`, how many of the latest games to count, is 50 when left out.",
+        "type": "object",
+        "properties": {
+          "games": {
+            "type": "number",
+            "enum": [10, 20, 50, 100, 200]
+          }
+        }
       },
       "ProgressResponse": {
         "type": "object",

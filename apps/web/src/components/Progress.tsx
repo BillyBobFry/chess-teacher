@@ -1,7 +1,13 @@
-import { isImportedGame, type PrincipleProgress, type TrendGame } from "@chess-teacher/contract";
-import { useQuery } from "@tanstack/react-query";
+import {
+  isImportedGame,
+  PROGRESS_GAMES,
+  type PrincipleProgress,
+  type TrendGame,
+} from "@chess-teacher/contract";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { meQuery, progressQuery } from "../api/queries.ts";
+import { gamesSearch } from "../lib/chart-zoom.ts";
 import { knownPrinciples } from "../lib/principles.ts";
 import { chartResult, chartResultText } from "../lib/result.ts";
 import { hrefOf } from "../lib/router.ts";
@@ -13,11 +19,13 @@ import {
   TREND_WINDOW,
   type LossHeadline,
 } from "../lib/trend.ts";
+import { gamesZoom, useGamesWindow, useKept, type GamesZoom } from "../lib/useGamesZoom.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { ActionList, ActionListItem, ActionListSkeleton } from "../ui/ActionList.tsx";
 import { Alert } from "../ui/Alert.tsx";
 import { Button } from "../ui/Button.tsx";
+import { ChartZoom, ChartZoomSkeleton } from "../ui/ChartZoom.tsx";
 import { Link } from "../ui/Link.tsx";
 import { Popover, PopoverTrigger } from "../ui/Popover.tsx";
 import { Skeleton, SkeletonBlock, SkeletonText } from "../ui/Skeleton.tsx";
@@ -37,11 +45,26 @@ const COUNT_BAR = "my-1.5 block h-1.5";
 
 /**
  * How the player's moves are changing, which principles keep coming up, and how they're doing
- * with them. Each principle opens its lessons. `onNewGame` is the way to play the games the page
+ * with them, across as many of their latest games as its chart is zoomed to (UX-133). Each
+ * principle opens its lessons. `onNewGame` is the way to play the games the page
  * counts, offered when it has too few.
  */
 export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame: () => void }) {
-  const { data, isError, isFetching, refetch } = useQuery(progressQuery);
+  const window = useGamesWindow();
+  const {
+    data: read,
+    isError,
+    isFetching,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...progressQuery(window),
+    // The page stays while another zoom loads, rather than giving way to its skeleton (UX-27).
+    placeholderData: keepPreviousData,
+  });
+  const data = useKept(read);
+  // Not while the page shows another zoom's games.
+  const settled = read !== undefined && !isPlaceholderData;
   // A retry in flight shows as loading, not as the error it is retrying.
   const error = isError && !isFetching;
   // Practice draws on finished games only, so it's offered once one has a lesson.
@@ -50,6 +73,11 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
   const list = new Intl.ListFormat(locale, { style: "narrow", type: "unit" });
   const principles = knownPrinciples(data?.principles ?? [], locale);
   const focus = principles[0];
+
+  // Fewer games than were asked for are all of them. Otherwise there may be more before those,
+  // with the lessons or the move marks that these lack.
+  const allShown = settled && read.games < window;
+  const nothingYet = allShown && read.lessons === 0;
 
   const retry = () => void refetch();
 
@@ -65,22 +93,32 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
         </Alert>
       )}
       {!data && !error && <ProgressSkeleton canPractise={canPractise} />}
-      {data && data.lessons === 0 && (
+      {data && (
         <>
-          <p className="muted">{m.progress_empty()}</p>
+          {data.lessons > 0 ? (
+            <p className="muted">{m.progress_summary({ lessons: data.lessons, games: data.games })}</p>
+          ) : (
+            <p className="muted">
+              {nothingYet ? m.progress_empty() : m.progress_none_shown({ count: data.games })}
+            </p>
+          )}
           {/* The trend's own empty state offers New game when it has too few games: once is enough (UX-12). */}
-          {data.trend.games.length >= TREND_MIN_GAMES && (
+          {nothingYet && data.trend.games.length >= TREND_MIN_GAMES && (
             <Button variant="primary" onPress={onNewGame}>
               {m.nav_new_game()}
             </Button>
           )}
-          <LossTrend games={data.trend.games} onNewGame={onNewGame} />
+          {/* In one place whatever the page shows, so zooming never takes its buttons away. */}
+          <LossTrend
+            games={data.trend.games}
+            zoom={gamesZoom(window, data.games, settled)}
+            allShown={allShown}
+            onNewGame={onNewGame}
+          />
         </>
       )}
       {data && data.lessons > 0 && (
         <>
-          <p className="muted">{m.progress_summary({ lessons: data.lessons, games: data.games })}</p>
-          <LossTrend games={data.trend.games} onNewGame={onNewGame} />
           {focus && (
             <div className={`${FOCUS_BOX} border-primary`}>
               <div className="text-sm font-semibold text-fg-muted">{m.progress_focus()}</div>
@@ -106,7 +144,8 @@ export function Progress({ onBack, onNewGame }: { onBack: () => void; onNewGame:
                 <ActionListItem
                   key={key}
                   id={key}
-                  href={hrefOf({ page: "principle", source: p.progress.source, id: p.progress.id })}
+                  // Its page opens at this zoom, so its figures are the row's.
+                  href={`${hrefOf({ page: "principle", source: p.progress.source, id: p.progress.id })}${gamesSearch(window)}`}
                   textValue={list.format([p.title, count])}
                   actions={null}
                 >
@@ -141,7 +180,10 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
   return (
     <Skeleton label={m.loading()}>
       <SkeletonText className="my-4 w-3/5" />
-      <SkeletonText className={`${TREND_HEADING} w-2/3`} />
+      <div className={TREND_HEADING_ROW}>
+        <SkeletonText className={`${TREND_HEADING} w-1/2`} />
+        <ChartZoomSkeleton />
+      </div>
       <SkeletonText className={`${TREND_HEADLINE} w-full`} />
       <SkeletonText className={`${TREND_HEADLINE} w-1/2`} />
       <SkeletonText className={`${TREND_CAPTION} w-28`} />
@@ -196,7 +238,8 @@ function ProgressSkeleton({ canPractise }: { canPractise: boolean }) {
 }
 
 /** The trend's heading, headline, caption and note, shared with the skeleton. */
-const TREND_HEADING = "mt-6 mb-2 text-xl leading-snug";
+const TREND_HEADING_ROW = "mt-6 mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1";
+const TREND_HEADING = "m-0 text-xl leading-snug";
 const TREND_HEADLINE = "mt-0 mb-2";
 const TREND_CAPTION = "mt-0 mb-2 text-sm";
 const TREND_NOTE = "mt-2 mb-0 text-sm";
@@ -216,10 +259,22 @@ function headlineText(headline: Exclude<LossHeadline, { kind: "empty" }>): strin
 
 /**
  * How many points of winning chances the player's moves lost in each of their games with move
- * marks: a sentence comparing the latest with the ones before, a dot per game with a rolling
+ * marks: a sentence comparing the newer half with the older, a dot per game with a rolling
  * average, and the picked game (the latest to start with) under it, with the way to its review.
+ * The zoom is there with or without a chart, so there is always a way back to more games.
  */
-function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => void }) {
+function LossTrend({
+  games,
+  zoom,
+  allShown,
+  onNewGame,
+}: {
+  games: TrendGame[];
+  zoom: GamesZoom;
+  /** The player has no games but those loaded, so there are none to zoom out to. */
+  allShown: boolean;
+  onNewGame: () => void;
+}) {
   const locale = getLocale();
   const headingId = useId();
   const losses = useMemo(() => games.map((g) => g.loss), [games]);
@@ -238,24 +293,43 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
   const selected = pickedIndex(ids, picked);
   const game = games[selected];
 
+  const heading = (
+    <div className={TREND_HEADING_ROW}>
+      <h2 id={headingId} className={TREND_HEADING}>
+        {m.progress_trend_title()}
+      </h2>
+      <ChartZoom {...zoom} />
+    </div>
+  );
+
   // The skeleton has the chart's shape, the usual one: this empty state keeps the heading and
   // only the chart's area changes as it arrives (UX-27).
-  if (headline.kind === "empty" || !game)
+  if (headline.kind === "empty" || !game) {
+    // New games always have move marks. Zooming out from the usual zoom or beyond may find none, as
+    // older games are the likeliest to lack them; from closer in, it is the first thing to try.
+    const offersNewGame = allShown || zoom.games >= PROGRESS_GAMES;
     return (
       <section aria-labelledby={headingId}>
-        <h2 id={headingId} className={TREND_HEADING}>
-          {m.progress_trend_title()}
-        </h2>
-        <p className={TREND_HEADLINE}>
-          {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
-            count: TREND_MIN_GAMES - games.length,
-          })}
-        </p>
-        <Button variant="primary" onPress={onNewGame}>
-          {m.nav_new_game()}
-        </Button>
+        {heading}
+        {allShown ? (
+          <p className={TREND_HEADLINE}>
+            {(games.length > 0 ? m.progress_trend_more : m.progress_trend_empty)({
+              count: TREND_MIN_GAMES - games.length,
+            })}
+          </p>
+        ) : (
+          <p className={TREND_HEADLINE}>
+            {m.progress_trend_too_few()} {zoom.steps.out !== null && m.progress_trend_zoom_out()}
+          </p>
+        )}
+        {offersNewGame && (
+          <Button variant="primary" onPress={onNewGame}>
+            {m.nav_new_game()}
+          </Button>
+        )}
       </section>
     );
+  }
 
   const date = chartDateFormat(dates, locale).format(new Date(game.date));
   const place = { position: selected + 1, total: games.length, date };
@@ -267,9 +341,7 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
       : m.progress_trend_game({ ...place, rating, loss: game.loss });
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className={TREND_HEADING}>
-        {m.progress_trend_title()}
-      </h2>
+      {heading}
       <figure className="m-0">
         <figcaption className={TREND_HEADLINE}>{headlineText(headline)}</figcaption>
         <p className={`${TREND_CAPTION} text-fg-muted`}>{m.progress_trend_lower()}</p>
@@ -281,8 +353,10 @@ function LossTrend({ games, onNewGame }: { games: TrendGame[]; onNewGame: () => 
           integers={false}
           results={results}
           ringed={ringed}
-          selected={selected}
-          onSelect={(i) => setPicked(ids[i] ?? null)}
+          ids={ids}
+          picked={picked}
+          onPick={setPicked}
+          onZoom={zoom.onZoom}
           valueText={m.chart_game_result({
             game: wentBack(game) ? m.progress_trend_went_back({ game: value }) : value,
             result: chartResultText(result),

@@ -945,10 +945,23 @@ export const TrendGameSchema = z.object({
 export type TrendGame = z.infer<typeof TrendGameSchema>;
 
 /**
- * Games counted on the progress page and on a principle's page: the most recent ones, so progress
- * reflects how the player plays now. The most games either page's chart can show.
+ * Games counted on the progress page and on a principle's page unless they are zoomed: the most
+ * recent ones, so progress reflects how the player plays now. Practice always draws on these.
  */
 export const PROGRESS_GAMES = 50;
+
+/** How many of the most recent games those pages can be zoomed to, fewest first. */
+export const PROGRESS_GAMES_STEPS = [10, 20, PROGRESS_GAMES, 100, 200] as const;
+export type ProgressGames = (typeof PROGRESS_GAMES_STEPS)[number];
+
+/** How many of the most recent games to count: one of the zoom's steps, `PROGRESS_GAMES` when left out. */
+export const ProgressQuery = z.object({
+  games: z
+    // A query's value is text; an empty one becomes 0, which is no step.
+    .preprocess((v) => (typeof v === "string" ? Number(v) : v), z.literal(PROGRESS_GAMES_STEPS))
+    .default(PROGRESS_GAMES),
+});
+export type ProgressQuery = z.infer<typeof ProgressQuery>;
 
 export const ProgressResponseSchema = z.object({
   /** Games counted (the most recent ones). */

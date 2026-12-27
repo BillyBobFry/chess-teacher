@@ -1,5 +1,4 @@
 import {
-  PROGRESS_GAMES,
   type GameOutcome,
   type PrincipleDetailResponse,
   type ProgressResponse,
@@ -95,12 +94,12 @@ const page = () => createElement(Progress, { onBack: () => {}, onNewGame: () => 
 const newGameButtons = (html: string) => html.match(/<button[^>]*>New game<\/button>/g) ?? [];
 
 describe("How your moves are changing, on the progress page", () => {
-  it("compares the last 10 games with the 10 before, in words, and shows the latest game", () => {
-    const losses = [9, 9, ...Array<number>(10).fill(5), ...Array<number>(9).fill(3), 3];
-    const { html, text } = render(page(), progressQuery.queryKey, progress(trendGames(losses)));
+  it("compares the older half of the games with the newer, in words, and shows the latest game", () => {
+    const losses = [...Array<number>(11).fill(5), ...Array<number>(11).fill(3)];
+    const { html, text } = render(page(), progressQuery().queryKey, progress(trendGames(losses)));
     expect(text).toContain("How your moves are changing");
     expect(text).toContain(
-      "Last 10 games: 3.0 points lost per move. The 10 before that: 5.0. Better by 2.0.",
+      "Latest 11 games with move marks: 3.0 points lost per move. Oldest 11 with them: 5.0. Better by 2.0.",
     );
     expect(text).toContain("Lower is better");
     // The latest game is picked to start with, and its review is a link away.
@@ -112,35 +111,35 @@ describe("How your moves are changing, on the progress page", () => {
     expect(text).toContain("Games before the move marks aren't included.");
   });
 
-  it("says when the last 10 games were worse, or about the same", () => {
+  it("says when the newer half was worse, or about the same", () => {
     const before = Array<number>(10).fill(2);
     const worse = render(
       page(),
-      progressQuery.queryKey,
+      progressQuery().queryKey,
       progress(trendGames([...before, ...Array<number>(10).fill(2.44)])),
     );
     expect(worse.text).toContain(
-      "Last 10 games: 2.4 points lost per move. The 10 before that: 2.0. Worse by 0.4.",
+      "Latest 10 games with move marks: 2.4 points lost per move. Oldest 10 with them: 2.0. Worse by 0.4.",
     );
     const same = render(
       page(),
-      progressQuery.queryKey,
+      progressQuery().queryKey,
       progress(trendGames([...before, ...Array<number>(10).fill(2.04)])),
     );
     expect(same.text).toContain(
-      "Last 10 games: 2.0 points lost per move. The 10 before that: 2.0. About the same.",
+      "Latest 10 games with move marks: 2.0 points lost per move. Oldest 10 with them: 2.0. About the same.",
     );
   });
 
   it("shows a game against an opponent with no rating by its place and date", () => {
     const games = trendGames([2, 3, 4]).map((g) => ({ ...g, opponentRating: null }));
-    const { text } = render(page(), progressQuery.queryKey, progress(games));
+    const { text } = render(page(), progressQuery().queryKey, progress(games));
     expect(text).toContain("Game 3 of 3, 3 Dec Won Lost 4.0 points per move");
     expect(text).not.toContain("rated");
   });
 
   it("names the ends of the chart by game, not by date", () => {
-    const { text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
+    const { text } = render(page(), progressQuery().queryKey, progress(trendGames([2, 3, 4])));
     expect(text).toContain("Oldest game Latest game");
     // The first game's date is nowhere: only the picked game, the latest, is dated.
     expect(text).not.toContain("1 Dec");
@@ -148,46 +147,49 @@ describe("How your moves are changing, on the progress page", () => {
 
   it("dates the picked game without the year, unless the games span more than one", () => {
     const twoYears = trendGames([2, 3, 4], [day(0), day(20), day(40)]);
-    const { text } = render(page(), progressQuery.queryKey, progress(twoYears));
+    const { text } = render(page(), progressQuery().queryKey, progress(twoYears));
     expect(text).toContain("Game 3 of 3, 10 Jan 2027, rated 1400");
   });
 
   it("draws the rolling average from 11 games, when it has a second point", () => {
-    const ten = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(10).fill(2))));
-    expect(ten.text).toContain("2.0 points lost per move over 10 games.");
+    const ten = render(page(), progressQuery().queryKey, progress(trendGames(Array<number>(10).fill(2))));
     expect(ten.html).not.toContain("<path");
-    const eleven = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(11).fill(2))));
+    const eleven = render(page(), progressQuery().queryKey, progress(trendGames(Array<number>(11).fill(2))));
     expect(eleven.html).toContain("<path");
   });
 
   it("draws the average's line under the dots", () => {
-    const { html } = render(page(), progressQuery.queryKey, progress(trendGames(Array<number>(11).fill(2))));
+    const { html } = render(
+      page(),
+      progressQuery().queryKey,
+      progress(trendGames(Array<number>(11).fill(2))),
+    );
     const lines = paths(html);
     expect(lines).toHaveLength(1);
     for (const { at } of lines) expect(at).toBeLessThan(marksAt(html).first);
   });
 
   it("gives the average over a few games, with no comparison", () => {
-    const { text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4.6])));
+    const { text } = render(page(), progressQuery().queryKey, progress(trendGames([2, 3, 4.6])));
     expect(text).toContain("3.2 points lost per move over 3 games.");
-    expect(text).not.toContain("Last 10 games");
+    expect(text).not.toMatch(/Latest \d+ games/);
   });
 
   it("says how many more games a trend needs, with New game as the way to play them", () => {
-    const { html, text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3])));
+    const { html, text } = render(page(), progressQuery().queryKey, progress(trendGames([2, 3])));
     expect(text).toContain("Play 1 more game with move marks and a trend appears here.");
     expect(newGameButtons(html)).toHaveLength(1);
     expect(html).not.toContain('role="slider"');
   });
 
   it("shows the trend with no lessons yet, and New game only once", () => {
-    const none = render(page(), progressQuery.queryKey, progress([], 0));
+    const none = render(page(), progressQuery().queryKey, progress([], 0));
     expect(none.text).toContain("Nothing yet.");
     expect(none.text).toContain("Play 3 games with move marks and a trend appears here.");
     expect(newGameButtons(none.html)).toHaveLength(1);
 
     // Games without a lesson still have a score.
-    const some = render(page(), progressQuery.queryKey, progress(trendGames([1, 1, 1]), 0));
+    const some = render(page(), progressQuery().queryKey, progress(trendGames([1, 1, 1]), 0));
     expect(some.text).toContain("1.0 points lost per move over 3 games.");
     expect(newGameButtons(some.html)).toHaveLength(1);
   });
@@ -198,14 +200,14 @@ describe("How each game ended, on the progress page's chart", () => {
     trendGames(outcomes.map(() => 2)).map((g, i) => ({ ...g, outcome: outcomes[i] ?? null }));
 
   it("marks each game by its result, the picked one too, with a key in words", () => {
-    const { html } = render(page(), progressQuery.queryKey, progress(ended([...OUTCOMES, "lost"])));
+    const { html } = render(page(), progressQuery().queryKey, progress(ended([...OUTCOMES, "lost"])));
     // A game stopped early, or with no outcome, has no result.
     expect(marks(html)).toEqual(["won", "lost", "drawn", "none", "none", "lost (picked)"]);
     expect(chartKey(html)).toEqual(["Won", "Lost", "Drawn", "No result"]);
   });
 
   it("leaves No result out of the key when every game has one", () => {
-    const { html } = render(page(), progressQuery.queryKey, progress(ended(["won", "won", "won"])));
+    const { html } = render(page(), progressQuery().queryKey, progress(ended(["won", "won", "won"])));
     expect(chartKey(html)).toEqual(["Won", "Lost", "Drawn"]);
   });
 
@@ -215,13 +217,13 @@ describe("How each game ended, on the progress page's chart", () => {
     ["drawn", "Drawn"],
     ["ended", "No result"],
   ] as const)("says in words that the picked game was %s", (outcome, words) => {
-    const { text } = render(page(), progressQuery.queryKey, progress(ended(["won", "won", outcome])));
+    const { text } = render(page(), progressQuery().queryKey, progress(ended(["won", "won", outcome])));
     expect(text).toContain(`Game 3 of 3, 3 Dec, rated 1400 ${words} Lost 2.0 points per move`);
   });
 
   it("keeps the ring on a game that went back, whatever its result", () => {
     const games = ended(["lost", "ended", "won"]).map((g, i) => ({ ...g, takebacks: i < 2 ? 1 : 0 }));
-    const { html } = render(page(), progressQuery.queryKey, progress(games));
+    const { html } = render(page(), progressQuery().queryKey, progress(games));
     expect(marks(html)).toEqual(["lost", "none", "won (picked)"]);
     expect(html.match(/data-mark="went-back"/g)).toHaveLength(2);
   });
@@ -238,7 +240,7 @@ describe("How the player went back in each game, on the progress page", () => {
 
   it("says how the picked game went: rewinds, take-backs, lessons and the loss with undone moves", () => {
     const latest = { rewinds: 2, takebacks: 3, lessons: 2, lessonsFixed: 1, lossWithUndone: 4.5 };
-    const { text } = render(page(), progressQuery.queryKey, progress(games(latest)));
+    const { text } = render(page(), progressQuery().queryKey, progress(games(latest)));
     expect(text).toContain("Lost 1.5 points per move");
     expect(text).toContain("Rewinds 2");
     expect(text).toContain("Undos 3");
@@ -249,7 +251,7 @@ describe("How the player went back in each game, on the progress page", () => {
   it("says what a game saved before take-backs were counted didn't record", () => {
     const { text } = render(
       page(),
-      progressQuery.queryKey,
+      progressQuery().queryKey,
       progress(games({ rewinds: 1, takebacks: null, lossWithUndone: null })),
     );
     expect(text).toContain("Rewinds 1");
@@ -258,7 +260,7 @@ describe("How the player went back in each game, on the progress page", () => {
   });
 
   it("leaves out what an imported game can't have: rewinds, undos, lessons shown and undone moves", () => {
-    const { text } = render(page(), progressQuery.queryKey, progress(games({ source: "lichess" })));
+    const { text } = render(page(), progressQuery().queryKey, progress(games({ source: "lichess" })));
     expect(text).toContain("Lost 1.5 points per move");
     expect(text).toContain("Review this game");
     for (const row of ["Rewinds", "Undos", "Lessons 0 shown", "including undone moves"])
@@ -266,13 +268,13 @@ describe("How the player went back in each game, on the progress page", () => {
   });
 
   it("rings the games that went back, and says so in words", () => {
-    const { html, text } = render(page(), progressQuery.queryKey, progress(games({ takebacks: 1 })));
+    const { html, text } = render(page(), progressQuery().queryKey, progress(games({ takebacks: 1 })));
     expect(rings(html)).toHaveLength(2);
     expect(text).toContain("A ring means rewinds or undos were recorded.");
   });
 
   it("has no rings, and no key for them, when no game went back", () => {
-    const { html, text } = render(page(), progressQuery.queryKey, progress(trendGames([2, 3, 4])));
+    const { html, text } = render(page(), progressQuery().queryKey, progress(trendGames([2, 3, 4])));
     expect(rings(html)).toHaveLength(0);
     expect(text).not.toContain("A ring means");
   });
@@ -370,17 +372,11 @@ describe("Lessons per game, on a principle's page", () => {
     for (const { at } of lines) expect(at).toBeGreaterThan(marksAt(html).last);
   });
 
-  it("shows every game the server counts, and no more", () => {
-    const { html, text } = render(
-      principle(),
-      key,
-      detail([...Array<number>(5).fill(3), ...Array<number>(PROGRESS_GAMES).fill(1)]),
-    );
-    expect(PROGRESS_GAMES).toBe(50);
-    expect(text).toContain("Lessons per game, last 50");
-    expect(bars(html)).toHaveLength(50);
+  it("shows every game loaded, however many", () => {
+    const { html, text } = render(principle(), key, detail(Array<number>(200).fill(1)));
+    expect(text).toContain("Lessons per game, last 200");
+    expect(bars(html)).toHaveLength(200);
     expect(text).toContain("About 1.0 a game, no change.");
-    expect(text).not.toContain("Was ");
   });
 
   it("counts the lessons in a few games, with no comparison", () => {

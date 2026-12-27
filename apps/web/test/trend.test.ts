@@ -2,13 +2,26 @@ import { describe, expect, it } from "vitest";
 import { axisScale, lessonsChange, lossHeadline, pickedIndex, rollingAverage } from "../src/lib/trend.ts";
 
 describe("the progress page's headline on points lost per move", () => {
-  it("compares the last 10 games with the 10 before them, from 20 games on", () => {
-    // 2 older games left out, then 10 at 5 and 10 at 3: better by 2.
-    const losses = [9, 9, ...Array<number>(10).fill(5), ...Array<number>(10).fill(3)];
-    expect(lossHeadline(losses)).toEqual({ kind: "compare", recent: 3, before: 5, change: "better", by: 2 });
+  it("compares the older half of the games with the newer half, from 8 games on", () => {
+    const losses = [...Array<number>(4).fill(5), ...Array<number>(4).fill(3)];
+    expect(lossHeadline(losses)).toEqual({
+      kind: "compare",
+      half: 4,
+      recent: 3,
+      before: 5,
+      change: "better",
+      by: 2,
+    });
+    // The halves grow with the games shown.
+    const many = [...Array<number>(100).fill(5), ...Array<number>(100).fill(3)];
+    expect(lossHeadline(many)).toMatchObject({ half: 100, recent: 3, before: 5 });
   });
 
-  it("says worse when the last 10 lost more, and about the same under 0.1 apart", () => {
+  it("leaves the middle game out of an odd number, so the halves are the same size", () => {
+    expect(lossHeadline([1, 1, 1, 1, 90, 2, 2, 2, 2])).toMatchObject({ half: 4, recent: 2, before: 1 });
+  });
+
+  it("says worse when the newer half lost more, and about the same under 0.1 apart", () => {
     const before = Array<number>(10).fill(2);
     expect(lossHeadline([...before, ...Array<number>(10).fill(2.44)])).toMatchObject({
       change: "worse",
@@ -21,9 +34,9 @@ describe("the progress page's headline on points lost per move", () => {
     });
   });
 
-  it("gives the average over all the games, with no comparison, from 3 to 19 games", () => {
+  it("gives the average over all the games, with no comparison, from 3 to 7 games", () => {
     expect(lossHeadline([1, 2, 4.5])).toEqual({ kind: "average", average: 2.5, games: 3 });
-    expect(lossHeadline(Array<number>(19).fill(1.25))).toEqual({ kind: "average", average: 1.3, games: 19 });
+    expect(lossHeadline(Array<number>(7).fill(1.25))).toEqual({ kind: "average", average: 1.3, games: 7 });
   });
 
   it("says how many more games a trend needs, under 3", () => {

@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { chartResultText, type ChartResult } from "../lib/result.ts";
-import { axisScale } from "../lib/trend.ts";
+import type { Zoom } from "../lib/chart-zoom.ts";
+import { axisScale, pickedIndex } from "../lib/trend.ts";
+import { useChartZoom } from "../lib/useChartZoom.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { CHART_HEIGHT, Scrubber } from "../ui/Scrubber.tsx";
@@ -69,6 +71,13 @@ function ResultKey({ results }: { results: readonly ChartResult[] }) {
 }
 
 /**
+ * A dot's size among `n`: 8px, and smaller where that many wouldn't fit side by side, down to 4px,
+ * where a game with no result still looks hollow. In `cqi`, a share of the plot's width, which
+ * only the browser knows.
+ */
+const dotSize = (n: number) => `clamp(0.25rem, ${130 / n}cqi, 0.5rem)`;
+
+/**
  * One value per game, oldest on the left, on an axis from 0: a dot for each (`dots`), with a line
  * for a rolling `average` when there is one, or a bar (`bars`), a game at 0 a dot on the baseline
  * so it reads as none rather than missing. Touch has no hover (UX-23): a press anywhere on the
@@ -80,6 +89,8 @@ function ResultKey({ results }: { results: readonly ChartResult[] }) {
  * of in words beside the chart (UX-128). Each mark's fill is its game's result, which the key
  * under the chart puts into words (UX-131); the picked one is larger, with an ink outline. The
  * average's line is under dots but over bars, which would hide it, and under the picked mark.
+ * Pinching the plot, or ctrl+wheel over it, asks for another zoom (UX-133): the buttons for it are
+ * the caller's, beside the chart.
  */
 export function TrendChart({
   label,
@@ -89,8 +100,10 @@ export function TrendChart({
   integers,
   results,
   ringed,
-  selected,
-  onSelect,
+  ids,
+  picked: pickedId,
+  onPick,
+  onZoom,
   valueText,
 }: {
   label: string;
@@ -105,12 +118,20 @@ export function TrendChart({
   results: readonly ChartResult[];
   /** Whether each game, in the order of `values`, has a ring round its dot; null for none. */
   ringed: readonly boolean[] | null;
-  selected: number;
-  onSelect: (index: number) => void;
+  /** Each game's id, in the order of `values`. */
+  ids: readonly string[];
+  /** The picked game's id; null until the player picks one, which shows the latest. */
+  picked: string | null;
+  /** Null puts back that none was picked, as a pinch may. */
+  onPick: (id: string | null) => void;
+  onZoom: (zoom: Zoom) => void;
   valueText: string;
 }) {
   const locale = getLocale();
+  const { area, pick } = useChartZoom({ picked: pickedId, onPick, onZoom });
+  const selected = pickedIndex(ids, pickedId);
   const n = values.length;
+  const size = dotSize(n);
   const last = Math.max(n - 1, 1);
   const axis = useMemo(() => axisScale(Math.max(0, ...values), integers), [values, integers]);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
@@ -144,8 +165,9 @@ export function TrendChart({
 
   return (
     // Isolated, so the picked mark is raised over the slider's line and nothing outside the chart.
-    <div className={`${CHART_GRID} isolate`}>
-      <div aria-hidden className={`relative ${CHART_HEIGHT} ${AXIS_TEXT}`}>
+    <div ref={area} className={`${CHART_GRID} isolate`}>
+      {/* A pinch may start here too: like the plot, it mustn't zoom the browser's page. */}
+      <div aria-hidden className={`relative touch-none ${CHART_HEIGHT} ${AXIS_TEXT}`}>
         {/* Holds the column's width: the widest label is the top one. */}
         <span className="invisible">{number.format(axis.max)}</span>
         {axis.ticks.map((t) => (
@@ -156,8 +178,9 @@ export function TrendChart({
       </div>
       {/* Each game's share of the width is centred on it, so the plot, and the slider's track,
           run from the middle of the first share to the middle of the last: a press on the track
-          maps to the game nearest it. */}
-      <div className="relative" style={{ paddingInline: `calc(50% / ${n})` }}>
+          maps to the game nearest it. The container the marks are sized by: any nearer to them
+          would keep the picked one under the slider's line. */}
+      <div className="@container relative" style={{ paddingInline: `calc(50% / ${n})` }}>
         <svg
           aria-hidden
           className="absolute inset-0 block size-full"
@@ -180,7 +203,7 @@ export function TrendChart({
           label={label}
           value={selected}
           maxValue={last}
-          onChange={onSelect}
+          onChange={(i) => pick(ids[i] ?? null)}
           size="chart"
           valueText={valueText}
         >
@@ -203,7 +226,7 @@ export function TrendChart({
                     key={i}
                     data-mark="bar"
                     {...mark}
-                    className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border ${look} ${picked ? "min-w-1.5" : ""}`}
+                    className={`absolute bottom-0 -translate-x-1/2 rounded-t-sm border ${look} ${picked ? "min-w-1.5" : "min-w-0.5"}`}
                     style={{ left: across(i), height: up(v), width: `${70 / last}%` }}
                   />
                 );
@@ -211,8 +234,8 @@ export function TrendChart({
                 <span
                   key={i}
                   {...mark}
-                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border ${look} ${picked ? "size-3" : "size-2"}`}
-                  style={{ left: across(i), bottom: up(v) }}
+                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border ${look} ${picked ? "size-3" : ""}`}
+                  style={{ left: across(i), bottom: up(v), ...(picked ? {} : { width: size, height: size }) }}
                 />
               );
               if (!ringed?.[i]) return dot;
@@ -222,8 +245,12 @@ export function TrendChart({
                 <span
                   key={`ring-${i}`}
                   data-mark="went-back"
-                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-fg-muted ${picked ? "size-6.5" : "size-5"}`}
-                  style={{ left: across(i), bottom: up(v) }}
+                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-fg-muted ${picked ? "size-6.5" : ""}`}
+                  style={{
+                    left: across(i),
+                    bottom: up(v),
+                    ...(picked ? {} : { width: `calc(2.5 * ${size})`, height: `calc(2.5 * ${size})` }),
+                  }}
                 />,
               ];
             })}

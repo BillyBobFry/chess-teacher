@@ -6,6 +6,7 @@ import {
   finishedGamesQuery,
   meQuery,
   openingFamiliesQuery,
+  principleQuery,
   progressQuery,
   queryClient,
 } from "../src/api/queries.ts";
@@ -198,31 +199,42 @@ describe("importing a game", () => {
     const filtered = finishedGamesQuery({ outcome: "won" }).queryKey;
     queryClient.setQueryData(finishedGamesQuery({}).queryKey, []);
     queryClient.setQueryData(filtered, []);
-    queryClient.setQueryData(progressQuery.queryKey, {
+    queryClient.setQueryData(progressQuery().queryKey, {
       games: 0,
       lessons: 0,
       principles: [],
       trend: { games: [] },
+    });
+    // Every zoom of the progress page and of a principle's.
+    queryClient.setQueryData(progressQuery(200).queryKey, {
+      games: 0,
+      lessons: 0,
+      principles: [],
+      trend: { games: [] },
+    });
+    queryClient.setQueryData(principleQuery("diagnosis", "fork", 10).queryKey, {
+      games: 0,
+      progress: null,
+      occurrences: [],
+      perGame: [],
     });
     queryClient.setQueryData(meQuery.queryKey, me);
     queryClient.setQueryData(openingFamiliesQuery.queryKey, { openings: [] });
     const keys = [
       finishedGamesQuery({}).queryKey,
       filtered,
-      progressQuery.queryKey,
+      progressQuery().queryKey,
+      progressQuery(200).queryKey,
+      principleQuery("diagnosis", "fork", 10).queryKey,
       meQuery.queryKey,
       openingFamiliesQuery.queryKey,
     ];
 
     expect(await importGame(imported)).toEqual({ id: "imported", stateVersion: 0 });
     expect(calls).toEqual([{ method: "POST", url: "/api/games", body: imported }]);
-    expect(keys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(keys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual(
+      keys.map(() => true),
+    );
   });
 
   it("refreshes nothing when the server refuses it", async () => {

@@ -344,10 +344,37 @@ arrow keys step one game at a time (a slider, each game read out in words), and 
 chart shows the picked game, the latest to start with. The axis is games, not days: every game
 takes the same width, the ends say "Oldest game" and "Latest game", never dates (a player may play
 ten games in a day), and the picked game says its place and date ("Game 7 of 20, 3 Dec: 2
-lessons"). A chart shows the 50 most recent games at most, all that progress counts.
+lessons"). A chart shows the 50 most recent games, all that progress counts, unless it is zoomed
+(UX-133). The sentence compares the newer half of the games shown with the older half.
 Its marks take their colour from the game's result and nothing else (UX-131): the colours of a best
 move, a costly move and a lesson keep those meanings, and the average's line stays muted. One
 component draws them (`TrendChart`).
+
+**UX-133 A chart of games zooms, and its page's figures follow.** The progress page's trend and a
+principle's "Lessons per game" can show the latest 10, 20, 50, 100 or 200 games, 50 to start with.
+The zoom changes which games are loaded, so every figure on the page (its totals, each principle's
+count, the sentence and the chart) is about the same games. Practice, and whether it is offered,
+never follows it: practice draws on the latest 50.
+
+Two icon buttons beside the chart's heading, with the number of games loaded between them, are the
+way to zoom. Pinching the chart, or ctrl+wheel over it (a trackpad's pinch), does the same, and is
+only ever a shortcut (UX-23); a pinch never picks a game. A button is disabled where there is
+nowhere further to go, or no more games to show, and focus on it moves to the other. The buttons
+stay when there is too little to draw a chart, so the player can always zoom back out. When too few
+of the games shown have move marks for a trend, the page always gives a way on. It points to
+zooming out wherever there is a further zoom, and offers New game when it shows every game there is
+or at least 50, as older games are the likeliest to lack marks. At 200 games, New game is the only
+way on. The page says how many more games to play only when it shows every game there is. While
+another zoom loads the page keeps what it shows (UX-27). Marks get narrower as games are added; the
+picked one keeps its size.
+
+| Where                 | Copy (en-GB)                                                                           |
+| :-------------------- | :------------------------------------------------------------------------------------- |
+| The buttons           | "Zoom in to fewer games", "Zoom out to more games"                                     |
+| Between them          | "50 games"                                                                             |
+| The trend             | "Latest 25 games with move marks: 3.0 points lost per move. Oldest 25 with them: 5.0." |
+| Too few marks in view | "Too few of the games shown have move marks for a trend. Zoom out to show more games." |
+| No lesson in view     | "No lessons in your last 10 games."                                                    |
 
 **UX-128 A chart marks a game by shape, and says what the mark means.** A mark on one game's point
 (a ring round a dot) is a shape, never a colour alone (UX-36), drawn with a border so forced

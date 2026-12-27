@@ -3,20 +3,24 @@
  * lessons per game: what their sentences say, and where their marks go.
  */
 
-import { PROGRESS_GAMES } from "@chess-teacher/contract";
-
 /** Games with a score before the progress page draws a trend. */
 export const TREND_MIN_GAMES = 3;
-/** Games in each half of the comparison, and in the rolling average. */
+/** Games in the rolling average, however many the chart shows. */
 export const TREND_WINDOW = 10;
-/** A principle's chart shows this many games at most, the most recent: all the server counts. */
-export const LESSONS_CHART_GAMES = PROGRESS_GAMES;
-/** Games before a principle's sentence compares the older half with the newer. */
-const LESSONS_CHANGE_MIN_GAMES = 8;
+/** Games before a chart's sentence compares the older half of those it shows with the newer. */
+const CHANGE_MIN_GAMES = 8;
 /** Intervals on a value axis at most, so its labels stay a few round numbers. */
 const MAX_INTERVALS = 5;
 
 const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+/**
+ * The means of the older half of the values and of the newer. An odd number leaves the middle one
+ * out, so the halves weigh the same.
+ */
+function halves(values: readonly number[]): { half: number; before: number; now: number } {
+  const half = Math.floor(values.length / 2);
+  return { half, before: tenths(mean(values.slice(0, half))), now: tenths(mean(values.slice(-half))) };
+}
 /** To one decimal, as the sentences show it, so the difference they state adds up. */
 const tenths = (value: number) => Math.round(value * 10) / 10;
 
@@ -24,20 +28,26 @@ export type LossHeadline =
   /** Too few games for a trend: `needed` more. */
   | { kind: "empty"; needed: number; games: number }
   | { kind: "average"; average: number; games: number }
-  /** The last 10 games against the 10 before. Lower is better. */
-  | { kind: "compare"; recent: number; before: number; change: "better" | "worse" | "same"; by: number };
+  /** The newer `half` of the games against the older. Lower is better. */
+  | {
+      kind: "compare";
+      half: number;
+      recent: number;
+      before: number;
+      change: "better" | "worse" | "same";
+      by: number;
+    };
 
 /** What the progress page's headline says about the points lost per move in each game, oldest first. */
 export function lossHeadline(losses: readonly number[]): LossHeadline {
   const games = losses.length;
   if (games < TREND_MIN_GAMES) return { kind: "empty", needed: TREND_MIN_GAMES - games, games };
-  if (games < 2 * TREND_WINDOW) return { kind: "average", average: tenths(mean(losses)), games };
-  const recent = tenths(mean(losses.slice(-TREND_WINDOW)));
-  const before = tenths(mean(losses.slice(-2 * TREND_WINDOW, -TREND_WINDOW)));
+  if (games < CHANGE_MIN_GAMES) return { kind: "average", average: tenths(mean(losses)), games };
+  const { half, before, now: recent } = halves(losses);
   // From the rounded figures, so "better by" is the difference of the two numbers shown.
   const by = tenths(Math.abs(before - recent));
   const change = by < 0.1 ? "same" : recent < before ? "better" : "worse";
-  return { kind: "compare", recent, before, change, by };
+  return { kind: "compare", half, recent, before, change, by };
 }
 
 /**
@@ -89,13 +99,7 @@ export type LessonsChange =
  */
 export function lessonsChange(counts: readonly number[]): LessonsChange {
   const games = counts.length;
-  if (games < LESSONS_CHANGE_MIN_GAMES)
-    return { kind: "total", lessons: counts.reduce((a, b) => a + b, 0), games };
-  // An odd count leaves the middle game out, so the halves weigh the same.
-  const half = Math.floor(games / 2);
-  return {
-    kind: "change",
-    before: tenths(mean(counts.slice(0, half))),
-    now: tenths(mean(counts.slice(-half))),
-  };
+  if (games < CHANGE_MIN_GAMES) return { kind: "total", lessons: counts.reduce((a, b) => a + b, 0), games };
+  const { before, now } = halves(counts);
+  return { kind: "change", before, now };
 }

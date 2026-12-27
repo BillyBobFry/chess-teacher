@@ -578,6 +578,20 @@
   "game_load_error": "This game didn't load. Check your connection and try again.",
   "progress_error": "Couldn't load your progress. Please try again.",
   "progress_empty": "Nothing yet. Play a game: every lesson you meet is counted here by the principle it teaches.",
+  "progress_none_shown": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "No lessons in your last {countValue} game.",
+        "countPlural=other": "No lessons in your last {countValue} games."
+      }
+    }
+  ],
   "progress_summary": [
     {
       "declarations": [
@@ -642,6 +656,7 @@
   "principle_error": "These lessons didn't load. Check your connection and try again.",
   "principle_empty": "None of your recent games had a lesson on this.",
   "principle_practice": "Practise this lesson",
+  "principle_practice_error": "Couldn't check whether you can practise this lesson. Check your connection and try again.",
   "principle_turned_off": "This lesson is turned off, so you can't practise it.",
   "principle_turn_on": "Turn it on in Settings",
   "principle_current_game": "Your current game",
@@ -653,6 +668,8 @@
   "progress_trend_better": [
     {
       "declarations": [
+        "input half",
+        "local halfValue = half: number",
         "input recent",
         "input before",
         "input by",
@@ -662,13 +679,15 @@
       ],
       "selectors": [],
       "match": {
-        "": "Last 10 games: {recentValue} points lost per move. The 10 before that: {beforeValue}. Better by {byValue}."
+        "": "Latest {halfValue} games with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. Better by {byValue}."
       }
     }
   ],
   "progress_trend_worse": [
     {
       "declarations": [
+        "input half",
+        "local halfValue = half: number",
         "input recent",
         "input before",
         "input by",
@@ -678,13 +697,15 @@
       ],
       "selectors": [],
       "match": {
-        "": "Last 10 games: {recentValue} points lost per move. The 10 before that: {beforeValue}. Worse by {byValue}."
+        "": "Latest {halfValue} games with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. Worse by {byValue}."
       }
     }
   ],
   "progress_trend_same": [
     {
       "declarations": [
+        "input half",
+        "local halfValue = half: number",
         "input recent",
         "input before",
         "local recentValue = recent: number minimumFractionDigits=1 maximumFractionDigits=1",
@@ -692,7 +713,7 @@
       ],
       "selectors": [],
       "match": {
-        "": "Last 10 games: {recentValue} points lost per move. The 10 before that: {beforeValue}. About the same."
+        "": "Latest {halfValue} games with move marks: {recentValue} points lost per move. Oldest {halfValue} with them: {beforeValue}. About the same."
       }
     }
   ],
@@ -714,6 +735,23 @@
   ],
   "progress_trend_lower": "Lower is better",
   "progress_trend_scrubber": "Points lost per move in each game",
+  "chart_zoom": "Games shown",
+  "chart_zoom_in": "Zoom in to fewer games",
+  "chart_zoom_out": "Zoom out to more games",
+  "chart_zoom_games": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countValue = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countValue} game",
+        "countPlural=other": "{countValue} games"
+      }
+    }
+  ],
   "chart_oldest_game": "Oldest game",
   "chart_latest_game": "Latest game",
   "chart_results": "How each game ended",
@@ -853,6 +891,8 @@
   "progress_trend_excluded": "Games before the move marks aren't included.",
   "progress_trend_excluded_about": "Which games count",
   "progress_trend_excluded_note": "Only newer games have this score. They were saved with the engine's own choice at each of your moves, which the move marks need. Older games still count in your lessons by principle.",
+  "progress_trend_too_few": "Too few of the games shown have move marks for a trend.",
+  "progress_trend_zoom_out": "Zoom out to show more games.",
   "progress_trend_empty": [
     {
       "declarations": [

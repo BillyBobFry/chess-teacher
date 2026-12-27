@@ -142,7 +142,7 @@ function render(answers: Answers, game: HomeGame | null = null, props: Props = {
   const { due, games } = answers;
   if (due !== undefined) client.setQueryData<PracticeSummaryResponse>(practiceSummaryQuery.queryKey, { due });
   if (games) client.setQueryData<GameSummary[]>(finishedGamesQuery({}).queryKey, games);
-  if (answers.progress) client.setQueryData<ProgressResponse>(progressQuery.queryKey, answers.progress);
+  if (answers.progress) client.setQueryData<ProgressResponse>(progressQuery().queryKey, answers.progress);
   if (answers.perGame)
     client.setQueryData<PrincipleDetailResponse>(principleQuery("rule", RULE).queryKey, {
       games: answers.perGame.length,

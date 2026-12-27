@@ -2215,6 +2215,22 @@ try {
     if (!/\. (Won|Lost|Drawn|No result)$/.test(read))
       throw new Error(`the trend's slider doesn't say how the game ended: "${read}"`);
     await trend.getByRole("link", { name: "Review this game" }).waitFor();
+    // The zoom says how many games are loaded, some of them maybe without marks. The server has no
+    // more of them, so there is no way out; there is a way in only past the 10 of the closest zoom.
+    const progress = await page.request.get(`${BASE}/api/me/progress`);
+    const { games } = (await progress.json()) as { games: number };
+    const zoom = trend.getByRole("group", { name: "Games shown" });
+    const zoomIn = zoom.getByRole("button", { name: "Zoom in to fewer games" });
+    const zoomOut = zoom.getByRole("button", { name: "Zoom out to more games" });
+    await zoom.getByText(`${games} games`, { exact: true }).waitFor();
+    if (games < 50 && !(await zoomOut.isDisabled())) throw new Error("zooms out past the last game");
+    if ((await zoomIn.isDisabled()) !== games <= 10) throw new Error(`the way in is wrong at ${games} games`);
+    if (games > 10 && games <= 20) {
+      await zoomIn.click();
+      await zoom.getByText("10 games", { exact: true }).waitFor();
+      await zoomOut.click();
+      await zoom.getByText(`${games} games`, { exact: true }).waitFor();
+    }
     // The full page, like the progress page's own shot, so the section is in it whatever the viewport.
     await shot("6b1-progress-trend", true);
   });

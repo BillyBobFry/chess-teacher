@@ -79,7 +79,7 @@ export function Home({
 }) {
   const summary = useQuery(practiceSummaryQuery);
   const games = useQuery(finishedGamesQuery({}));
-  const progress = useQuery(progressQuery);
+  const progress = useQuery(progressQuery());
   const failed = [summary, games, progress].filter(hasFailed);
   const retrying = failed.some((q) => q.isFetching);
   const retry = () => failed.forEach((q) => void q.refetch());

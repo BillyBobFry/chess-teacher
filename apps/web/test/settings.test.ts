@@ -85,7 +85,7 @@ function page(
       ?.setState({ status: "error", error: new Error("offline"), fetchStatus: "idle" });
   }
   queryClient.setQueryData(
-    progressQuery.queryKey,
+    progressQuery().queryKey,
     progress([
       { source: "rule", id: "chess-teacher/opening/early_queen", lessons: 2 },
       { source: "rule", id: "chess-teacher/opening/castling_delayed", lessons: 1 },
