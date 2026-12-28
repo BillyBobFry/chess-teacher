@@ -328,9 +328,8 @@ A game saved before version 12 has no `bestLines`, so no verdicts: `moveCandidat
 `moveVerdicts`, picks its candidates from `scores` alone, the player's moves where the score before
 the move (after the opponent's last, which is the best move's score) against the score after it
 lost 150 centipawns, a mate counted as 1000, and 10 points of winning chances: the rule D18's
-coach's notes are picked by (`noteCandidates` in `apps/api/src/game-explanation.ts`). The core
-repeats that rule's constants (`CANDIDATE_MIN_LOSS_CP`, `CANDIDATE_MIN_WIN_DROP`) rather than move
-it, and a test in `apps/api/test` checks the two pick the same moves. A candidate has no verdict
+coach's notes are picked by (`noteCandidates` in `apps/api/src/game-explanation.ts`). Both call one
+function in the core, `lostByScores` (`packages/core/src/verdicts.ts`). A candidate has no verdict
 until the player presses it: `checkMove` searches the position it was played from once, as the
 game's own search before a move (the device's depth, the game's `analysisMultipv`), and gives the
 verdict `moveVerdicts` would from that search's best line (`bestLineOf`, as a save keeps it) and
