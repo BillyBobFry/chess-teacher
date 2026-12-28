@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { canExtend, type AnalysisTask, type AnalysisTasks } from "../lib/analysis-tasks.ts";
 import { heldHeight } from "../lib/held-height.ts";
 import { moveTitle, playableMoves, shortLineText, spokenMove } from "../lib/moves.ts";
-import { verdictTaskKey, type ListedVerdict } from "../lib/verdict-marks.ts";
+import { shownVerdict, verdictTaskKey, type ListedVerdict } from "../lib/verdict-marks.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Alert } from "../ui/Alert.tsx";
@@ -109,7 +109,7 @@ export function VerdictPanel({
   }
   if (!verdict) return null;
   const check = verdict.kind === "candidate" ? searches.checks.get(key) : undefined;
-  const judged = check?.status === "done" ? check.result : verdict;
+  const judged = shownVerdict(verdict, searches.checks, line);
   const comparison = (costly: Costly) => (
     <>
       <CostlySentence move={move} verdict={costly} />
