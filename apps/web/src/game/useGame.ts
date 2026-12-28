@@ -68,7 +68,7 @@ export interface NewGameOptions {
 }
 
 /** A move the player made before their think time was up: on the board, not yet played. */
-export interface Candidate {
+export interface Held {
   uci: string;
   /** When it plays, on `performance.now()`'s clock. */
   playsAt: number;
@@ -132,9 +132,9 @@ export function useGame(opts: {
   const thinkTimeRef = useRef(opts.resumedThinkTime);
   /** When the position now on the board came, for the think time of the player's turn in it. */
   const turn = useRef({ key: "", start: 0 });
-  const [candidate, setCandidateState] = useState<Candidate | null>(null);
-  const candidateRef = useRef<Candidate | null>(null);
-  const candidateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [held, setHeldState] = useState<Held | null>(null);
+  const heldRef = useRef<Held | null>(null);
+  const heldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Whether the think time of the turn on the board is still running. */
   const [turnWaiting, setTurnWaiting] = useState(false);
   const turnTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -164,10 +164,10 @@ export function useGame(opts: {
     [],
   );
 
-  const setCandidate = useCallback((next: Candidate | null) => {
-    clearTimeout(candidateTimer.current);
-    candidateRef.current = next;
-    setCandidateState(next);
+  const setHeld = useCallback((next: Held | null) => {
+    clearTimeout(heldTimer.current);
+    heldRef.current = next;
+    setHeldState(next);
   }, []);
 
   const setSkip = useCallback((next: WaitSkip) => {
@@ -209,7 +209,7 @@ export function useGame(opts: {
         startTurnClock(turn.current.start);
         setWaitBack(false);
       }
-      if (candidateRef.current && (newTurn || !g || g.finished)) setCandidate(null);
+      if (heldRef.current && (newTurn || !g || g.finished)) setHeld(null);
       const ended = g?.finished ? g.id : null;
       if (ended !== finishedGame.current) {
         finishedGame.current = ended;
@@ -229,7 +229,7 @@ export function useGame(opts: {
         setSkip(next);
       }
     },
-    [clearToasts, setCandidate, setSkip, startTurnClock],
+    [clearToasts, setHeld, setSkip, startTurnClock],
   );
 
   const onSaved = useCallback(
@@ -384,7 +384,7 @@ export function useGame(opts: {
   // A held move is gone with the page, as nothing of it was saved.
   useEffect(
     () => () => {
-      clearTimeout(candidateTimer.current);
+      clearTimeout(heldTimer.current);
       clearTimeout(turnTimer.current);
     },
     [],
@@ -421,14 +421,14 @@ export function useGame(opts: {
 
   /** Play a held move now, if it still can be. */
   const playHeld = useCallback(
-    (held: Candidate) => {
-      setCandidate(null);
+    (held: Held) => {
+      setHeld(null);
       const latest = gameRef.current;
       // If it can't be played now (a lesson opened, the game ended elsewhere), it is dropped, by
       // design: playing it later would play a move made for another moment.
       if (!running.current && playable(latest, held.uci)) play(latest, held.uci);
     },
-    [play, setCandidate],
+    [play, setHeld],
   );
 
   /**
@@ -443,37 +443,37 @@ export function useGame(opts: {
       const at = playsAt(g.state, uci, thinkTime, turn.current.start, book);
       const now = performance.now();
       if (at === null || now >= at) {
-        setCandidate(null);
+        setHeld(null);
         play(g, uci);
         return true;
       }
-      setCandidate({ uci, playsAt: at, seconds: candidateRef.current?.seconds ?? secondsLeft(at, now) });
+      setHeld({ uci, playsAt: at, seconds: heldRef.current?.seconds ?? secondsLeft(at, now) });
       // Said once: the held move's status replaces it, and a cancel mustn't say it again.
       setWaitBack(false);
       const due = () => {
-        const held = candidateRef.current;
+        const held = heldRef.current;
         if (!held) return;
         // A timer can fire early or late; the clock decides, so wait on for any time left.
         const rest = held.playsAt - performance.now();
         if (rest > 0) {
-          candidateTimer.current = setTimeout(due, rest);
+          heldTimer.current = setTimeout(due, rest);
           return;
         }
         playHeld(held);
       };
-      candidateTimer.current = setTimeout(due, at - now);
+      heldTimer.current = setTimeout(due, at - now);
       return true;
     },
-    [book, play, playHeld, setCandidate],
+    [book, play, playHeld, setHeld],
   );
 
   /** Cancel a held move: the turn goes on, and its think time with it. */
-  const cancelCandidate = useCallback(() => setCandidate(null), [setCandidate]);
+  const cancelHeld = useCallback(() => setHeld(null), [setHeld]);
 
   /** Stop the wait for the rest of the game, or until the lead falls away: a held move plays now. */
   const skipWait = useCallback(() => {
     setSkip("skipped");
-    const held = candidateRef.current;
+    const held = heldRef.current;
     if (held) playHeld(held);
   }, [playHeld, setSkip]);
 
@@ -530,7 +530,7 @@ export function useGame(opts: {
 
   const undo = useCallback(() => {
     const g = gameRef.current;
-    if (!canStep(g, checking.current || !!candidateRef.current)) return;
+    if (!canStep(g, checking.current || !!heldRef.current)) return;
     const back = takeBack(g.state);
     if (!back) return;
     setRedoStates([...redoRef.current, g.state]);
@@ -542,7 +542,7 @@ export function useGame(opts: {
   const redo = useCallback(() => {
     const g = gameRef.current;
     const next = redoRef.current.at(-1);
-    if (!canStep(g, checking.current || !!candidateRef.current) || !next) return;
+    if (!canStep(g, checking.current || !!heldRef.current) || !next) return;
     setRedoStates(redoRef.current.slice(0, -1));
     commit({ ...g, state: next });
     void advance();
@@ -563,13 +563,10 @@ export function useGame(opts: {
     busy,
     pendingMove,
     thinkTime,
-    candidate,
-    cancelCandidate,
+    held,
+    cancelHeld,
     skipOffered:
-      !!game &&
-      !game.finished &&
-      offersSkip(game.state, thinkTime, skip, book) &&
-      (turnWaiting || !!candidate),
+      !!game && !game.finished && offersSkip(game.state, thinkTime, skip, book) && (turnWaiting || !!held),
     skipWait,
     waitBack,
     toasts,
@@ -582,8 +579,8 @@ export function useGame(opts: {
     rewindTo,
     undo,
     redo,
-    canUndo: canStep(game, !!pendingMove || !!candidate) && canTakeBack(game.state),
-    canRedo: canStep(game, !!pendingMove || !!candidate) && redoStates.length > 0,
+    canUndo: canStep(game, !!pendingMove || !!held) && canTakeBack(game.state),
+    canRedo: canStep(game, !!pendingMove || !!held) && redoStates.length > 0,
     resign,
     explanationQuery,
     dismissError: () => setError(null),
