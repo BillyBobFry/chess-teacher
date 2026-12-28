@@ -14,21 +14,23 @@ export type ListedVerdict = MoveVerdict | MoveCandidate;
 /** The key of the review's searches on the device for the player's move at `index` on `line`. */
 export const verdictTaskKey = (line: number, index: number) => `verdict-${line}-${index}`;
 
-/**
- * Each of the player's moves' verdict by index, as listed (`moveVerdicts`, `moveCandidates`),
- * but a candidate's is its check's once it has one.
- */
+/** The verdict shown of a move on `line`: as listed, but a candidate's is its check's once it has one. */
+export function shownVerdict(
+  listed: ListedVerdict,
+  checks: AnalysisTasks<MoveVerdict>,
+  line: number,
+): ListedVerdict {
+  const check = listed.kind === "candidate" ? checks.get(verdictTaskKey(line, listed.index)) : undefined;
+  return check?.status === "done" ? check.result : listed;
+}
+
+/** Each of the player's moves' shown verdict (`shownVerdict`), by index. */
 export function shownVerdicts(
   listed: readonly ListedVerdict[],
   checks: AnalysisTasks<MoveVerdict>,
   line: number,
 ): ReadonlyMap<number, ListedVerdict> {
-  return new Map(
-    listed.map((v) => {
-      const check = v.kind === "candidate" ? checks.get(verdictTaskKey(line, v.index)) : undefined;
-      return [v.index, check?.status === "done" ? check.result : v];
-    }),
-  );
+  return new Map(listed.map((v) => [v.index, shownVerdict(v, checks, line)]));
 }
 
 /**
