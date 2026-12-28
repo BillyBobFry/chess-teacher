@@ -243,7 +243,7 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
   }, [noGame]);
 
   // A move being checked is shown made, and a held move too, though neither is played yet.
-  const heldUci = g.candidate?.uci ?? null;
+  const heldUci = g.held?.uci ?? null;
   const board = useMemo(() => {
     if (!saved) return null;
     const game = gameOf(saved.state);
@@ -588,21 +588,21 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
   const statusLine = (
     <div className={STATUS_LINE[statusLineKind].row}>
       <div className={canMove ? "text-primary" : ""} role="status" aria-live="polite">
-        {g.candidate ? (
+        {g.held ? (
           // Said once when the move is held, while the count beside it, shown only, counts down.
-          <span className="sr-only">{m.status_move_held({ seconds: g.candidate.seconds })}</span>
+          <span className="sr-only">{m.status_move_held({ seconds: g.held.seconds })}</span>
         ) : (
           status
         )}
       </div>
-      {(g.candidate || offerSkip) && (
+      {(g.held || offerSkip) && (
         // 8px between Cancel move and Stop waiting (UX-23).
         <div className="flex items-center gap-2">
-          {g.candidate && (
+          {g.held && (
             <HeldMove
-              playsAt={g.candidate.playsAt}
+              playsAt={g.held.playsAt}
               brief={offerSkip}
-              onCancel={g.cancelCandidate}
+              onCancel={g.cancelHeld}
               focusAfter={focusBoard}
             />
           )}

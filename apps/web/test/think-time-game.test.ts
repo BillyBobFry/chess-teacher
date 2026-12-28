@@ -173,7 +173,7 @@ describe("think time before a move plays", () => {
     render(0);
     await wait();
     expect(render(0).move("d2d4")).toBe(true);
-    expect(render(0).candidate).toBeNull();
+    expect(render(0).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(render(0).game?.state.moves).toEqual([...GAME, "d2d4", "d7d5"]);
@@ -193,7 +193,7 @@ describe("think time before a move plays", () => {
     await wait();
     expect(render(10).thinkTime).toBe(10);
     expect(render(10).move("e2e4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
   });
@@ -201,17 +201,17 @@ describe("think time before a move plays", () => {
   it("plays a move at once while the game is in the opening book, and holds one once it has left", async () => {
     await loaded(ITALIAN);
     expect(render(10).move("h2h4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(render(10).move("c2c3")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("c2c3");
+    expect(render(10).held?.uci).toBe("c2c3");
   });
 
   it("plays the only legal move at once", async () => {
     await loaded(ONE_REPLY);
     expect(render(10).move("g2g3")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "g2g3", expect.anything());
@@ -220,7 +220,7 @@ describe("think time before a move plays", () => {
   it("holds a move where there are two legal moves", async () => {
     await loaded(TWO_REPLIES);
     expect(render(10).move("g2g3")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("g2g3");
+    expect(render(10).held?.uci).toBe("g2g3");
     await wait(9_999);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
   });
@@ -229,21 +229,21 @@ describe("think time before a move plays", () => {
     cache.book = null;
     await loaded(ITALIAN);
     expect(render(10).move("c2c3")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("c2c3");
+    expect(render(10).held?.uci).toBe("c2c3");
   });
 
   it("holds a move made early, without playing it, and plays it once the time is up", async () => {
     await loaded();
     await wait(3_000);
     expect(render(10).move("d2d4")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).held?.uci).toBe("d2d4");
     expect(render(10).game?.state.moves).toEqual(GAME);
     await wait(6_999);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
     await wait(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "d2d4", expect.anything());
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     expect(render(10).game?.state.moves).toEqual([...GAME, "d2d4", "d7d5"]);
   });
 
@@ -251,7 +251,7 @@ describe("think time before a move plays", () => {
     await loaded();
     await wait(10_000);
     expect(render(10).move("d2d4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
   });
@@ -261,13 +261,13 @@ describe("think time before a move plays", () => {
     await wait(2_000);
     render(10).move("d2d4");
     await wait(2_000);
-    render(10).cancelCandidate();
-    expect(render(10).candidate).toBeNull();
+    render(10).cancelHeld();
+    expect(render(10).held).toBeNull();
     await wait(20_000);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
     // The time ran out while nothing was held, so the next move plays at once.
     render(10).move("f1c4");
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "f1c4", expect.anything());
@@ -279,7 +279,7 @@ describe("think time before a move plays", () => {
     render(10).move("d2d4");
     await wait(5_000);
     expect(render(10).move("f1c4")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("f1c4");
+    expect(render(10).held?.uci).toBe("f1c4");
     await wait(2_999);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
     await wait(1);
@@ -293,9 +293,9 @@ describe("think time before a move plays", () => {
     render(10);
     await wait(2_000);
     render(10).move("d2d4");
-    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).held?.uci).toBe("d2d4");
     expect(render(10).move("f1b5")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait(20_000);
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(userMove)).toHaveBeenCalledWith(expect.anything(), "f1b5", expect.anything());
@@ -308,7 +308,7 @@ describe("think time before a move plays", () => {
     await wait();
     await wait(9_000);
     render(10).move("f1d3");
-    expect(render(10).candidate?.uci).toBe("f1d3");
+    expect(render(10).held?.uci).toBe("f1d3");
   });
 
   it("starts the time again after an undo, and offers no undo while a move is held", async () => {
@@ -319,11 +319,11 @@ describe("think time before a move plays", () => {
     expect(render(10).game?.state.moves).toEqual(GAME.slice(0, 2));
     await wait(4_000);
     render(10).move("d2d4");
-    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).held?.uci).toBe("d2d4");
     expect(render(10).canUndo).toBe(false);
     render(10).undo();
     expect(render(10).game?.state.moves).toEqual(GAME.slice(0, 2));
-    expect(render(10).candidate?.uci).toBe("d2d4");
+    expect(render(10).held?.uci).toBe("d2d4");
   });
 
   it("drops a held move when a new game starts", async () => {
@@ -337,17 +337,17 @@ describe("think time before a move plays", () => {
       thinkTime: 10,
       mode: "standard",
     });
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait(20_000);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
   });
 
   it("drops a held move when the game is resigned", async () => {
     await loaded();
     render(10).move("d2d4");
     render(10).resign();
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait(20_000);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
   });
@@ -395,7 +395,7 @@ describe("stopping the wait for the rest of the game", () => {
     render(10).move("d2d4");
     expect(render(10).skipOffered).toBe(true);
     render(10).skipWait();
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     expect(render(10).skipOffered).toBe(false);
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(1);
@@ -405,7 +405,7 @@ describe("stopping the wait for the rest of the game", () => {
     );
     // The reply is on the board, and the engine has given no score there: the wait stays off.
     expect(render(10).move("f1c4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(2);
     // Still ahead, if no longer clearly winning: the wait stays off.
@@ -414,7 +414,7 @@ describe("stopping the wait for the rest of the game", () => {
       Promise.resolve({ state: ready([...s.moves, uci, "h7h6"]), events: [] }),
     );
     expect(render(10).move("b1c3")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(3);
     expect(render(10).game?.state.moves).toEqual([...GAME, "d2d4", "d7d5", "f1c4", "g8f6", "b1c3", "h7h6"]);
@@ -432,7 +432,7 @@ describe("stopping the wait for the rest of the game", () => {
     expect(render(10).game?.state.moves).toEqual(GAME.slice(0, 2));
     expect(render(10).waitBack).toBe(false);
     expect(render(10).move("d2d4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
   });
 
   it("says the wait is back once, not again when a move held in that turn is cancelled", async () => {
@@ -446,7 +446,7 @@ describe("stopping the wait for the rest of the game", () => {
     expect(render(10).waitBack).toBe(true);
     render(10).move("f1c4");
     expect(render(10).waitBack).toBe(false);
-    render(10).cancelCandidate();
+    render(10).cancelHeld();
     expect(render(10).waitBack).toBe(false);
   });
 
@@ -456,7 +456,7 @@ describe("stopping the wait for the rest of the game", () => {
     expect(render(10).skipOffered).toBe(false);
     expect(vi.mocked(userMove)).not.toHaveBeenCalled();
     expect(render(10).move("d2d4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
   });
 
   it("comes back, and says so once, when the player's lead falls away", async () => {
@@ -475,14 +475,14 @@ describe("stopping the wait for the rest of the game", () => {
     // Moved once the time is up, so it plays at once and nothing held clears the line.
     await wait(10_000);
     expect(render(10).move("f1c4")).toBe(true);
-    expect(render(10).candidate).toBeNull();
+    expect(render(10).held).toBeNull();
     expect(render(10).waitBack).toBe(true);
     await wait();
     expect(vi.mocked(userMove)).toHaveBeenCalledTimes(2);
     // Said for the turn it came back in, not the next, though the wait is still on there.
     expect(render(10).waitBack).toBe(false);
     expect(render(10).move("b1c3")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("b1c3");
+    expect(render(10).held?.uci).toBe("b1c3");
   });
 
   it("is reset by a new game", async () => {
@@ -505,7 +505,7 @@ describe("stopping the wait for the rest of the game", () => {
     await wait();
     // The player's second move of the new game waits again.
     expect(render(10).move("g1f3")).toBe(true);
-    expect(render(10).candidate?.uci).toBe("g1f3");
+    expect(render(10).held?.uci).toBe("g1f3");
   });
 });
 
