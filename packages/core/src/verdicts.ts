@@ -11,10 +11,10 @@ import { settledBalance, type Colour } from "./board.ts";
 import { winChance } from "./diagnose.ts";
 import type { AnalyseOptions, Engine, StopSignal } from "./engine.ts";
 import { Game, cleanLine } from "./game.ts";
-import { playersMoves } from "./going-back.ts";
 import type { DiagnosedLesson, FeatureLesson, RuleLesson } from "./lessons.ts";
+import { playersMoves } from "./players-moves.ts";
 import { undoneOf, type SavedSessionState } from "./saved.ts";
-import { bestLineOf, type BestLine, type Branch, type SessionState } from "./session.ts";
+import { bestLineOf, type BestLine, type Branch, type SessionState, type UndoneLoss } from "./session.ts";
 
 /** Points of winning chances a move must lose to be costly. Not a setting yet (UX-115). */
 export const COSTLY_THRESHOLD = 10;
@@ -75,23 +75,32 @@ export function moveVerdicts(
 }
 
 /**
+ * What the moves `verdicts` judge lost, added up: a best move loses nothing, a silent or costly one
+ * its cost, and a move the save couldn't judge is left out. The one rule for the moves a game kept
+ * (`gameLoss`) and those going back undid (`SessionState.undone`), so the two can be averaged.
+ */
+export function totalLoss(verdicts: readonly MoveVerdict[]): UndoneLoss {
+  let loss = 0;
+  let judged = 0;
+  for (const v of verdicts) {
+    if (v.kind === "notJudged") continue;
+    judged += 1;
+    if (v.kind !== "best") loss += v.cost;
+  }
+  return { loss, judged };
+}
+
+/**
  * How many points of winning chances the player's moves lost on average, on the line the game
- * ended on, by their verdicts (`moveVerdicts`): a best move loses nothing, a silent or costly
- * one its cost, and a move the save couldn't judge is left out. `judged` is how many moves it
+ * ended on, by their verdicts (`moveVerdicts`, `totalLoss`). `judged` is how many moves it
  * averages. Null for a game saved before best lines (version 12), whose moves have no verdicts,
  * or with no move judged. Read from the save as it is, so an older one needs no upgrade.
  */
 export function gameLoss(s: SavedSessionState): { loss: number; judged: number } | null {
   if (s.version < 12) return null;
   const verdicts = moveVerdicts(s, { moves: s.moves, scores: s.scores ?? [], bestLines: s.bestLines ?? [] });
-  let total = 0;
-  let judged = 0;
-  for (const v of verdicts) {
-    if (v.kind === "notJudged") continue;
-    judged += 1;
-    if (v.kind !== "best") total += v.cost;
-  }
-  return judged === 0 ? null : { loss: total / judged, judged };
+  const { loss, judged } = totalLoss(verdicts);
+  return judged === 0 ? null : { loss: loss / judged, judged };
 }
 
 /**

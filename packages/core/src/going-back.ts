@@ -4,11 +4,12 @@
  * goes back: it is the player's moves as they played them.
  */
 
-import { plyOf, turnOf } from "./game.ts";
+import { plyOf } from "./game.ts";
 import type { Lesson } from "./lessons.ts";
+import { playersMoves } from "./players-moves.ts";
 import { isTestGame, type Branch, type SessionState } from "./session.ts";
 import { clone, currentLine } from "./session-copy.ts";
-import { moveVerdicts } from "./verdicts.ts";
+import { moveVerdicts, totalLoss } from "./verdicts.ts";
 
 /**
  * Moves taken back or rewound take their records (evaluations, mating lines, how the opponent
@@ -20,11 +21,9 @@ import { moveVerdicts } from "./verdicts.ts";
  */
 function backTo(s: SessionState, moves: number): void {
   if (s.undone) {
-    for (const v of moveVerdicts(s, s)) {
-      if (v.index < moves || v.kind === "notJudged") continue;
-      s.undone.judged += 1;
-      if (v.kind !== "best") s.undone.loss += v.cost;
-    }
+    const going = totalLoss(moveVerdicts(s, s).filter((v) => v.index >= moves));
+    s.undone.loss += going.loss;
+    s.undone.judged += going.judged;
   }
   const start = plyOf(s.startFen);
   // The lesson's story (its mistake to its outcome) goes past where play goes back to.
@@ -77,21 +76,6 @@ export function rewind(state: SessionState, lessonId: number): SessionState {
   backTo(s, target.ply - plyOf(s.startFen));
   s.rewinds += 1;
   return s;
-}
-
-/**
- * The indices of the player's moves in `moves`, in order, but for those of an opening the
- * player chose to start from, which weren't their choices.
- */
-export function playersMoves(
-  s: Pick<SessionState, "startFen" | "userColour" | "openingChoice">,
-  moves: string[],
-): number[] {
-  const first = turnOf(s.startFen) === s.userColour ? 0 : 1;
-  const indices: number[] = [];
-  for (let index = first; index < moves.length; index += 2)
-    if (index >= (s.openingChoice?.plies ?? 0)) indices.push(index);
-  return indices;
 }
 
 /** Index in `moves` of the user's latest move (`playersMoves`), or -1 if they haven't moved yet. */
