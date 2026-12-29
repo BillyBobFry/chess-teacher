@@ -1,5 +1,5 @@
 import type { ConfigResponse } from "@chess-teacher/contract";
-import { gameOf, isUserTurn } from "@chess-teacher/core";
+import { gameOf, isGameOver, isUserTurn } from "@chess-teacher/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "./api/client.ts";
@@ -271,10 +271,10 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
       {atHome ? null : awayFromGame ? (
         <Button onPress={backToGame}>{m.game_back_to_current()}</Button>
       ) : (
-        inProgress && (
-          <Button onPress={() => setConfirmingResign(true)} isDisabled={!!saved.reveal}>
-            {m.nav_resign()}
-          </Button>
+        // A lesson can open on the move that ended the game, before it is marked finished.
+        inProgress &&
+        !isGameOver(saved.state) && (
+          <Button onPress={() => setConfirmingResign(true)}>{m.nav_resign()}</Button>
         )
       )}
       {saved && !atHome && route.page !== "new" && (
