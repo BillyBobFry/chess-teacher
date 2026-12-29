@@ -50,7 +50,7 @@
  *   as the base URL changes, Test connection's check against a fake model,
  *   and the allowance saved and shown in the account menu; a second player sees neither →
  *   a short settings area and a long one, with a scrollbar that takes room: nothing moves sideways →
- *   Home on a phone, then the phone layout, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
+ *   Home on a phone, then the phone layout, resigning with a lesson open, and a game's row showing its "…" with no hover → no limit refused while sign-ups are
  *   open, the admin switches to invite-only, lists a domain and an address and removes one, focus
  *   following, and the sign-up screen says so, refuses a stranger and lets in the domain → a key
  *   saved for Ollama's address, another typed for another address and sent there only with Load
@@ -4789,6 +4789,25 @@ try {
     await handle.click();
     if ((await handle.getAttribute("aria-expanded")) !== "false") throw new Error("drawer didn't close");
     await mobile.screenshot({ path: join(outDir, "7b-phone-drawer-closed.png") });
+  });
+
+  await step("phone: resign with a lesson open: the review, with the lesson in it", async () => {
+    // Open again, the drawer leaves the header in reach.
+    await mobile.getByRole("button", { name: "Lesson" }).click();
+    await mobile.getByRole("button", { name: /^Rewind to before/ }).waitFor();
+    await mobile.getByRole("button", { name: "Resign", exact: true }).tap();
+    await mobile
+      .getByRole("alertdialog", { name: "Resign this game?" })
+      .getByRole("button", { name: "Resign game" })
+      .tap();
+    await mobile.getByRole("heading", { name: "Game review" }).waitFor();
+    await mobile.getByText("You resigned.").first().waitFor();
+    await mobile
+      .locator(LESSON_ROWS)
+      .filter({ hasText: onPage(moveText(lessonMove(lesson), "en-US")) })
+      .waitFor();
+    if (await mobile.getByRole("button", { name: /^Rewind to before/ }).count())
+      throw new Error("the lesson is still open after resigning");
   });
 
   await step("phone: a game's row shows its actions, at full size, with no hover", async () => {

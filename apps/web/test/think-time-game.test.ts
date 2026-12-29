@@ -538,6 +538,30 @@ describe("when a game ended", () => {
   });
 });
 
+describe("resigning with a lesson open", () => {
+  it("ends the game with the lesson closed but kept, and nothing left waiting for the player", async () => {
+    const s = ready(GAME);
+    const open = { ...shownLesson(gameOf(s).fen, "d2d4", "f1b5"), revealed: true };
+    const lessons = [open, { ...open, id: 2, status: "pending" as const, revealed: false }];
+    server.active = { ...savedGame({ ...s, lessons }), reveal: { lessonId: 1 } };
+    render(0);
+    await wait();
+    expect(render(0).game?.reveal).toEqual({ lessonId: 1 });
+
+    render(0).resign();
+    await wait();
+    const { game, busy, pendingMove, canUndo, canRedo } = render(0);
+    expect(game).toMatchObject({ finished: true, reveal: null, state: { resigned: true, moves: GAME } });
+    expect(game?.state.lessons.map((l) => l.status)).toEqual(["triggered", "expired"]);
+    expect({ busy, pendingMove, canUndo, canRedo }).toEqual({
+      busy: null,
+      pendingMove: null,
+      canUndo: false,
+      canRedo: false,
+    });
+  });
+});
+
 describe("the warning that the opponent has spotted something", () => {
   const WARNING = { text: "Your opponent has spotted something…", tone: "info" };
   const shown = () => render(0).toasts.map(({ text, tone }) => ({ text, tone }));
