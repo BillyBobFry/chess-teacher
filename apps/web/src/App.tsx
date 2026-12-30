@@ -30,6 +30,7 @@ import { Shell } from "./components/Shell.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ConfirmDialog } from "./ui/Dialog.tsx";
 import { Skeleton, SkeletonText } from "./ui/Skeleton.tsx";
+import { ThinkingMark } from "./ui/ThinkingMark.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { loadNewGameSettings, saveNewGameSettings } from "./game/new-game-settings.ts";
 import { browserStorage } from "./lib/browser-storage.ts";
@@ -565,17 +566,25 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
   const state = saved.state;
   const orientation = orientationOf(state.userColour);
   const revealLesson = saved.reveal ? state.lessons.find((l) => l.id === saved.reveal!.lessonId) : undefined;
-  const status = saved.finished
-    ? resultText(board.game, state)
-    : saved.reveal
-      ? m.status_paused()
-      : g.busy
-        ? BUSY_TEXT[g.busy]()
-        : isUserTurn(state)
-          ? g.waitBack
-            ? m.status_your_move_wait_back()
-            : m.status_your_move()
-          : "…";
+  const status = saved.finished ? (
+    resultText(board.game, state)
+  ) : saved.reveal ? (
+    m.status_paused()
+  ) : g.busy ? (
+    // In a row, so the mark never wraps onto a line of its own and moves the board (UX-27).
+    <span className="flex items-center gap-1.5">
+      {BUSY_TEXT[g.busy]()}
+      <ThinkingMark />
+    </span>
+  ) : isUserTurn(state) ? (
+    g.waitBack ? (
+      m.status_your_move_wait_back()
+    ) : (
+      m.status_your_move()
+    )
+  ) : (
+    "…"
+  );
 
   // With a think time, the status line has room for Cancel move and Stop waiting all game, so the
   // board never moves when a move is held or the wait may be stopped (UX-27).

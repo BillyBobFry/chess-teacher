@@ -59,9 +59,9 @@ typed, and say so (UX-14). Use a pending state instead when the user must wait f
 
 **UX-11 Show work within 100ms.** Any action that is not instant shows a loading indicator within
 100ms: a skeleton for content (UX-27), a spinner or status text for actions (buttons, UX-12), and
-status text for the engine thinking. Drive the pending UI from the request's own state, not a
-second flag set before and reset after the `await`; that copy drifts (for example when a component
-unmounts mid-flight).
+status text for the engine thinking, with a small looping mark after it (`ui/ThinkingMark`). Drive
+the pending UI from the request's own state, not a second flag set before and reset after the
+`await`; that copy drifts (for example when a component unmounts mid-flight).
 
 **UX-12 Button states.** Loading: disabled against double submission, spinner over the label with
 the width unchanged, label kept as the accessible name. Disabled: visibly disabled, not just
