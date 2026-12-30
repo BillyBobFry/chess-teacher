@@ -51,6 +51,7 @@ import {
   usePathname,
   type Route,
 } from "./lib/router.ts";
+import { useLasting } from "./lib/useLasting.ts";
 import { m } from "./paraglide/messages.js";
 
 const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
@@ -60,6 +61,9 @@ const BUSY_TEXT: Record<Exclude<Busy, null>, () => string> = {
   checking: m.busy_checking,
   opponent: m.busy_opponent,
 };
+
+/** How long the board is busy before the mark joins the words that say so. */
+const THINKING_MARK_DELAY_MS = 500;
 
 const HOME: Route = { page: "home" };
 const NEW: Route = { page: "new" };
@@ -261,6 +265,10 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
   // Only with the board on screen: away from it, a move would be taken back unseen.
   const onBoard = route.page === "play";
   useUndoShortcuts(onBoard ? undo : noStep, onBoard ? redo : noStep);
+
+  // Whatever the board is busy with, so going from one thing to the next doesn't restart the mark.
+  // A short wait has the words alone: a mark that flashes up distracts (UX-11).
+  const markShown = useLasting(g.busy !== null, THINKING_MARK_DELAY_MS);
 
   const canMove =
     !!saved && !saved.finished && !saved.reveal && !g.busy && !g.pendingMove && isUserTurn(saved.state);
@@ -574,7 +582,7 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
     // In a row, so the mark never wraps onto a line of its own and moves the board (UX-27).
     <span className="flex items-center gap-1.5">
       {BUSY_TEXT[g.busy]()}
-      <ThinkingMark />
+      <ThinkingMark shown={markShown} />
     </span>
   ) : isUserTurn(state) ? (
     g.waitBack ? (

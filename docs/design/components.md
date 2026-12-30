@@ -83,12 +83,17 @@ no hand-drawn SVG, and no emoji or symbol glyphs standing in for icons (UX-31).
 
 ## Busy text
 
-**`ThinkingMark`** is a small sparkle after a line of text that says what the app is busy with, such
-as "Thinking about your move…" above the board (UX-11). It takes no props: it is 1em, in the text's
-colour, and hidden from screen readers, as the text is the status. It turns slowly and breathes, and
-under reduced motion only fades (UX-26). Put the two in a `flex items-center` row, so it never wraps
-onto a line of its own (UX-27), and render it only while busy. A button's wait is `isPending`, and
-content on its way is a skeleton.
+**`ThinkingMark`** is a sparkle with two smaller ones beside it, after a line of text that says what
+the app is busy with, such as "Thinking about your move…" above the board (UX-11). It is 1em tall, in
+the text's colour, and hidden from screen readers, as the text is the status. The main sparkle rocks
+and breathes and the small ones twinkle, each in its own time; under reduced motion they only fade,
+slowly (UX-26).
+
+Render it for as long as the text shows, with `shown` false until the wait has lasted 500ms
+(`useLasting` in `lib/`): its space is kept from the start, so nothing moves when it fades in
+(UX-27). Give `useLasting` one boolean for the whole wait, not the text, so a change of words doesn't
+start the count again. Put the text and the mark in a `flex items-center` row, so the mark never wraps
+onto a line of its own. A button's wait is `isPending`, and content on its way is a skeleton.
 
 ## Secrets and long lists
 

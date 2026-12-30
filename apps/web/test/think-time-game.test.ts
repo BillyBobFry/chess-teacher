@@ -65,10 +65,10 @@ vi.mock("../src/api/queries.ts", () => ({
   queryClient: { prefetchQuery: () => Promise.resolve() },
   revealExplanationQuery: () => ({}),
 }));
-vi.mock("../src/engine/engines.ts", () => ({
-  startEngines: () => {},
-  getEngines: () => Promise.resolve({ engines: {}, depth: 1 }),
+const engines = vi.hoisted(() => ({
+  get: vi.fn<() => Promise<{ engines: object; depth: number }>>(),
 }));
+vi.mock("../src/engine/engines.ts", () => ({ startEngines: () => {}, getEngines: engines.get }));
 
 /** The game the server hands back. */
 const server = vi.hoisted(() => ({ active: null as SavedGame | null }));
@@ -153,6 +153,7 @@ beforeEach(async () => {
   react.mounted = false;
   react.effects = [];
   vi.mocked(userMove).mockClear();
+  engines.get.mockReset().mockResolvedValue({ engines: {}, depth: 1 });
   vi.mocked(takeBack).mockImplementation((s) => ready(s.moves.slice(0, -2)));
   vi.mocked(startUserTurn).mockImplementation((s) =>
     Promise.resolve({ state: { ...s, analysis: { fen: gameOf(s).fen, candidates: [] } }, events: [] }),
@@ -606,5 +607,45 @@ describe("the warning that the opponent has spotted something", () => {
     await wait();
     expect(render(0).game?.reveal).toEqual({ lessonId: 1 });
     expect(shown()).toEqual([]);
+  });
+});
+
+describe("what the board is busy with once the player's move is checked", () => {
+  /** The player's move is checked, and the engines for the reply take a second to come. */
+  async function checkedWithSlowEngines() {
+    server.active = savedGame(ready(GAME));
+    render(0);
+    await wait();
+    engines.get.mockResolvedValueOnce({ engines: {}, depth: 1 }).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve({ engines: {}, depth: 1 }), 1000);
+        }),
+    );
+    render(0).move("d2d4");
+    await wait();
+  }
+
+  it("stays busy while the engines are fetched again, then is done", async () => {
+    await checkedWithSlowEngines();
+    expect(render(0).pendingMove).toBeNull();
+    expect(render(0).busy).not.toBeNull();
+    await wait(999);
+    expect(render(0).busy).not.toBeNull();
+    await wait(1);
+    expect(render(0).busy).toBeNull();
+  });
+
+  it("is not left busy when the engines can't be fetched again", async () => {
+    server.active = savedGame(ready(GAME));
+    render(0);
+    await wait();
+    engines.get
+      .mockResolvedValueOnce({ engines: {}, depth: 1 })
+      .mockRejectedValueOnce(new Error("No engines"));
+    render(0).move("d2d4");
+    await wait();
+    expect(render(0).busy).toBeNull();
+    expect(render(0).error).not.toBeNull();
   });
 });

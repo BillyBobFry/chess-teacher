@@ -59,9 +59,12 @@ typed, and say so (UX-14). Use a pending state instead when the user must wait f
 
 **UX-11 Show work within 100ms.** Any action that is not instant shows a loading indicator within
 100ms: a skeleton for content (UX-27), a spinner or status text for actions (buttons, UX-12), and
-status text for what the board is busy with (the engine thinking, the game loading), with a small
-looping mark after it (`ui/ThinkingMark`). Drive the pending UI from the request's own state, not a second flag set before and reset after the
-`await`; that copy drifts (for example when a component unmounts mid-flight).
+status text for what the board is busy with (the engine thinking, the game loading). The words show
+at once; a small looping mark (`ui/ThinkingMark`) fades in after them only once the board has been
+busy for 500ms without a break, as a mark that flashes up for a short wait distracts. Going from one
+busy state to the next neither hides it nor starts the count again. Drive the pending UI from the
+request's own state, not a second flag set before and reset after the `await`; that copy drifts (for
+example when a component unmounts mid-flight).
 
 **UX-12 Button states.** Loading: disabled against double submission, spinner over the label with
 the width unchanged, label kept as the accessible name. Disabled: visibly disabled, not just
