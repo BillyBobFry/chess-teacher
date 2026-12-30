@@ -81,6 +81,15 @@ no hand-drawn SVG, and no emoji or symbol glyphs standing in for icons (UX-31).
   own.
 - **Size:** `size-5` (20px) inside a control, with `shrink-0` so a long label never squeezes it.
 
+## Busy text
+
+**`ThinkingMark`** is a small sparkle after a line of text that says what the app is busy with, such
+as "Thinking about your move…" above the board (UX-11). It takes no props: it is 1em, in the text's
+colour, and hidden from screen readers, as the text is the status. It turns slowly and breathes, and
+under reduced motion only fades (UX-26). Put the two in a `flex items-center` row, so it never wraps
+onto a line of its own (UX-27), and render it only while busy. A button's wait is `isPending`, and
+content on its way is a skeleton.
+
 ## Secrets and long lists
 
 - **`SecretField`** is a field for a secret that isn't a password to remember, such as an API key:

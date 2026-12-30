@@ -111,6 +111,23 @@
   /* Reading text in the serif: a step up from the body, as the serif's x-height is smaller. */
   --text-read: 1.0625rem;
   --text-read--line-height: 1.5;
+
+  /* `ThinkingMark`: a quarter turn a breath. Its four points are alike, so each turn starts where
+     the last one ended and the loop has no seam. It rests upright, at its brightest, and is small
+     and faint as it passes the diagonal, where it would look like a cross. Two animations, so the
+     turn is fastest there while the breath stays smooth. Transforms and opacity only (UX-25). */
+  --animate-thinking: thinking-turn 2.8s ease-in-out infinite, thinking-breath 2.8s ease-in-out infinite;
+  @keyframes thinking-turn {
+    to {
+      rotate: 90deg;
+    }
+  }
+  @keyframes thinking-breath {
+    50% {
+      opacity: 0.4;
+      scale: 0.7;
+    }
+  }
 }
 
 /* The dark theme: the one the player chose in the app (src/lib/theme.ts, `data-theme` on the
