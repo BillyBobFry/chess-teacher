@@ -4,7 +4,8 @@ import { useLasting } from "../src/lib/useLasting.ts";
 /**
  * The web tests have no React renderer: the hook's one state is kept here, read again on each
  * "render" (each call of the hook), and its one effect runs as React's would, cleaned up and run
- * again only when a dependency changed.
+ * again only when a dependency changed. It does not cover unmounting, StrictMode's double run of
+ * effects, or the timer causing a re-render: the tests render again themselves.
  */
 const react = vi.hoisted(() => ({
   state: false,
@@ -83,5 +84,16 @@ describe("a busy state that has lasted 500ms", () => {
     expect(render(null)).toBe(false);
     vi.advanceTimersByTime(5000);
     expect(render(null)).toBe(false);
+  });
+
+  it("doesn't count one that ended sooner towards the next", () => {
+    render("checking");
+    vi.advanceTimersByTime(499);
+    expect(render(null)).toBe(false);
+    expect(render("checking")).toBe(false);
+    vi.advanceTimersByTime(499);
+    expect(render("checking")).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(render("checking")).toBe(true);
   });
 });

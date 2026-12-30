@@ -411,7 +411,8 @@ export function useGame(opts: {
           running.current = false;
           checking.current = false;
           setPendingMove(null);
-          setBusy(null);
+          // Still busy: `advance` sets what comes next, or null. It may first wait for the engines
+          // (a book that didn't load is fetched again), and a null between restarts the mark (UX-11).
           void advance();
         }
       })();

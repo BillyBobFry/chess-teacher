@@ -116,7 +116,7 @@
      No two of their times are alike or share a short multiple, so together they never visibly
      repeat. The main star rocks rather than turns: a four-pointed star on its diagonal is a cross.
      Transforms and opacity only (UX-25). */
-  --animate-thinking-in: thinking-in 0.4s ease-out;
+  --animate-thinking-in: thinking-in 0.4s var(--ease-settle);
   --animate-thinking: thinking-rock 3.7s ease-in-out infinite, thinking-breath 2.3s ease-in-out infinite;
   --animate-twinkle: thinking-twinkle 1.9s ease-in-out 0.3s infinite backwards;
   --animate-twinkle-late: thinking-twinkle 2.9s ease-in-out 1.1s infinite backwards;
