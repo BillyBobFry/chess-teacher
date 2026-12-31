@@ -236,7 +236,7 @@ const configOf = ({
  * versions 13 and 14, and `user.disabled_packs` until migration 0024). Frozen: a pack's later
  * rules were never turned off.
  */
-export const RULES_BY_PACK_V14: Readonly<Record<string, readonly string[]>> = {
+const RULES_BY_PACK_V14: Readonly<Record<string, readonly string[]>> = {
   "chess-teacher/material": [
     "chess-teacher/material/hanging_piece",
     "chess-teacher/material/missed_free_piece",

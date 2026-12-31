@@ -19,7 +19,6 @@ import {
   lessonUserSan,
   lineSan,
   type Detail,
-  type GameEvent,
   type Lesson,
   type MoveRef,
   type PieceCount,
@@ -263,14 +262,6 @@ export const lessonFeatureLabel = (l: Lesson): string =>
 /** What a lesson teaches, for reports: its principle, or for a diagnosed lesson its concept. */
 export const lessonIdeaLabel = (l: Lesson): string =>
   l.source === "features" ? l.principle : l.source === "diagnosis" ? (l.concept ?? "none") : l.rule;
-
-/** The text the prototype put on each event. */
-export function eventText(e: GameEvent, lessons: Lesson[]): string {
-  if (e.kind === "warning") return "Your opponent has spotted something…";
-  if (e.kind === "triggered" || e.kind === "chanceGone")
-    return triggerText(lessons.find((l) => l.id === e.lessonId)?.trigger ?? null);
-  return "";
-}
 
 export const moveLabel = (m: MoveRef): string => `${m.moveNumber}${m.colour === "w" ? "." : "..."} ${m.san}`;
 

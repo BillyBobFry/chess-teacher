@@ -1223,7 +1223,6 @@ export type AllowlistResponse = z.infer<typeof AllowlistResponseSchema>;
 
 /** Why an entry sent wasn't added: listed already, not an address or a domain, or the list is full. */
 export const ALLOWLIST_SKIP_REASONS = ["duplicate", "invalid", "list_full"] as const;
-export type AllowlistSkipReason = (typeof ALLOWLIST_SKIP_REASONS)[number];
 
 export const AllowlistAddResponseSchema = z.object({
   added: z.array(AllowlistEntrySchema),
