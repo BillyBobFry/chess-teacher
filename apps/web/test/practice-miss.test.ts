@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Miss } from "../src/components/Practice.tsx";
+import { Miss } from "../src/components/PracticeAnswer.tsx";
 import type { Attempt } from "../src/lib/practice.ts";
 import { shownLesson } from "./lesson-fixture.ts";
 
