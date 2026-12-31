@@ -2,7 +2,7 @@ import { gameOf, newSession, type SessionState } from "@chess-teacher/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadActiveGame, type SavedGame } from "../src/game/storage.ts";
 import { useGame } from "../src/game/useGame.ts";
-import { playView } from "../src/lib/play.ts";
+import { leadsHome } from "../src/lib/play.ts";
 
 /**
  * The web tests have no React renderer: each hook call gets its own cell, by the order of the
@@ -128,18 +128,18 @@ describe("loading the game in progress", () => {
 });
 
 describe("the board's address", () => {
-  it("shows the game there is", () => {
-    expect(playView({ load: "loaded", hasGame: true, starting: false })).toBe("game");
+  it("stays put when there is a game", () => {
+    expect(leadsHome({ load: "loaded", hasGame: true, starting: false })).toBe(false);
   });
 
   it("leads to Home only when there is known to be no game, and none on its way", () => {
-    expect(playView({ load: "loaded", hasGame: false, starting: false })).toBe("home");
-    expect(playView({ load: "loaded", hasGame: false, starting: true })).toBe("loading");
-    expect(playView({ load: "loading", hasGame: false, starting: false })).toBe("loading");
+    expect(leadsHome({ load: "loaded", hasGame: false, starting: false })).toBe(true);
+    expect(leadsHome({ load: "loaded", hasGame: false, starting: true })).toBe(false);
+    expect(leadsHome({ load: "loading", hasGame: false, starting: false })).toBe(false);
   });
 
   it("stays put when the game didn't load", () => {
-    expect(playView({ load: "failed", hasGame: false, starting: false })).toBe("failed");
-    expect(playView({ load: "retrying", hasGame: false, starting: false })).toBe("failed");
+    expect(leadsHome({ load: "failed", hasGame: false, starting: false })).toBe(false);
+    expect(leadsHome({ load: "retrying", hasGame: false, starting: false })).toBe(false);
   });
 });

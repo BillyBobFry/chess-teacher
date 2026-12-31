@@ -38,7 +38,7 @@ import { useDrawer, type Panel } from "./game/useDrawer.ts";
 import { useGame, type Busy } from "./game/useGame.ts";
 import { useUndoShortcuts } from "./game/useUndoShortcuts.ts";
 import { failedStart } from "./lib/failed-start.ts";
-import { playView } from "./lib/play.ts";
+import { leadsHome } from "./lib/play.ts";
 import { resultText } from "./lib/result.ts";
 import {
   goBack,
@@ -241,8 +241,7 @@ function GameApp({ route, userName, llmEnabled }: { route: Route; userName: stri
   };
 
   const noGame =
-    route.page === "play" &&
-    playView({ load: g.load, hasGame: !!saved, starting: starting.isPending }) === "home";
+    route.page === "play" && leadsHome({ load: g.load, hasGame: !!saved, starting: starting.isPending });
   useEffect(() => {
     if (noGame) navigate(HOME, { replace: true });
   }, [noGame]);
